@@ -127,6 +127,50 @@ test('text searches rank exact names, Foundation, SR Legacy and Branded, match b
   await assert.rejects(search('apple', null), { code: '22023' });
 });
 
+test('an inverted staple beats a full page of shorter products, including for partial words', async () => {
+  await enableDiary();
+  const rice = normalize({ ...foods[2], description: 'Rice, brown, long-grain, cooked' });
+  const cakes = Array.from({ length: 20 }, (_, i) => normalize({
+    ...foods[0], fdcId: 8000 + i, description: 'Brown rice cake ' + i,
+  }));
+  await ingest([...cakes, rice]);
+  for (const term of ['brown rice', 'brow ric', ' RIC, brow! ']) {
+    const hits = await search(term);
+    assert.equal(hits.length, 15, term);
+    assert.equal(hits[0].fdc_id, rice.fdc_id, term);
+  }
+  // Symbols cannot turn an all-words search into an OR or a wildcard.
+  for (const term of ['brown | carrot', 'rice:* & !peas', ' :*&|! ', 'the and']) {
+    assert.deepEqual(await search(term), [], term);
+  }
+});
+
+test('generic and brand searches keep different makers but collapse repeated labels', async () => {
+  await enableDiary();
+  const product = (fdcId, brandOwner) => normalize({ ...branded, fdcId, brandOwner, description: 'Greek yogurt' });
+  const plain = normalize({ ...foods[2], description: 'Yogurt, Greek, plain' });
+  await ingest([plain, product(8100, 'Bluehill'), product(8101, 'BLUEHILL'), product(8102, 'Northmill'),
+    normalize({ ...foods[0], description: 'Bluehill Greek yogurt bowl' })]);
+  const hits = await search('Greek yoghurt');
+  assert.equal(hits[0].fdc_id, plain.fdc_id);
+  assert.deepEqual(hits.filter(hit => hit.brand).map(hit => hit.brand.toLowerCase()).sort(), ['bluehill', 'northmill']);
+  for (const term of ['bluehill greek yogurt', 'yogurt bluehill']) {
+    assert.equal((await search(term))[0].brand.toLowerCase(), 'bluehill', term);
+  }
+  assert.deepEqual(await search('northmill apple'), []);
+});
+
+test('common names find USDA staples even when the label uses other words', async () => {
+  await enableDiary();
+  await ingest([
+    normalize({ ...foods[0], description: 'Oatmeal cookies' }),
+    normalize({ ...foods[2], description: 'Cereals, oats, cooked' }),
+    normalize({ ...foods[3], description: 'Peanut butter, smooth' }),
+  ]);
+  assert.equal((await search('oatmeal'))[0].name, 'Cereals, oats, cooked');
+  assert.equal((await search('PB'))[0].name, 'Peanut butter, smooth');
+});
+
 test('GTIN aliases select one latest branded release, validate length and checksum, and never guess', async () => {
   await enableDiary();
   await ingest([

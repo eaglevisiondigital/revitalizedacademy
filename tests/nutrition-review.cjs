@@ -300,3 +300,39 @@ test('only personalized or assigned goals contribute to adherence', async t => {
   assert.match(el('targets').textContent,/50% of target/);
   assert.match(el('full-profile').textContent,/Target 80 g/);
 });
+
+test('search combines verified hits by relevance, keeps imported order and leaves unverified foods last', async t => {
+  const { el, client, w } = await fixture(t);
+  const rpc = client.rpc;
+  const local = [
+    { id: '1', name: 'Apple pie', source_verified: true },
+    { id: '2', name: 'Apple', source_verified: false },
+    { id: '3', name: 'Crackers', brand: 'Apple Mills', nutrition_available: true },
+    { id: '4', name: 'Apple', nutrition_available: true },
+  ];
+  client.rpc = (name, params) => name === 'search_my_nutrition_foods' ? { data: local } : rpc(name, params);
+  const found = ['Apples, raw', 'Apples, Fuji, with skin, raw'].map((name, i) =>
+    ({ name, id: 'usda:' + (i+1), fdc_id: i+1, source_version: 'fixture' }));
+  w.fetch = async () => ({ ok: true, json: async () => ({ foods: found }) });
+  el('search').value = 'APPLE';
+  el('search-form').querySelector('button').click();
+  await tick();
+  assert.deepEqual([...el('results').querySelectorAll('strong')].map(row => row.textContent),
+    ['Apple', 'Apples, raw', 'Apples, Fuji, with skin, raw', 'Apple pie', 'Apple Mills · Crackers', 'Apple']);
+});
+
+test('an explicit brand and partial product outrank ingredient matches even when USDA is unavailable', async t => {
+  const { el, client, w } = await fixture(t);
+  const rpc = client.rpc;
+  const local = [
+    { id: '1', name: 'Breakfast parfait', source_verified: true },
+    { id: '2', name: 'Greek yogurt', brand: 'Hilltop', source_verified: true },
+  ];
+  client.rpc = (name, params) => name === 'search_my_nutrition_foods' ? { data: local } : rpc(name, params);
+  w.fetch = async () => ({ ok: false });
+  el('search').value = 'hilltop greek yog';
+  el('search-form').querySelector('button').click();
+  await tick();
+  assert.equal(el('results').querySelector('strong').textContent, 'Hilltop · Greek yogurt');
+  assert.match(el('find-status').textContent, /temporarily unavailable/);
+});

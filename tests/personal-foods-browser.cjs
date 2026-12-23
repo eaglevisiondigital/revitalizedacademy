@@ -40,6 +40,7 @@ async function day(db, date) {
 async function rpc(db, name, args = {}) {
   switch (name) {
     case 'get_my_client_nutrition_contact': return member;
+    case 'get_my_bowel_day': return { items: [], count_7: 0, count_30: 0 };
     case 'get_my_client_nutrition':
       return { day: await day(db, args.p_log_date), sources: { foods: [], recipes: [] }, trends: [] };
     case 'lookup_my_nutrition_barcode': return null;
