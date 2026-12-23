@@ -224,3 +224,22 @@ exports.onSuccess = async ({ utils, constants }) => {
       : 'Signed-out UI, endpoint denial and excluded routes verified. No signed-in walk requested.' });
   }
 };
+
+
+// Never include logs, credentials or request bodies in a failed build receipt.
+exports.onError = async () => {
+  const env = process.env;
+  if (env.CONTEXT !== 'deploy-preview' || env.REVIEW_ID !== '429' ||
+      !env.RVA_429_ASSISTANT_WALK_CDCA67D7E37032CC) return;
+  const spec = JSON.parse(env.RVA_429_ASSISTANT_WALK_CDCA67D7E37032CC);
+  if (spec.commit !== env.COMMIT_REF || !/^\/object\/upload\/sign\/review-338-private\/assistant-429-[a-f0-9]{24}\/receipt\.json\?token=[\w.-]+$/.test(spec.upload)) return;
+  const checks = {
+    excerpts: !!env.RVA_429_MEMBER_EXCERPTS_CDCA67D7E37032CC,
+    binding: await fs.stat('netlify/member-assistant-preview-functions/_shared/binding.mjs').then(() => true, () => false),
+    receipt: await fs.stat('assistant-preview-dist/assistant-build.json').then(() => true, () => false),
+  };
+  await request(backend + '/storage/v1' + spec.upload, {
+    method: 'PUT', headers: { apikey: env.RVA_R12_PREVIEW_PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ commit: spec.commit, ok: false, checks, stage: 'build', images: {}, routes: {}, logouts: [] }),
+  });
+};

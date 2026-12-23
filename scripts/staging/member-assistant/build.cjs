@@ -36,7 +36,7 @@ function previewConfig(env) {
 
 async function build(env, output, base = root) {
   const config = previewConfig(env);
-  assert.equal(path.resolve(output), path.join(base, 'dist'));
+  assert(['dist', 'assistant-preview-dist'].some(name => path.resolve(output) === path.join(base, name)));
   const { createKnowledge } = await import('../../../netlify/lib/member-assistant.mjs');
   // A missing or changed private package must never result in a partial preview.
   const packed = env.RVA_429_MEMBER_EXCERPTS_CDCA67D7E37032CC;
@@ -48,15 +48,23 @@ async function build(env, output, base = root) {
   const privateDir = path.join(base, 'netlify/member-assistant-preview-functions/_shared');
   fs.mkdirSync(privateDir, { recursive: true });
   assert.equal(fs.realpathSync(privateDir), privateDir);
-  fs.writeFileSync(path.join(privateDir, 'binding.mjs'),
+  const keyFile = path.join(privateDir, 'binding.mjs');
+  if (fs.existsSync(keyFile)) {
+    assert(fs.lstatSync(keyFile).isFile());
+    fs.renameSync(keyFile, path.join(fs.mkdtempSync(path.join(base, '.staging-private-338-binding-')), 'previous'));
+  }
+  fs.writeFileSync(keyFile,
     'export const binding = ' + JSON.stringify(binding) + ';\nexport const extracts = ' + JSON.stringify(extracts) + ';\n',
     { mode: 0o600, flag: 'wx' });
 
   // Start with an empty publish directory. No portal, Founder route, score
   // screens, archive, static answers or production functions are included.
-  if (!fs.existsSync(output)) fs.mkdirSync(output);
-  assert.equal(fs.realpathSync(output), output);
-  assert.equal(fs.readdirSync(output).length, 0);
+  if (fs.existsSync(output)) {
+    assert.equal(fs.realpathSync(output), output);
+    // Netlify can restore the previous publish directory between builds.
+    fs.renameSync(output, path.join(fs.mkdtempSync(path.join(base, '.staging-private-338-advisor-')), 'previous'));
+  }
+  fs.mkdirSync(output);
   function read(file) {
     const source = path.join(root, file);
     assert.equal(fs.realpathSync(source), source);
@@ -82,4 +90,4 @@ async function build(env, output, base = root) {
 }
 
 module.exports = { previewConfig, build };
-if (require.main === module) build(process.env, path.join(root, 'dist')).then(console.log);
+if (require.main === module) build(process.env, path.join(root, 'assistant-preview-dist')).then(console.log);

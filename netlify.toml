@@ -701,7 +701,7 @@
 # Member Advisor, PR 429 only. The isolated build rejects branch and production deploys.
 [context."codex/rva-member-assistant-20261223"]
   command = "node scripts/staging/member-assistant/build.cjs"
-  publish = "dist"
+  publish = "assistant-preview-dist"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."codex/rva-member-assistant-20261223".environment]
@@ -715,7 +715,7 @@
 
 [context."pull/429/head"]
   command = "node scripts/staging/member-assistant/build.cjs"
-  publish = "dist"
+  publish = "assistant-preview-dist"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."pull/429/head".environment]
@@ -729,7 +729,7 @@
 
 [context."refs/pull/429/head"]
   command = "node scripts/staging/member-assistant/build.cjs"
-  publish = "dist"
+  publish = "assistant-preview-dist"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."refs/pull/429/head".environment]
