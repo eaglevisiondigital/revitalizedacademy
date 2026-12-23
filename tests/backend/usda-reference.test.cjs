@@ -127,6 +127,81 @@ test('text searches rank exact names, Foundation, SR Legacy and Branded, match b
   await assert.rejects(search('apple', null), { code: '22023' });
 });
 
+test('an inverted staple beats a full page of shorter products, including for partial words', async () => {
+  await enableDiary();
+  const rice = normalize({ ...foods[2], description: 'Rice, brown, long-grain, cooked' });
+  const cakes = Array.from({ length: 20 }, (_, i) => normalize({
+    ...foods[0], fdcId: 8000 + i, description: 'Brown rice cake ' + i,
+  }));
+  await ingest([...cakes, rice]);
+  for (const term of ['brown rice', 'brow ric', ' RIC, brow! ']) {
+    const hits = await search(term);
+    assert.equal(hits.length, 15, term);
+    assert.equal(hits[0].fdc_id, rice.fdc_id, term);
+  }
+  // Symbols cannot turn an all-words search into an OR or a wildcard.
+  for (const term of ['brown | carrot', 'rice:* & !peas', ' :*&|! ', 'the and']) {
+    assert.deepEqual(await search(term), [], term);
+  }
+});
+
+test('generic and brand searches keep different makers but collapse repeated releases', async () => {
+  await enableDiary();
+  const product = (fdcId, brandOwner) => normalize({ ...branded, fdcId, brandOwner, description: 'Greek yogurt' });
+  const plain = normalize({ ...foods[2], description: 'Yogurt, Greek, plain' });
+  await ingest([plain, product(8100, 'Bluehill'), product(8101, 'BLUEHILL'), product(8102, 'Northmill'),
+    normalize({ ...foods[0], description: 'Bluehill Greek yogurt bowl' })]);
+  const hits = await search('Greek yoghurt');
+  assert.equal(hits[0].fdc_id, plain.fdc_id);
+  assert.deepEqual(hits.filter(hit => hit.brand).map(hit => hit.brand.toLowerCase()).sort(), ['bluehill', 'northmill']);
+  for (const term of ['bluehill greek yogurt', 'yogurt bluehill']) {
+    assert.equal((await search(term))[0].brand.toLowerCase(), 'bluehill', term);
+  }
+  assert.deepEqual(await search('northmill apple'), []);
+});
+
+test('both yogurt spellings retain the requested maker and literal label', async () => {
+  await enableDiary();
+  const product = (fdcId, brandOwner, description) => normalize({ ...branded, fdcId, brandOwner, description });
+  await ingest([product(8111, 'Hilltop', 'Plain yoghurt'), product(8112, 'Hilltop', 'Low fat yogurt'),
+    product(8113, 'Northmill', 'Yoghurt')]);
+  for (const term of ['hilltop yoghurt', 'hilltop yogurt']) {
+    assert.deepEqual((await search(term)).map(hit => hit.fdc_id).sort(), [8111, 8112], term);
+  }
+});
+
+test('identical brand and name retain different packages and use the newest eligible revision', async () => {
+  await enableDiary();
+  const syrup = (fdcId, gtinUpc, publicationDate) => normalize({ ...branded, fdcId, gtinUpc, publicationDate,
+    brandOwner: 'Hilltop', description: 'Lite syrup' });
+  await ingest([syrup(8123, '00072940755050', '2019-04-01'), syrup(8121, '072940755050', '2020-02-27'),
+    syrup(8122, '96385074', '2019-03-01')]);
+  assert.deepEqual((await search('hilltop lite syrup')).map(hit => hit.fdc_id), [8121, 8122]);
+});
+
+test('unqualified searches lead with the basic food and still find a requested offcut or dish', async () => {
+  await enableDiary();
+  const labels = ['Turkey, whole, giblets, raw', 'Turkey, whole, meat only, raw',
+    'Salisbury steak with gravy, frozen', 'Beef, tenderloin steak, raw'];
+  await ingest(labels.map((description, i) => normalize({ ...foods[2], fdcId: 8130 + i, description })));
+  for (const [term, first] of [['turkey', 1], ['turkey giblets', 0], ['steak', 3], ['steak gravy', 2]]) {
+    assert.equal((await search(term))[0].name, labels[first], term);
+  }
+});
+
+test('common names find USDA staples even when the label uses other words', async () => {
+  await enableDiary();
+  await ingest([
+    normalize({ ...foods[0], description: 'Oatmeal cookies' }),
+    normalize({ ...foods[2], description: 'Cereals, oats, cooked' }),
+    normalize({ ...foods[3], description: 'Peanut butter, smooth' }),
+    { ...normalize({ ...foods[0], fdcId: 8150, description: 'Peanut butter, raw' }), nutrition: { fiber_g: 2 } },
+  ]);
+  assert.equal((await search('oatmeal'))[0].name, 'Cereals, oats, cooked');
+  assert.equal((await search('PB'))[0].name, 'Peanut butter, smooth');
+  assert.deepEqual((await search('PB'))[1].nutrition, { fiber_g: 2 });
+});
+
 test('GTIN aliases select one latest branded release, validate length and checksum, and never guess', async () => {
   await enableDiary();
   await ingest([

@@ -1,0 +1,542 @@
+{
+  "origin": "https://deploy-preview-430--revitalizedacademy.netlify.app",
+  "commit": "39e4043ef35acf1fce4e747c179cf1b74fa68be2",
+  "base": "f7def1730c87eaf75c1abc9e3d0de7a0f5d76b63",
+  "browser": "159.0.8154.58",
+  "catalog": {
+    "Foundation": 395,
+    "SR Legacy": 7793,
+    "Branded": 3185
+  },
+  "subset": "461583ad8cb443c3dd8d0cddb956f18d058a34ed28378ada0ec26712327b0006",
+  "captured": "2026-12-23T11:26:15.364Z",
+  "before": {
+    "route": "/before/",
+    "requestId": "01MAHADRS1RCCHKRWG0GGS81BQ",
+    "digest": "3b9aa6a0c8a818833e5462b48329caef6c484952fada4202d648f740a2d3919a",
+    "searches": [
+      {
+        "query": "banana",
+        "status": "15 foods found. Choose a result.",
+        "titles": [
+          "Bananas, overripe, raw",
+          "Bananas, ripe and slightly ripe, raw",
+          "Peppers, banana or Hungarian wax, seeded, raw",
+          "Bananas, raw",
+          "Pepper, banana, raw",
+          "Snacks, banana chips",
+          "Melon, banana (Navajo)",
+          "Babyfood, apple-banana juice",
+          "SILK Banana-Strawberry soy yogurt",
+          "Babyfood, juice, orange and banana",
+          "Puddings, banana, dry mix, regular",
+          "Puddings, banana, dry mix, instant",
+          "Bananas, dehydrated, or banana powder",
+          "Babyfood, banana no tapioca, strained",
+          "Pie, banana cream, prepared from recipe"
+        ],
+        "file": "before-banana.png"
+      },
+      {
+        "query": "eggs",
+        "status": "15 foods found. Choose a result.",
+        "titles": [
+          "Egg, yolk, dried",
+          "Egg, whole, dried",
+          "Egg, white, dried",
+          "Eggs, Grade A, Large, egg yolk",
+          "Eggs, Grade A, Large, egg whole",
+          "Eggs, Grade A, Large, egg white",
+          "Egg, yolk, raw, frozen, pasteurized",
+          "Egg, white, raw, frozen, pasteurized",
+          "Egg, whole, raw, frozen, pasteurized",
+          "Bread, egg",
+          "Bagels, egg",
+          "Egg, yolk, dried",
+          "Egg, white, dried",
+          "Egg, whole, dried",
+          "Rolls, dinner, egg"
+        ],
+        "file": "before-eggs.png"
+      },
+      {
+        "query": "brown rice",
+        "status": "15 foods found. Choose a result.",
+        "titles": [
+          "Flour, rice, brown",
+          "Rice, brown, long grain, unenriched, raw",
+          "Rice flour, brown",
+          "Snacks, brown rice chips",
+          "Babyfood, peas and brown rice",
+          "Snacks, rice cakes, brown rice, rye",
+          "Snacks, rice cakes, brown rice, corn",
+          "Snacks, rice cracker brown rice, plain",
+          "Rice, brown, parboiled, dry, UNCLE BEN'S",
+          "Snacks, rice cakes, brown rice, buckwheat",
+          "Rice, brown, parboiled, cooked, UNCLE BENS",
+          "Snacks, rice cakes, brown rice, multigrain",
+          "Babyfood, cereal, brown rice, dry, instant",
+          "Snacks, rice cakes, brown rice, sesame seed",
+          "Babyfood, vegetable and brown rice, strained"
+        ],
+        "file": "before-brown-rice.png"
+      },
+      {
+        "query": "chicken bre",
+        "status": "No foods match. Try another search, check the barcode, or enter the food manually.",
+        "titles": [],
+        "file": "before-chicken-bre.png"
+      },
+      {
+        "query": "greek yog",
+        "status": "No foods match. Try another search, check the barcode, or enter the food manually.",
+        "titles": [],
+        "file": "before-greek-yog.png"
+      },
+      {
+        "query": "oatmeal",
+        "status": "15 foods found. Choose a result.",
+        "titles": [
+          "Cookies, oatmeal, soft, with raisins",
+          "Bread, oatmeal",
+          "Bread, oatmeal, toasted",
+          "Cookies, oatmeal, dry mix",
+          "Cookies, oatmeal, reduced fat",
+          "Cookies, oatmeal, with raisins",
+          "Bread, reduced-calorie, oatmeal",
+          "Archway Home Style Cookies, Oatmeal",
+          "Cookies, oatmeal, refrigerated dough",
+          "Archway Home Style Cookies, Iced Oatmeal",
+          "Babyfood, cereal, oatmeal, dry fortified",
+          "Archway Home Style Cookies, Oatmeal Raisin",
+          "Babyfood, cereal, oatmeal, with honey, dry",
+          "Cookies, oatmeal, refrigerated dough, baked",
+          "Babyfood, cereal, oatmeal, with bananas, dry"
+        ],
+        "file": "before-oatmeal.png"
+      },
+      {
+        "query": "pb",
+        "status": "4 foods found. Choose a result.",
+        "titles": [
+          "JIF · CEREAL, PB&J STRAWBERRY",
+          "JIF · CEREAL, PB&J STRAWBERRY",
+          "JIF · CEREAL, PB & J STRAWBERRY",
+          "JIF · PB&J STRAWBERRY FLAVORED CEREAL, PB&J STRAWBERRY"
+        ],
+        "file": "before-pb.png"
+      },
+      {
+        "query": "jif peanut butter",
+        "status": "15 foods found. Choose a result.",
+        "titles": [
+          "JIF · CREAMY PEANUT BUTTER",
+          "JIF · CREAMY PEANUT BUTTER",
+          "JIF TO GO · CREAMY PEANUT BUTTER",
+          "JIF · CREAMY PEANUT BUTTER",
+          "JIF · CREAMY PEANUT BUTTER",
+          "JIF · CREAMY PEANUT BUTTER",
+          "JIF · CREAMY PEANUT BUTTER",
+          "JIF · CREAMY PEANUT BUTTER",
+          "JIF · CREAMY PEANUT BUTTER",
+          "JIF TO GO · CREAMY PEANUT BUTTER",
+          "JIF · PEANUT BUTTER CREAMY",
+          "JIF · CREAMY PEANUT BUTTER",
+          "JIF · CREAMY PEANUT BUTTER",
+          "JIF · CREAMY PEANUT BUTTER",
+          "JIF · CREAMY PEANUT BUTTER"
+        ],
+        "file": "before-jif-peanut-butter.png"
+      },
+      {
+        "query": "chobani greek yogurt",
+        "status": "15 foods found. Choose a result.",
+        "titles": [
+          "Yogurt, Greek, Blueberry, CHOBANI",
+          "Yogurt, Greek, whole, plain, CHOBANI",
+          "Yogurt, Greek, 2% fat, mango, CHOBANI",
+          "Yogurt, Greek, nonfat, plain, CHOBANI",
+          "Yogurt, Greek, nonfat, peach, CHOBANI",
+          "Yogurt, Greek, nonfat, vanilla, CHOBANI",
+          "Yogurt, Greek, 2% fat, apricot, CHOBANI",
+          "Yogurt, Greek, nonfat, raspberry, CHOBANI",
+          "Yogurt, Greek, 2% fat, pineapple, CHOBANI",
+          "Yogurt, Greek, nonfat, lemon blend, CHOBANI",
+          "Yogurt, Greek, 2%fat, coconut blend, CHOBANI",
+          "Yogurt, Greek, 2% fat, key lime blend, CHOBANI",
+          "Yogurt, Greek, 2% fat,mixed berry blend, CHOBANI",
+          "Yogurt, Greek, 2% fat, strawberry banana, CHOBANI",
+          "Yogurt, Greek, nonfat, Fruit on Bottom, Blackberry, CHOBANI"
+        ],
+        "file": "before-chobani-greek-yogurt.png"
+      },
+      {
+        "query": "mountain high yoghurt",
+        "status": "2 foods found. Choose a result.",
+        "titles": [
+          "Mountain High · Mountain High Original Plain Whole Milk Yoghurt",
+          "Mountain High · Mountain High Strawberry Original Whole Milk Yoghurt"
+        ],
+        "file": "before-mountain-high-yoghurt.png"
+      },
+      {
+        "query": "turkey",
+        "status": "15 foods found. Choose a result.",
+        "titles": [
+          "Turkey, ground, 93% lean/ 7% fat, raw",
+          "Lunchmeat, turkey, oven roasted, sliced",
+          "Sausage, turkey, breakfast links, mild, raw",
+          "Turkey, ground, 93% lean, 7% fat, pan-broiled crumbles",
+          "Fat, turkey",
+          "Bologna, turkey",
+          "Pastrami, turkey",
+          "Gravy, turkey, dry",
+          "Frankfurter, turkey",
+          "Turkey, Ground, raw",
+          "Salami, cooked, turkey",
+          "Turkey, Ground, cooked",
+          "Turkey and gravy, frozen",
+          "Bacon, turkey, unprepared",
+          "Bacon, turkey, low sodium"
+        ],
+        "file": "before-turkey.png"
+      },
+      {
+        "query": "steak",
+        "status": "15 foods found. Choose a result.",
+        "titles": [
+          "Beef, tenderloin steak, raw",
+          "Beef, top sirloin steak, raw",
+          "Beef, short loin (NY strip steak), raw",
+          "Beef, flank, steak, boneless, choice, raw",
+          "Beef, ribeye, steak, boneless, choice, raw",
+          "Beef, short loin, porterhouse steak, separable lean only, trimmed to 1/8\" fat, select, raw",
+          "Beef, loin, top loin steak, boneless, lip-on, separable lean only, trimmed to 1/8\" fat, choice, raw",
+          "Beef, short loin, t-bone steak, bone-in, separable lean only, trimmed to 1/8\" fat, choice, cooked, grilled",
+          "Sauce, steak, tomato based",
+          "DENNY'S, top sirloin steak",
+          "CRACKER BARREL, steak fries",
+          "TACO BELL, Soft Taco with steak",
+          "Salisbury steak with gravy, frozen",
+          "APPLEBEE'S, 9 oz house sirloin steak",
+          "TACO BELL, BURRITO SUPREME with steak"
+        ],
+        "file": "before-steak.png"
+      },
+      {
+        "query": "apple",
+        "status": "15 foods found. Choose a result.",
+        "titles": [
+          "Apples, gala, with skin, raw",
+          "Apples, fuji, with skin, raw",
+          "Apples, honeycrisp, with skin, raw",
+          "Apples, granny smith, with skin, raw",
+          "Apples, red delicious, with skin, raw",
+          "Apple juice, with added vitamin C, from concentrate, shelf stable",
+          "Strudel, apple",
+          "Rose-apples, raw",
+          "Croissants, apple",
+          "Fruit butters, apple",
+          "Babyfood, juice, apple",
+          "Apples, raw, without skin",
+          "Mammy-apple, (mamey), raw",
+          "Pie fillings, apple, canned",
+          "Babyfood, apple-banana juice"
+        ],
+        "file": "before-apple.png"
+      },
+      {
+        "query": "zznomatch123",
+        "status": "No foods match. Try another search, check the barcode, or enter the food manually.",
+        "titles": [],
+        "file": "before-zznomatch123.png"
+      }
+    ]
+  },
+  "after": {
+    "route": "/member/nutrition/",
+    "requestId": "01MAHAE1SSE9A6527QJDFTT3WT",
+    "digest": "cd1396a11bcd69afc95281dc07ffe65b85a7f32e6d0a0462fb2b1e101c52d3be",
+    "searches": [
+      {
+        "query": "banana",
+        "status": "15 foods found. Choose a result.",
+        "titles": [
+          "Bananas, raw",
+          "Bananas, overripe, raw",
+          "Bananas, ripe and slightly ripe, raw",
+          "Bananas, dehydrated, or banana powder",
+          "SILK Banana-Strawberry soy yogurt",
+          "Pepper, banana, raw",
+          "Peppers, banana or Hungarian wax, seeded, raw",
+          "Snacks, banana chips",
+          "Melon, banana (Navajo)",
+          "Puddings, banana, dry mix, instant",
+          "Puddings, banana, dry mix, regular",
+          "Pie, banana cream, prepared from recipe",
+          "Beverages, V8 V-FUSION Juices, Strawberry Banana",
+          "Beverages, V8 SPLASH Smoothies, Strawberry Banana",
+          "Pie, banana cream, prepared from mix, no-bake type"
+        ],
+        "file": "after-banana.png"
+      },
+      {
+        "query": "eggs",
+        "status": "15 foods found. Choose a result.",
+        "titles": [
+          "Egg, whole, raw, fresh",
+          "Egg, whole, cooked, fried",
+          "Egg, whole, cooked, omelet",
+          "Egg, whole, cooked, poached",
+          "Egg, whole, cooked, scrambled",
+          "Egg, whole, cooked, hard-boiled",
+          "Egg, yolk, raw, fresh",
+          "Egg, white, raw, fresh",
+          "Egg, duck, whole, fresh, raw",
+          "Egg, goose, whole, fresh, raw",
+          "Egg, quail, whole, fresh, raw",
+          "Egg, turkey, whole, fresh, raw",
+          "Eggs, Grade A, Large, egg yolk",
+          "Eggs, Grade A, Large, egg white",
+          "Eggs, Grade A, Large, egg whole"
+        ],
+        "file": "after-eggs.png"
+      },
+      {
+        "query": "brown rice",
+        "status": "15 foods found. Choose a result.",
+        "titles": [
+          "Rice, brown, long-grain, raw (Includes foods for USDA's Food Distribution Program)",
+          "Rice, brown, medium-grain, raw (Includes foods for USDA's Food Distribution Program)",
+          "Rice, brown, long-grain, cooked (Includes foods for USDA's Food Distribution Program)",
+          "Rice, brown, medium-grain, cooked (Includes foods for USDA's Food Distribution Program)",
+          "Rice, brown, long grain, unenriched, raw",
+          "Rice, brown, parboiled, cooked, UNCLE BENS",
+          "Rice, brown, parboiled, dry, UNCLE BEN'S",
+          "Snacks, rice cracker brown rice, plain",
+          "Pork sausage rice links, brown and serve, cooked",
+          "Rice flour, brown",
+          "Snacks, brown rice chips",
+          "Snacks, rice cakes, brown rice, plain, unsalted",
+          "Pasta, gluten-free, brown rice flour, cooked, TINKYADA",
+          "Flour, rice, brown",
+          "Snacks, rice cakes, brown rice, rye"
+        ],
+        "file": "after-brown-rice.png"
+      },
+      {
+        "query": "chicken bre",
+        "status": "15 foods found. Choose a result.",
+        "titles": [
+          "Chicken, breast, meat and skin, raw",
+          "Chicken, breast, boneless, skinless, raw",
+          "Chicken breast, roll, oven-roasted",
+          "Chicken breast, oven-roasted, fat-free, sliced",
+          "Chicken breast, fat-free, mesquite flavor, sliced",
+          "Chicken breast, deli, rotisserie seasoned, sliced, prepackaged",
+          "Oscar Mayer, Chicken Breast (honey glazed)",
+          "SUBWAY, oven roasted chicken sub on white bread with lettuce and tomato",
+          "SUBWAY, sweet onion chicken teriyaki sub on white bread with lettuce, tomato and sweet onion sauce",
+          "Chicken, broilers or fryers, breast, meat and skin, raw",
+          "Chicken, broilers or fryers, breast, meat only, cooked, fried",
+          "Chicken, broilers or fryers, breast, meat only, cooked, stewed",
+          "Chicken, broilers or fryers, breast, meat only, cooked, roasted",
+          "Chicken, broilers or fryers, breast, meat and skin, cooked, stewed",
+          "Chicken, broilers or fryers, breast, meat and skin, cooked, roasted"
+        ],
+        "file": "after-chicken-bre.png"
+      },
+      {
+        "query": "greek yog",
+        "status": "15 foods found. Choose a result.",
+        "titles": [
+          "Yogurt, Greek, plain, nonfat",
+          "Yogurt, Greek, plain, lowfat",
+          "Yogurt, Greek, plain, nonfat (Includes foods for USDA's Food Distribution Program)",
+          "Yogurt, Greek, plain, whole milk",
+          "Yogurt, Greek, whole, plain, CHOBANI",
+          "Yogurt, Greek, nonfat, plain, CHOBANI",
+          "Yogurt, Greek, vanilla, lowfat",
+          "Yogurt, Greek, vanilla, nonfat",
+          "Yogurt, Greek, fruit, whole milk",
+          "Yogurt, Greek, strawberry, nonfat",
+          "Yogurt, Greek, Blueberry, CHOBANI",
+          "Yogurt, Greek, strawberry, lowfat",
+          "Yogurt, Greek, 2% fat, mango, CHOBANI",
+          "Yogurt, Greek, nonfat, peach, CHOBANI",
+          "Yogurt, Greek, 2% fat, apricot, CHOBANI"
+        ],
+        "file": "after-greek-yog.png"
+      },
+      {
+        "query": "oatmeal",
+        "status": "15 foods found. Choose a result.",
+        "titles": [
+          "Oats, whole grain, steel cut",
+          "Oats, whole grain, rolled, old fashioned",
+          "Cereals, oats, instant, fortified, plain, dry",
+          "Cereals, oats, regular and quick, unenriched, cooked with water (includes boiling and microwaving), without salt",
+          "Cereals, oats, regular and quick and instant, unenriched, cooked with water (includes boiling and microwaving), with salt",
+          "Cereals, oats, instant, fortified, plain, prepared with water (boiling water added or microwaved)",
+          "Cereals, oats, regular and quick, not fortified, dry",
+          "Cereals, oats, instant, fortified, maple and brown sugar, dry",
+          "Cereals, oats, instant, fortified, with cinnamon and spice, dry",
+          "Cereals, oats, instant, fortified, with raisins and spice, prepared with water",
+          "Cereals, oats, instant, fortified, with cinnamon and spice, prepared with water",
+          "Oat bran, raw",
+          "Oat bran, cooked",
+          "Oat milk, unsweetened, plain, refrigerated",
+          "Oats (Includes foods for USDA's Food Distribution Program)"
+        ],
+        "file": "after-oatmeal.png"
+      },
+      {
+        "query": "pb",
+        "status": "15 foods found. Choose a result.",
+        "titles": [
+          "Peanut butter, creamy",
+          "Peanut Butter, smooth (Includes foods for USDA's Food Distribution Program)",
+          "Peanut butter, reduced sodium",
+          "Peanut butter, smooth, reduced fat",
+          "Peanut butter, chunk style, with salt",
+          "Peanut butter, smooth style, with salt (Includes foods for USDA's Food Distribution Program)",
+          "Peanut butter, chunk style, without salt",
+          "Peanut butter, smooth style, without salt",
+          "Peanut butter, chunky, vitamin and mineral fortified",
+          "Peanut butter, smooth, vitamin and mineral fortified",
+          "Peanut butter with omega-3, creamy",
+          "Candies, REESE'S Peanut Butter Cups",
+          "Cookies, peanut butter sandwich, regular",
+          "Archway Home Style Cookies, Peanut Butter",
+          "Cookies, peanut butter, refrigerated dough"
+        ],
+        "file": "after-pb.png"
+      },
+      {
+        "query": "jif peanut butter",
+        "status": "15 foods found. Choose a result.",
+        "titles": [
+          "JIF · CREAMY PEANUT BUTTER",
+          "JIF · PEANUT BUTTER CREAMY",
+          "JIF · PEANUT BUTTER SPREAD",
+          "JIF · CEREAL, PEANUT BUTTER",
+          "JIF · PEANUT BUTTER, CREAMY",
+          "JIF · PEANUT BUTTER GRANOLA BARS",
+          "JIF · CREAMY PEANUT BUTTER SPREAD",
+          "JIF · EXTRA CRUNCHY PEANUT BUTTER",
+          "JIF · CREAMY PEANUT BUTTER, CREAMY",
+          "JIF · CRUNCHY PEANUT BUTTER SPREAD",
+          "JIF · PEANUT BUTTER, EXTRA CRUNCHY",
+          "JIF · SQUEEZE CREAMY PEANUT BUTTER",
+          "JIF · WHIPPED PEANUT BUTTER & CHOCOLATE",
+          "JIF · CREAMY PEANUT BUTTER SPREAD, CREAMY",
+          "JIF · SIMPLY CREAMY PEANUT BUTTER, CREAMY"
+        ],
+        "file": "after-jif-peanut-butter.png"
+      },
+      {
+        "query": "chobani greek yogurt",
+        "status": "15 foods found. Choose a result.",
+        "titles": [
+          "CHOBANI · PLAIN NONFAT GREEK YOGURT, PLAIN",
+          "Chobani · Chobani Plain Low- Fat Greek Yogurt",
+          "Chobani · Chobani Plain Non- Fat Greek Yogurt",
+          "Chobani · Non- Fat Plain Greek Yogurt, 5.3 oz",
+          "Chobani · Chobani Yogurt, Greek, Whole Milk Plain - 32 ounce",
+          "CHOBANI · PLAIN LOW-FAT GREEK YOGURT WITH ALMOND BUTTER, PLAIN WITH ALMOND BUTTER",
+          "CHOBANI · GREEK YOGURT",
+          "CHOBANI · LOW-FAT GREEK YOGURT",
+          "CHOBANI · LEMON BLENDED GREEK YOGURT, LEMON",
+          "Chobani · Chobani Honey Vanilla Greek Yogurt",
+          "Chobani · Greek Yogurt Vanilla Blended, 32 oz",
+          "CHOBANI · VANILLA NONFAT GREEK YOGURT, VANILLA",
+          "Chobani · Chobani Yogurt, Greek, Blended, Coffee",
+          "CHOBANI · FRUIT ON THE BOTTOM NON-FAT GREEK YOGURT",
+          "CHOBANI · STRAWBERRY LOW-FAT GREEK YOGURT, STRAWBERRY"
+        ],
+        "file": "after-chobani-greek-yogurt.png"
+      },
+      {
+        "query": "mountain high yoghurt",
+        "status": "2 foods found. Choose a result.",
+        "titles": [
+          "Mountain High · Mountain High Original Plain Whole Milk Yoghurt",
+          "Mountain High · Mountain High Strawberry Original Whole Milk Yoghurt"
+        ],
+        "file": "after-mountain-high-yoghurt.png"
+      },
+      {
+        "query": "turkey",
+        "status": "15 foods found. Choose a result.",
+        "titles": [
+          "Turkey, whole, meat only, raw",
+          "Turkey, whole, light meat, raw",
+          "Turkey, whole, meat and skin, raw",
+          "Turkey, whole, back, meat only, raw",
+          "Turkey, whole, neck, meat only, raw",
+          "Turkey, whole, wing, meat only, raw",
+          "Turkey, whole, breast, meat only, raw",
+          "Turkey, whole, dark meat, meat only, raw",
+          "Turkey, whole, dark meat, cooked, roasted",
+          "Turkey, whole, meat only, cooked, roasted",
+          "Turkey, whole, skin (light and dark), raw",
+          "Turkey, whole, light meat, meat and skin, raw",
+          "Turkey, whole, meat and skin, cooked, roasted",
+          "Turkey, whole, back, meat only, cooked, roasted",
+          "Turkey, whole, wing, meat only, cooked, roasted"
+        ],
+        "file": "after-turkey.png"
+      },
+      {
+        "query": "steak",
+        "status": "15 foods found. Choose a result.",
+        "titles": [
+          "Beef, tenderloin steak, raw",
+          "Beef, top sirloin steak, raw",
+          "Beef, short loin (NY strip steak), raw",
+          "Pork, Leg Cap Steak, boneless, separable lean and fat, raw",
+          "Beef, sandwich steaks, flaked, chopped, formed and thinly sliced, raw",
+          "Beef, chuck eye steak, boneless, separable lean only, trimmed to 0\" fat, choice, raw",
+          "Beef, chuck eye steak, boneless, separable lean only, trimmed to 0\" fat, select, raw",
+          "Beef, ribeye cap steak, boneless, separable lean only, trimmed to 0\" fat, choice, raw",
+          "Beef, ribeye cap steak, boneless, separable lean only, trimmed to 0\" fat, select, raw",
+          "Beef, chuck eye steak, boneless, separable lean and fat, trimmed to 0\" fat, choice, raw",
+          "Beef, chuck eye steak, boneless, separable lean and fat, trimmed to 0\" fat, select, raw",
+          "Beef, chuck eye steak, boneless, separable lean only, trimmed to 0\" fat, all grades, raw",
+          "Beef, ribeye cap steak, boneless, separable lean only, trimmed to 0\" fat, all grades, raw",
+          "Beef, chuck eye steak, boneless, separable lean and fat, trimmed to 0\" fat, all grades, raw",
+          "Beef, rib eye steak, boneless, lip off, separable lean only, trimmed to 0\" fat, choice, raw"
+        ],
+        "file": "after-steak.png"
+      },
+      {
+        "query": "apple",
+        "status": "15 foods found. Choose a result.",
+        "titles": [
+          "Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)",
+          "Apples, raw, without skin",
+          "Apples, fuji, with skin, raw",
+          "Apples, gala, with skin, raw",
+          "Apples, raw, fuji, with skin (Includes foods for USDA's Food Distribution Program)",
+          "Apples, raw, gala, with skin (Includes foods for USDA's Food Distribution Program)",
+          "Apples, honeycrisp, with skin, raw",
+          "Apples, granny smith, with skin, raw",
+          "Apples, raw, granny smith, with skin (Includes foods for USDA's Food Distribution Program)",
+          "Apples, red delicious, with skin, raw",
+          "Apples, raw, red delicious, with skin (Includes foods for USDA's Food Distribution Program)",
+          "Apples, raw, golden delicious, with skin",
+          "Apples, raw, without skin, cooked, boiled",
+          "Apples, raw, without skin, cooked, microwave",
+          "Apples, canned, sweetened, sliced, drained, heated"
+        ],
+        "file": "after-apple.png"
+      },
+      {
+        "query": "zznomatch123",
+        "status": "No foods match. Try another search, check the barcode, or enter the food manually.",
+        "titles": [],
+        "file": "after-zznomatch123.png"
+      }
+    ]
+  }
+}

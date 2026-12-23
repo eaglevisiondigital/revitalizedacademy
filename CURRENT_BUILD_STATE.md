@@ -1,3 +1,9 @@
+## Member food search · December 23, 2026 · Draft #430
+
+[Draft #430](https://github.com/eaglevisiondigital/revitalizedacademy/pull/430) ranks ordinary foods, incomplete words, common names and explicit brands before the USDA page limit. The diary compares trusted matches together and keeps the reference results in order. Migration `20261223105545_member_food_search` replaces the existing search function and preserves the membership check and barcode lookup.
+
+The [hosted comparison and 28 screenshots](docs/engineering/nutrition/food-search/README.md) cover 14 searches on a read-only sample of 11,373 USDA foods. Both staging and TEST lack the imported USDA table. The preview ran the SQL in browser-local PostgreSQL. A separate 355,000-row local check used reduced profiles. Review broad prefixes and authenticated lookup on a full non-production copy before release. No hosted migration, merge or production deployment.
+
 ## Member app fixes · December 22, 2026 · Draft #425
 
 [Round A](https://github.com/eaglevisiondigital/revitalizedacademy/pull/425) restores the main Health Score on Today and lets a member remove the resume prompt across sessions. The dashboard markup disappeared in `7c13b011`, before #417. Detox opens the member’s assigned detox guides and links to the bowel log. The drawer still opens Program library.

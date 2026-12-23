@@ -1,0 +1,40 @@
+name: Member food search comparison
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    if: >-
+      github.repository == 'eaglevisiondigital/revitalizedacademy' &&
+      github.event.pull_request.number == 430 &&
+      github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'codex/rva-food-search-20261223'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check the staging guard and install Playwright
+        run: |
+          node --test scripts/staging/food-search/guard.test.cjs
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-package-lock --no-save playwright-core@1.56.1
+      - name: Walk the deployed diary on both versions
+        env:
+          EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
+          FOOD_PROOF_DIR: ${{ runner.temp }}/food-search
+        run: NODE_PATH="$RUNNER_TEMP/browser/node_modules" RVA_CHROMIUM_EXECUTABLE="$(command -v google-chrome)" node tests/food-search-hosted.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: member-food-search
+          path: ${{ runner.temp }}/food-search
+          if-no-files-found: warn
+          retention-days: 30

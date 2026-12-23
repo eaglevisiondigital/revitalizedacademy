@@ -625,6 +625,32 @@
       }
       return foods;
     }
+    // Compare catalog and USDA hits in broad groups. Keep the source's order
+    // within a group, including the database's preparation and variety ranking.
+    function byRelevance(query, rows) {
+      const words = text => (String(text || "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [])
+        .map(word => word.replace(/ies$/, "y").replace(/oes$/, "o").replace(/([^siu])s$/, "$1"));
+      const wanted = words(query);
+      const rank = row => {
+        // The reference RPC ranks before its limit, including aliases such as
+        // oatmeal → oats. Don't re-sort those records using literal words.
+        if (row.fdc_id && row.source_version) return 2;
+        const name = words(row.name), brand = words(row.brand);
+        const matches = tokens => wanted.every(part => tokens.some(token => token.startsWith(part)));
+        if (name.join(" ") === wanted.join(" ") && !brand.length) return 0;
+        if (brand.length && matches([...brand, ...name])) {
+          // A shared word like “Greek” in “The Greek Gods” is not a brand request.
+          const namedBrand = brand.every(token => wanted.some(part =>
+            token === part || (part.length >= 3 && token.startsWith(part))));
+          return namedBrand && !matches(name) && !matches(brand) ? 1 : 4;
+        }
+        if (!matches(name)) return 5; // Includes ingredient, category and alternate-name matches.
+        const heading = words(row.name.split(",")[0]);
+        return heading.length === wanted.length && matches(heading) ? 2 : 3;
+      };
+      return rows.map(row => ({ row, rank: rank(row) }))
+        .sort((a, b) => a.rank - b.rank).map(hit => hit.row);
+    }
     async function rankedResults(query) {
       const [provider, catalog] = await Promise.allSettled([
         providerLookup("search", query), rpc("search_my_nutrition_foods", { p_query: query }),
@@ -632,7 +658,9 @@
       const local = Array.isArray(catalog.value) ? catalog.value.filter(usableFood) : [];
       const verified = row => row.source_verified === true ||
         (row.source_verified == null && row.nutrition_available === true);
-      return { provider, rows: [...local.filter(verified), ...(provider.value || []), ...local.filter(row => !verified(row))] };
+      const trusted = byRelevance(query, [...local.filter(verified), ...(provider.value || [])]);
+      const other = byRelevance(query, local.filter(row => !verified(row)));
+      return { provider, rows: [...trusted, ...other] };
     }
     async function remoteFoods(query) {
       const { rows, provider } = await rankedResults(query);
