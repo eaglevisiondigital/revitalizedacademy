@@ -616,7 +616,7 @@ test('Biometrics uses Today’s recorded score, and matches sparse calibrated re
     if (name === 'member_health_questions') return {data:{
       items:{}, starting_score:62, chart:[{label:'Cellular Hydration',score:90}],
       calibrated_driver_scores:[
-        {label:'wise_budgeting',score:0}, {label:'G.I. Renovation',score:92.25},
+        {label:'Electrobiology Regulation',score:65}, {label:'wise_budgeting',score:0}, {label:'G.I. Renovation',score:92.25},
         {label:'the_living_diet',score:73}, {label:'The Living Diet',score:81},
         {label:'Systemic Detoxification',score:'80'}, {label:'Stress',score:72},
         {label:'Hormone Balancing',score:101}, {label:'Mentality Realignment',score:-1}
@@ -627,9 +627,9 @@ test('Biometrics uses Today’s recorded score, and matches sparse calibrated re
   assert.equal(card.querySelector('strong').textContent, '80');
   assert.equal(card.querySelectorAll('circle').length, 12);
   assert.deepEqual([...card.querySelectorAll('.rva-driver-scored')].map(node=>node.dataset.driver),
-    ['gastrointestinal_renovation','wise_budgeting']);
-  assert.deepEqual([...card.querySelectorAll('text')].map(node=>node.textContent), ['92.25','0']);
-  assert.deepEqual([...card.querySelectorAll('dt')].map(node=>node.textContent), ['G.I. Renovation','Wise Budgeting']);
+    ['electrobiology_rhythms','gastrointestinal_renovation','wise_budgeting']);
+  assert.deepEqual([...card.querySelectorAll('text')].map(node=>node.textContent), ['65','92.25','0']);
+  assert.deepEqual([...card.querySelectorAll('dt')].map(node=>node.textContent), ['Electrobiology Rhythms','G.I. Renovation','Wise Budgeting']);
 });
 
 test('Biometrics preserves starting zero, omits missing results and drops late reads on sign-out', async t => {

@@ -32,7 +32,7 @@ jobs:
           echo "RVA_CHROMIUM_EXECUTABLE=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - name: Check driver scores and coach roster permissions with disposable databases
         run: node --test tests/coach-groups-db.cjs tests/member-driver-scores-db.cjs tests/class-groups-db.cjs
-      - name: Verify hosted preview and capture signed-out gates
+      - name: Verify hosted routes, then render with synthetic data
         if: ${{ !cancelled() }}
         run: node tests/round-c-hosted.cjs
       - uses: actions/upload-artifact@v4
@@ -41,4 +41,11 @@ jobs:
           name: round-c-signed-out-${{ github.event.pull_request.head.sha }}
           path: round-c-proof/*.png
           retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: round-c-simulated-roles-${{ github.event.pull_request.head.sha }}
+          path: round-c-visuals/simulated-*.png
+          retention-days: 30
           if-no-files-found: error

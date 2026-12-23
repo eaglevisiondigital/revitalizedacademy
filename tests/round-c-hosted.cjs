@@ -74,7 +74,17 @@ async function main() {
       console.log('Signed out',path,response.headers()['x-nf-request-id']);
     }
     await checkCommit();
-    console.log('Hosted TEST routes verified at',EXPECTED_COMMIT);
+    console.log('Hosted signed-out routes verified at',EXPECTED_COMMIT);
+    // These visual regression checks render the Netlify pages with local
+    // fixtures. They do not establish signed-in TEST acceptance.
+    const out = 'round-c-visuals';
+    fs.mkdirSync(out,{recursive:true});
+    for (const name of ['measurements','comments','groups','coach']) {
+      console.log('Simulated role check:',name);
+      try { await require('./round-c/'+name+'.cjs')({browser,origin,out}); }
+      catch (error) { console.error(error); process.exitCode=1; }
+    }
+    await checkCommit();
   } finally { await browser.close(); }
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

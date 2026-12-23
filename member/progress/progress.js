@@ -451,7 +451,11 @@
   ];
   function driverKey(label) {
     const key = label.trim().toLowerCase().replaceAll(' ', '_');
-    return key === 'g.i._renovation' ? 'gastrointestinal_renovation' : key;
+    // Founder V4 uses these display labels alongside the stable driver IDs.
+    if (key === 'g.i._renovation') return 'gastrointestinal_renovation';
+    if (key === 'electrobiology_regulation') return 'electrobiology_rhythms';
+    if (key === 'hormonal_balancing') return 'hormone_balancing';
+    return key;
   }
 
   function mainScore(value) {
