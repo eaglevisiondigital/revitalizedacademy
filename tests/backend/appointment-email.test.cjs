@@ -99,3 +99,19 @@ test('optional partner, duplicate Auth address and new leads do not cause additi
     'UTC','consultation','Phone',null,null,'Sample','Lead','lead@example.invalid',$1)`, [second]);
   assert.equal((await db.query('select id from public.notification_delivery_jobs where recipient=$1', [second])).rowCount, 0);
 });
+
+test('adding, correcting and clearing a pending recipient never replays a sent job', async t => {
+  const { db, schedule, pending } = await fixture(t);
+  const id = await schedule('consultation', null);
+  const change = address => db.query(`select public.reschedule_calendar_item('journey_appointment',$1,now()+interval '24 hours',
+    now()+interval '24 hours 30 minutes','UTC',now()+interval '24 hours',$2)`, [id,address]);
+  await change(second);
+  checkPair(await pending(), second);
+  await change(null);
+  assert.deepEqual((await pending()).map(j => j.recipient),[primary]);
+  await change('new@example.invalid');
+  checkPair(await pending(), 'new@example.invalid');
+  await db.query("update public.notification_delivery_jobs set status='sent',attempt_count=1 where status='queued'");
+  await change(second);
+  assert.equal((await pending()).length,0);
+});

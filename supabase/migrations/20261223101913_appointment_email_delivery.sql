@@ -21,17 +21,39 @@ create policy appointment_copy_private on public.notification_delivery_jobs
   as restrictive for all to authenticated
   using (appointment_copy_of is null) with check (appointment_copy_of is null);
 
+-- Capture the association at enqueue time. Adding an address later can copy
+-- a pending email without trusting mutable member notification fields again.
+create table private.appointment_email_sources (
+  job_id uuid primary key references public.notification_delivery_jobs(id) on delete cascade,
+  item_type text not null,
+  item_id uuid not null,
+  foreign key (item_type,item_id) references private.calendar_details(item_type,item_id) on delete cascade
+);
+create index appointment_email_item on private.appointment_email_sources(item_type,item_id);
+alter table private.appointment_email_sources enable row level security;
+revoke all on private.appointment_email_sources from public,anon,authenticated,service_role;
+
+create function private.queue_appointment_copy(p_job uuid, p_address text)
+returns void language sql set search_path = pg_catalog as $$
+  insert into public.notification_delivery_jobs as copy
+    (appointment_copy_of,user_id,contact_id,channel,provider,recipient,subject,body,scheduled_for)
+  select j.id,j.user_id,j.contact_id,'email',j.provider,p_address,j.subject,j.body,j.scheduled_for
+  from public.notification_delivery_jobs j
+  where j.id = p_job and j.status = 'queued' and p_address <> lower(trim(j.recipient))
+  on conflict (appointment_copy_of) do update set
+    recipient = excluded.recipient, status = 'queued', updated_at = now()
+    where copy.status = 'cancelled' and copy.attempt_count = 0;
+$$;
+
 create function private.copy_appointment_email()
 returns trigger language plpgsql security definer set search_path = pg_catalog as $$
+declare
+  item private.calendar_details%rowtype;
 begin
-  insert into public.notification_delivery_jobs
-    (appointment_copy_of, user_id, contact_id, channel, provider, recipient, subject, body, scheduled_for)
-  select new.id, new.user_id, new.contact_id, 'email', new.provider, d.secondary_email,
-         new.subject, new.body, new.scheduled_for
+  select d.* into item
   from public.member_notifications n
   join private.calendar_details d on d.item_id = n.source_id and d.contact_id = n.contact_id
   where n.id = new.notification_id and n.user_id = new.user_id and n.contact_id = new.contact_id
-    and d.secondary_email is not null and d.secondary_email <> lower(trim(new.recipient))
     and (
       (d.item_type = 'journey_appointment' and (
         (n.notification_type = 'appointment_scheduled' and n.source_type = 'appointment')
@@ -39,7 +61,13 @@ begin
       ))
       or (d.item_type = 'coaching_session' and n.notification_type = 'coaching_reminder'
         and n.source_type in ('coaching_session_24h','coaching_session_2h'))
-    );
+    ) for share of d;
+  if found then
+    insert into private.appointment_email_sources values(new.id,item.item_type,item.item_id);
+    if item.secondary_email is not null then
+      perform private.queue_appointment_copy(new.id,item.secondary_email);
+    end if;
+  end if;
   return new;
 end;
 $$;
@@ -90,14 +118,15 @@ create function private.update_appointment_recipient()
 returns trigger language plpgsql security definer set search_path = pg_catalog as $$
 begin
   update public.notification_delivery_jobs partner
-  set recipient = coalesce(new.secondary_email, partner.recipient),
-      status = case when new.secondary_email is null or new.secondary_email = lower(trim(original.recipient))
-                    then 'cancelled' else 'queued' end,
-      updated_at = now()
-  from public.notification_delivery_jobs original
-  join public.member_notifications n on n.id = original.notification_id
-  where partner.appointment_copy_of = original.id and partner.status = 'queued'
-    and n.source_id = old.item_id and n.contact_id = old.contact_id;
+  set status = 'cancelled', updated_at = now()
+  from private.appointment_email_sources src
+  where partner.appointment_copy_of = src.job_id and partner.status in ('queued','failed','blocked')
+    and src.item_id = old.item_id and src.item_type = old.item_type;
+  if new.secondary_email is not null then
+    perform private.queue_appointment_copy(src.job_id,new.secondary_email)
+    from private.appointment_email_sources src
+    where src.item_id = new.item_id and src.item_type = new.item_type;
+  end if;
   return new;
 end;
 $$;
@@ -105,6 +134,6 @@ create trigger update_appointment_recipient after update of secondary_email on p
 for each row when (old.secondary_email is distinct from new.secondary_email)
 execute function private.update_appointment_recipient();
 
-revoke all on function private.copy_appointment_email(), private.retire_appointment_notices(),
+revoke all on function private.queue_appointment_copy(uuid,text), private.copy_appointment_email(), private.retire_appointment_notices(),
   private.update_appointment_recipient() from public, anon, authenticated, service_role;
 commit;

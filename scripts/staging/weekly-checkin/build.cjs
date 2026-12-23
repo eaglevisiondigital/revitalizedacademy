@@ -86,7 +86,8 @@ function html(file, source, files) {
   return page.replace('<head>', `<head>\n<meta http-equiv="Content-Security-Policy" content="${policy}">`);
 }
 
-function build({ commit, publishableKey, origin, immutable }, out) {
+function build({ commit, publishableKey, origin, immutable, roundD = false }, out) {
+  if (roundD && origin !== 'draft') throw Error('Round D manual previews require an unpublished draft');
   if (typeof commit !== 'string' || !/^[a-f0-9]{40}$/.test(commit)) throw Error('Expected a full commit SHA');
   const runtime = runtimeConfig(origin, publishableKey, immutable);
   const memberOnly = origin === progressReview;
@@ -112,7 +113,7 @@ function build({ commit, publishableKey, origin, immutable }, out) {
   if (memberOnly) write('js/vitality-question-catalog.js', read('portal/vitality-question-catalog.js'));
   write('js/supabase.min.js', read(sdk));
   write('runtime-config.js', runtime);
-  const title = memberOnly ? 'RVA member progress · TEST' : 'RVA weekly check-in · TEST';
+  const title = roundD ? 'RVA Round D · TEST' : memberOnly ? 'RVA member progress · TEST' : 'RVA weekly check-in · TEST';
   write('index.html', html('index.html', `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -122,13 +123,15 @@ function build({ commit, publishableKey, origin, immutable }, out) {
 <script src="/js/supabase.min.js"></script>
 <style>body{margin:4rem auto;padding:0 1rem;max-width:38rem;color:#073d27;font:1rem/1.6 system-ui}a{display:block;padding:.6rem 0;color:inherit}</style>
 </head><body><main><h1>${title}</h1>
+${roundD ? '<p>Preview only. Sign in with a TEST account. The new database functions are under review. Use synthetic data only.</p>' : ''}
 <a href="/member/">Member sign-in</a><a href="/member/app/">Member Home</a>
-${memberOnly ? '<a href="/member/progress/?section=program">My Program progress</a>'
+${roundD ? '<a href="/member/progress/">Biometrics</a><a href="/member/progress/?section=program">My Program progress</a><a href="/portal/">Staff calendar</a>'
+    : memberOnly ? '<a href="/member/progress/?section=program">My Program progress</a>'
     : '<a href="/member/progress/">Progress and weekly check-in</a><a href="/portal/">Coach portal</a>'}
 </main></body></html>\n`, files));
   write('_headers', `/*\n  Content-Security-Policy: ${policy}; frame-ancestors 'none'\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Cache-Control: no-store\n`);
   const receipt = { commit, projectRef };
-  write('weekly-build.json', JSON.stringify(receipt) + '\n');
+  write(roundD ? 'round-d.json' : 'weekly-build.json', JSON.stringify(receipt) + '\n');
   return receipt;
 }
 
