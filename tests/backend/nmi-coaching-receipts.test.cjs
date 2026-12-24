@@ -194,3 +194,28 @@ test('preview or wrong site never claims production email',async()=>{
   assert.equal(letters.length,0);
   assert.equal((await worker()).processed,1);
 });
+
+test('coaching scheduled invocation consumes one verified claim with trusted deployment metadata only',async()=>{
+  const entry=require('../../netlify/functions/coaching-receipt-worker.mts');
+  const live={site:{id:fixture.SITE_ID},deploy:{context:'production',published:true}};
+  const request=new Request(fixture.RVA_PAYMENTS_ORIGIN,{method:'POST'});
+  await install();
+  const a=await start();
+  await sale(a);
+  await notify(a);
+  const originalFetch=globalThis.fetch, originalEnv=globalThis.Netlify;
+  globalThis.fetch=fetcher;
+  globalThis.Netlify={env:{get:key=>['SITE_ID','CONTEXT'].includes(key)?undefined:fixture[key]}};
+  try{
+    assert.equal((await entry.default(request)).status,403);
+    assert.equal((await entry.default(request,{...live,deploy:{context:'production',published:false}})).status,403);
+    assert.equal(letters.length,0);
+    assert.deepEqual(await (await entry.default(request,live)).json(),{processed:1});
+    assert.deepEqual(await (await entry.default(request,live)).json(),{processed:0});
+    assert.equal(letters.length,1);
+  }finally{
+    globalThis.fetch=originalFetch;
+    if(originalEnv===undefined) delete globalThis.Netlify;
+    else globalThis.Netlify=originalEnv;
+  }
+});

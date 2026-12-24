@@ -242,3 +242,33 @@ test('HTTP 200 without a positive sender ID cannot complete the job or issue a s
     assert.equal(m.sent.length,1);
   }
 });
+
+test('scheduled receipt entry points reject spoofed, incomplete, unpublished and conflicting deployment metadata',async()=>{
+  const live={site:{id:'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06'},deploy:{context:'production',published:true}};
+  const originalFetch=globalThis.fetch, originalEnv=globalThis.Netlify;
+  const request=new Request(sites.live[0],{method:'POST',headers:{'x-site-id':live.site.id,'x-context':'production'},
+    body:JSON.stringify(live)});
+  let calls=0;
+  globalThis.fetch=async()=>{calls++;throw Error('Unexpected transport');};
+  try {
+    for(const entry of [require('../netlify/functions/payment-worker.mts'),require('../netlify/functions/coaching-receipt-worker.mts')]){
+      assert.deepEqual(entry.config,{schedule:'* * * * *'});
+      globalThis.Netlify={env:envFor('live')};
+      for(const invocation of [undefined,{}, {site:live.site},{deploy:live.deploy},{...live,site:{id:'different'}},
+        ...[{context:'production'}, {context:'production',published:'true'}, {context:'production',published:false},
+          {context:'deploy-preview',published:true}].map(deploy=>({...live,deploy}))]){
+        assert.equal((await entry.default(request,invocation)).status,403);
+      }
+      for(const change of [{CONTEXT:'deploy-preview'},{SITE_ID:'another'},{SITE_ID:''},{RVA_PAYMENTS_MODE:'sandbox'},
+        {RVA_PAYMENTS_ORIGIN:sites.sandbox[0]}]){
+        globalThis.Netlify={env:{get:key=>Object.hasOwn(change,key)?change[key]:envFor('live').get(key)}};
+        assert.equal((await entry.default(request,live)).status,403);
+      }
+      assert.equal(calls,0);
+    }
+  } finally {
+    globalThis.fetch=originalFetch;
+    if(originalEnv===undefined) delete globalThis.Netlify;
+    else globalThis.Netlify=originalEnv;
+  }
+});

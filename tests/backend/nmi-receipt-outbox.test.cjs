@@ -153,7 +153,8 @@ test('local signed event through deployed receiver code, PG ledger, branded work
   assert.equal(entry.config.schedule,'* * * * *');
   const {createHmac}=require('node:crypto');
   const origin='https://revitalizedacademy.com', url='https://voalfpxiyznnqfcqcymd.supabase.co';
-  const fixture={CONTEXT:'production',SITE_ID:'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',RVA_PAYMENTS_ORIGIN:origin,RVA_PAYMENTS_SUPABASE_URL:url,
+  const invocation={site:{id:'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06'},deploy:{context:'production',published:true}};
+  const fixture={RVA_PAYMENTS_ORIGIN:origin,RVA_PAYMENTS_SUPABASE_URL:url,
     RVA_PAYMENTS_MODE:'live',RVA_PAYMENTS_ENABLED:'true',RVA_PAYMENT_GATEWAY:'nmi',
     RVA_NMI_LIVE_WEBHOOK_SIGNING_KEY:randomUUID(),RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY:randomUUID(),
     RESEND_API_KEY:'fixture',REVITALIZED_EMAIL_FROM:'billing@example.invalid'};
@@ -179,7 +180,7 @@ test('local signed event through deployed receiver code, PG ledger, branded work
     globalThis.fetch=fetcher;
     globalThis.Netlify={env};
     try {
-      const res=await entry.default();
+      const res=await entry.default(new Request(origin,{method:'POST'}),invocation);
       assert.equal(res.status,200);
       return res.json();
     } finally {
