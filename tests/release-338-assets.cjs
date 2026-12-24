@@ -45,6 +45,8 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.equal(digest(release.review_338.join('\n')), 'd2c15093def5d6bf2cea787c768fe8c9eef1ef0f48d5bbca732612cf857c8953');
   const prior = new Set(require('../config/locked-deploy-6b12a2469d7be62c85611dff.json').files.map(f => f.path));
   assert.equal(release.review_338.filter(file => !prior.has(file)).length, 58);
+  assert.deepEqual(release.coaching_checkout, ['pay/coaching/index.html', 'pay/coaching/membership.js']);
+  assert.deepEqual(all.filter(file => file.startsWith('pay/coaching/')), release.coaching_checkout);
   assert.deepEqual(release.program_library, ['client-program-library.css', 'index.html', 'route.js'].map(x => 'member/program-library/' + x));
   assert.deepEqual(release.nmi_only, [
     'journey/index.html', 'journey/journey107.js', 'js/environment.js',
@@ -57,7 +59,7 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js']);
   assert.deepEqual(release.homepage_hero, ['index.html', 'css/hero54.css', 'css/header-glass.css', 'js/app.js']);
   for (const file of release.homepage_hero) assert.ok(paths.includes(file), file);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 5);
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 5 + 2);
   for (const file of release.foundations_pricing) {
     assert.ok(require('../config/public-files.json').includes(file), file);
     assert.ok(paths.includes(file), file);
@@ -272,6 +274,8 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     assert.match(output('css/review-standard.css'), /--office-control-border: 2px solid #b29349;/i);
   });
   assert.equal(output('unrelated.html'), inputs['unrelated.html']);
+  for (const file of release.coaching_checkout) assert.equal(output(file), read(file));
+  assert.match(output('pay/coaching/index.html'), /name="saved_method_consent" type="checkbox" required/);
   for (const file of ['portal/portal.js', 'portal/portal-people.js']) {
     assert.equal(output(file), inputs[file]);
   }
