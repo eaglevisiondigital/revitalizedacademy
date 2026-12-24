@@ -105,12 +105,14 @@ export function billingMail(data) {
     notice: test ? 'No live funds were collected.' : 'Thank you for your payment.',
   };
   switch (data.kind) {
+    case 'invoice_paid':
+      return letter('Invoice payment receipt', {...paid, details: ['We received your invoice payment. Please keep this receipt for your records.']});
     case 'membership':
       return letter('Membership payment receipt', {...paid, details: ['We received your membership payment.']});
     case 'renewal':
       return letter('Membership renewal receipt', {...paid, details: ['We received your renewal payment.']});
     case 'enrollment':
-      return letter('Payment receipt', {...paid, details: ['We recorded your enrollment payment. Account access is handled separately.']});
+      return letter('Enrollment payment receipt', {...paid, details: ['We received your enrollment payment. Please keep this receipt for your records.']});
     case 'webinar':
       return letter('Payment receipt', {...paid, details: ['We received your webinar payment.']});
     case 'receipt':
@@ -134,4 +136,11 @@ export async function sendBillingEmail(fetcher, {from, key}, id, email, data) {
     body: JSON.stringify({from, to: [email], ...message}),
   });
   if (!result.ok) throw Error('Billing email unavailable');
+  // A transport success without an acceptance ID is ambiguous. The caller
+  // retries only with the original idempotency key and identical payload.
+  const accepted = await result.json().catch(() => null);
+  if (typeof accepted?.id !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(accepted.id) || accepted.error) {
+    throw Error('Billing email acceptance unconfirmed');
+  }
+  return accepted.id;
 }
