@@ -1,5 +1,6 @@
 import {checkCadIssue, checkCadEnrollment} from './production-billing.mjs';
 import {sendBillingEmail} from './billing-mail.mjs';
+import {deliverPaymentReceipt} from './payment-receipts.mjs';
 import {gateway, gatewayName, rejectGatewayOverrides, requireEnrollmentNmi} from './payment-gateway.mjs';
 import {validNmiToken} from './nmi.mjs';
 import {recordNmiOutcome} from './nmi-outcomes.mjs';
@@ -168,6 +169,7 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
    // Receipt delivery is independent of the dedicated NMI renewal worker.
    gatewayName(env);
    const mode=paymentMode(env);
+   if(mode==='live')return deliverPaymentReceipt(env,{fetcher});
    const configuration=await command('configuration');
    if(!configuration.enabled||configuration.provider_mode!==mode)throw new PaymentError('payments_unavailable',503);
    let processed=0;
@@ -179,14 +181,7 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
      // A reversal notice requires an explicit server-side outbox kind. Do
      // not infer it from a mutable request status or a staff submission.
      const kind=job.kind??(r.product==='webinar'?'webinar':r.product==='program_plan'?'enrollment':'receipt');
-     if(!['receipt','webinar','enrollment','membership','renewal','refund','void'].includes(kind))throw Error();
-     // A claim joins the request at dispatch time. Require the exact live
-     // request and recipient the authenticated outcome bound at enqueue.
-     if(mode==='live'){
-      if(!job.nmi_attempt_id||!job.kind||!r.id||!r.contact_id||job.request_id!==r.id||!isNmiRoute(r.merchant_route))throw Error();
-      const binding=hash([job.nmi_attempt_id,r.id,r.contact_id,r.payer_email,r.currency,job.amount_cents,kind].join('\n'));
-      if(job.nmi_binding_sha256!==binding)throw Error();
-     }
+     if(!['receipt','invoice_paid','webinar','enrollment','membership','renewal','refund','void'].includes(kind))throw Error();
      await sendBillingEmail(fetcher,{key,from},'rva-payment-receipt-'+job.id,r.payer_email,
       {mode,kind,currency:r.currency,cents:job.amount_cents});
      await command('receipt_done',{id:job.id});processed++;

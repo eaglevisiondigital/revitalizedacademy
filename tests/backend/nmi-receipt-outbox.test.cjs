@@ -21,8 +21,8 @@ const hash = value => createHash('sha256').update(value).digest('hex');
 const jobs = async () => (await q('select * from private.payment_receipt_outbox')).rows;
 const command = async (action, data = {}) =>
   (await first('select public.nmi_payment_command($1,$2) result', [action, data])).result;
-const service = async (action, data = {}) =>
-  (await first('select public.payment_service_command($1,$2) result', [action, data])).result;
+const dispatch = async (action='claim',data={}) =>
+  (await first('select public.nmi_receipt_command($1,$2) result', [action,data])).result;
 const install = () => q(sql);
 const email = 'recipient@example.invalid';
 
@@ -30,7 +30,7 @@ before(() => db.connect());
 after(() => db.end());
 beforeEach(async () => {
   await q('begin');
-  await q("update private.payment_configuration set enabled=true, provider_mode='live',canadian_currency_verified=true");
+  await q("update private.payment_configuration set enabled=true, provider_mode='live',canadian_currency_verified=false");
 });
 afterEach(() => q('rollback'));
 
@@ -91,14 +91,14 @@ test('synchronous success alone never queues a receipt, linked webhook queues ex
   assert.equal(rows[0].kind,'receipt');
   assert.equal(rows[0].nmi_attempt_id,a.id);
   assert.equal(rows[0].amount_cents,9900);
-  const [job]=await service('receipts_claim');
+  const job=await dispatch();
   assert.equal(job.id,rows[0].id);
   assert.equal(job.request.payer_email,email);
   assert.equal(job.nmi_binding_sha256,hash([a.id,a.payment_request_id,a.contact_id,email,'CAD',9900,'receipt'].join('\n')));
-  assert.deepEqual(await service('receipts_claim'),[]);
-  await service('receipt_done',{id:job.id});
+  assert.equal(await dispatch(),null);
+  await dispatch('sent',{id:job.id,lease:job.lease,dispatch_id:'offline-accepted'});
   await command('webhook',event(a));
-  assert.deepEqual(await service('receipts_claim'),[]);
+  assert.equal(await dispatch(),null);
 });
 for (const operation of ['refund','void']) {
   test('webhook-first sale plus matching '+operation+' issue separate notices once',async () => {
@@ -149,9 +149,11 @@ test('no sandbox, failure, review or gift dispatch through the live worker', asy
 test('local signed event through deployed receiver code, PG ledger, branded worker and duplicate suppression',async () => {
   // Only this local disposable PostgreSQL connection and a fake HTTP transport.
   const {nmiWebhook}=require('../../netlify/functions/_shared/nmi-webhook.mjs');
-  const {paymentApp}=require('../../netlify/functions/_shared/payments.mjs');
+  const entry=require('../../netlify/functions/payment-worker.mts');
+  assert.equal(entry.config.schedule,'* * * * *');
   const {createHmac}=require('node:crypto');
   const origin='https://revitalizedacademy.com', url='https://voalfpxiyznnqfcqcymd.supabase.co';
+  const invocation={site:{id:'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06'},deploy:{context:'production',published:true}};
   const fixture={RVA_PAYMENTS_ORIGIN:origin,RVA_PAYMENTS_SUPABASE_URL:url,
     RVA_PAYMENTS_MODE:'live',RVA_PAYMENTS_ENABLED:'true',RVA_PAYMENT_GATEWAY:'nmi',
     RVA_NMI_LIVE_WEBHOOK_SIGNING_KEY:randomUUID(),RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY:randomUUID(),
@@ -164,7 +166,7 @@ test('local signed event through deployed receiver code, PG ledger, branded work
       return Response.json({id:'fixture'});
     }
     const handler=path===url+'/rest/v1/rpc/nmi_payment_command'?command:
-      path===url+'/rest/v1/rpc/payment_service_command'?service:null;
+      path===url+'/rest/v1/rpc/nmi_receipt_command'?dispatch:null;
     assert(handler,'No remote calls allowed');
     await q('set local role service_role');
     try { return Response.json(await handler(body.p_action,body.p_data)); }
@@ -173,7 +175,20 @@ test('local signed event through deployed receiver code, PG ledger, branded work
   await install();
   const a=await sale();
   const webhook=nmiWebhook(env,{fetcher});
-  const worker=paymentApp(env,{fetcher}).worker;
+  const worker=async()=>{
+    const originalFetch=globalThis.fetch,originalEnv=globalThis.Netlify;
+    globalThis.fetch=fetcher;
+    globalThis.Netlify={env};
+    try {
+      const res=await entry.default(new Request(origin,{method:'POST'}),invocation);
+      assert.equal(res.status,200);
+      return res.json();
+    } finally {
+      globalThis.fetch=originalFetch;
+      if(originalEnv===undefined) delete globalThis.Netlify;
+      else globalThis.Netlify=originalEnv;
+    }
+  };
   const body=JSON.stringify({event_type:'transaction.sale.success',event_id:randomUUID(),
     event_body:{transaction_id:'1234',order_id:a.reference,transaction_type:'cc',currency:'CAD',
       features:{is_test_mode:false},action:{amount:'99.00',action_type:'sale',response_code:'100'}}});
@@ -193,4 +208,183 @@ test('local signed event through deployed receiver code, PG ledger, branded work
   assert.match(letters[0].body.html,/ReVitalized Academy/);
   assert(letters[0].body.html.includes('CA$99.00'));
   assert((await jobs())[0].sent_at);
+  assert.equal((await jobs())[0].nmi_dispatch_id,'fixture');
+});
+
+test('short-lived claims are private, exclusive and never release stale or contradictory evidence',async()=>{
+  await install();
+  for(const role of ['anon','authenticated','service_role']){
+    const row=await first(`select
+      has_function_privilege($1,'public.nmi_receipt_command(text,jsonb)','execute') as command,
+      has_function_privilege($1,'private.nmi_receipt_context(uuid,text)','execute') as detail`,[role]);
+    assert.deepEqual(row,{command:role==='service_role',detail:false});
+  }
+  const a=await sale();
+  await command('webhook',event(a));
+  for(const mismatch of [
+    "update private.payment_requests set payer_email='other@example.invalid'",
+    "update public.contacts set email='other@example.invalid'",
+    "update private.payment_requests set consent_version=null",
+    "update private.nmi_webhook_inbox set outcome='review'",
+    "update private.nmi_payment_ledger set status='failed'",
+    "update private.payment_receipt_outbox set created_at=now()-interval '24 hours'",
+    "update private.payment_receipt_outbox set amount_cents=1",
+    "update private.payment_receipt_outbox set kind='refund'",
+    "update private.payment_receipt_outbox set attempts=5,claimed_at=now(),nmi_lease_id=gen_random_uuid()",
+    "update private.payment_receipt_outbox set cancelled_at=now()",
+  ]){
+    await q('savepoint hold');
+    await q(mismatch);
+    assert.equal(await dispatch(),null,mismatch);
+    await q('rollback to hold');
+  }
+  await q('savepoint old_worker');
+  await assert.rejects(q("select public.payment_service_command('receipts_claim','{}')"),/nmi_receipt_fields/);
+  await q('rollback to old_worker');
+  const job=await dispatch();
+  assert(!JSON.stringify(job).includes('token_hash'));
+  assert(!JSON.stringify(job).includes('provider_transaction_id'));
+  assert(!JSON.stringify(job).includes('vault_id'));
+  assert.equal(await dispatch(),null);
+  await q("update private.payment_receipt_outbox set claimed_at=now()-interval '6 minutes'");
+  const retry=await dispatch();
+  assert.equal(retry.id,job.id);
+  assert.notEqual(retry.lease,job.lease);
+  await q('savepoint stale');
+  await assert.rejects(dispatch('sent',{id:job.id,lease:job.lease,dispatch_id:'stale'}),/receipt_claim_lost/);
+  await q('rollback to stale');
+  await assert.rejects(dispatch('sent',{id:job.id,lease:retry.lease}),/invalid_dispatch_id/);
+  await q('rollback to stale');
+  await dispatch('sent',{id:job.id,lease:retry.lease,dispatch_id:'accepted'});
+  assert.equal(await dispatch(),null);
+  assert.equal((await jobs())[0].nmi_dispatch_id,'accepted');
+});
+
+test('invoice receipt requires the issued invoice and its full matching ledger entry',async()=>{
+  await install();
+  const a=await sale();
+  const actor=randomUUID();
+  await q("insert into auth.users(id,email) values($1,'staff@example.invalid')",[actor]);
+  await q("update private.payment_requests set product='custom' where id=$1",[a.payment_request_id]);
+  await q(`insert into private.payment_invoices(contact_id,created_by,nonce,description,total_cents,country,currency,payment_request_id,sent_at)
+    values ($1,$2,gen_random_uuid(),'Private line item',9900,'CA','CAD',$3,now())`,[a.contact_id,actor,a.payment_request_id]);
+  await command('webhook',event(a));
+  for(const mismatch of ["update private.payment_invoices set total_cents=9901",
+    "update private.payment_invoices set sent_at=null","update private.payment_requests set total_cents=9901"]){
+    await q('savepoint hold');
+    await q(mismatch);
+    assert.equal(await dispatch(),null);
+    await q('rollback to hold');
+  }
+  assert.equal((await dispatch()).kind,'invoice_paid');
+});
+
+test('ordinary managed first and later cycle references classify without a duplicate renewal sender',async()=>{
+  await install();
+  await q('create table private.managed_cad_cycles(schedule_id uuid,cycle int,request_id uuid,paid_attempt uuid)');
+  await q('create table private.managed_cad_permits(schedule_id uuid,cycle int,attempt_id uuid,query_transaction text)');
+  for (const [index,kind] of ['membership','renewal'].entries()){
+    const a=await sale('live','managed'+index+'@example.invalid');
+    const schedule=randomUUID();
+    const ref='managed-cad:'+schedule+':'+(index+1);
+    await q('update private.payment_requests set internal_reference=$1 where id=$2',[ref,a.payment_request_id]);
+    await command('webhook',event(a,'sale','872'+index));
+    assert.equal(await dispatch(),null);
+    await q('insert into private.managed_cad_cycles values($1,$2,$3,null)',[schedule,index+1,a.payment_request_id]);
+    await q('insert into private.managed_cad_permits values($1,$2,$3,$4)',[schedule,index+1,a.id,'wrong']);
+    await q('update private.managed_cad_cycles set paid_attempt=$1 where schedule_id=$2',[a.id,schedule]);
+    assert.equal(await dispatch(),null);
+    await q('update private.managed_cad_permits set query_transaction=$1 where attempt_id=$2',['872'+index,a.id]);
+    const claim=await dispatch();
+    assert.equal(claim.kind,kind);
+    await dispatch('sent',{id:claim.id,lease:claim.lease,dispatch_id:'managed-'+index});
+    assert.equal(await dispatch(),null);
+  }
+});
+
+for(const operation of ['refund','void']){
+  test(operation+' only claims the verified reversal, suppressing a stale positive notice',async()=>{
+    await install();
+    const a=await sale();
+    await command('webhook',event(a));
+    const b=await reverse(a,operation);
+    assert.equal(await dispatch(),null);
+    const notice={...event(b,operation,operation==='refund'?'7744':'1234'),reference:a.reference};
+    await command('outcome',{...notice,reference:b.reference});
+    assert.equal(await dispatch(),null);
+    await command('webhook',notice);
+    const job=await dispatch();
+    assert.equal(job.kind,operation);
+    assert.equal(job.amount_cents,9900);
+    assert.equal(job.request.payer_email,email);
+    assert.equal(job.nmi_attempt_id,b.id);
+    await dispatch('sent',{id:job.id,lease:job.lease,dispatch_id:'accepted'});
+    await command('webhook',{...notice,event_id:randomUUID()});
+    assert.equal(await dispatch(),null);
+  });
+}
+
+test('synthetic enrollment ledger fixtures bind all four CAD tiers to the exact payment, rejecting a different rate',async()=>{
+  await install();
+  // Start at a payment request fixture. This exercises receipt projection,
+  // independently of issuing contracts or obtaining real payer consent.
+  const tiers=[['holistic_foundations_monthly_99',9900],['holistic_foundations_3_month',26700],
+    ['holistic_foundations_6_month',47400],['holistic_foundations_annual',82800]];
+  for(const [index,[code,cents]] of [...tiers,['holistic_foundations_monthly_99',9800]].entries()){
+    const email='enrollment'+index+'@example.invalid';
+    const contact=await first("insert into public.contacts(first_name,last_name,email,country,state) values('Local','Enrollment',$1,'CA','ON') returning id",[email]);
+    await q(`insert into public.program_product_plans(plan_code,program_code,display_name,billing_cadence,minimum_commitment_months,
+      minimum_contract_amount_cents,post_commitment_behavior,active)
+      values ($1,'holistic-foundations',$1,'monthly',3,29700,'continues_month_to_month',true)
+      on conflict(plan_code) do nothing`,[code]);
+    const price=await first(`insert into public.program_plan_prices(plan_code,market_code,country_code,currency,amount_cents,merchant_route,checkout_state)
+      select $1,'CA','CA','CAD',$2,route_key,'live_ready' from public.payment_merchant_routes where market_code='CA'
+      on conflict(plan_code,market_code,currency) do update set amount_cents=excluded.amount_cents returning id`,[code,cents]);
+    const request=await first(`insert into private.payment_requests
+      (contact_id,token_hash,nonce,product,plan_code,plan_price_id,market_code,description,payer_name,payer_email,country,currency,
+       merchant_route,provider_mode,plan,total_cents,consent_at,consent_version)
+      values($1,$2,gen_random_uuid(),'program_plan',$3,$4,'CA','Local enrollment','Local',$5,'CA','CAD','CA_NMI',
+       'live','one_time',$6,now(),'payments-v1') returning id`,[contact.id,hash(randomUUID()),code,price.id,email,cents]);
+    const installment=await first(`insert into private.payment_installments(request_id,number,amount_cents,due_at)
+      values ($1,1,$2,now()) returning id`,[request.id,cents]);
+    const a=await first(`select * from private.nmi_claim_attempt($1,$2,$3,null,'sale','live','CAD',$4)`,
+      [contact.id,request.id,installment.id,cents]);
+    await command('webhook',event(a,'sale','993'+index));
+    const job=await dispatch();
+    if(index===tiers.length){assert.equal(job,null);continue;}
+    assert.equal(job.kind,'enrollment');
+    assert.equal(job.amount_cents,cents);
+    assert.equal(job.request.payer_email,email);
+    await dispatch('sent',{id:job.id,lease:job.lease,dispatch_id:'enrollment-'+index});
+  }
+  assert.equal((await jobs()).length,4);
+});
+
+test('managed receipt waits for the separate reconciliation schema without blocking an unrelated sale',async()=>{
+  await install();
+  const a=await sale();
+  await q('update private.payment_requests set internal_reference=$1 where id=$2',['managed-cad:'+randomUUID()+':1',a.payment_request_id]);
+  await command('webhook',event(a));
+  assert.equal(await dispatch(),null);
+  assert.equal((await jobs())[0].attempts,0);
+  const b=await sale('live','another@example.invalid');
+  await command('webhook',event(b,'sale','7777'));
+  assert.equal((await dispatch()).nmi_attempt_id,b.id);
+});
+
+test('external installment only passes current signed terms and matching due snapshot',async()=>{
+  await install();
+  const activation={market_code:'CA',currency:'CAD',agreement_status:'signed',agreement_signed_at:'2026-12-01T00:00:00Z',
+    payment_completion_method:'external_deposit',payment_status:'paid',access_status:'active',
+    plan_code:'holistic_foundations_monthly_99',amount_cents:9900,minimum_contract_amount_cents:29700};
+  const terms={supersession:true,threshold_met:true,paid_cents:9900,due_today_cents:9900,balance_cents:19800,total_cents:29700};
+  const allow=async (a={},t={},cents=9900)=>(await first(`select private.receipt_installment_terms(
+    jsonb_populate_record(null::public.journey_enrollment_activations,$1),$2,9900,9900,$3) ok`,
+    [{...activation,...a},{...terms,...t},cents])).ok;
+  assert.equal(await allow(),true);
+  for(const a of [{amount_cents:8900},{agreement_status:'pending'},{agreement_signed_at:null},{access_status:'pending'}])
+    assert.equal(await allow(a),false);
+  for(const t of [{threshold_met:false},{due_today_cents:8900},{balance_cents:200},{paid_cents:0}])
+    assert.equal(await allow({},t),false);
+  for(const amount of [0,8900,9901])assert.equal(await allow({},{},amount),false);
 });
