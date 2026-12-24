@@ -740,17 +740,10 @@
 [[context."refs/pull/432/head".plugins]]
   package = "./scripts/staging/founder-queue"
 
-# Temporary owner page. Only this function runs on the diagnostic preview.
-[context."codex/rva-owner-binding-page-20261224".functions]
-  directory = "netlify/owner-page-preview-functions"
-
-[[context."codex/rva-owner-binding-page-20261224".plugins]]
-  package = "./scripts/staging/owner-page"
-
 # Static synthetic results only. No payment endpoints or scheduled functions.
 [context."codex/rva-managed-ready-20261224"]
-  command = 'env -i PATH="$PATH" node scripts/staging/managed-setup/build.cjs "$COMMIT_REF"'
-  publish = "dist/managed-setup"
+  command = 'env -i PATH="$PATH" node scripts/staging/managed-setup/build.cjs "$COMMIT_REF" "$DEPLOY_ID"'
+  publish = "dist/managed-setup-unconfigured"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."codex/rva-managed-ready-20261224".environment]
@@ -760,7 +753,14 @@
   directory = "scripts/staging/library-preview/empty"
 
 [[context."codex/rva-managed-ready-20261224".plugins]]
-  package = "./scripts/staging/billing-proof"
+  package = "./scripts/staging/subscription-proof"
+
+# Temporary owner page. Only this function runs on the diagnostic preview.
+[context."codex/rva-owner-binding-page-20261224".functions]
+  directory = "netlify/owner-page-preview-functions"
+
+[[context."codex/rva-owner-binding-page-20261224".plugins]]
+  package = "./scripts/staging/owner-page"
 
 # Run synthetic fixtures before the normal isolated preview build.
 [context."codex/rva-owner-binding-status-20261224"]

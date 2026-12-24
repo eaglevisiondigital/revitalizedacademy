@@ -45,3 +45,5 @@ After a verified renewal decline with a permitted reason, a separate Financial `
 - `npm run test:payments` checks the existing routes.
 
 The preview runs the server, HTTP and browser interaction checks in one process with network connections blocked. A failed, cancelled or skipped test prevents the summary from being generated.
+
+Each Netlify review stages the three static files under a directory scoped to its deploy ID. The verifier reads the immutable URL and requires the exact commit and counts. A local run without a deploy ID uses its own output directory.

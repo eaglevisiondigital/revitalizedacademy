@@ -9,20 +9,25 @@ require('./offline.cjs');
 
 async function build() {
   const root = resolve(__dirname,'../../..');
+  const deploy = process.argv[3];
+  if (deploy !== undefined) assert.match(deploy,/^[0-9a-f]{24}$/);
   const commit = process.argv[2];
   if (commit !== undefined) assert.match(commit,/^[0-9a-f]{40}$/);
   const suites = ['managed-cad-setup', 'managed-cad', 'managed-cad-http', 'managed-cad-page'];
   const results = run({files:suites.map(f=>resolve(root,'tests/'+f+'.test.mjs')),
     isolation:'none', concurrency:1, timeout:60000});
   let summary;
+  let firstFailure;
   for await (const {type,data} of results) {
+    // Report only test ordinals, never fixture data or assertion payloads.
+    if (type === 'test:fail' && firstFailure === undefined) firstFailure = data.testNumber;
     if (type === 'test:summary' && !data.file) summary = data;
   }
-  assert(summary?.success, 'Offline checks failed');
+  if (!summary?.success) throw Error('Offline checks failed at test '+(Number.isInteger(firstFailure) ? firstFailure : 'unknown'));
   const {tests,passed,failed,skipped,cancelled,todo} = summary.counts;
   assert(tests >= 35 && passed === tests && failed+skipped+cancelled+todo === 0);
   const name = 'managed-setup-checks.json';
-  const out = resolve(root,'dist/managed-setup');
+  const out = resolve(root,'dist',deploy ? 'managed-setup-'+deploy : 'managed-setup');
   for (const dir of [resolve(root,'dist'),out]) {
     mkdirSync(dir,{recursive:true});
     assert(!lstatSync(dir).isSymbolicLink());
@@ -37,7 +42,9 @@ async function build() {
   writeFileSync(resolve(out,'_headers'),"/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex, nofollow\n  Content-Security-Policy: default-src 'none'; frame-ancestors 'none'\n");
   console.log(passed+' offline checks passed.');
 }
-if (require.main === module) build().catch(()=>{
-  console.error('Static preview failed. Run the synthetic suites locally for details.');
+if (require.main === module) build().catch(error=>{
+  const reason = /^(Offline checks failed at test (?:[0-9]+|unknown)|Unexpected preview files)$/.test(error.message)
+    ? error.message : 'Preview configuration or filesystem check failed';
+  console.error(reason);
   process.exitCode=1;
 });
