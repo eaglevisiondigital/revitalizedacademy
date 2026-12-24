@@ -43,7 +43,7 @@
  const monthlyOption=$('payment-option-monthly');
  const prepaidOption=$('payment-option-prepaid');
  const signIn='Sign in to your verified member account and return to this payment link.';
- const messages={link_unavailable:'This payment link is unavailable. Contact ReVitalized Academy for help.',payments_unavailable:'Checkout is not available yet. Please contact ReVitalized Academy.',country_route_unavailable:'Checkout is unavailable for this payment market and currency.',payment_processing:'Your payment is being checked. Please do not pay again. Use Check Payment Status or contact support.',existing_request_requires_recovery:'Please use your existing payment link or contact ReVitalized Academy for help.',sign_in_required:signIn,verified_sign_in_required:signIn,consent_required:'Review and authorize the payment terms to continue.',enrollment_payment_option_unavailable:'Use Check Payment Status to review the current payment terms or contact support.',nothing_due:'There is no payment due on this link.'};
+ const messages={plan_not_available:'This agreement does not match the current billing terms. Contact ReVitalized Academy before paying.',link_unavailable:'This payment link is unavailable. Contact ReVitalized Academy for help.',payments_unavailable:'Checkout is not available yet. Please contact ReVitalized Academy.',country_route_unavailable:'Checkout is unavailable for this payment market and currency.',payment_processing:'Your payment is being checked. Please do not pay again. Use Check Payment Status or contact support.',existing_request_requires_recovery:'Please use your existing payment link or contact ReVitalized Academy for help.',sign_in_required:signIn,verified_sign_in_required:signIn,consent_required:'Review and authorize the payment terms to continue.',enrollment_payment_option_unavailable:'Use Check Payment Status to review the current payment terms or contact support.',nothing_due:'There is no payment due on this link.'};
  const recurringStates={
   not_started:'Automatic payments begin after the first payment.',
   subscription_processing:'Automatic payments are being set up.',
@@ -197,9 +197,11 @@
   closeCard();
   const option=consent.enrollment_payment_option;
   const quotedAmount=enrollmentOptions(current)?.[option]?.initial_amount_cents;
-  // Initial enrollment checkout uses its private link. Later billing actions use the payer session.
+  // A private link can display a quote. Live Canadian enrollment requires
+  // a verified payer session for both authorization and submission.
+  const liveCad=window.RVA_PUBLIC_CONFIG?.environment==='production'&&current.currency==='CAD';
   const firstFailed=current.schedule.some(item=>item.number===1&&item.status==='failed');
-  const linkOnly=useLinkOnly||(monthlyEnrollment(current)&&(current.recurring_state==='not_started'||
+  const linkOnly=useLinkOnly||(!liveCad&&monthlyEnrollment(current)&&(current.recurring_state==='not_started'||
    (current.recurring_state==='payment_method_required'&&firstFailed)));
   const form=await api('begin',consent,linkOnly);
   paymentConsent();

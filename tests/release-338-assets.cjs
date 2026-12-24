@@ -377,7 +377,8 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   });
   assert.match(output('portal/index.html'), /id="client-starting-score"/);
   for (const module of ['portal-billing', 'portal-overrides', 'portal-client-billing', 'portal-payment-requests']) {
-    const version = module === 'portal-overrides' ? 'nmi-20261214' : 'nmi-20261214-pricing';
+    const version = module === 'portal-overrides' ? 'nmi-20261214'
+      : module === 'portal-payment-requests' ? 'nmi-20261214-pricing' : '20261223-billing-pricing';
     assert.ok(output('portal/index.html').includes(module + '.js?v=' + version));
   }
   await t.test('the released pages load tier labels before rendering pinned staff and member records', () => {
