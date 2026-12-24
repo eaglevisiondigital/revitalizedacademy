@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import diagnostic, {config as diagnosticRoute} from './owner-binding.mjs';
+import {ownerPageDiagnostic, config as diagnosticRoute} from './owner-binding.mjs';
 
 // Temporary companion to #444. Retain both until the owner confirms the binding.
 export const config = {path: '/portal/payment-binding/'};
@@ -51,10 +51,12 @@ const script = String.raw`
         !/^text\/plain;\s*charset=utf-8$/i.test(reply.headers.get('content-type'))) return;
     const text = await reply.text();
     const lines = text.split('\n');
-    if (lines.length !== 3 ||
+    if (lines.length < 4 || text.length > 128 * 1024 + 128 ||
         !/^merchant [0-9]+ (match|no-match|missing)$/.test(lines[0]) ||
         !/^processor [0-9]+ (match|no-match|missing)$/.test(lines[1]) ||
         !/^alias [a-z0-9]+ (match|no-match)$/.test(lines[2]) ||
+        !lines.slice(3).every((line,i,all) => line.length <= 1024 && (!i || all[i-1] < line) &&
+          /^(?:\/[A-Za-z_:][A-Za-z0-9_.:-]*)+(?:\/@[A-Za-z_:][A-Za-z0-9_.:-]*)?$/.test(line)) ||
         !current()) return;
     const output = document.createElement('pre');
     output.textContent = text;
@@ -102,13 +104,19 @@ export function createPage(get, check) {
       // bearer, method, body and deploy context. #444 enforces every owner gate.
       const result = await check(new Request(origin + diagnosticRoute.path, request), context);
       if (result.status !== 200 || result.redirected) return blank();
-      const {merchant, processor, alias} = await result.json();
+      const {merchant, processor, alias, paths} = await result.json();
+      let remaining = 128 * 1024;
       if (![merchant, processor].every(s => ['match', 'no-match', 'missing'].includes(s)) ||
-          !['match', 'no-match'].includes(alias)) return blank();
+          !['match', 'no-match'].includes(alias) ||
+          !Array.isArray(paths) || paths[0] !== '/nm_response' ||
+          !paths.every((p,i) => typeof p === 'string' && p.length <= 1024 &&
+            (remaining -= p.length + 1) >= 0 && (!i || paths[i-1] < p) &&
+            /^\/nm_response(?:\/[A-Za-z_:][A-Za-z0-9_.:-]*)*(?:\/@[A-Za-z_:][A-Za-z0-9_.:-]*)?$/.test(p))) return blank();
       return new Response([
         'merchant 1373228 ' + merchant,
         'processor 8520429 ' + processor,
         'alias elavonemv ' + alias,
+        ...paths,
       ].join('\n'), {headers: {...headers, 'Content-Type': 'text/plain; charset=utf-8'}});
     } catch {
       return blank();
@@ -116,4 +124,4 @@ export function createPage(get, check) {
   };
 }
 
-export default createPage(name => Netlify.env.get(name), diagnostic);
+export default createPage(name => Netlify.env.get(name), ownerPageDiagnostic);

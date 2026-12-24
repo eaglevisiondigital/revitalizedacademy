@@ -102,6 +102,16 @@ test('the preview API applies the production guard before environment access', a
   assert.match(reply.headers.get('cache-control'), /no-store/);
 });
 
+test('a caller cannot request names from the standalone API', async () => {
+  const {result, status, calls} = await run({headers:{
+    Accept:'text/plain', 'Sec-Fetch-Site':'same-origin', 'X-Include-Paths':'true',
+    Referer:origin + '/portal/payment-binding/',
+  }});
+  assert.equal(status,200);
+  assert.ok(Object.keys(result).length === 3 && Object.keys(all).every(k => result[k] === all[k]));
+  assert.equal(calls.length,3);
+});
+
 test('missing key has no fallback', async () => {
   const {status, calls} = await run({env: {RVA_NMI_LIVE_API_KEY: ''}});
   assert.equal(status, 503);

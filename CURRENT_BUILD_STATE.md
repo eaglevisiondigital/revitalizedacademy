@@ -1,6 +1,6 @@
 ## Temporary Owner binding check | December 24, 2026
 
-The proposed correction adds `missing` to the merchant and processor outcomes when the recognized fields lack numeric evidence. For a numeric check, `no-match` means a different number was established. The alias still requires a consistent processor row. Only three matches confirm the binding. Malformed and ambiguous responses remain blank.
+This draft adds a temporary names-only view below the three outcomes on the Owner page. It uses the same single response in memory and leaves the standalone API and numeric comparisons unchanged. The public profile reference gives no additional numeric binding fields. Only three matches confirm the binding. Malformed and ambiguous responses remain blank.
 
 The pinned Owner and Founder authorization checks still run before credential access. The preview runs synthetic tests and expects empty denials from both deployed routes. No production read or credential change is part of this patch. Keep both handlers until DT records three matches and authorizes removal.
 

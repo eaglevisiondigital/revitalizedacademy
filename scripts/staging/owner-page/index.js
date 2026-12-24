@@ -5,7 +5,10 @@ const {randomUUID} = require('node:crypto');
 exports.onSuccess = async ({utils}) => {
   const env = process.env;
   const origin = env.DEPLOY_URL;
-  const statusReview = (env.HEAD || env.BRANCH) === 'codex/rva-owner-binding-status-20261224';
+  const statusReview = [
+    'codex/rva-owner-binding-status-20261224',
+    'codex/rva-owner-binding-structure-20261224',
+  ].includes(env.HEAD || env.BRANCH);
   if (env.CONTEXT !== 'deploy-preview' || (!statusReview && env.REVIEW_ID !== '445') ||
       !/^[1-9][0-9]*$/.test(env.REVIEW_ID || '') ||
       env.SITE_ID !== 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06' ||
