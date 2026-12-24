@@ -7,8 +7,8 @@ const {strict:assert}=require('node:assert');
 const root=resolve(__dirname,'../../..');
 const suites=['managed-cad-setup','managed-cad','managed-cad-page'];
 const run=spawnSync(process.execPath,['--require',resolve(__dirname,'offline.cjs'),
-  '--test','--test-reporter=tap',...suites.map(x=>'tests/'+x+'.test.mjs')],{
-  cwd:root,encoding:'utf8',timeout:90000,env:{PATH:process.env.PATH},
+  '--test','--test-concurrency=1','--test-reporter=tap',...suites.map(x=>'tests/'+x+'.test.mjs')],{
+  cwd:root,encoding:'utf8',timeout:90000,env:{PATH:process.env.PATH,TZ:'UTC',LANG:'en_US.UTF-8'},
 });
 if(run.error)throw run.error;
 assert.equal(run.status,0,'Managed schedule synthetic checks failed');

@@ -749,9 +749,9 @@
 
 # Static synthetic results only. No payment endpoints or scheduled functions.
 [context."codex/rva-managed-ready-20261224"]
-  # Stage only the listed proof files in a new publish directory.
-  command = 'env -i PATH="$PATH" node scripts/staging/managed-setup/build.cjs "$COMMIT_REF" && mkdir dist/subscriptions-static && cp dist/managed-setup/index.html dist/managed-setup/managed-setup-checks.json dist/subscriptions-static/'
-  publish = "dist/subscriptions-static"
+  # Build the DOM checks from the locked development dependencies.
+  command = 'npm ci --include=dev --ignore-scripts --no-audit --no-fund && env -i PATH="$PATH" node scripts/staging/managed-setup/build.cjs "$COMMIT_REF"'
+  publish = "dist/managed-setup"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."codex/rva-managed-ready-20261224".environment]
