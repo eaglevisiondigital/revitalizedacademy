@@ -98,7 +98,7 @@ function giftClient() {
   start();
 }
 
-export function giftPage(headers) {
+export function giftPage(headers, purchaseReady=false) {
   const nonce=randomBytes(18).toString('base64');
   return new Response(`<!doctype html><html lang="en-CA"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">
@@ -109,13 +109,15 @@ export function giftPage(headers) {
 <a href="/"><img class="payment-logo" src="/assets/images/revitalized-logo-dark-approved.png" alt="ReVitalized Academy"></a>
 <h1>Gift cards</h1><p role="status" id="payment-status">Checking your member account.</p>
 <p id="signin"><a href="/member/onboarding/">Sign in</a> with your verified member account, then return here.</p>
-<div id="options" hidden><h2>Send a gift card</h2>
-<form id="buy"><fieldset id="purchase"><legend>One-time payment</legend>
+<div id="options" hidden>
+<div${purchaseReady?'':' hidden'}><h2>Send a gift card</h2>
+<form id="buy"><fieldset id="purchase"${purchaseReady?'':' disabled'}><legend>One-time payment</legend>
 <p>For Canadian members outside Québec. Use the recipient’s verified member email. They can apply the gift to one or more eligible invoices, up to the card balance.</p>
 <label>Recipient email<input id="recipient" type="email" autocomplete="off" maxlength="254" required></label>
 <label>Gift amount in Canadian dollars, $10 to $1,000<input id="amount" type="number" min="10" max="1000" step="0.01" required></label>
 <label><input id="pay-consent" type="checkbox" required> I authorize this one-time purchase and delivery to the email above. My card will not be saved.</label>
-<button type="submit">Continue to secure card entry</button></fieldset></form><div id="fields"></div>
+<button type="submit">Continue to secure card entry</button></fieldset></form><div id="fields"></div></div>
+${purchaseReady?'':'<p>New gift purchases are unavailable. You can still use your existing gift card.</p>'}
 <section id="use"><h2>Use a gift card</h2><p id="empty">You have no eligible unpaid invoices.</p>
 <form id="redeem" hidden><p>The balance must cover the entire invoice. Unused credit stays on your gift card.</p>
 <label>Choose an invoice<select id="invoice" required><option value="">Select an invoice</option></select></label>

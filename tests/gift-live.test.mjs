@@ -8,7 +8,7 @@ import {
 const code = 'RVA-ABCD-EFGH-JKLM-NPQR';
 const cardTx = '1111111111';
 const processor = '8520429';
-const merchant = '1111111';
+const merchant = '1373228';
 const signing = 'offline-signature-fixture';
 function environment(overrides = {}) {
   const values = {

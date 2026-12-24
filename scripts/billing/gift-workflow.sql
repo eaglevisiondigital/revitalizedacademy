@@ -17,6 +17,7 @@ INSERT INTO private.gift_release(singleton) VALUES(true);
 ALTER TABLE private.gift_live_orders
   ADD COLUMN buyer_id uuid REFERENCES auth.users(id),
   ADD COLUMN recipient_id uuid REFERENCES auth.users(id),
+  ADD COLUMN recipient_contact_id uuid NOT NULL REFERENCES public.contacts(id),
   ADD COLUMN checkout_nonce uuid UNIQUE,
   ADD COLUMN reversal_attempt uuid UNIQUE REFERENCES private.nmi_payment_attempts(id) DEFERRABLE INITIALLY DEFERRED,
   ADD COLUMN reversal_tx text UNIQUE CHECK (reversal_tx ~ '^[1-9][0-9]{0,39}$'),
@@ -111,6 +112,7 @@ CREATE FUNCTION private.gift_snapshot(g private.gift_live_orders)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
  SELECT jsonb_build_object(
  'id',g.id,'reference','gift-'||g.id,'status',g.status,'currency',g.currency,
+ 'funding_event',g.funding_event,'reversal_event',g.reversal_event,
  'version',g.version,'provider_mode',g.provider_mode,'amount_cents',g.amount_cents,
  'transaction_id',coalesce(g.original_tx,g.response_tx),'consent_at',g.consent_at,
  'purchaser_email',g.purchaser_email,'recipient_email',g.recipient_email,'reversal',
@@ -136,6 +138,7 @@ DECLARE
   actor uuid:=(p_data->>'actor')::uuid;
   member uuid;
   beneficiary uuid;
+  beneficiary_contact uuid;
   calls integer;
   email text;
   recipient text:=lower(p_data->>'recipient');
@@ -159,7 +162,10 @@ BEGIN
   IF p_action IN ('purchase_access','create','reverse_context','freeze') AND NOT EXISTS (
       SELECT FROM private.gift_release WHERE enabled AND reversal_ready)
   THEN RAISE EXCEPTION 'gift_reversals_disabled'; END IF;
-  IF p_action='ready' THEN RETURN 'true'::jsonb; END IF;
+  IF p_action='ready' THEN
+    RETURN (SELECT jsonb_build_object('redeem',true,'purchase',reversal_ready)
+      FROM private.gift_release WHERE enabled AND deploy_id=p_data->>'deploy_id' AND code_key_stamp=p_data->>'stamp');
+  END IF;
   IF p_action IN ('purchase_access','redeem_access') AND actor IS NOT NULL THEN
     INSERT INTO private.payment_start_limits(key_hash,window_at,count)
       VALUES(encode(sha256(convert_to('gift:'||p_action||':'||actor::text,'UTF8')),'hex'),t,1)
@@ -178,7 +184,7 @@ BEGIN
       AND lower(c.email)=lower(u.email) AND a.status='active' AND NOT a.needs_onboarding_claim
       AND a.activated_at IS NOT NULL AND private.normalized_contact_market(c.country)='CA'
       AND coalesce(private.coaching_province(c.state),'QC')<>'QC'
-      AND NOT EXISTS (SELECT FROM public.staff_access WHERE user_id=u.id) FOR SHARE OF u,p,a;
+      AND NOT EXISTS (SELECT FROM public.staff_access WHERE user_id=u.id) FOR SHARE OF u,p,a,c;
   END IF;
   IF p_action='staff_order' THEN
     SELECT o.* INTO STRICT g FROM private.gift_live_orders o
@@ -204,7 +210,7 @@ BEGIN
       OR length(recipient)>254 OR recipient=email OR p_data->>'nonce' IS NULL
       OR email !~ '^[^[:space:],;<>@]+@[^[:space:],;<>@]+[.][^[:space:],;<>@]+$'
     THEN RAISE EXCEPTION 'gift_invalid'; END IF;
-    SELECT u.id INTO STRICT beneficiary FROM auth.users u
+    SELECT u.id,c.id INTO STRICT beneficiary,beneficiary_contact FROM auth.users u
         JOIN public.profiles p ON p.user_id=u.id JOIN public.contacts c ON c.id=p.contact_id
         JOIN public.client_access a ON a.contact_id=p.contact_id AND a.user_id=u.id
         WHERE lower(u.email)=recipient AND lower(c.email)=recipient AND u.email_confirmed_at IS NOT NULL
@@ -227,16 +233,20 @@ BEGIN
        provider_mode,currency,amount_cents,created_at)
       VALUES(ref,member,req.id,inst.id,'sale','live','CAD',amount,t) RETURNING id INTO attempt;
     INSERT INTO private.gift_live_orders(id,funding_attempt,amount_cents,currency,provider_mode,purchaser_email,
-      recipient_email,consent_at,code_hash,code_last4,buyer_id,recipient_id,checkout_nonce)
-      VALUES(oid_gift,attempt,amount,'CAD','live',email,recipient,t,p_data->>'digest',p_data->>'last4',actor,beneficiary,
+      recipient_email,consent_at,code_hash,code_last4,buyer_id,recipient_id,recipient_contact_id,checkout_nonce)
+      VALUES(oid_gift,attempt,amount,'CAD','live',email,recipient,t,p_data->>'digest',p_data->>'last4',actor,beneficiary,beneficiary_contact,
           (p_data->>'nonce')::uuid) RETURNING * INTO g;
     RETURN private.gift_snapshot(g);
   END IF;
   IF p_action='redeem' THEN
     SELECT * INTO STRICT g FROM private.gift_live_orders
-      WHERE code_hash=p_data->>'digest' AND recipient_email=email AND recipient_id=actor AND status='issued' FOR UPDATE;
+      WHERE code_hash=p_data->>'digest' AND recipient_email=email AND recipient_id=actor AND recipient_contact_id=member AND status='issued' FOR UPDATE;
     SELECT * INTO STRICT v FROM private.payment_invoices WHERE id=(p_data->>'invoice')::uuid AND contact_id=member
-      AND total_cents=amount AND total_cents<=g.balance_cents AND currency='CAD' AND paid_at IS NULL FOR UPDATE;
+      AND total_cents=amount AND total_cents<=g.balance_cents AND currency='CAD' AND country='CA'
+      AND sent_at IS NOT NULL AND paid_at IS NULL AND reconciled_at IS NULL FOR UPDATE;
+    IF NOT EXISTS (SELECT FROM private.gift_live_notices n WHERE n.order_id=g.id AND n.kind='recipient'
+      AND accepted_at IS NOT NULL AND provider_ack IS NOT NULL)
+    THEN RAISE EXCEPTION 'gift_delivery_unconfirmed'; END IF;
     alloc:=private.gift_live_reserve(g.id,g.version,g.code_hash,v.payment_request_id,amount,
       p_data->'consent'='true'::jsonb,actor);
     UPDATE private.payment_installments SET status='paid',paid_at=t WHERE request_id=v.payment_request_id;
@@ -312,6 +322,20 @@ BEGIN
       AND lower(u.email)=CASE WHEN p_data->>'kind'='recipient' THEN g.recipient_email ELSE g.purchaser_email END
       AND u.email_confirmed_at IS NOT NULL AND NOT u.is_anonymous AND u.deleted_at IS NULL FOR SHARE;
     IF NOT FOUND THEN RAISE EXCEPTION 'gift_destination_unavailable'; END IF;
+    -- Check the original beneficiary again before releasing a redeemable code.
+    -- A verified Auth email alone does not prove current access to the member record.
+    IF p_data->>'kind'='recipient' THEN
+      PERFORM FROM public.profiles p
+        JOIN public.client_access a ON a.contact_id=p.contact_id AND a.user_id=p.user_id
+        JOIN public.contacts c ON c.id=p.contact_id
+        WHERE p.user_id=g.recipient_id AND c.id=g.recipient_contact_id AND lower(c.email)=g.recipient_email
+          AND a.status='active' AND a.activated_at IS NOT NULL AND NOT a.needs_onboarding_claim
+          AND private.normalized_contact_market(c.country)='CA'
+          AND coalesce(private.coaching_province(c.state),'QC')<>'QC'
+          AND NOT EXISTS (SELECT FROM public.staff_access WHERE user_id=p.user_id)
+        FOR SHARE OF p,a,c;
+      IF NOT FOUND THEN RAISE EXCEPTION 'gift_destination_unavailable'; END IF;
+    END IF;
     k:=private.gift_live_claim_notice(g.id,(p_data->>'version')::bigint,p_data->>'kind');
     IF k IS DISTINCT FROM p_data->>'key' THEN RAISE EXCEPTION 'gift_key_mismatch'; END IF;
     RETURN 'true'::jsonb;

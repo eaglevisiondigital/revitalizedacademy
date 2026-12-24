@@ -18,6 +18,10 @@ Workouts uses personal assignments for both For You and Library. The player keep
 
 See the draft for [hosted checks](https://github.com/eaglevisiondigital/revitalizedacademy/pull/425). Signed-in acceptance, DT’s grade and production publication remain open.
 
+## Canadian gift workflow | December 24, 2026 | Draft
+
+The [gift release package](docs/engineering/gift-live.md) prepares a single, held database installation for independent review. Purchases require verified account and processor evidence plus reversal readiness. Recipient access is checked again before delivery. The branch preview serves only synthetic test counts. No production installation, purchase, redemption or inbox proof is claimed.
+
 ## Progress bowel log · December 22, 2026 · Draft #420
 
 My Program → Progress → Quick track → Bowel movement opens the Bowel log tab. Progress and Nutrition share the existing diary, edit and delete controls, and trailing counts. Metrics keeps the last earlier Bristol measurement read-only. [Local screenshots](docs/engineering/progress-bowel-log/README.md) cover editing.
