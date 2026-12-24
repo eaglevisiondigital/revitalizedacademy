@@ -19,3 +19,5 @@ The static preview contains only an offline summary at `/renewals-proof.json` an
 Run `env -i PATH="$PATH" node scripts/staging/managed-renewals/preview.cjs` for the same isolated checks. Run `node scripts/test-payment-database.cjs tests/backend/managed-cad-collection.test.cjs` only on the disposable loopback PostgreSQL 17 test cluster. The suite exercises four plan intervals, missed dates, conflicting evidence, replay protection and paired ledger and receipt behavior. Signed eligibility and provider events are simulated. No actual agreement is signed.
 
 The preview runs the server, HTTP and browser interaction checks in one process with network connections blocked. A failed, cancelled or skipped test prevents the summary from being generated.
+
+The Netlify branch context and the test runner select the same fixed review directory. Only the three static files are permitted there. The verifier reads the immutable URL and requires the exact commit and counts. A local run without a deploy ID uses its own output directory.

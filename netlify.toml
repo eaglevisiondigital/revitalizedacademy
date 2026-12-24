@@ -712,6 +712,21 @@
 [[context."codex/rva-founder-queue-v4-20261223".plugins]]
   package = "./scripts/staging/founder-queue"
 
+[context."codex/rva-renewals-ready-20261224"]
+  command = 'env -i PATH="$PATH" node scripts/staging/managed-renewals/preview.cjs "$COMMIT_REF" "$DEPLOY_ID"'
+  publish = "dist/managed-renewals-review"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-renewals-ready-20261224".environment]
+  NODE_VERSION = "24"
+  NPM_FLAGS = "--include=dev"
+
+[context."codex/rva-renewals-ready-20261224".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."codex/rva-renewals-ready-20261224".plugins]]
+  package = "./scripts/staging/subscription-proof"
+
 [context."pull/432/head"]
   command = "node scripts/staging/founder-queue/build.cjs"
   publish = "queue-review-dist"
@@ -756,20 +771,6 @@
 
 [[context."codex/rva-owner-binding-status-20261224".plugins]]
   package = "./scripts/staging/owner-page"
-
-[context."codex/rva-renewals-ready-20261224"]
-  command = 'env -i PATH="$PATH" node scripts/staging/managed-renewals/preview.cjs "$COMMIT_REF"'
-  publish = "dist/managed-renewals"
-  edge_functions = "scripts/staging/library-preview/empty"
-
-[context."codex/rva-renewals-ready-20261224".environment]
-  NODE_VERSION = "24"
-
-[context."codex/rva-renewals-ready-20261224".functions]
-  directory = "scripts/staging/library-preview/empty"
-
-[[context."codex/rva-renewals-ready-20261224".plugins]]
-  package = "./scripts/staging/billing-proof"
 
 [context."codex/rva-owner-binding-structure-20261224"]
   command = 'env -i PATH="$PATH" node --test tests/owner-binding.test.mjs tests/owner-binding-page.test.mjs && npm run build'
