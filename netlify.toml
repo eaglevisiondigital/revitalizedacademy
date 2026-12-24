@@ -713,7 +713,8 @@
   package = "./scripts/staging/founder-queue"
 
 [context."codex/rva-renewals-ready-20261224"]
-  command = 'env -i PATH="$PATH" node scripts/staging/managed-renewals/preview.cjs "$COMMIT_REF" "$DEPLOY_ID"'
+  # A restored production install can omit the browser test dependency.
+  command = 'npm ci --include=dev --ignore-scripts --no-audit --no-fund && env -i PATH="$PATH" node scripts/staging/managed-renewals/preview.cjs "$COMMIT_REF" "$DEPLOY_ID"'
   publish = "dist/managed-renewals-review"
   edge_functions = "scripts/staging/library-preview/empty"
 
