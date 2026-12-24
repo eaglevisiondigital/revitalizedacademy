@@ -1,34 +1,39 @@
 'use strict';
 const {randomUUID} = require('node:crypto');
 
-// Probe only the immutable #445 preview. No real session, application key,
-// production host or payment endpoint is used by this acceptance check.
+// Only the immutable diagnostic preview. No real session or production URL.
 exports.onSuccess = async ({utils}) => {
   const env = process.env;
   const origin = env.DEPLOY_URL;
-  if (env.CONTEXT !== 'deploy-preview' || env.REVIEW_ID !== '445' ||
+  const statusReview = (env.HEAD || env.BRANCH) === 'codex/rva-owner-binding-status-20261224';
+  if (env.CONTEXT !== 'deploy-preview' || (!statusReview && env.REVIEW_ID !== '445') ||
+      !/^[1-9][0-9]*$/.test(env.REVIEW_ID || '') ||
       env.SITE_ID !== 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06' ||
       !/^[0-9a-f]{24}$/.test(env.DEPLOY_ID) ||
       origin !== 'https://' + env.DEPLOY_ID + '--revitalizedacademy.netlify.app' ||
-      env.DEPLOY_PRIME_URL !== 'https://deploy-preview-445--revitalizedacademy.netlify.app') {
+      env.DEPLOY_PRIME_URL !== 'https://deploy-preview-' + env.REVIEW_ID + '--revitalizedacademy.netlify.app') {
     return utils.build.failPlugin('Unexpected preview context.');
   }
   const checks = [];
   const fixture = 'Bearer ' + randomUUID();
-  for (const [method, headers] of [
-    ['GET', {'Sec-Fetch-Site': 'none', 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document'}],
-    ['POST', {Origin: origin, 'Sec-Fetch-Site': 'same-origin', Authorization: fixture}],
-  ]) {
-    const res = await fetch(origin + '/portal/payment-binding/', {
+  const page = '/portal/payment-binding/';
+  const post = {Origin: origin, 'Sec-Fetch-Site': 'same-origin', Authorization: fixture};
+  const probes = [
+    [page, 'GET', {'Sec-Fetch-Site': 'none', 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document'}],
+    [page, 'POST', post],
+  ];
+  if (statusReview) probes.push(['/api/owner/payment-binding', 'POST', post]);
+  for (const [path, method, headers] of probes) {
+    const res = await fetch(origin + path, {
       method, headers, redirect: 'error', credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(15000),
     });
     const bytes = (await res.arrayBuffer()).byteLength;
     const id = res.headers.get('x-nf-request-id');
     if (res.status !== 404 || bytes !== 0 || !res.headers.get('cache-control')?.includes('no-store') ||
-        res.headers.get('x-frame-options') !== 'DENY' || !/^[A-Z0-9]{26}$/.test(id)) {
-      return utils.build.failPlugin('Expected an empty, uncacheable denial from the preview page for ' + method);
+        (path === page && res.headers.get('x-frame-options') !== 'DENY') || !/^[A-Z0-9]{26}$/.test(id)) {
+      return utils.build.failPlugin('Expected an empty, uncacheable denial for ' + method + ' ' + path);
     }
-    checks.push(method + ' 404, 0 bytes, ' + id);
+    checks.push(method + ' ' + path + ' 404, 0 bytes, ' + id);
   }
-  utils.status.show({title: 'Private page denied on preview', summary: checks.join(' / ')});
+  utils.status.show({title: 'Private routes denied on preview', summary: checks.join(' / ')});
 };
