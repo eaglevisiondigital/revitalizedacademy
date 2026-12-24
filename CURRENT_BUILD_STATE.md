@@ -1,3 +1,7 @@
+## Virtual gift cards · December 24, 2026 · draft #403, TEST only
+
+The #403 sale check now reads the merchant and TEST mode from the account details in a transaction report as well as from the transaction itself. A contradictory report holds the original for review and prevents gift issuance. Offline tests cover replay of a signed event and separate branded mail to one approved TEST inbox. The funded purchase, provider event, actual mail delivery and redemption of a purchased card still require hosted proof.
+
 ## Virtual gift cards · December 18, 2026 · draft #403, TEST only
 
 [Acceptance evidence and deployment boundaries](docs/engineering/gift-cards/README.md) cover public purchase, signed NMI webhook issuance, private balance lookup, staff actions, enrollment and invoice checkout. The three forward migrations were applied only to the non-default TEST branch. The hosted rollback check verified both currencies, ledger settlement, replay and access controls without leaving fixture rows. Local Chromium and PostgreSQL checks used synthetic identities and intercepted payment and email transports. Hosted NMI confirmation and delivery to both inboxes remain open. The existing TEST merchant path is CAD only. USD is exercised locally. No production migration, publish, provider change or live charge.

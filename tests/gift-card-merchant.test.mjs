@@ -213,3 +213,27 @@ test('#403 ambiguous responses persist review and never submit a second original
   assert.equal(app.outcomes[1].status,'review');
   assert.equal(app.forms.length,2);
 });
+
+test('#403 conflicting account details hold the original and prevent gift issuance on replay', async t => {
+  const app = setup(t);
+  const contradictions = [
+    '<account_details><merchant_id>other</merchant_id></account_details>',
+    '<merchant id="other"/>',
+    '<merchant><merchant_id>other</merchant_id></merchant>',
+    '<account_details><test_mode_enabled>false</test_mode_enabled></account_details>',
+  ];
+  app.sale = contradictions[0] + sale;
+  await assert.rejects(app.complete(), {code: 'provider_response_uncertain'});
+  assert.equal(app.outcomes[0].status, 'review');
+  assert.deepEqual(await app.complete(), {status: 'review'});
+  assert.equal(app.forms.length, 1);
+  for (const fields of contradictions) {
+    app.sale = fields + sale;
+    assert.equal(await app.post(), 503);
+  }
+  assert.equal(app.events.includes('webhook'), false);
+  app.sale = '<merchant id="1376550"/><account_details>' + mode + '</account_details>' + sale;
+  assert.equal(await app.post(), 200);
+  assert.equal(app.events.filter(x => x === 'webhook').length, 1);
+  assert.equal(app.forms.length, 1);
+});

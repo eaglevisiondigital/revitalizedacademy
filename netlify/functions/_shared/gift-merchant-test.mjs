@@ -91,15 +91,20 @@ function identity(...values) {
   if (found.length > 1) reject();
   return found[0];
 }
-function checkAccount(root, profile) {
+function accountEvidence(root, requireMerchant, sale) {
   const account = one(root, 'account_details', true);
-  const who = one(root, 'merchant', !profile);
-  const id = identity(field(root, 'merchant_id'), field(who, 'merchant_id'), field(who, 'id'),
+  const who = one(root, 'merchant', !requireMerchant);
+  const id = identity(field(sale, 'merchant_id'), field(root, 'merchant_id'), field(who, 'merchant_id'), field(who, 'id'),
     field(account, 'merchant_id'), who?.attributes.id, who?.attributes.merchant_id);
+  const mode = identity(field(root, 'test_mode_enabled'), field(account, 'test_mode_enabled'));
+  return {id, mode, account, who};
+}
+function checkAccount(root, profile) {
+  const {id, mode, account, who} = accountEvidence(root, profile);
   const status = field(account, 'account_status');
   if ((id !== undefined && id !== merchant) ||
       (status !== undefined && !/^(active|test)$/i.test(status)) ||
-      !testMode.test(identity(field(root, 'test_mode_enabled'), field(account, 'test_mode_enabled')))) reject();
+      !testMode.test(mode)) reject();
   if (!profile) return;
   if (id !== merchant || !status || field(who, 'company') !== 'Champion Life Giving TEST') reject();
   const processors = one(root, 'processors').children.filter(p => p.name === 'processor');
@@ -146,13 +151,15 @@ export async function verifyGiftSale(account, fetcher, event) {
         !/^[0-9]{1,40}$/.test(tx) || !/[1-9]/.test(tx) || cents < 1000 || cents > 100000) uncertain();
     const root = await report(fetcher, account.get('RVA_NMI_SANDBOX_API_KEY'), {transaction_id: tx});
     const sale = one(root, 'transaction');
-    const id = identity(field(sale, 'merchant_id'),field(root, 'merchant_id'));
+    // A transaction report may omit account details. If supplied, check every
+    // supported identity field just as strictly as the pre-sale profile.
+    const {id, mode: accountMode} = accountEvidence(root, false, sale);
     const condition = field(sale, 'condition');
     if ((id !== undefined && id !== merchant) || field(sale, 'transaction_id') !== tx ||
         (field(sale, 'original_transaction_id') ?? tx) !== tx || field(sale, 'order_id') !== order ||
         field(sale, 'currency') !== currency || !commissioned(field(sale, 'processor_id')) ||
         !['pendingsettlement','complete'].includes(condition)) uncertain();
-    for (const mode of [field(root, 'test_mode_enabled'), field(sale, 'test_mode_enabled'), field(sale, 'test_mode')]) {
+    for (const mode of [accountMode, field(sale, 'test_mode_enabled'), field(sale, 'test_mode')]) {
       if (mode !== undefined && !testMode.test(mode)) uncertain();
     }
     const actions = sale.children.filter(c => c.name === 'action');

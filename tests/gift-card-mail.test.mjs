@@ -160,3 +160,22 @@ test('unacknowledged replies remain retryable without sending a plain-text fallb
     assert.ok(app.mails.every(m => isTestBillingMail(m.message)));
   }
 });
+
+test('one TEST inbox gets independently keyed buyer and recipient messages without exposing the code to the buyer copy', async () => {
+  const {card, config, mails, code, run} = fixture();
+  config.RVA_PAYMENTS_SANDBOX_RECIPIENTS = buyer;
+  card.recipient_email = buyer;
+  const result = await run();
+  assert.deepEqual(result, {delivered: true, receipted: true});
+  await run({deliveryDone: result.delivered, receiptDone: result.receipted});
+  assert.equal(mails.length, 2);
+  assert.equal(new Set(mails.map(mail => mail.key)).size, 2);
+  const delivery = mails.find(mail => mail.key.startsWith('rva-gift-delivery-'));
+  const receipt = mails.find(mail => mail.key.startsWith('rva-gift-receipt-'));
+  for (const {message} of [delivery, receipt]) {
+    assert.deepEqual(message.to, [buyer]);
+    assert.ok(isTestBillingMail(message));
+  }
+  assert.ok(delivery.message.html.includes(code));
+  assert.ok(!JSON.stringify(receipt).includes(code));
+});
