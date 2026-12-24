@@ -94,8 +94,13 @@ for(const plan of plans) test(`schedule + decline + protected retry + cancel ${p
   const args=await prepare(plan);
   const {schedule_id}=args;
   const summary=()=>run('summary',{...payer,schedule_id});
+  assert.equal((await run('summary',payer)).schedule_id,schedule_id);
+  await refuses('summary',staff,/no rows/);
+  await refuses('summary',{...staff,schedule_id},/verified_sign_in_required/);
+  assert.equal((await summary()).can_start,false);
   await refuses('start',args,/nothing_due/);
   await permit(args,1,'start');
+  assert.equal((await summary()).can_start,true);
   await refuses('start',{...args,saved_method_consent:false},/consent_required/);
   await refuses('start',{...args,consent:false},/consent_required/);
   await refuses('start',{...args,amount_cents:8900},/consent_required/);

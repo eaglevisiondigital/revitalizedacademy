@@ -153,11 +153,12 @@ export function managedCadApp(env, fetcher=fetch) {
         const raw=await request.text();
         if(raw.length>4096) reject('invalid_request',400);
         const data=JSON.parse(raw);
-        const fields=action==='assign' ? ['membership_id','agreement_id'] : ['schedule_id'];
+        const fields=action==='assign' ? ['membership_id','agreement_id'] :
+          action==='summary' && data && !Object.hasOwn(data,'schedule_id') ? [] : ['schedule_id'];
         if(action==='retry') fields.push('prior_decline');
         const accepted=action==='start' ? [...fields,'payment_token','consent','saved_method_consent',
           'plan_code','amount_cents','months'] : fields;
-        if(!data || typeof data!=='object' || fields.some(f=>!uuid(data[f])) ||
+        if(!data || typeof data!=='object' || Array.isArray(data) || fields.some(f=>!uuid(data[f])) ||
            Object.keys(data).some(f=>!accepted.includes(f))) reject('invalid_request',400);
         const verified=await fetcher(url+'/auth/v1/user',{headers:{Authorization:auth,
           apikey:env.get('RVA_PAYMENTS_SUPABASE_ANON_KEY')},redirect:'error',signal:AbortSignal.timeout(8000)});
@@ -173,8 +174,14 @@ export function managedCadApp(env, fetcher=fetch) {
           if(!price || input.amount_cents!==price[0] || input.months!==price[1]) reject('plan_not_available');
         }
         if(['start','retry'].includes(action)) return reply(await collect(action,input,token));
-        const result=await command(action,input);
-        if(action==='summary' && result?.state==='pending') {
+        const record=await command(action,input);
+        const price=prices.get(record?.plan_code);
+        if(!price || !uuid(record.schedule_id) || (input.schedule_id && input.schedule_id!==record.schedule_id) ||
+            record.amount_cents!==price[0] || record.months!==price[1] || record.currency!=='CAD') reject('plan_not_available');
+        // Never forward an unreviewed RPC payload or private payment reference.
+        const result=Object.fromEntries(['schedule_id','plan_code','amount_cents','months','currency','cycle',
+          'state','due_at','projected_renewal','can_start'].map(key=>[key,record[key]]));
+        if(action==='summary' && result.state==='pending' && result.can_start===true) {
           if(requireEnrollmentNmi(env,'CAD')!=='live') reject('payments_unavailable',503);
           return reply({...result,card:gateway(env,fetcher).cardForm('CAD')});
         }

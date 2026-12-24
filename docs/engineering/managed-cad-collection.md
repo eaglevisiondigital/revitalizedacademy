@@ -2,12 +2,18 @@
 
 ## Scope and release gates
 
-This is the managed command and scheduled worker. No installation, user interface, customer activation, historical migration or actual payment is included. The legacy editable subscription table cannot grant a mandate. No synthetic grants, completed events, or scheduled payment permissions ship in this change.
+This is the managed payer page, Financial assignment form, command and scheduled worker. No installation, customer activation, historical migration or actual payment is included. The legacy editable subscription table cannot grant a mandate. No synthetic grants, completed events, or scheduled payment permissions ship in this change.
 
-1. Independently confirm the production project, published site, exact reviewed branch, function bindings, checkout availability, signed webhook receiver, reconciliation, reporting, branded receipt sender and verified payer flow. Require the production CAD catalog and agreement requirements, including the deployed price matching helper. Confirm the active membership maps to its signed rendered content and a claimed, confirmed client.
+1. Independently confirm the production project, published site, exact reviewed branch, function bindings, checkout availability, signed webhook receiver, reconciliation, reporting, branded receipt sender and verified payer flow. Require the production CAD catalog and agreement requirements, including the deployed price matching helper. The verified Canadian currency flag must be true at installation and for every claim. Do not set it based on this check. Confirm the active membership maps to its signed rendered content and a claimed, confirmed client.
 2. Install the separately reviewed branded receipt outbox with managed membership and renewal labels first. Keep managed collection disabled. Review and apply `scripts/billing/managed-cad-collection.sql` manually once on the confirmed target. It creates only private, restricted schedules, cycle invoices, permits, validation and command functions, and conflict and signed-event triggers. No data backfill runs.
 3. Keep `RVA_MANAGED_COLLECTION_ENABLED` unset unless separately authorized. Even when enabled, a collection requires an independent, expiring permission for one schedule, exact cycle, action and CAD cents. The private permit table is empty by default. No staff role, service RPC or HTTP endpoint can grant a permit. A grant must expire within 15 minutes and cannot be reused. A missed due date cannot initiate multiple catch-up payments.
 4. Before any rollout, perform hosted verification with an eligible signed membership, real payer consent, the production receipt path and a reviewed reversal procedure. Local simulations do not count as hosted proof. Keep all historical subscriptions off this path.
+
+## Payer and staff pages
+
+The production function serves `/pay/managed/` and its script. The page has no personal data until a confirmed session is verified by the protected route. The assigned payer can open the page directly to discover a single active or pending schedule or follow a direct review link with the schedule ID in the fragment. The fragment alone grants no access. Dates use UTC. Only a pending schedule with a current permission displays card entry. Review requires two separate approvals before proceeding. Removing either closes the payment fields. Cancel stops future payments after a confirmation and never reverses past payments.
+
+Financial staff can open `/pay/managed/#assign` after signing in through the staff portal. Enter the membership and signed agreement identifiers from the same assigned contact. The server enforces access, agreement and price checks. A successful assignment returns the member review link. No link is automatically sent. Do not include contact information or session data in the link.
 
 ## Requests and outcomes
 
@@ -21,6 +27,6 @@ After a verified renewal decline with a permitted reason, a separate Financial `
 
 ## Isolated checks
 
-- `node --test tests/managed-cad.test.mjs` uses mocked HTTP only.
+- `node --test tests/managed-cad.test.mjs tests/managed-cad-page.test.mjs` uses mocked HTTP only.
 - `node scripts/test-payment-database.cjs tests/backend/managed-cad-collection.test.cjs` uses disposable PostgreSQL 17. An unsigned membership is rejected first. The positive tests substitute only the signed-eligibility result in the rolled-back fixture. They simulate verified events through the restricted database command and never sign an agreement or call a gateway. With the branded receipt migration present they also assert exactly one membership and one renewal notice across duplicate webhooks.
 - `npm run test:payments` checks the existing routes.

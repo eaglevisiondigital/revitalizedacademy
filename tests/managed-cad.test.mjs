@@ -141,3 +141,22 @@ test('runtime site and deploy supply missing build metadata, never override a mi
   assert.throws(()=>managedCadEnvironment(env(),{...trusted,deploy:{context:'production',published:false}}));
   assert.throws(()=>managedCadEnvironment(env(),undefined));
 });
+test('only the confirmed user discovers their schedule and receives approved display fields',async()=>{
+  const record={...claim(plans[0],'start'),currency:'CAD',state:'pending',can_start:false,vault_id:'never-return'};
+  for(const can_start of [false,true]){
+    const f=fixture({...record,can_start});
+    const result=await f.app.handle(request('summary',{}));
+    assert.equal(result.status,200);
+    const body=await result.json();
+    assert.equal(!!body.card,can_start);
+    assert.equal(body.schedule_id,record.schedule_id);
+    assert.equal(body.vault_id,undefined);
+    assert.equal(body.attempt,undefined);
+    assert.equal(body.payer_email,undefined);
+    assert.deepEqual(f.commands[0].p_data,{actor_id:identity.id,actor_email:identity.email});
+    assert.equal(f.sales.length,0);
+  }
+  const f=fixture(record);
+  assert.equal((await f.app.handle(request('summary',{schedule_id:randomUUID()}))).ok,false);
+  assert.equal((await f.app.handle(request('summary',{actor_email:'test@example.invalid'}))).ok,false);
+});

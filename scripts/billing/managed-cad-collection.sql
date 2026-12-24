@@ -301,6 +301,10 @@ BEGIN
       AND p.expires_at>clock_timestamp() AND p.attempt_id IS NULL
       ORDER BY m.due_at,m.id LIMIT 1 FOR UPDATE OF m SKIP LOCKED;
     IF NOT FOUND THEN RETURN NULL; END IF;
+  ELSIF p_action='summary' AND NOT p_data?'schedule_id' THEN
+    -- Only a single open schedule owned by this verified payer can be discovered.
+    SELECT * INTO STRICT s FROM private.managed_cad_schedules
+      WHERE payer_id=actor AND payer_email=p_data->>'actor_email' AND state<>'cancelled';
   ELSE
     SELECT * INTO STRICT s FROM private.managed_cad_schedules WHERE id=(p_data->>'schedule_id')::uuid FOR UPDATE;
   END IF;
@@ -331,7 +335,12 @@ BEGIN
   END IF;
   IF p_action IN ('summary','assign','cancel','pause','resume') THEN
     RETURN jsonb_build_object('schedule_id',s.id,'state',s.state,'cycle',s.cycle,'due_at',s.due_at,
-        'amount_cents',s.cents,'currency','CAD','months',s.months,'plan_code',s.plan_code);
+        'amount_cents',s.cents,'currency','CAD','months',s.months,'plan_code',s.plan_code,
+        'projected_renewal',CASE WHEN s.state='pending' THEN now()+make_interval(months=>s.months) END,
+        'can_start',p_action='summary' AND s.state='pending' AND EXISTS (
+            SELECT FROM private.managed_cad_permits p WHERE p.schedule_id=s.id AND p.cycle=1 AND p.action='start'
+            AND p.cents=s.cents AND p.attempt_id IS NULL AND p.approved_at<=clock_timestamp()
+            AND p.expires_at>clock_timestamp()));
   END IF;
 
   IF NOT EXISTS(SELECT FROM private.managed_cad_terms(s.membership_id,s.agreement_id) t
