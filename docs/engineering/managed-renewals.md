@@ -14,6 +14,6 @@ This draft covers recurring collection for the four managed Canadian schedules. 
 
 ## Verification
 
-The static preview contains only an offline summary at `/renewals-proof.json` and an explanatory page. Both function directories are empty. The build uses a clean environment, synthetic credentials, injected transports and a socket guard. It cannot establish an actual charge or delivery.
+The static preview contains only an offline summary at `/renewals-proof.json` and an explanatory page. The post-build check compares the summary on the immutable preview with the local result and checks its commit against the PR. Both function directories are empty. The build uses a clean environment, synthetic credentials, injected transports and a socket guard. It cannot establish an actual charge or delivery.
 
 Run `env -i PATH="$PATH" node scripts/staging/managed-renewals/preview.cjs` for the same isolated checks. Run `node scripts/test-payment-database.cjs tests/backend/managed-cad-collection.test.cjs` only on the disposable loopback PostgreSQL 17 test cluster. The suite exercises four plan intervals, missed dates, conflicting evidence, replay protection and paired ledger and receipt behavior. Signed eligibility and provider events are simulated. No actual agreement is signed.

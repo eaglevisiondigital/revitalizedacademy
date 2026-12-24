@@ -28,7 +28,13 @@ if (require.main !== module) {
   if (readdirSync(out,{withFileTypes:true}).some(item=>!item.isFile() || !allowed.includes(item.name))) {
     throw Error('Unexpected preview files');
   }
-  writeFileSync(out+'/renewals-proof.json',JSON.stringify({synthetic:true,tests,passed,failed})+'\n');
+  if (count('cancelled')+count('skipped')+count('todo')!==0) throw Error('Incomplete test run');
+  const proof = {synthetic:true,tests,passed,failed};
+  if (process.argv[2] !== undefined) {
+    if (!/^[0-9a-f]{40}$/.test(process.argv[2])) throw Error('Invalid preview commit');
+    proof.commit=process.argv[2];
+  }
+  writeFileSync(out+'/renewals-proof.json',JSON.stringify(proof)+'\n');
   writeFileSync(out+'/index.html','<!doctype html><html lang="en"><meta charset="utf-8">'+
     '<meta name="robots" content="noindex,nofollow"><title>Managed renewal checks</title>'+
     '<h1>Managed renewal checks</h1><p>'+passed+' of '+tests+' synthetic checks passed.</p>'+
