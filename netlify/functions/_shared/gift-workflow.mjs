@@ -5,7 +5,7 @@ import {hash, PaymentError} from './payment-domain.mjs';
 import {paymentEnvironment, paymentRpc} from './payment-rpc.mjs';
 import {requireEnrollmentNmi} from './payment-gateway.mjs';
 import {nmiGateway, validNmiToken} from './nmi.mjs';
-import {giftAccount, giftQuery} from './gift-query.mjs';
+import {giftAccount, giftMerchant, giftQuery} from './gift-query.mjs';
 import {reserveGiftReversal, recordGiftEvent, giftCodeDigest, dispatchGiftNotice} from './gift-live.mjs';
 import {giftPage} from './gift-page.mjs';
 
@@ -37,7 +37,7 @@ function privateService(env,fetcher,context) {
     env.get('SITE_ID')==='ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06' &&
     release==='gift-cad-v1' &&
     env.get('RVA_PAYMENT_GATEWAY')==='nmi' && requireEnrollmentNmi(env,'CAD')==='live' &&
-    /^[1-9]\d{0,19}$/.test(env.get('RVA_NMI_LIVE_MERCHANT_ID')) &&
+    env.get('RVA_NMI_LIVE_MERCHANT_ID')===giftMerchant &&
     /^[a-f0-9]{64}$/.test(key) && separate.every(s=>s?.trim() && s.trim()===s) &&
     new Set(separate).size===separate.length && env.get('REVITALIZED_EMAIL_FROM')?.trim(),503);
   const rpc=paymentRpc(env,fetcher);
@@ -92,8 +92,9 @@ export function giftWorkflow(source,{fetcher=fetch,context}={}) {
       requireOk(url.origin===origin && !url.search,404);
       const {call,codeFor,verifiedEnv:env}=privateService(source,fetcher,context);
       if (request.method==='GET' && ['/api/gifts','/api/gifts/'].includes(url.pathname)) {
-        requireOk(await call('ready')===true,503);
-        return giftPage(headers);
+        const readiness=await call('ready');
+        requireOk(readiness?.redeem===true,503);
+        return giftPage(headers, readiness.purchase===true && env.get('RVA_GIFT_REVERSALS')==='original-full-v1');
       }
       requireOk(request.method==='POST' && request.headers.get('origin')===origin,403);
       const user=await member(env,fetcher,request);
@@ -190,6 +191,7 @@ export async function acceptGiftEvent(source,fetcher,event,raw,signature,context
     markAccepted:(key,ack)=>call('ack',{id,key,ack}),
   };
   const matches=current=>current.id===id && current.status===status &&
+    (sale?current.funding_event:current.reversal_event)===event.event_id &&
     (sale?current.transaction_id:current.reversal?.transaction_id)===event.provider_transaction_id;
   if (order.status===(sale?'pending':'reversing')) {
     await recordGiftEvent({env,order,raw,signature,store,

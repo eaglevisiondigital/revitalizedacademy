@@ -2,8 +2,7 @@
 const { test, before, after, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
-const { readFileSync } = require('node:fs');
-const { resolve } = require('node:path');
+const {candidate} = require('../../scripts/billing/gift-release.cjs');
 const { Client } = require('pg');
 if (!/^rva_gate_\d+_\d+$/.test(process.env.RVA_TEST_DATABASE || '') ||
     process.env.PGDATABASE !== process.env.RVA_TEST_DATABASE ||
@@ -21,19 +20,21 @@ async function refused(run, message) {
 }
 // Keep each candidate entirely inside a disposable suite transaction. Tests
 // may run in any order against the same restored database without installing twice.
-async function install(file) {
-  const sql=readFileSync(resolve(__dirname,'../../scripts/billing',file),'utf8');
-  const body=sql.match(/^(?:--[^\n]*\n)*BEGIN;([\s\S]+)COMMIT;\s*$/);
-  assert.ok(body,'expected a single candidate transaction');
-  await q(body[1]);
-}
 before(async () => {
   await db.connect();
   await q('begin');
   // Only the minimal disposable Auth fixture lacks these managed columns.
   await q('alter table auth.users add column if not exists deleted_at timestamptz, add column if not exists is_anonymous boolean default false');
-  await install('gift-live.sql');
-  await install('gift-workflow.sql');
+  const sql = candidate();
+  assert.ok(sql.startsWith('BEGIN;') && sql.endsWith('COMMIT;\n'));
+  const body=sql.slice(6,-8);
+  await q("update private.payment_configuration set provider_mode='sandbox'");
+  await refused(()=>q(body),/gift_target_not_verified/);
+  await q("update private.payment_configuration set provider_mode='live',canadian_currency_verified=true");
+  await q(`update public.app_runtime_config set active=true,config_value='{"origin":"https://revitalizedacademy.com"}'
+    where config_key='client_onboarding'`);
+  await q(body);
+  await refused(()=>q(body),/gift_existing_installation/);
 });
 after(async()=>{await q('rollback');await db.end();});
 beforeEach(()=>q('savepoint one_case'));
@@ -48,7 +49,7 @@ const fixture={
   CONTEXT:'production',SITE_ID:'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',RVA_PAYMENTS_ORIGIN:origin,
   RVA_PAYMENTS_SUPABASE_URL:project,RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY:'offline-service',
   RVA_PAYMENTS_SUPABASE_ANON_KEY:'offline-public',RVA_PAYMENT_GATEWAY:'nmi',
-  RVA_PAYMENTS_MODE:'live',RVA_PAYMENTS_ENABLED:'true',RVA_NMI_LIVE_MERCHANT_ID:'1111111',
+  RVA_PAYMENTS_MODE:'live',RVA_PAYMENTS_ENABLED:'true',RVA_NMI_LIVE_MERCHANT_ID:'1373228',
   RVA_NMI_LIVE_CAD_PROCESSOR_ID:'8520429',RVA_NMI_LIVE_WEBHOOK_SIGNING_KEY:'offline-signing',
   RVA_NMI_LIVE_API_KEY:'offline-key',RVA_NMI_LIVE_TOKENIZATION_KEY:'offline-tokenization',
   RESEND_API_KEY:'offline-mail',REVITALIZED_EMAIL_FROM:'billing@example.invalid',
@@ -96,7 +97,7 @@ async function setup() {
     if (url==='https://secure.nmi.com/api/query.php') {
       const type=options.body.get('report_type');
       let xml=type==='test_mode_status'?'<test_mode_enabled>0</test_mode_enabled>' :
-        type==='profile'?'<account_details><test_mode_enabled>false</test_mode_enabled><account_status>Active</account_status><merchant_id>1111111</merchant_id></account_details><processors><processor id="8520429"><currencies>CAD</currencies></processor></processors>' :
+        type==='profile'?'<account_details><test_mode_enabled>false</test_mode_enabled><account_status>Active</account_status><merchant_id>1373228</merchant_id></account_details><processors><processor id="8520429" alias="elavonemv"><status>Active</status><currencies>CAD</currencies></processor></processors>' :
         '<transaction><condition>pendingsettlement</condition><transaction_id>4501</transaction_id><order_id>'+state.ref+'</order_id><processor_id>8520429</processor_id><currency>CAD</currency><action><action_type>sale</action_type><amount>10.01</amount><success>1</success></action></transaction>';
       if (!type && state.settled) xml=xml.replace('pendingsettlement','complete').replace('</transaction>',
         '<action><action_type>settle</action_type><amount>10.01</amount><success>1</success></action></transaction>');
@@ -122,9 +123,9 @@ async function setup() {
   state.post=(name,data)=>giftWorkflow(env,{fetcher,context})(new Request(origin+'/api/gifts/'+name,{method:'POST',
     headers:{Origin:origin,'Content-Type':'application/json',Authorization:'Bearer offline-member-auth'},body:JSON.stringify(data)}));
   state.buy={nonce:randomUUID(),recipient:recipient.email,consent:true,cents:1001,token:'offline-payment-token'};
-  state.event=(bad=false)=>{
+  state.event=(bad=false,suffix='')=>{
     const operation=state.reversed||'sale';
-    const raw=JSON.stringify({event_type:'transaction.'+operation+'.success',event_id:'event-'+operation,event_body:{
+    const raw=JSON.stringify({event_type:'transaction.'+operation+'.success',event_id:'event-'+operation+suffix,event_body:{
       transaction_type:'cc',transaction_id:operation==='refund'?'4502':'4501',currency:'CAD',order_id:state.ref,features:{is_test_mode:false},
       action:{amount:operation==='refund'?'-10.01':'10.01',action_type:operation,response_code:'100'}}});
     const sig=createHmac('sha256',fixture.RVA_NMI_LIVE_WEBHOOK_SIGNING_KEY).update('n.'+raw).digest('hex');
@@ -240,9 +241,9 @@ test('before submission reject recipient substitution, unverified sessions, raw 
   assert.equal((await s.post('buy',s.buy)).status,403);
   s.actor=s.buyer;
   for (const change of [
-    xml=>xml.replace('1111111','1111112'),xml=>xml.replace('8520429','8520428'),
+    xml=>xml.replace('1373228','1111112'),xml=>xml.replace('8520429','8520428'),
     xml=>xml.replace('false','true'),xml=>xml.replace('CAD','USD'),
-    xml=>xml.replace('</account_details>','<merchant_id>1111111</merchant_id></account_details>'),
+    xml=>xml.replace('</account_details>','<merchant_id>1373228</merchant_id></account_details>'),
   ]) {
     s.malform=change;
     assert.equal((await s.post('buy',s.buy)).status,503);
@@ -364,4 +365,55 @@ test('an ambiguous refund freezes the original and requires the exact linked Que
   assert.equal(await value('select sum(signed_amount_cents)::int from private.nmi_payment_ledger'),0);
   assert.equal(s.outbound.length,1);
   assert.equal(s.mails.length,3);
+});
+
+test('atomic gift package installs held, refuses reinstallation and issues no balances',async()=>{
+  assert.equal(await value('select not enabled and not reversal_ready and deploy_id is null and code_key_stamp is null from private.gift_release'),true);
+  assert.equal(await value('select count(*)::int from private.gift_live_orders'),0);
+  await refused(()=>q("select public.rva_gift_service('ready','{}')"),/gift_disabled/);
+});
+
+test('a contact change holds delivery and redemption until the rightful member receives the code',async()=>{
+  const s=await setup();
+  assert.equal((await s.post('buy',s.buy)).status,202);
+  await q("update public.contacts set email='other@example.invalid' where id=$1",[s.recipient.contact]);
+  assert.equal((await s.event()).status,503);
+  assert.equal(s.mails.length,1);
+  assert.equal(s.mails[0].to[0],s.buyer.email);
+  await q('update public.contacts set email=$1 where id=$2',[s.recipient.email,s.recipient.contact]);
+  assert.equal((await s.event(false,'-different')).status,503);
+  assert.equal(s.mails.length,1);
+  await q('savepoint unclaimed');
+  await q('update public.client_access set needs_onboarding_claim=true where user_id=$1',[s.recipient.id]);
+  assert.equal((await s.event()).status,503);
+  assert.equal(s.mails.length,1);
+  await q('rollback to unclaimed');
+  assert.equal((await s.event()).status,200);
+  assert.equal(s.mails.length,2);
+  assert.equal(s.mails[1].to[0],s.recipient.email);
+  const code=s.mails[1].html.match(/RVA-(?:\w{4}-){3}\w{4}/)[0];
+  s.actor=s.recipient;
+  const data={invoice:await invoice(s.recipient,1001),code,cents:1001,consent:true};
+  await q('savepoint uncertain');
+  await q("update private.gift_live_notices set provider_ack=null where kind='recipient'");
+  assert.equal((await s.post('redeem',data)).status,409);
+  assert.equal(await value('select balance_cents from private.gift_live_orders'),1001);
+  await q('rollback to uncertain');
+  assert.equal((await s.post('redeem',data)).status,200);
+  assert.equal((await s.post('redeem',data)).status,409);
+  assert.equal(s.charges.length,1);
+  assert.equal(s.mails.length,2);
+});
+
+test('missing numeric account or instance never creates an order or reaches the payment transport',async()=>{
+  const s=await setup();
+  for(const change of [xml=>xml.replace(/<merchant_id>\d+<\/merchant_id>/,''),
+    xml=>xml.replace('id="8520429" ',''),xml=>xml.replace('elavonemv','another'),
+    xml=>xml.replace('<status>Active</status>','')]) {
+    s.malform=change;
+    assert.equal((await s.post('buy',s.buy)).status,503);
+  }
+  assert.equal(await value('select count(*)::int from private.gift_live_orders'),0);
+  assert.equal(s.charges.length,0);
+  assert.equal(s.mails.length,0);
 });

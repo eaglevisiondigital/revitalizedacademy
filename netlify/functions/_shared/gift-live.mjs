@@ -1,6 +1,7 @@
 // Private CAD gift rules. No routes, payment transport, or database client here.
 // All records come from the service-side ledger. See docs/engineering/gift-live.md.
 import {hash, PaymentError} from './payment-domain.mjs';
+import {giftMerchant} from './gift-query.mjs';
 import {sendBillingEmail} from './billing-mail.mjs';
 import {requireEnrollmentNmi} from './payment-gateway.mjs';
 import {normalizeNmiEvent, verifyNmiSignature} from './nmi-webhook.mjs';
@@ -45,7 +46,7 @@ function liveAccount(env) {
   const merchant = env.get('RVA_NMI_LIVE_MERCHANT_ID');
   const processor = env.get('RVA_NMI_LIVE_CAD_PROCESSOR_ID');
   const signing = env.get('RVA_NMI_LIVE_WEBHOOK_SIGNING_KEY');
-  requireMatch(typeof merchant === 'string' && /^[1-9][0-9]{0,19}$/.test(merchant) &&
+  requireMatch(merchant === giftMerchant &&
     new Set([signing, env.get('RVA_NMI_LIVE_API_KEY'), env.get('RVA_NMI_LIVE_TOKENIZATION_KEY')]).size === 3);
   return {merchant, processor, signing};
 }

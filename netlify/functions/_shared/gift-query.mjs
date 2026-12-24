@@ -77,13 +77,31 @@ function identity(...values) {
   if (found.length > 1) reject();
   return found[0];
 }
+// A routing name by itself never proves which numeric instance will process
+// funds. Require both on one row. Missing, repeated or split proofs fail closed.
+export const giftMerchant = '1373228';
+function matchesProcessor(row, expected) {
+  const fields = name => identity(row.attributes[name],field(row,name));
+  const id = fields('id');
+  const instance = fields('processor_instance_id');
+  const reference = fields('processor_id');
+  const numeric = value => /^[1-9][0-9]{0,19}$/.test(value);
+  const number = identity(instance, numeric(id) ? id : undefined, numeric(reference) ? reference : undefined);
+  const alias = identity(fields('alias'),fields('processor_alias'),fields('routing_alias'),
+    numeric(id) ? undefined : id, numeric(reference) ? undefined : reference);
+  if (number === expected || alias === 'elavonemv') {
+    if (number !== expected || alias !== 'elavonemv') reject();
+    return true;
+  }
+  return false;
+}
 const off = value => /^(false|0|disabled|no|off)$/i.test(value);
 export async function giftAccount(env, fetcher) {
   if (requireEnrollmentNmi(env, 'CAD') !== 'live') reject();
   const key = env.get('RVA_NMI_LIVE_API_KEY');
   const merchant = env.get('RVA_NMI_LIVE_MERCHANT_ID');
   const processor = env.get('RVA_NMI_LIVE_CAD_PROCESSOR_ID');
-  if (!/^[1-9][0-9]{0,19}$/.test(merchant)) reject();
+  if (merchant !== giftMerchant) reject();
   const mode = await report(fetcher, key, {report_type: 'test_mode_status'});
   if (!off(field(mode,'test_mode_enabled')) || (field(mode,'merchant_id') ?? merchant) !== merchant) reject();
   const profile = await report(fetcher, key, {report_type:'profile',processor_details:'true'});
@@ -94,12 +112,12 @@ export async function giftAccount(env, fetcher) {
       identity(field(profile,'merchant_id'),field(account,'merchant_id'),field(who,'merchant_id'),
         field(who,'id'),who?.attributes.id,who?.attributes.merchant_id) !== merchant) reject();
   const matches = one(profile,'processors').children.filter(p => p.name === 'processor' &&
-    identity(p.attributes.id,p.attributes.processor_id,field(p,'id'),field(p,'processor_id')) === processor);
+    matchesProcessor(p,processor));
   if (matches.length !== 1) reject();
   const currencies = one(matches[0],'currencies');
   const tokens = [currencies.text, ...currencies.children.flatMap(c =>
     [c.name,c.text,c.attributes.code,c.attributes.currency,c.attributes.id])].join(' ').toUpperCase().split(/[,\s]+/);
-  if (!tokens.includes('CAD') || !/^active$/i.test(field(matches[0],'status') ?? 'active')) reject();
+  if (!tokens.includes('CAD') || !/^active$/i.test(field(matches[0],'status') ?? '')) reject();
   return {merchant,processor};
 }
 
