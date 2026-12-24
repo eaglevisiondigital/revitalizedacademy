@@ -214,7 +214,7 @@ $$;
 REVOKE ALL ON FUNCTION private.gift_live_member(private.payment_requests,uuid) FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE FUNCTION private.gift_live_reserve(p_order uuid,p_version bigint,p_code_hash text,
-  p_request uuid,p_accepted integer,p_consent boolean)
+  p_request uuid,p_accepted integer,p_consent boolean,p_member uuid DEFAULT auth.uid())
 RETURNS uuid LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 DECLARE
   g private.gift_live_orders;
@@ -223,7 +223,7 @@ DECLARE
   credit integer;
   allocation uuid;
 BEGIN
-  IF NOT private.gift_live_ready() OR p_consent IS NOT TRUE OR auth.uid() IS NULL
+  IF NOT private.gift_live_ready() OR p_consent IS NOT TRUE OR p_member IS NULL
   THEN RAISE EXCEPTION 'gift_unavailable'; END IF;
   SELECT * INTO STRICT g FROM private.gift_live_orders
     WHERE id=p_order AND version=p_version AND status='issued' AND balance_cents>0
@@ -232,7 +232,7 @@ BEGIN
     WHERE id=p_request AND status='pending' AND plan='one_time' AND provider_mode='live'
       AND country='CA' AND currency='CAD' AND merchant_route='CA_NMI'
       AND (expires_at IS NULL OR expires_at>clock_timestamp()) FOR UPDATE;
-  IF private.gift_live_member(r,auth.uid()) IS NOT TRUE
+  IF private.gift_live_member(r,p_member) IS NOT TRUE
     OR EXISTS (SELECT FROM private.payment_invoices WHERE payment_request_id=r.id
         AND (paid_at IS NOT NULL OR reconciled_at IS NOT NULL))
   THEN RAISE EXCEPTION 'gift_member_unavailable' USING ERRCODE='42501'; END IF;
@@ -247,11 +247,11 @@ BEGIN
                  AND claimed_at IS NOT NULL AND accepted_at IS NULL)
   THEN RAISE EXCEPTION 'gift_quote_unavailable'; END IF;
   INSERT INTO private.gift_live_allocations(order_id,request_id,installment_id,member_id,due_cents,credit_cents)
-    VALUES (g.id,r.id,i.id,auth.uid(),i.amount_cents,credit) RETURNING id INTO allocation;
+    VALUES (g.id,r.id,i.id,p_member,i.amount_cents,credit) RETURNING id INTO allocation;
   UPDATE private.gift_live_orders SET version=version+1 WHERE id=g.id;
   RETURN allocation;
 END $$;
-REVOKE ALL ON FUNCTION private.gift_live_reserve(uuid,bigint,text,uuid,integer,boolean) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION private.gift_live_reserve(uuid,bigint,text,uuid,integer,boolean,uuid) FROM PUBLIC, anon, authenticated, service_role;
 
 -- Invoke within the payment projection transaction. A gift-only checkout must
 -- project paid status atomically with this debit. A split requires the signed

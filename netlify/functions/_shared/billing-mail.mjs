@@ -74,7 +74,8 @@ export function billingMail(data) {
     return letter(delivery ? 'Your gift card' : 'Gift card purchase receipt', {
       total, caption: delivery ? 'Gift card value' : 'Payment received',
       details: delivery ? ['Your gift code', data.code,
-        'Enter your code at checkout to apply gift credit to a Canadian dollar invoice or enrollment.']
+        test ? 'Enter your code at checkout to apply gift credit to a Canadian dollar invoice or enrollment.'
+          : 'Sign in with this email at https://revitalizedacademy.com/api/gifts/ and choose an unpaid Canadian dollar invoice. Your balance must cover the full invoice.']
         : ['We received your gift card payment. Please keep this receipt for your records.'],
       notice: test ? 'For TEST use only. No live funds moved.' :
         delivery ? 'Keep your gift code private.' : 'Thank you for your gift.',
