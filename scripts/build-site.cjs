@@ -21,9 +21,11 @@ function build(env=process.env,output=path.join(root,'dist')){
  if(testFields && !/^[a-f0-9]{64}$/.test(preview.testFieldsKeySha256)){
   throw Error('Missing verified TEST field binding');
  }
+ const assignedBilling=testFields&&preview.review==='350';
  const enrollmentPayments=preview?.name==='enrollment-payments'||billing;
  const checkoutFiles=new Set([
   ...(enrollmentPayments?enrollmentCheckoutFiles:[]),
+  ...(assignedBilling?['portal/portal-test-financial.js']:[]),
   ...(billing?[...subscriptionCheckoutFiles,'portal/portal-test-hold.js']:[]),
  ]);
  const corrections=preview?.name==='enrollment-corrections';
@@ -49,6 +51,11 @@ function build(env=process.env,output=path.join(root,'dist')){
     .replace(environmentScripts, '')
     .replace(/<head([^>]*)>/i,'<head$1>\n<script src="/runtime-config.js"></script>\n<script src="/js/environment.js"></script>\n');
    if(billing&&file==='portal/index.html'){
+    if(assignedBilling){
+     const entry='<script defer src="portal-payment-requests.js';
+     if(text.split(entry).length!==2)throw Error('Missing unique payment request entry');
+     text=text.replace(entry,'<script defer src="portal-test-financial.js"></script>\n'+entry);
+    }
     text=text.replace('</body>', '<script defer src="/pay/nmi-card.js"></script>\n<script defer src="portal-test-hold.js"></script>\n</body>');
    }
    if(billing){

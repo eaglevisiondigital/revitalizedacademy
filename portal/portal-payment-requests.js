@@ -15,30 +15,6 @@
  async function enrollment(contactId){const r=await portal.authClient.rpc('production_client_enrollment_state',{p_contact_id:contactId});if(r.error)throw r.error;return r.data;}
  const testOnly=()=>window.RVA_PUBLIC_CONFIG?.managedBillingOnly||window.RVA_PUBLIC_CONFIG?.paymentMode==='synthetic'||
   window.RVA_ENV?.paymentMode==='synthetic';
- // The lifecycle RPC is restricted to Owner/Admin. On the isolated billing
- // preview Financial can read an assigned activation through RLS and its
- // terms through the existing contact-scoped billing RPC. Neither creates a link.
- const financialPreview=()=>location.origin==='https://deploy-preview-350--revitalizedacademy.netlify.app'&&
-  window.RVA_PUBLIC_CONFIG?.managedBillingOnly===true&&window.RVA_ENV?.appOrigin===location.origin&&
-  window.RVA_ENV?.environment==='staging'&&window.RVA_ENV?.paymentMode==='synthetic'&&
-  window.RVA_ENV?.projectRef==='nqijwrtgnivvkocwqkmh';
- async function assignedEnrollment(id,valid){
-  const unavailable='Unable to verify one assigned Canadian TEST enrollment. Review the contact and approved plan.';
-  if(!valid()||!['CA','Canada'].includes(contact.country))throw Error(unavailable);
-  const {data:rows,error}=await portal.authClient.from('journey_enrollment_activations')
-   .select('id,contact_id,journey_id,program_code,plan_code,commitment_months,payment_status')
-   .eq('contact_id',id).limit(2);
-  const row=rows?.[0];
-  if(!valid()||error||!Array.isArray(rows)||rows.length!==1||!row?.id||row.contact_id!==id||!row.journey_id||
-     row.program_code!=='holistic-foundations'||row.plan_code!=='holistic_foundations_3_month'||
-     row.commitment_months!==3||row.payment_status!=='pending')throw Error(unavailable);
-  const {data:terms,error:denied}=await portal.authClient.rpc('staff_enrollment_billing_summary',{p_journey_id:row.journey_id});
-  if(!valid()||denied||terms?.id!==row.id||terms.program_code!==row.program_code||
-     terms.payment_status!==row.payment_status||terms.commitment_months!==row.commitment_months||
-     terms.billing_choice!=='monthly'||terms.currency!=='CAD'||terms.amount_cents!==9900)throw Error(unavailable);
-  return {activation_id:row.id,plan_code:row.plan_code,market_code:'CA',currency:terms.currency,
-   amount_cents:terms.amount_cents,billing_cadence:terms.billing_choice};
- }
  function paymentLink(url){
   const path=typeof url==='string'&&url.startsWith(location.origin+'/')?url.slice(location.origin.length):url;
   if(typeof path!=='string'||!/^\/pay\/[A-Za-z0-9_-]{43}$/.test(path)){
@@ -156,10 +132,11 @@
  }
  async function open(expectedActivationId=null){if(!contact||!portal.hasPermission?.('finance.manage')||dialog)return;const id=contact.id,nonce=crypto.randomUUID();dialog=document.createElement('dialog');dialog.className='payment-request-dialog';dialog.innerHTML='<form><h2>Create Payment Request</h2><label>Product<select name="product" disabled><option value="program_plan">Current approved enrollment plan</option></select></label><label>Description<input name="description" maxlength="500" required></label><label>Market<input name="market" readonly></label><label>Currency<input name="currency" readonly></label><label><span data-amount-label>Amount</span><input name="total" type="number" min="0.01" step="0.01" required></label><label>Payment plan<select name="plan"><option value="one_time">One time</option><option value="monthly">Monthly recurring</option></select></label><div data-schedule></div><label>Optional link expiration<input name="expires" type="datetime-local"></label><label>Notes / Internal reference<textarea name="internal_reference" maxlength="1000"></textarea></label><p data-gate></p><p data-status role="status" aria-live="polite"></p><div class="payment-request-actions"><button type="submit">Create Secure Payment Link</button><button type="button" data-close>Cancel</button></div></form>';
  const paymentDialog=dialog,form=paymentDialog.querySelector('form'),fields=form.elements;
- const financial=financialPreview()&&portal.currentStaffRole?.()==='financial';
+ const assigned=window.RVA_PUBLIC_CONFIG?.managedBillingOnly===true&&window.RVA_ASSIGNED_BILLING;
+ const financial=assigned?.enabled?.()&&portal.currentStaffRole?.()==='financial';
  const session=financial&&portal.captureStaffSession?.();
  const valid=()=>dialog===paymentDialog&&contact?.id===id&&portal.hasPermission?.('finance.manage')&&
-  (!financial||(financialPreview()&&session&&portal.isStaffSessionCurrent?.(session)&&
+  (!financial||(assigned.enabled()&&session&&portal.isStaffSessionCurrent?.(session)&&
     portal.currentStaffRole?.()==='financial'&&portal.hasPermission?.('crm.view')));
  const info=form.querySelector('[data-status]'),gate=form.querySelector('[data-gate]'),schedule=form.querySelector('[data-schedule]');
  const submit=form.querySelector('[type=submit]');
@@ -305,7 +282,7 @@
   fields.plan.disabled=true;
   for(const field of [fields.description,fields.market,fields.currency,fields.total])field.readOnly=true;
   const user=portal.currentUserId?.();
-  const selected=financial?await assignedEnrollment(id,valid):await enrollment(id);
+  const selected=financial?await assigned.read(contact,valid):await enrollment(id);
   if(dialog!==paymentDialog)return;
   if(!valid())return closeDialog();
   if(expectedActivationId&&expectedActivationId!==selected?.activation_id)throw Error('The enrollment changed. Refresh its status before creating a link.');

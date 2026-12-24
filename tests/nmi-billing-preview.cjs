@@ -95,6 +95,7 @@ test('NMI billing preview publishes both checkout entry points with no private r
     for (const asset of ['portal/portal-test-hold.js', 'pay/index.html', 'pay/nmi-card.js', 'pay/subscription/index.html', 'pay/subscription/checkout.js']) {
       assert.ok(fs.existsSync(path.join(output, asset)), asset);
     }
+    assert.equal(fs.existsSync(path.join(output, 'portal/portal-test-financial.js')), false);
     assert.equal(fs.existsSync(path.join(output, 'netlify')), false);
     assert.equal(fs.existsSync(path.join(output, 'supabase')), false);
     const portal = fs.readFileSync(path.join(output, 'portal/index.html'), 'utf8');
@@ -940,4 +941,19 @@ test('acceptance fields require the pinned TEST key, exact checkout origin and s
     assert.equal(forwarded,0);
     dispose();
   }
+});
+
+test('the assigned Financial reader is packaged only for the approved TEST review', t => {
+  const output=fs.mkdtempSync(path.join(os.tmpdir(),'assigned-billing-preview-'));
+  t.after(()=>fs.rmSync(output,{recursive:true,force:true}));
+  const {review,branch}=scope.acceptance;
+  const origin='https://deploy-preview-'+review+'--'+scope.host;
+  build({...buildEnvironment,REVIEW_ID:review,HEAD:branch,DEPLOY_PRIME_URL:origin},output);
+  const portal=fs.readFileSync(path.join(output,'portal/index.html'),'utf8');
+  const entry='portal-test-financial.js?v='+buildEnvironment.COMMIT_REF.slice(0,12);
+  assert.equal(portal.split(entry).length,2);
+  assert.ok(portal.indexOf(entry)<portal.indexOf('portal-payment-requests.js'));
+  assert.deepEqual(fs.readFileSync(path.join(output,'portal/portal-test-financial.js')),
+   fs.readFileSync('portal/portal-test-financial.js'));
+  assert.equal(require('../config/public-files.json').includes('portal/portal-test-financial.js'),false);
 });

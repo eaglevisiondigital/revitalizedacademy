@@ -93,6 +93,7 @@ async function open(t, fault=''){
   calls.push(path);
   return app.handle(new Request(origin+path,{...opts,headers:{...opts.headers,Origin:origin}}));
  };
+ w.eval(readFileSync('portal/portal-test-financial.js','utf8'));
  w.eval(readFileSync('portal/portal-payment-requests.js','utf8'));
  d.dispatchEvent(new w.CustomEvent('ra:contact-opened',{detail:{contact:{id,country:'CA',state:fault==='province'?'':'ON'}}}));
  await tick();
