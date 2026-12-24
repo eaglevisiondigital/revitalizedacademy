@@ -27,7 +27,7 @@ async function build() {
   const {tests,passed,failed,skipped,cancelled,todo} = summary.counts;
   assert(tests >= 35 && passed === tests && failed+skipped+cancelled+todo === 0);
   const name = 'managed-setup-checks.json';
-  const out = resolve(root,'dist',deploy ? 'managed-setup-'+deploy : 'managed-setup');
+  const out = resolve(root,'dist',deploy ? 'managed-setup-review' : 'managed-setup');
   for (const dir of [resolve(root,'dist'),out]) {
     mkdirSync(dir,{recursive:true});
     assert(!lstatSync(dir).isSymbolicLink());

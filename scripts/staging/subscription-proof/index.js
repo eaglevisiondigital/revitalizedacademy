@@ -18,14 +18,8 @@ function target(env) {
       env.DEPLOY_PRIME_URL !== 'https://deploy-preview-' + env.REVIEW_ID + '--revitalizedacademy.netlify.app') {
     throw Error('Unexpected subscription preview context');
   }
-  return {area,dir:'dist/'+folder+'-'+env.DEPLOY_ID,file,minimum};
+  return {area,dir:'dist/'+folder+'-review',file,minimum};
 }
-
-exports.onPreBuild = ({netlifyConfig}) => {
-  // The unconfigured default never contains a website. Only a valid
-  // preview can select a directory, and it cannot reuse a previous deploy.
-  netlifyConfig.build.publish = target(process.env).dir;
-};
 
 exports.onSuccess = async ({utils,constants}) => {
   const {area,dir,file,minimum} = target(process.env);

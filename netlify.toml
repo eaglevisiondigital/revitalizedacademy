@@ -743,11 +743,12 @@
 # Static synthetic results only. No payment endpoints or scheduled functions.
 [context."codex/rva-managed-ready-20261224"]
   command = 'env -i PATH="$PATH" node scripts/staging/managed-setup/build.cjs "$COMMIT_REF" "$DEPLOY_ID"'
-  publish = "dist/managed-setup-unconfigured"
+  publish = "dist/managed-setup-review"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."codex/rva-managed-ready-20261224".environment]
   NODE_VERSION = "24"
+  NPM_FLAGS = "--include=dev"
 
 [context."codex/rva-managed-ready-20261224".functions]
   directory = "scripts/staging/library-preview/empty"
