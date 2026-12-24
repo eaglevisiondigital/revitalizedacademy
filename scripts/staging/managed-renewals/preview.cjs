@@ -38,7 +38,8 @@ if (require.main !== module) {
   writeFileSync(out+'/index.html','<!doctype html><html lang="en"><meta charset="utf-8">'+
     '<meta name="robots" content="noindex,nofollow"><title>Managed renewal checks</title>'+
     '<h1>Managed renewal checks</h1><p>'+passed+' of '+tests+' synthetic checks passed.</p>'+
-    '<p>No payment service or database was contacted. Collection and scheduling are disabled on this preview.</p></html>');
+    '<p>No payment service or database was contacted. Collection and scheduling are disabled on this preview.</p>'+
+    '<a href="/renewals-proof.json">View the counts and source commit</a></html>');
   writeFileSync(out+'/_headers',"/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex, nofollow\n  Content-Security-Policy: default-src 'none'; frame-ancestors 'none'\n");
   console.log(passed+' synthetic checks passed.');
 }
