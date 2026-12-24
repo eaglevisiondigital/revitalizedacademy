@@ -6,7 +6,8 @@ const {resolve}=require('node:path');
 const {strict:assert}=require('node:assert');
 const root=resolve(__dirname,'../../..');
 const suites=['managed-cad-setup','managed-cad','managed-cad-page'];
-const run=spawnSync(process.execPath,['--test','--test-reporter=tap',...suites.map(x=>'tests/'+x+'.test.mjs')],{
+const run=spawnSync(process.execPath,['--require',resolve(__dirname,'offline.cjs'),
+  '--test','--test-reporter=tap',...suites.map(x=>'tests/'+x+'.test.mjs')],{
   cwd:root,encoding:'utf8',timeout:90000,env:{PATH:process.env.PATH},
 });
 if(run.error)throw run.error;
