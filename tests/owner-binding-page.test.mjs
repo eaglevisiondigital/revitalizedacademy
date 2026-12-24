@@ -14,6 +14,9 @@ const navigation = {'Sec-Fetch-Site': 'none', 'Sec-Fetch-Mode': 'navigate', 'Sec
 const owner = randomUUID();
 const slot = 'sb-voalfpxiyznnqfcqcymd-auth-token';
 const token = randomUUID();
+const syntheticCompany = 'TEST ' + randomUUID();
+const syntheticPin = createHash('sha256').update(syntheticCompany).digest('hex');
+const absent = {merchantCompany:'missing',gatewayCompany:'missing'};
 const expected = 'merchant 1373228 match\nprocessor 8520429 match\nalias elavonemv match';
 const xml = '<nm_response><merchant_id>1373228</merchant_id><processors>' +
   '<processor id="elavonemv"><processor_id>8520429</processor_id></processor></processors></nm_response>';
@@ -45,7 +48,7 @@ function fixture(options = {}) {
     assert.ok(init.body.get('security_key') === env.RVA_NMI_LIVE_API_KEY);
     if (options.offline) throw Error('offline');
     return new Response(options.xml ?? xml);
-  }, true);
+  }, true, syntheticPin);
   const handler = createPage(get, options.check ?? binding);
   const request = (method, headers = {}, body) => handler(new Request(options.url ?? origin + path, {
     method, headers: {...(method === 'GET' ? navigation :
@@ -65,10 +68,15 @@ async function denied(reply) {
 test('preview routes the real page and denies every request before accessing environment', async () => {
   assert.equal(config.path, path);
   assert.equal(previewRoute.path, path);
+  const previewContext = {...context,deploy:{context:'deploy-preview',published:false}};
+  const {request,reads,calls} = fixture({context:previewContext});
   for (const method of ['GET','POST']) {
     await denied(await preview(new Request(origin + path, {method, headers: {...navigation,
-      Authorization: 'Bearer ' + token}}), {...context, deploy: {context: 'deploy-preview', published: false}}));
+      Authorization: 'Bearer ' + token}}), previewContext));
+    await denied(await request(method));
   }
+  assert.equal(reads.length,0);
+  assert.equal(calls.length,0);
 });
 
 test('production navigation has an empty body, no targets, a pinned script and no external resources', async t => {
@@ -129,13 +137,15 @@ for (const [label, options, count] of [
 });
 
 // Never print the rendering, even when a synthetic expectation fails.
-function outcomes(text, expected) {
+function outcomes(text, expected, merchant = 'missing', gateway = 'missing') {
   const lines = text.split('\n');
-  assert.ok(lines.length > 3 && lines.slice(0,3).join('\n') === expected);
-  return lines.slice(3);
+  assert.ok(lines.length > 5 && lines.slice(0,3).join('\n') === expected);
+  assert.ok(lines[3] === 'merchant company ' + merchant);
+  assert.ok(lines[4] === 'gateway company ' + gateway);
+  return lines.slice(5);
 }
 
-test('three fixed outcomes precede names after verified identity, grant and single profile read', async () => {
+test('five fixed outcomes precede names after verified identity, grant and single profile read', async () => {
   for (const [profile,output] of [[xml,expected],
     [xml.replace('1373228','999'),expected.replace('1373228 match','1373228 no-match')],
     [xml.replace('elavonemv','other'),expected.replace('elavonemv match','elavonemv no-match')]]) {
@@ -157,7 +167,7 @@ test('ambiguous upstream or unexpected result stays blank without retry', async 
     {merchant:'missing',processor:'missing',alias:'missing'},
     {merchant:'123',processor:'missing',alias:'match'},
     {merchant:'missing',processor:'no-match\nunexpected',alias:'match'},
-  ]) await denied(await fixture({check: async () => Response.json(result)}).request('POST'));
+  ]) await denied(await fixture({check: async () => Response.json({...absent,paths:['/nm_response'],...result})}).request('POST'));
 });
 
 async function browser(t, options = {}) {
@@ -273,7 +283,7 @@ test('no partial content after malformed evidence, a reflected credential name o
 test('the page rejects values or markup in the in-process names channel', async () => {
   for (const extra of [' value','="value"','<script>','\n123','/@name/child']) {
     const root = '/nm_response';
-    const check = async () => Response.json({merchant:'match',processor:'match',alias:'match',
+    const check = async () => Response.json({...absent,merchant:'match',processor:'match',alias:'match',
       paths:[root, root + '/' + tag() + extra]});
     await denied(await fixture({check}).request('POST'));
   }
@@ -283,8 +293,78 @@ test('the page fails closed on duplicated, disordered or oversized output from i
   const root = '/nm_response', prefix = root + '/' + tag();
   for (const paths of [[root,root], [root,prefix + 'b',prefix + 'a'],
     [root,...Array.from({length:3500}, () => prefix + tag()).sort()]]) {
-    const check = async () => Response.json({merchant:'match',processor:'match',alias:'match',paths});
+    const check = async () => Response.json({...absent,merchant:'match',processor:'match',alias:'match',paths});
     await denied(await fixture({check}).request('POST'));
+  }
+});
+
+const distinct = 'OTHER ' + randomUUID();
+const profileWith = (m,g) => xml.replace('<merchant_id>1373228</merchant_id>',
+  '<merchant>' + m + '</merchant><gateway>' + g + '</gateway>');
+const element = value => value === null ? '' : '<company>' + value + '</company>';
+const processorOnly = 'merchant 1373228 missing\nprocessor 8520429 match\nalias elavonemv match';
+
+for (const [label, m, g, a, b] of [
+  ['both match', syntheticCompany, syntheticCompany, 'match','match'],
+  ['merchant different', distinct, syntheticCompany, 'no-match','match'],
+  ['gateway different', syntheticCompany, distinct, 'match','no-match'],
+  ['both different', distinct, distinct, 'no-match','no-match'],
+  ['merchant absent', null, syntheticCompany, 'missing','match'],
+  ['gateway absent', syntheticCompany, null, 'match','missing'],
+  ['both absent', null, null, 'missing','missing'],
+  ['both empty', '', '', 'no-match','no-match'],
+  ['case and whitespace differ', syntheticCompany.toLowerCase(), ' ' + syntheticCompany, 'no-match','no-match'],
+  ['decoded XML text', syntheticCompany.replace(' ', '&#32;'), '<![CDATA[' + syntheticCompany + ']]>', 'match','match'],
+]) test('private company results, ' + label, async t => {
+  const options = {xml:profileWith(element(m),element(g))};
+  const {request} = fixture(options);
+  const nav = await request('GET');
+  const post = await request('POST');
+  const text = await post.text();
+  outcomes(text,processorOnly,a,b);
+  const {w,calls,posts} = await browser(t,options);
+  assert.ok(w.document.body.textContent === text);
+  assert.equal(calls.length,3);
+  assert.equal(posts.length,1);
+  for (const output of [await nav.text(), JSON.stringify([...nav.headers]), text,
+    JSON.stringify([...post.headers]), w.document.body.outerHTML]) {
+    for (const needle of [m,g,syntheticCompany,distinct,syntheticPin]) {
+      if (needle) assert.ok(!output.includes(needle));
+    }
+  }
+});
+
+test('company evidence cannot complete missing numeric IDs or come from other locations', async () => {
+  const real = element(syntheticCompany);
+  const hidden = '<nested>' + real + '</nested>';
+  for (const [merchant,gateway,status] of [[real,real,'match'],[hidden,hidden,'missing']]) {
+    const body = profileWith(merchant,gateway)
+      .replace('<merchant>', '<merchant company="' + syntheticCompany + '">')
+      .replace('<processor_id>8520429</processor_id>',real);
+    const reply = await fixture({xml:body}).request('POST');
+    const text = await reply.text();
+    outcomes(text,'merchant 1373228 missing\nprocessor 8520429 missing\nalias elavonemv match',status,status);
+    assert.ok(!text.includes(syntheticCompany));
+  }
+});
+
+test('malformed or ambiguous company data returns no body and never retries', async () => {
+  const a = element(syntheticCompany), b = element(distinct);
+  for (const body of [profileWith(a+b,b), profileWith(a,b+b), profileWith(element(a),b),
+    profileWith(a,element(b)), profileWith(a,'</gateway><gateway>'+b), profileWith(a,'<company>')]) {
+    const {request,calls} = fixture({xml:body});
+    await denied(await request('POST'));
+    assert.equal(calls.length,3);
+  }
+});
+
+test('neither raw values nor invalid company outcomes can be forwarded by the page', async () => {
+  for (const field of Object.keys(absent)) {
+    for (const unsafe of [syntheticCompany, 'missing\n' + distinct, null, undefined, 0, ['match']]) {
+      const check = async () => Response.json({...absent,merchant:'match',processor:'match',alias:'match',
+        paths:['/nm_response'],[field]:unsafe});
+      await denied(await fixture({check}).request('POST'));
+    }
   }
 });
 

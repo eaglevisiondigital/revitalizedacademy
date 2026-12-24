@@ -51,11 +51,13 @@ const script = String.raw`
         !/^text\/plain;\s*charset=utf-8$/i.test(reply.headers.get('content-type'))) return;
     const text = await reply.text();
     const lines = text.split('\n');
-    if (lines.length < 4 || text.length > 128 * 1024 + 128 ||
+    if (lines.length < 6 || text.length > 128 * 1024 + 256 ||
         !/^merchant [0-9]+ (match|no-match|missing)$/.test(lines[0]) ||
         !/^processor [0-9]+ (match|no-match|missing)$/.test(lines[1]) ||
         !/^alias [a-z0-9]+ (match|no-match)$/.test(lines[2]) ||
-        !lines.slice(3).every((line,i,all) => line.length <= 1024 && (!i || all[i-1] < line) &&
+        !/^merchant company (match|no-match|missing)$/.test(lines[3]) ||
+        !/^gateway company (match|no-match|missing)$/.test(lines[4]) ||
+        !lines.slice(5).every((line,i,all) => line.length <= 1024 && (!i || all[i-1] < line) &&
           /^(?:\/[A-Za-z_:][A-Za-z0-9_.:-]*)+(?:\/@[A-Za-z_:][A-Za-z0-9_.:-]*)?$/.test(line)) ||
         !current()) return;
     const output = document.createElement('pre');
@@ -104,9 +106,9 @@ export function createPage(get, check) {
       // bearer, method, body and deploy context. #444 enforces every owner gate.
       const result = await check(new Request(origin + diagnosticRoute.path, request), context);
       if (result.status !== 200 || result.redirected) return blank();
-      const {merchant, processor, alias, paths} = await result.json();
+      const {merchant, processor, alias, merchantCompany, gatewayCompany, paths} = await result.json();
       let remaining = 128 * 1024;
-      if (![merchant, processor].every(s => ['match', 'no-match', 'missing'].includes(s)) ||
+      if (![merchant, processor, merchantCompany, gatewayCompany].every(s => ['match', 'no-match', 'missing'].includes(s)) ||
           !['match', 'no-match'].includes(alias) ||
           !Array.isArray(paths) || paths[0] !== '/nm_response' ||
           !paths.every((p,i) => typeof p === 'string' && p.length <= 1024 &&
@@ -116,6 +118,8 @@ export function createPage(get, check) {
         'merchant 1373228 ' + merchant,
         'processor 8520429 ' + processor,
         'alias elavonemv ' + alias,
+        'merchant company ' + merchantCompany,
+        'gateway company ' + gatewayCompany,
         ...paths,
       ].join('\n'), {headers: {...headers, 'Content-Type': 'text/plain; charset=utf-8'}});
     } catch {
