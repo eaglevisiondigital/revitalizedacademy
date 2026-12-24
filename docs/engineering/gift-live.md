@@ -16,7 +16,7 @@ Gift funding stays blocked when the independent account check cannot establish b
 
 Before sending a gift code, recheck the recipient's original account and contact, verified address, province and active claimed membership. A duplicate event can resume unsent notices only for the recorded event and transaction. An uncertain delivery remains held. Redemption requires a recorded sender acceptance for the recipient and a current, sent, unreconciled invoice. Acceptance does not prove inbox delivery.
 
-The branch preview runs the synthetic JavaScript suites with mocked services and blocks external sockets. Its static `/gift-acceptance.json` contains only totals. It exposes no payment function or member form. Tests of the full SQL package run separately on disposable PostgreSQL 17. Purchase, signed confirmation, redemption, branded inbox delivery and reversal readiness remain unproven in production.
+The branch preview runs the synthetic JavaScript suites with mocked services and blocks external sockets. Its static `/gift-acceptance.json` contains only totals, a fixed scope label and the source commit. Check that commit against the PR before using the preview. It exposes no payment function or member form. Tests of the full SQL package run separately on disposable PostgreSQL 17. Purchase, signed confirmation, redemption, branded inbox delivery and reversal readiness remain unproven in production.
 
 ## What a member can do after release
 

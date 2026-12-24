@@ -742,8 +742,8 @@
 
 # Isolated synthetic gift checks. Publish only aggregate test counts.
 [context."codex/rva-gifts-ready-20261224"]
-  command = 'env -i PATH="$PATH" node scripts/staging/gift-checks/build.cjs'
-  publish = "dist"
+  command = 'env -i PATH="$PATH" node scripts/staging/gift-checks/build.cjs "$COMMIT_REF"'
+  publish = "dist/gift-checks"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."codex/rva-gifts-ready-20261224".environment]
@@ -751,6 +751,9 @@
 
 [context."codex/rva-gifts-ready-20261224".functions]
   directory = "scripts/staging/library-preview/empty"
+
+[[context."codex/rva-gifts-ready-20261224".plugins]]
+  package = "./scripts/staging/billing-proof"
 
 # Temporary owner page. Only this function runs on the diagnostic preview.
 [context."codex/rva-owner-binding-page-20261224".functions]
