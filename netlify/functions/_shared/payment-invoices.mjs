@@ -1,5 +1,6 @@
 import {createHmac} from 'node:crypto';
-import {decimal, PaymentError, tokenHash} from './payment-domain.mjs';
+import {PaymentError, tokenHash} from './payment-domain.mjs';
+import {sendBillingEmail} from './billing-mail.mjs';
 import {gateway} from './payment-gateway.mjs';
 import {paymentMode} from './payment-rpc.mjs';
 
@@ -55,25 +56,13 @@ export async function handleInvoiceAction(action, body, {
   if (job.invoice) return job.invoice;
 
   try {
-    const text = [
-      'ReVitalized Academy',
-      '',
-      job.description,
-      'Amount due: ' + decimal(job.total_cents) + ' ' + job.currency,
-      '',
-      'Pay your invoice at ' + origin + '/pay/' + token,
-    ].join('\n');
-    const result = await fetcher('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: 'Bearer ' + key,
-        'Content-Type': 'application/json',
-        'Idempotency-Key': 'rva-invoice-' + input.invoice_id,
-      },
-      body: JSON.stringify({from, to: [job.payer_email], subject: 'Your ReVitalized Academy invoice', text}),
-      signal: AbortSignal.timeout(10_000),
+    if (job.payer_email !== delivery.payer_email || job.currency !== delivery.currency) {
+      throw new PaymentError('invoice_email_unavailable', 503);
+    }
+    sandboxRecipient(job.payer_email);
+    await sendBillingEmail(fetcher, {key, from}, 'rva-invoice-' + input.invoice_id, job.payer_email, {
+      mode, kind: 'invoice', currency: job.currency, cents: job.total_cents, checkout: origin + '/pay/' + token,
     });
-    if (!result.ok) throw new PaymentError('invoice_email_unavailable', 503);
   } catch {
     await invoiceCommand('release_send', {...input, claim_id: job.claim_id});
     throw new PaymentError('invoice_email_unavailable', 503);

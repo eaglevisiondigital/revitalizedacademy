@@ -1,3 +1,5 @@
+import {checkCadIssue, checkCadEnrollment} from './production-billing.mjs';
+import {sendBillingEmail} from './billing-mail.mjs';
 import {gateway, gatewayName, rejectGatewayOverrides, requireEnrollmentNmi} from './payment-gateway.mjs';
 import {validNmiToken} from './nmi.mjs';
 import {recordNmiOutcome} from './nmi-outcomes.mjs';
@@ -45,6 +47,13 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
    requireEnrollmentNmi(env,context.currency);
    if(recurring&&!checkoutInput.recurring_consent)throw new PaymentError('consent_required');
   }
+  const liveEnrollment=mode==='live'&&context.product==='program_plan'&&context.currency==='CAD';
+  if(liveEnrollment){
+   if(!input.actor_id||!context.payer_email||input.actor_email?.toLowerCase()!==context.payer_email.toLowerCase()){
+    throw new PaymentError('verified_sign_in_required',403);
+   }
+   checkCadEnrollment(await nmiSummary(input),context);
+  }
   const quotedOption=context.enrollment_payment_option;
   if((quotedOption==='prepaid'&&paymentOption!=='prepaid')||
      (paymentOption!==undefined&&(!recurring||context.currency!=='CAD'||quotedOption!==paymentOption))){
@@ -58,6 +67,10 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
   }
 
   const {attempt,description,payer_email,country,region,enrollment_payment_option:claimedOption}=await nmiCheckout('claim',checkoutInput);
+  if(liveEnrollment&&(attempt.provider_mode!==mode||attempt.currency!==context.currency||
+    attempt.amount_cents!==context.amount_cents||country!==context.country||payer_email!==context.payer_email)){
+   throw new PaymentError('payment_processing',409);
+  }
   if(quotedOption&&(claimedOption!==quotedOption||attempt.currency!==context.currency||attempt.amount_cents!==context.amount_cents)){
    throw new PaymentError('enrollment_payment_option_unavailable',409);
   }
@@ -128,6 +141,7 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
       route:country==='CA'?'CA_NMI':'US_NMI',
      });
      const provider_mode=requireEnrollmentNmi(env,currency);
+     if(provider_mode==='live'&&currency==='CAD')checkCadIssue(plan);
      const token=newToken();
      await rpc('staff_create_enrollment_payment_request',{
       p_contact:body.contact_id,p_token_hash:hash(token),p_nonce:body.nonce,
@@ -159,12 +173,22 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
    for(const job of await command('receipts_claim')){
     try{
      const r=job.request,key=env.get('RESEND_API_KEY'),from=env.get('REVITALIZED_EMAIL_FROM');if(!key||!from)throw Error();
+     if(!job.id||job.provider_mode!==mode||r.provider_mode!==mode)throw Error();
      sandboxRecipient(r.payer_email);
-     const amount=(job.amount_cents/100).toFixed(2)+' '+r.currency;
-     const text='ReVitalized Academy\n\nPayment received: '+amount+'\n'+r.description+'\nTransaction: '+job.transaction_id+
-      (r.product==='webinar'?'\nYour webinar registration is confirmed.':'\nYour payment is recorded. Enrollment/account access follows the separate enrollment process.');
-     const res=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':'rva-payment-receipt-'+job.id},body:JSON.stringify({from,to:[r.payer_email],subject:'Your ReVitalized Academy payment receipt',text}),signal:AbortSignal.timeout(10000)});
-     if(!res.ok)throw Error();await command('receipt_done',{id:job.id});processed++;
+     // A reversal notice requires an explicit server-side outbox kind. Do
+     // not infer it from a mutable request status or a staff submission.
+     const kind=job.kind??(r.product==='webinar'?'webinar':r.product==='program_plan'?'enrollment':'receipt');
+     if(!['receipt','webinar','enrollment','membership','renewal','refund','void'].includes(kind))throw Error();
+     // A claim joins the request at dispatch time. Require the exact live
+     // request and recipient the authenticated outcome bound at enqueue.
+     if(mode==='live'){
+      if(!job.nmi_attempt_id||!job.kind||!r.id||!r.contact_id||job.request_id!==r.id||!isNmiRoute(r.merchant_route))throw Error();
+      const binding=hash([job.nmi_attempt_id,r.id,r.contact_id,r.payer_email,r.currency,job.amount_cents,kind].join('\n'));
+      if(job.nmi_binding_sha256!==binding)throw Error();
+     }
+     await sendBillingEmail(fetcher,{key,from},'rva-payment-receipt-'+job.id,r.payer_email,
+      {mode,kind,currency:r.currency,cents:job.amount_cents});
+     await command('receipt_done',{id:job.id});processed++;
     }catch{await command('receipt_done',{id:job.id,error_code:'receipt_delivery_pending'});}
    }
    return{processed};
