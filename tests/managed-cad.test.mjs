@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {managedCadApp,managedCadEnvironment,verifyManagedQuery} from '../netlify/functions/_shared/managed-cad.mjs';
+import {renewalEnabled} from '../netlify/functions/_shared/managed-renewals.mjs';
 
 const origin='https://revitalizedacademy.com';
 const bindings={
@@ -169,7 +170,13 @@ test('only the confirmed user discovers their schedule and receives approved dis
 test('independent switches leave renewals and retries off even with originals authorized',async()=>{
   for(const action of ['due','retry']) {
     const c=claim(plans[0],action);
-    for(const override of [{RVA_MANAGED_RENEWALS_ENABLED:''},{RVA_NMI_LIVE_MERCHANT_ID:'wrong'},
+    const setup=env({RVA_MANAGED_SETUP_ENABLED:'true'});
+    assert.equal(renewalEnabled({get:key=>{
+      assert.ok(!key.startsWith('RVA_NMI_'),'setup must stop before provider configuration');
+      return setup.get(key);
+    }},action),false);
+    for(const override of [{RVA_MANAGED_SETUP_ENABLED:'true'},
+      {RVA_MANAGED_RENEWALS_ENABLED:''},{RVA_NMI_LIVE_MERCHANT_ID:'wrong'},
       {[action==='due'?'RVA_MANAGED_RENEWAL_SCHEDULE_ENABLED':'RVA_MANAGED_RETRY_ENABLED']:undefined}]) {
       const f=fixture(c,{bindings:override});
       if(action==='due') assert.deepEqual(await f.app.worker(),{processed:0});

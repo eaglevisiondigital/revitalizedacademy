@@ -2,7 +2,10 @@ import {PaymentError} from './payment-domain.mjs';
 
 // An existing original-payment switch alone must never activate renewals.
 export function renewalEnabled(env, action) {
-  return env.get('RVA_MANAGED_RENEWALS_ENABLED') === 'true' &&
+  // The scheduled worker evaluates this before its collection guard.
+  // Setup must end the check before it reads any provider setting.
+  return env.get('RVA_MANAGED_SETUP_ENABLED') !== 'true' &&
+    env.get('RVA_MANAGED_RENEWALS_ENABLED') === 'true' &&
     env.get('RVA_NMI_LIVE_MERCHANT_ID') === '1373228' &&
     ((action === 'due' && env.get('RVA_MANAGED_RENEWAL_SCHEDULE_ENABLED') === 'true') ||
       (action === 'retry' && env.get('RVA_MANAGED_RETRY_ENABLED') === 'true'));
