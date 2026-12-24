@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {SaxesParser} from 'saxes';
 
-// Temporary production diagnostic. Remove this handler after the single owner read.
+// Temporary production diagnostic. Retain until the owner confirms the binding.
 export const config = {path: '/api/owner/payment-binding'};
 const origin = 'https://revitalizedacademy.com';
 const site = 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06';
@@ -37,6 +37,11 @@ async function ownerSession(send, bearer, apikey, ownerPin) {
 
 const invalid = () => { throw new Error('Invalid profile'); };
 const match = yes => yes ? 'match' : 'no-match';
+// Keep empty ID fields distinct from malformed or conflicting evidence.
+function numericId(text) {
+  if (text !== '' && !/^[1-9][0-9]*$/.test(text)) invalid();
+  return text;
+}
 
 async function matches(response) {
   const limit = 512 * 1024;
@@ -48,18 +53,18 @@ async function matches(response) {
   let scalar, value, size = 0;
   function record(name, text) {
     const row = rows.at(-1);
-    if (name === 'merchant') return merchants.push(text);
+    if (name === 'merchant') return merchants.push(numericId(text));
     // NMI's processor @id can be a routing string rather than a numeric ID.
     // A bare numeric routing token alone does not establish the instance number.
     if (name === 'id' && /^[0-9]+$/.test(text)) {
       if (row.numericRoute !== undefined) invalid();
-      row.numericRoute = text;
+      row.numericRoute = numericId(text);
       return;
     }
-    const numeric = name === 'processor_instance_id' || (name === 'processor_id' && /^[0-9]+$/.test(text));
+    const numeric = name === 'processor_instance_id' || (name === 'processor_id' && /^[0-9]*$/.test(text));
     const field = numeric ? 'number' : 'alias';
     if (row[field] !== undefined) invalid();
-    row[field] = text;
+    row[field] = numeric ? numericId(text) : text;
   }
   const fields = ['id', 'processor_id', 'processor_instance_id', 'alias', 'processor_alias', 'routing_alias'];
   xml.on('doctype', invalid);
@@ -72,7 +77,7 @@ async function matches(response) {
       if (sections.has(name)) invalid();
       sections.add(name);
       if (name === 'merchant') {
-        for (const k of ['id', 'merchant_id']) if (Object.hasOwn(attributes, k)) merchants.push(attributes[k].trim());
+        for (const k of ['id', 'merchant_id']) if (Object.hasOwn(attributes, k)) record('merchant', attributes[k].trim());
       }
     }
     if (stack.join('/') === rowPath) {
@@ -109,12 +114,16 @@ async function matches(response) {
   const byNumber = rows.filter(r => r.number === '8520429');
   const byAlias = rows.filter(r => r.alias === 'elavonemv');
   if (byNumber.length > 1 || byAlias.length > 1) invalid();
-  // No-match includes omitted fields. Never pair identifiers from different rows.
+  // A different processor's number cannot disprove a number omitted on the
+  // requested route. Without the alias, only a fully numbered list rules it out.
+  const candidates = byAlias.length ? byAlias : rows;
+  const canExcludeNumber = candidates.length > 0 && candidates.every(r => r.number);
   return {
-    merchant: match(merchants[0] === '1373228'),
-    processor: match(byNumber.length === 1),
+    merchant: merchants[0] ? match(merchants[0] === '1373228') : 'missing',
+    processor: byNumber.length ? 'match' : canExcludeNumber ? 'no-match' : 'missing',
+    // A matching number and alias on separate rows never establish the binding.
     alias: match(byAlias.length === 1 && (!byNumber.length || byNumber[0] === byAlias[0]) &&
-      (byAlias[0].number === undefined || byAlias[0].number === '8520429')),
+      (!byAlias[0].number || byAlias[0].number === '8520429')),
   };
 }
 

@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash, randomUUID} from 'node:crypto';
 import {config, createDiagnostic} from '../netlify/functions/owner-binding.mjs';
+import preview, {config as previewRoute} from '../netlify/owner-page-preview-functions/owner-binding.mjs';
 
 const origin = 'https://revitalizedacademy.com';
 const project = 'https://voalfpxiyznnqfcqcymd.supabase.co';
@@ -91,6 +92,16 @@ for (const [label, opts] of Object.entries({
   assert.ok(!calls.some(c => c.url === query));
 });
 
+test('the preview API applies the production guard before environment access', async () => {
+  assert.equal(previewRoute.path, config.path);
+  const reply = await preview(new Request(origin + config.path, {
+    method: 'POST', headers: {Origin: origin, Authorization: 'Bearer ' + randomUUID()},
+  }), {...ctx, deploy: {context: 'deploy-preview', published: false}});
+  assert.equal(reply.status, 404);
+  assert.equal(await reply.text(), '');
+  assert.match(reply.headers.get('cache-control'), /no-store/);
+});
+
 test('missing key has no fallback', async () => {
   const {status, calls} = await run({env: {RVA_NMI_LIVE_API_KEY: ''}});
   assert.equal(status, 503);
@@ -101,17 +112,41 @@ for (const [label, xml, expected] of [
   ['numeric attribute and routing alias', profile('<processor id="8520429" alias="elavonemv"/>',
     '<account_details><merchant_id>1373228</merchant_id></account_details>'), all],
   ['alias alone cannot prove numeric IDs', profile('<processor id="elavonemv"/>',
-    '<merchant><company>1373228</company></merchant>'), {...all, merchant: 'no-match', processor: 'no-match'}],
-  ['no processor fields', '<nm_response><merchant id="1373228"/></nm_response>',
+    '<merchant><company>1373228</company></merchant>'), {...all, merchant: 'missing', processor: 'missing'}],
+  ['absent merchant', profile(both, ''), {...all, merchant: 'missing'}],
+  ['blank numeric fields', profile('<processor id="elavonemv"><processor_id> </processor_id></processor>',
+    '<merchant id=" "/>'), {...all, merchant: 'missing', processor: 'missing'}],
+  ['wrong merchant and omitted instance', profile('<processor id="elavonemv"/>',
+    '<merchant_id>123</merchant_id>'), {...all, merchant: 'no-match', processor: 'missing'}],
+  ['unrelated number cannot contradict a missing instance', profile(
+    '<processor id="other" processor_instance_id="123"/><processor id="elavonemv"/>'),
+    {...all, processor: 'missing'}],
+  ['incomplete list cannot rule out target', profile(
+    '<processor processor_id="123"/><processor id="other"/>'),
+    {...all, processor: 'missing', alias: 'no-match'}],
+  ['only different numbers', profile('<processor processor_id="123"/><processor processor_id="456"/>'),
     {...all, processor: 'no-match', alias: 'no-match'}],
-  ['numeric route alone', profile('<processor id="8520429"/>'), {...all, processor: 'no-match', alias: 'no-match'}],
+  ['wrong instance despite unrelated incomplete row', profile(
+    '<processor id="other"/><processor id="elavonemv" processor_instance_id="123"/>'),
+    {...all, processor: 'no-match', alias: 'no-match'}],
+  ['unrecognized paths cannot establish either ID', profile(
+    '<processor id="elavonemv"><details><processor_id>8520429</processor_id></details></processor>',
+    '<metadata><merchant_id>1373228</merchant_id></metadata>'), {...all, merchant: 'missing', processor: 'missing'}],
+  ['no processor fields', '<nm_response><merchant id="1373228"/></nm_response>',
+    {...all, processor: 'missing', alias: 'no-match'}],
+  ['numeric route alone', profile('<processor id="8520429"/>'), {...all, processor: 'missing', alias: 'no-match'}],
   ['different instance', profile('<processor id="elavonemv" processor_instance_id="123"/>'),
     {...all, processor: 'no-match', alias: 'no-match'}],
   ['different merchant', profile(both, '<merchant id="123"/>'), {...all, merchant: 'no-match'}],
   ['split processors', profile('<processor processor_id="8520429"/><processor id="elavonemv"/>'), {...all, alias: 'no-match'}],
   ['no substring acceptance', profile('<processor id="18520429" alias="elavonemv2"/>'),
     {...all, processor: 'no-match', alias: 'no-match'}],
-]) test(label, async () => assert.deepEqual((await run({xml})).result, expected));
+]) test(label, async () => {
+  const {result, status, calls} = await run({xml});
+  assert.equal(status, 200);
+  assert.equal(calls.filter(c => c.url === query).length, 1);
+  assert.deepEqual(result, expected);
+});
 
 for (const [label, opts] of Object.entries({
   timeout: {offline: true}, redirect: {status: 302}, denied: {status: 401}, malformed: {xml: '<x>'},
@@ -120,6 +155,10 @@ for (const [label, opts] of Object.entries({
   'duplicate ID': {xml: profile(both + both)}, 'competing merchant': {xml: profile(both, '<merchant id="1"/><merchant_id>1373228</merchant_id>')},
   'conflicting processor fields': {xml: profile('<processor id="111" processor_instance_id="8520429" alias="elavonemv"/>')},
   'nested ID': {xml: profile('<processor><id><id>8520429</id></id></processor>')},
+  'malformed merchant': {xml: profile(both, '<merchant_id>unknown</merchant_id>')},
+  'malformed instance': {xml: profile('<processor id="elavonemv" processor_instance_id="8520429x"/>')},
+  'duplicate empty and populated IDs': {xml: profile('<processor processor_instance_id=""><processor_id>8520429</processor_id></processor>')},
+  'duplicate target alias': {xml: profile('<processor id="elavonemv"/><processor id="elavonemv"/>')},
 })) test('empty error, no retry on ' + label, async () => {
   const {status, calls} = await run(opts);
   assert.equal(status, 502);

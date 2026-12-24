@@ -146,6 +146,11 @@ test('ambiguous upstream or unexpected result stays blank without retry', async 
   await denied(await request('POST'));
   assert.equal(calls.length,3);
   await denied(await fixture({check: async () => Response.json({merchant:'match',processor:'match',alias:'other'})}).request('POST'));
+  for (const result of [
+    {merchant:'missing',processor:'missing',alias:'missing'},
+    {merchant:'123',processor:'missing',alias:'match'},
+    {merchant:'missing',processor:'no-match\nunexpected',alias:'match'},
+  ]) await denied(await fixture({check: async () => Response.json(result)}).request('POST'));
 });
 
 async function browser(t, options = {}) {
@@ -166,6 +171,21 @@ async function browser(t, options = {}) {
   assert.equal(w.localStorage.getItem(slot),options.empty?null:session);
   return {w,posts,calls};
 }
+
+for (const [name, merchant, instance, output] of [
+  ['both numbers absent', '', '', 'merchant 1373228 missing\nprocessor 8520429 missing\nalias elavonemv match'],
+  ['different merchant', '123', '', 'merchant 1373228 no-match\nprocessor 8520429 missing\nalias elavonemv match'],
+  ['both numbers different', '123', '456', 'merchant 1373228 no-match\nprocessor 8520429 no-match\nalias elavonemv no-match'],
+  ['only instance present', '', '8520429', 'merchant 1373228 missing\nprocessor 8520429 match\nalias elavonemv match'],
+]) test('owner page distinguishes ' + name, async t => {
+  const profile = '<nm_response>' + (merchant ? '<merchant_id>' + merchant + '</merchant_id>' : '') +
+    '<processors><processor id="elavonemv"' + (instance ? ' processor_instance_id="' + instance + '"' : '') +
+    '/></processors></nm_response>';
+  const {w,posts,calls} = await browser(t, {xml:profile});
+  assert.equal(w.document.body.textContent,output);
+  assert.equal(posts.length,1);
+  assert.equal(calls.length,3);
+});
 
 test('ordinary owner navigation renders the result once and erases it on page exit', async t => {
   const {w,posts,calls}=await browser(t);

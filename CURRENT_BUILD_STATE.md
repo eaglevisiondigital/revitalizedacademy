@@ -1,6 +1,8 @@
-## Temporary Owner navigation check | December 24, 2026 | Draft #445
+## Temporary Owner binding check | December 24, 2026
 
-The draft adds a direct Staff Portal route using the existing session and the unchanged #444 handler. A preview must return an empty denial before any credential lookup. Its post-deploy test checks the actual immutable preview with no operator credentials. The only real profile read is reserved for DT after grading and production publication. Open the address once by direct navigation in the signed-in Owner browser. A blank page can follow a failed or interrupted request. Check the request record before any further action. Remove both temporary handlers, tests and this preview configuration together after the results are recorded.
+The proposed correction adds `missing` to the merchant and processor outcomes when the recognized fields lack numeric evidence. For a numeric check, `no-match` means a different number was established. The alias still requires a consistent processor row. Only three matches confirm the binding. Malformed and ambiguous responses remain blank.
+
+The pinned Owner and Founder authorization checks still run before credential access. The preview runs synthetic tests and expects empty denials from both deployed routes. No production read or credential change is part of this patch. Keep both handlers until DT records three matches and authorizes removal.
 
 ## Saved V4.0 Roadmap in Founder Roadmap review | December 23, 2026
 

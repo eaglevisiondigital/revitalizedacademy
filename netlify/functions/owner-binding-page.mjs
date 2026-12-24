@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import diagnostic, {config as diagnosticRoute} from './owner-binding.mjs';
 
-// Temporary companion to #444. Remove both handlers after the single owner read.
+// Temporary companion to #444. Retain both until the owner confirms the binding.
 export const config = {path: '/portal/payment-binding/'};
 const origin = 'https://revitalizedacademy.com';
 const site = 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06';
@@ -51,7 +51,10 @@ const script = String.raw`
         !/^text\/plain;\s*charset=utf-8$/i.test(reply.headers.get('content-type'))) return;
     const text = await reply.text();
     const lines = text.split('\n');
-    if (lines.length !== 3 || !lines.every(line => /^[a-z]+ [a-z0-9]+ (no-)?match$/.test(line)) ||
+    if (lines.length !== 3 ||
+        !/^merchant [0-9]+ (match|no-match|missing)$/.test(lines[0]) ||
+        !/^processor [0-9]+ (match|no-match|missing)$/.test(lines[1]) ||
+        !/^alias [a-z0-9]+ (match|no-match)$/.test(lines[2]) ||
         !current()) return;
     const output = document.createElement('pre');
     output.textContent = text;
@@ -100,7 +103,8 @@ export function createPage(get, check) {
       const result = await check(new Request(origin + diagnosticRoute.path, request), context);
       if (result.status !== 200 || result.redirected) return blank();
       const {merchant, processor, alias} = await result.json();
-      if (![merchant, processor, alias].every(s => s === 'match' || s === 'no-match')) return blank();
+      if (![merchant, processor].every(s => ['match', 'no-match', 'missing'].includes(s)) ||
+          !['match', 'no-match'].includes(alias)) return blank();
       return new Response([
         'merchant 1373228 ' + merchant,
         'processor 8520429 ' + processor,
