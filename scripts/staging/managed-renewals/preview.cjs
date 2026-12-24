@@ -1,45 +1,45 @@
 'use strict';
-const {spawnSync} = require('node:child_process');
-const {mkdirSync,writeFileSync,lstatSync,readdirSync} = require('node:fs');
-const {Socket} = require('node:net');
+const {run} = require('node:test');
+const {resolve} = require('node:path');
+const {mkdirSync, lstatSync, readdirSync, writeFileSync} = require('node:fs');
+const {strict:assert} = require('node:assert');
 
-// The single test process preloads this guard. No hosted requests,
-// environment credentials, session or provider details enter the proof.
-if (require.main !== module) {
-  const deny = () => { throw Error('Network disabled for the renewal preview'); };
-  Socket.prototype.connect = deny;
-  globalThis.fetch = deny;
-} else {
-  const result = spawnSync(process.execPath, [
-    '--require',__filename,'--test','--test-reporter=tap',
-    'tests/managed-cad.test.mjs', 'tests/managed-cad-http.test.mjs',
-  ],{encoding:'utf8',env:{PATH:process.env.PATH,TZ:'UTC',LANG:'en_US.UTF-8'},timeout:60000});
-  const count = name => Number(result.stdout?.match(new RegExp('^# '+name+' ([0-9]+)$','m'))?.[1]);
-  const tests = count('tests'), passed = count('pass'), failed = count('fail');
-  if (result.status !== 0 || !(tests >= 23) || tests !== passed || failed !== 0) {
-    throw Error('Offline renewal checks failed');
+// One process, no subprocess configuration, no card entry or server access.
+const block = () => { throw Error('Network disabled during synthetic checks'); };
+require('node:net').Socket.prototype.connect = block;
+globalThis.fetch = block;
+
+async function build() {
+  const root = resolve(__dirname,'../../..');
+  const commit = process.argv[2];
+  if (commit !== undefined) assert.match(commit,/^[0-9a-f]{40}$/);
+  const suites = ['managed-cad', 'managed-cad-http', 'managed-cad-page'];
+  const results = run({files:suites.map(f=>resolve(root,'tests/'+f+'.test.mjs')),
+    isolation:'none', concurrency:1, timeout:60000});
+  let summary;
+  for await (const {type,data} of results) {
+    if (type === 'test:summary' && !data.file) summary = data;
   }
-  const out = 'dist/managed-renewals';
-  const allowed = ['renewals-proof.json','index.html','_headers'];
-  for (const dir of ['dist',out]) {
+  assert(summary?.success, 'Offline checks failed');
+  const {tests,passed,failed,skipped,cancelled,todo} = summary.counts;
+  assert(tests >= 31 && passed === tests && failed+skipped+cancelled+todo === 0);
+  const name = 'renewals-proof.json';
+  const out = resolve(root,'dist/managed-renewals');
+  for (const dir of [resolve(root,'dist'),out]) {
     mkdirSync(dir,{recursive:true});
-    if (lstatSync(dir).isSymbolicLink()) throw Error('Invalid preview directory');
+    assert(!lstatSync(dir).isSymbolicLink());
   }
-  if (readdirSync(out,{withFileTypes:true}).some(item=>!item.isFile() || !allowed.includes(item.name))) {
-    throw Error('Unexpected preview files');
-  }
-  if (count('cancelled')+count('skipped')+count('todo')!==0) throw Error('Incomplete test run');
-  const proof = {synthetic:true,tests,passed,failed};
-  if (process.argv[2] !== undefined) {
-    if (!/^[0-9a-f]{40}$/.test(process.argv[2])) throw Error('Invalid preview commit');
-    proof.commit=process.argv[2];
-  }
-  writeFileSync(out+'/renewals-proof.json',JSON.stringify(proof)+'\n');
-  writeFileSync(out+'/index.html','<!doctype html><html lang="en"><meta charset="utf-8">'+
-    '<meta name="robots" content="noindex,nofollow"><title>Managed renewal checks</title>'+
-    '<h1>Managed renewal checks</h1><p>'+passed+' of '+tests+' synthetic checks passed.</p>'+
-    '<p>No payment service or database was contacted. Collection and scheduling are disabled on this preview.</p>'+
-    '<a href="/renewals-proof.json">View the counts and source commit</a></html>');
-  writeFileSync(out+'/_headers',"/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex, nofollow\n  Content-Security-Policy: default-src 'none'; frame-ancestors 'none'\n");
-  console.log(passed+' synthetic checks passed.');
+  assert(readdirSync(out,{withFileTypes:true}).every(entry=>entry.isFile() &&
+    [name,'index.html','_headers'].includes(entry.name)), 'Unexpected preview files');
+  writeFileSync(resolve(out,name),JSON.stringify({synthetic:true,tests,passed,failed,commit})+'\n');
+  writeFileSync(resolve(out,'index.html'),'<!doctype html><html lang="en"><meta charset="utf-8">'+
+    '<meta name="robots" content="noindex,nofollow"><title>Managed renewal checks</title><main><h1>Managed renewal checks</h1>'+
+    '<p>'+passed+' of '+tests+' synthetic checks passed. No money moved and no messages were sent.</p>'+
+    '<a href="/'+name+'">View the counts and source commit</a></main></html>');
+  writeFileSync(resolve(out,'_headers'),"/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex, nofollow\n  Content-Security-Policy: default-src 'none'; frame-ancestors 'none'\n");
+  console.log(passed+' offline checks passed.');
 }
+if (require.main === module) build().catch(()=>{
+  console.error('Static preview failed. Run the synthetic suites locally for details.');
+  process.exitCode=1;
+});
