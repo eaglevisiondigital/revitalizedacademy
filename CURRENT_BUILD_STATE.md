@@ -2,7 +2,7 @@
 
 This draft extends the existing staff review dialog under People → Vitality Assessments → Founder Roadmap review. Overview, 12 Drivers and 40-day plan use the selected saved version. A reviewer can check the source answers when included, review each day and return to history. Reading marks clear on exit. The session, case grants, save and approval checks and member hold stay in place.
 
-The offline review tool in `scripts/backend/v4_feedback.py` checks two December 23 inputs and each of their 502 entry hashes. It assembles supplied coaching text and source evidence for unranked, held drafts only. It has no database or deployment path. The hosted generator, Health Spectrum stage and live viewer remain unverified. The private inputs and reports stay outside Git. No publication is included.
+The offline review tool in `scripts/backend/v4_feedback.py` checks two December 23 inputs and each of their 502 entry hashes. It assembles supplied coaching text and source evidence for held drafts only. It requires an explicit coaching assessment with a source and supporting fields before accepting three or four ranked Drivers. It has no database or deployment path. The hosted generator and live viewer remain unverified. The private inputs and reports stay outside Git. No publication is included.
 
 ## Saved V4.0 Roadmap in Founder Roadmap review | December 23, 2026
 

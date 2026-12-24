@@ -77,5 +77,27 @@ class CorpusTests(unittest.TestCase):
         self.assertEqual(op.citations, {})
 
 
+    def test_no_ranking_before_stage(self):
+        op = feedback.HeldReview.__new__(feedback.HeldReview)
+        op.stage = None
+        op.ranked = False
+        with self.assertRaisesRegex(ValueError, 'stage first'):
+            op.priorities([])
+
+    def test_stage_source_drift(self):
+        op = feedback.HeldReview.__new__(feedback.HeldReview)
+        op.stage = None
+        op.ranked = False
+        with self.assertRaisesRegex(ValueError, 'edition'):
+            op.supply_stage('Chronic', 'Example', self.files[0], [])
+
+    def test_distinct_health_priorities(self):
+        op = feedback.HeldReview.__new__(feedback.HeldReview)
+        op.stage = 'Chronic'
+        op.ranked = False
+        with self.assertRaisesRegex(ValueError, 'different Drivers'):
+            op.priorities([('Cellular Hydration', 'Example', ['cue'])] * 3)
+
+
 if __name__ == '__main__':
     unittest.main()

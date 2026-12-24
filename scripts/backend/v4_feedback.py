@@ -99,6 +99,43 @@ class HeldReview:
         check(all(self.answers.get(k) for k in fields), 'Missing assessment evidence')
         self.citations[section] = dict(rules=ids, fields=list(fields))
 
+    def supply_stage(self, name, rationale, source_path, fields):
+        """Accept an explicit, sourced coaching assessment for one held report.
+
+        This is an operator decision. No score bands, inference from answer text,
+        self-rating fallback, clinical diagnosis or automatic staging of members.
+        """
+        check(self.stage is None and not self.ranked, 'Stage already supplied')
+        source = Path(source_path).read_bytes()
+        check(sha(source) == 'f37245fe91407b8e2b02fbbebf91cf4af32f468ef67e321753f8d91ce0c4af59',
+              'Check Health Spectrum edition')
+        check(name in ('Peace', 'Impaired', 'Dysregulated', 'Chronic', 'Chaos')
+              and f'<dt>{name}</dt>' in source.decode(), 'Unknown coaching stage')
+        check('health_interference' in fields and 'most_concerning_symptoms' in fields
+              and 'primary_goals' in fields and 'self_perceived_spectrum' not in fields,
+              'Stage requires direct evidence')
+        check_text(rationale)
+        self.cite('Coaching stage', ['R14', 'R15', 'F06', 'W16', 'J131'], fields)
+        self.stage = name
+        self.stage_source = sha(source)
+        self.stage_text = 'HEALTH SPECTRUM STAGE\n\n' + name + '\n\n' + rationale
+        return self.stage_text
+
+    def priorities(self, choices):
+        check(self.stage and not self.ranked, 'Supply the stage first')
+        check(len(choices) in (3, 4) and len({n for n, _, _ in choices}) == len(choices),
+              'Expected three or four different Drivers')
+        lines = ['YOUR PRIMARY HEALTH DRIVERS']
+        for i, (name, reason, fields) in enumerate(choices, 1):
+            check(name in DRIVERS[:-1] and fields, 'Health Driver evidence required')
+            check_text(reason)
+            self.cite('Priority ' + str(i), ['J055', 'J123', 'J127', 'J132', 'J136',
+                                           'N104', 'F07', 'W17'], fields)
+            lines.append(f'{i}. {name} ({self.scores[name]})\n{reason}')
+        self.ranked = [n for n, _, _ in choices]
+        self.priority_text = '\n\n'.join(lines)
+        return self.priority_text
+
     def score_list(self):
         return '\n'.join(f'{name}: {self.scores[name]} / 100' for name in ('Overall Health Score', *DRIVERS))
 
@@ -170,10 +207,15 @@ class HeldReview:
         check(100 <= len(body) <= 60000 and 100 <= len(plan) <= 60000
               and [int(x) for x in re.findall(r'^Day (\d+):', plan, re.M)] == list(range(1, 41)),
               'Invalid queue document')
-        check(not re.search(r'^(YOUR PRIMARY HEALTH DRIVERS|PRIORITY DRIVERS|[1-4]\. (?:' +
-                            '|'.join(map(re.escape, DRIVERS)) + r') \()', body, re.M | re.I)
-              and self.stage is None and not self.ranked,
-              'This operator cannot assign a stage or rank priorities')
+        headings = re.findall(r'^(?:YOUR PRIMARY HEALTH DRIVERS|PRIORITY DRIVERS)$', body, re.M)
+        ranks = re.findall(r'^[1-4]\. (' + '|'.join(map(re.escape, DRIVERS)) + r') \(', body, re.M)
+        if self.stage is not None:
+            check(self.ranked and ranks == self.ranked and headings == ['YOUR PRIMARY HEALTH DRIVERS']
+                  and body.count(self.stage_text + '\n\n' + self.priority_text) == 1
+                  and body.index(self.stage_text) < body.index(self.cards[DRIVERS[0]]),
+                  'Missing or misplaced stage and priorities')
+        else:
+            check(not headings and not ranks and not self.ranked, 'Cannot rank without a stage')
         # Basecamp Part 2, December 18. Pin the approved question text and endpoint order.
         check(sha(canonical(prompts)) == '629a7bc61884f63506592350e7c5607e0471106c9b794ae6d28f5317acd59981',
               'Check the question edition')
@@ -181,7 +223,7 @@ class HeldReview:
                                       for n,q in zip([92,123],prompts)), 'Missing edition wording')
         check_text(body.replace('What your answers suggest\n', ''))
         check_text(plan)
-        doc = dict(body=body, plan=plan, scores=self.scores, stage='', q92='', q123='')
+        doc = dict(body=body, plan=plan, scores=self.scores, stage=self.stage or '', q92='', q123='')
         item_hashes = {k:sha(canonical(v)) for k,v in self.book.items()}
         return doc, dict(member_release='held', inputs=[s[0] for s in SOURCE_FILES],
                          generator_sha256=sha(Path(__file__).read_bytes()),
@@ -189,4 +231,5 @@ class HeldReview:
                          entries=item_hashes, habit_evidence=self.habit_evidence,
                          referenced=sorted(self.used), sections=self.citations,
                          body_sha256=sha(body.encode()), plan_sha256=sha(plan.encode()),
-                         document_sha256=sha(canonical(doc)), stage=None, priorities=None)
+                         document_sha256=sha(canonical(doc)), stage=self.stage, priorities=self.ranked or None,
+                         stage_source_sha256=getattr(self, 'stage_source', None))
