@@ -76,12 +76,16 @@ function pageNames(key) {
   };
 }
 
-async function matches(response, names) {
+// SHA-256 of the exact legal name. The page never receives the pin or input.
+const expectedCompany = '8bcd6262acd39891bc39248be0a0be8a0289ed90dd9841c399ae8efacbcc02b5';
+
+async function matches(response, names, companyPin) {
   const limit = 512 * 1024;
   if (response.status !== 200 || response.redirected || !response.body ||
       Number(response.headers.get('content-length')) > limit) invalid();
   const xml = new SaxesParser();
   const stack = [], rows = [], merchants = [], sections = new Set();
+  const companies = {merchantCompany: 'missing', gatewayCompany: 'missing'};
   const rowPath = 'nm_response/processors/processor';
   let scalar, value, size = 0;
   function record(name, text) {
@@ -107,7 +111,8 @@ async function matches(response, names) {
     stack.push(name);
     if (stack.length === 1 && name !== 'nm_response') invalid();
     names?.visit(stack, Object.keys(attributes));
-    if (parent === 'nm_response' && ['merchant', 'account_details', 'processors'].includes(name)) {
+    if (parent === 'nm_response' && (['merchant', 'account_details', 'processors'].includes(name) ||
+        (names && name === 'gateway'))) {
       if (sections.has(name)) invalid();
       sections.add(name);
       if (name === 'merchant') {
@@ -121,13 +126,23 @@ async function matches(response, names) {
     if ((name === 'merchant_id' && ['nm_response', 'nm_response/account_details', 'nm_response/merchant'].includes(parent)) ||
         (parent === 'nm_response/merchant' && name === 'id')) scalar = 'merchant';
     if (parent === rowPath && fields.includes(name)) scalar = name;
+    if (names && name === 'company') {
+      if (parent === 'nm_response/merchant') scalar = 'merchantCompany';
+      if (parent === 'nm_response/gateway') scalar = 'gatewayCompany';
+    }
     value = '';
   });
   const collect = text => { if (scalar) value += text; };
   xml.on('text', collect);
   xml.on('cdata', collect);
   xml.on('closetag', () => {
-    if (scalar) record(scalar, value.trim());
+    if (scalar && Object.hasOwn(companies, scalar)) {
+      if (companies[scalar] !== 'missing') invalid();
+      // Compare decoded XML text exactly, including case and whitespace.
+      // An empty element is present, so it cannot count as missing.
+      companies[scalar] = match(createHash('sha256').update(value).digest('hex') === companyPin);
+      value = '';
+    } else if (scalar) record(scalar, value.trim());
     scalar = null;
     stack.pop();
   });
@@ -158,12 +173,13 @@ async function matches(response, names) {
     // A matching number and alias on separate rows never establish the binding.
     alias: match(byAlias.length === 1 && (!byNumber.length || byNumber[0] === byAlias[0]) &&
       (!byAlias[0].number || byAlias[0].number === '8520429')),
+    ...(names ? companies : {}),
   };
 }
 
 // Only the page's in-process handler requests names. No request option or
 // deploy setting can enable this on the standalone API.
-export function createDiagnostic(ownerPin, get, send, forOwnerPage = false) {
+export function createDiagnostic(ownerPin, get, send, forOwnerPage = false, companyPin = expectedCompany) {
   return async (request, context) => {
     try {
       if (context?.site?.id !== site || context?.deploy?.context !== 'production' ||
@@ -181,7 +197,7 @@ export function createDiagnostic(ownerPin, get, send, forOwnerPage = false) {
         body: new URLSearchParams({security_key: key, report_type: 'profile', processor_details: 'true'}),
       });
       const names = forOwnerPage ? pageNames(key) : null;
-      const outcomes = await matches(report, names);
+      const outcomes = await matches(report, names, companyPin);
       if (names) outcomes.paths = names.sorted();
       return Response.json(outcomes, {headers});
     } catch {

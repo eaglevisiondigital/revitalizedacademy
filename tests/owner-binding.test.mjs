@@ -112,6 +112,16 @@ test('a caller cannot request names from the standalone API', async () => {
   assert.equal(calls.length,3);
 });
 
+test('the standalone API ignores company fields and keeps the original three outcomes', async () => {
+  const value = randomUUID();
+  const company = '<company>' + value + '</company>';
+  const {result,status,calls} = await run({xml:profile(both,
+    '<merchant id="1373228">' + company + '</merchant><gateway>' + company + company + '</gateway>')});
+  assert.equal(status,200);
+  assert.ok(JSON.stringify(result) === JSON.stringify(all));
+  assert.equal(calls.length,3);
+});
+
 test('missing key has no fallback', async () => {
   const {status, calls} = await run({env: {RVA_NMI_LIVE_API_KEY: ''}});
   assert.equal(status, 503);

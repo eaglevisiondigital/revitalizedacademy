@@ -8,6 +8,7 @@ exports.onSuccess = async ({utils}) => {
   const statusReview = [
     'codex/rva-owner-binding-status-20261224',
     'codex/rva-owner-binding-structure-20261224',
+    'codex/rva-owner-binding-company-20261224',
   ].includes(env.HEAD || env.BRANCH);
   if (env.CONTEXT !== 'deploy-preview' || (!statusReview && env.REVIEW_ID !== '445') ||
       !/^[1-9][0-9]*$/.test(env.REVIEW_ID || '') ||
