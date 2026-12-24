@@ -59,12 +59,15 @@ test('without a setup release, an unrelated site or inactive runtime makes no re
     assert.deepEqual(f.requests,[]);
   }
 });
-test('setup cannot start, resume, retry or collect, even if a permit exists',async()=>{
-  const f=fixture(plans[0],{bindings:{RVA_MANAGED_COLLECTION_ENABLED:'true'}});
-  for(const action of ['start','resume','retry','due'])assert.equal((await f.call(action,{schedule_id})).status,503);
-  assert.deepEqual(await f.app.worker(),{processed:0});
-  assert.deepEqual(f.requests,[]);
-  assert.deepEqual(f.providerReads,[]);
+test('setup blocks start, resume, retry and collection before any provider read, even with renewals enabled',async()=>{
+  for(const switches of [{},{RVA_MANAGED_RENEWALS_ENABLED:'true',
+    RVA_MANAGED_RENEWAL_SCHEDULE_ENABLED:'true',RVA_MANAGED_RETRY_ENABLED:'true'}]){
+    const f=fixture(plans[0],{bindings:{RVA_MANAGED_COLLECTION_ENABLED:'true',...switches}});
+    for(const action of ['start','resume','retry','due'])assert.equal((await f.call(action,{schedule_id})).status,503);
+    assert.deepEqual(await f.app.worker(),{processed:0});
+    assert.deepEqual(f.requests,[]);
+    assert.deepEqual(f.providerReads,[]);
+  }
 });
 test('verified identity and scoped permission are required and no browser can supply a price or payer',async()=>{
   for(const user of [{email_confirmed_at:null},{is_anonymous:true}]){
