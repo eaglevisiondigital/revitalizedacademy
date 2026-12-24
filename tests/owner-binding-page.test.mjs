@@ -42,10 +42,10 @@ function fixture(options = {}) {
     assert.equal(url, 'https://secure.nmi.com/api/query.php');
     assert.equal(init.body.get('report_type'), 'profile');
     assert.equal(init.body.get('processor_details'), 'true');
-    assert.equal(init.body.get('security_key'), env.RVA_NMI_LIVE_API_KEY);
+    assert.ok(init.body.get('security_key') === env.RVA_NMI_LIVE_API_KEY);
     if (options.offline) throw Error('offline');
     return new Response(options.xml ?? xml);
-  });
+  }, true);
   const handler = createPage(get, options.check ?? binding);
   const request = (method, headers = {}, body) => handler(new Request(options.url ?? origin + path, {
     method, headers: {...(method === 'GET' ? navigation :
@@ -128,13 +128,20 @@ for (const [label, options, count] of [
   assert.equal(reads.includes('RVA_NMI_LIVE_API_KEY'),false);
 });
 
-test('server emits exactly three fixed lines after verified identity, grant and single profile read', async () => {
+// Never print the rendering, even when a synthetic expectation fails.
+function outcomes(text, expected) {
+  const lines = text.split('\n');
+  assert.ok(lines.length > 3 && lines.slice(0,3).join('\n') === expected);
+  return lines.slice(3);
+}
+
+test('three fixed outcomes precede names after verified identity, grant and single profile read', async () => {
   for (const [profile,output] of [[xml,expected],
     [xml.replace('1373228','999'),expected.replace('1373228 match','1373228 no-match')],
     [xml.replace('elavonemv','other'),expected.replace('elavonemv match','elavonemv no-match')]]) {
     const {request,calls} = fixture({xml:profile});
     const reply = await request('POST');
-    assert.equal(await reply.text(),output);
+    outcomes(await reply.text(),output);
     assert.equal(reply.headers.get('content-type'),'text/plain; charset=utf-8');
     assert.match(reply.headers.get('cache-control'),/no-store/);
     assert.equal(calls.length,3);
@@ -182,14 +189,14 @@ for (const [name, merchant, instance, output] of [
     '<processors><processor id="elavonemv"' + (instance ? ' processor_instance_id="' + instance + '"' : '') +
     '/></processors></nm_response>';
   const {w,posts,calls} = await browser(t, {xml:profile});
-  assert.equal(w.document.body.textContent,output);
+  outcomes(w.document.body.textContent,output);
   assert.equal(posts.length,1);
   assert.equal(calls.length,3);
 });
 
 test('ordinary owner navigation renders the result once and erases it on page exit', async t => {
   const {w,posts,calls}=await browser(t);
-  assert.equal(w.document.body.textContent,expected);
+  outcomes(w.document.body.textContent,expected);
   assert.equal(calls.length,3);
   assert.equal(posts.length,1);
   const {route,init}=posts[0];
@@ -198,7 +205,87 @@ test('ordinary owner navigation renders the result once and erases it on page ex
   assert.equal(init.credentials,'omit');
   assert.equal(init.redirect,'error');
   w.dispatchEvent(new w.Event('pagehide'));
-  assert.equal(w.document.body.textContent,'');
+  assert.ok(w.document.body.textContent === '');
+});
+
+const tag = () => 'n' + randomUUID();
+test('owner sees unique paths and attribute names without any values, payload order or unrelated branches', async t => {
+  const root = 'nm_response', section = 'merchant', [a,b,c,d,e] = Array.from({length:5}, tag);
+  const text = randomUUID(), other = tag();
+  const profile = '<' + root + ' ' + a + '="' + text + '">' +
+    '<' + section + '><' + b + ' ' + c + '="' + text + '">' +
+    '<' + d + '>' + text + '</' + d + '></' + b + '>' +
+    '<' + b + ' ' + e + '="' + text + '"><![CDATA[' + text + ']]></' + b + '>' +
+    '<!--' + text + '--></' + section + '><' + other + ' ' + c + '="123"/></' + root + '>';
+  const {w,posts,calls} = await browser(t, {xml:profile});
+  const lines = outcomes(w.document.body.textContent,
+    'merchant 1373228 missing\nprocessor 8520429 missing\nalias elavonemv no-match');
+  const r = '/' + root, s = r + '/' + section, parent = s + '/' + b;
+  const want = [r,r + '/@' + a,s,parent,parent + '/@' + c,parent + '/' + d,parent + '/@' + e].sort();
+  assert.ok(lines.length === want.length && lines.every((line,i) => line === want[i]));
+  assert.equal(posts.length,1);
+  assert.equal(calls.length,3);
+  assert.equal(w.document.body.children.length,1);
+  assert.equal(w.document.body.firstElementChild.tagName,'PRE');
+  w.dispatchEvent(new w.StorageEvent('storage',{key:slot}));
+  assert.ok(w.document.body.textContent === '');
+});
+
+test('each documented section and a scalar can carry previously unknown names without creating ID evidence', async () => {
+  const sections = ['merchant','account_details','processors','gateway','merchant_defined_fields',
+    'protected','is_gateway','merchant_favicon','merchant_id'];
+  const attr = tag();
+  const profile = '<nm_response>' + sections.map(name => '<' + name + ' ' + attr + '="1373228">' +
+    (name === 'processors' ? '<processor id="elavonemv"><details processor_instance_id="8520429"/></processor>' : '') +
+    '</' + name + '>').join('') + '</nm_response>';
+  const {request} = fixture({xml:profile});
+  const lines = outcomes(await (await request('POST')).text(),
+    'merchant 1373228 missing\nprocessor 8520429 missing\nalias elavonemv match');
+  assert.ok(sections.every(s => lines.some(p => p.endsWith('/' + s + '/@' + attr))));
+  assert.ok(lines.some(p => p.endsWith('/@processor_instance_id')));
+});
+
+test('a second request cannot see names from a previous request', async () => {
+  const unique = tag();
+  const options = {xml:xml.replace('<processors>', '<processors ' + unique + '="x">')};
+  const {request} = fixture(options);
+  assert.ok((await (await request('POST')).text()).includes(unique));
+  options.xml = xml;
+  const second = await request('POST');
+  assert.equal(second.status,200);
+  assert.ok(!(await second.text()).includes(unique));
+});
+
+test('no partial content after malformed evidence, a reflected credential name or excessive output', async () => {
+  const key = tag(), long = 'x'.repeat(1024);
+  for (const profile of [
+    xml.replace('1373228','123bad'), xml.replace('8520429','-3'), xml + '<',
+    xml.replace('<processors>', '<processors ' + key + '="a">'),
+    xml.replace('<processors>', '<processors ' + long + '="a">'),
+    xml.replace('<processors>', '<processors>' + Array.from({length:3500},()=> '<' + tag() + '/>').join('')),
+  ]) {
+    const {request,calls} = fixture({xml:profile,env:{RVA_NMI_LIVE_API_KEY:key}});
+    await denied(await request('POST'));
+    assert.equal(calls.length,3);
+  }
+});
+
+test('the page rejects values or markup in the in-process names channel', async () => {
+  for (const extra of [' value','="value"','<script>','\n123','/@name/child']) {
+    const root = '/nm_response';
+    const check = async () => Response.json({merchant:'match',processor:'match',alias:'match',
+      paths:[root, root + '/' + tag() + extra]});
+    await denied(await fixture({check}).request('POST'));
+  }
+});
+
+test('the page fails closed on duplicated, disordered or oversized output from its companion', async () => {
+  const root = '/nm_response', prefix = root + '/' + tag();
+  for (const paths of [[root,root], [root,prefix + 'b',prefix + 'a'],
+    [root,...Array.from({length:3500}, () => prefix + tag()).sort()]]) {
+    const check = async () => Response.json({merchant:'match',processor:'match',alias:'match',paths});
+    await denied(await fixture({check}).request('POST'));
+  }
 });
 
 for(const [name, options, count] of [

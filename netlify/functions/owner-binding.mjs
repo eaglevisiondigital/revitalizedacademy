@@ -43,7 +43,40 @@ function numericId(text) {
   return text;
 }
 
-async function matches(response) {
+// Only documented top-level profile sections and the legacy direct merchant field.
+// Descendants describe the schema. They never become additional ID candidates.
+const profileSections = new Set([
+  'protected', 'is_gateway', 'merchant', 'gateway', 'merchant_defined_fields',
+  'processors', 'merchant_favicon', 'account_details', 'merchant_id',
+]);
+
+function pageNames(key) {
+  const paths = new Set();
+  let remaining = 128 * 1024;
+  function add(path) {
+    if (path.length > 1024 || path.includes(key)) invalid();
+    if (paths.has(path)) return;
+    remaining -= path.length + 1;
+    if (remaining < 0) invalid();
+    paths.add(path);
+  }
+  function checked(name) {
+    if (!/^[A-Za-z_:][A-Za-z0-9_.:-]*$/.test(name)) invalid();
+    return name;
+  }
+  return {
+    visit(stack, attributeNames) {
+      if (stack.length > 1 && !profileSections.has(stack[1])) return;
+      checked(stack.at(-1));
+      const path = '/' + stack.join('/');
+      add(path);
+      for (const name of attributeNames) add(path + '/@' + checked(name));
+    },
+    sorted: () => [...paths].sort(),
+  };
+}
+
+async function matches(response, names) {
   const limit = 512 * 1024;
   if (response.status !== 200 || response.redirected || !response.body ||
       Number(response.headers.get('content-length')) > limit) invalid();
@@ -73,6 +106,7 @@ async function matches(response) {
     const parent = stack.join('/');
     stack.push(name);
     if (stack.length === 1 && name !== 'nm_response') invalid();
+    names?.visit(stack, Object.keys(attributes));
     if (parent === 'nm_response' && ['merchant', 'account_details', 'processors'].includes(name)) {
       if (sections.has(name)) invalid();
       sections.add(name);
@@ -127,7 +161,9 @@ async function matches(response) {
   };
 }
 
-export function createDiagnostic(ownerPin, get, send) {
+// Only the page's in-process handler requests names. No request option or
+// deploy setting can enable this on the standalone API.
+export function createDiagnostic(ownerPin, get, send, forOwnerPage = false) {
   return async (request, context) => {
     try {
       if (context?.site?.id !== site || context?.deploy?.context !== 'production' ||
@@ -144,14 +180,19 @@ export function createDiagnostic(ownerPin, get, send) {
         ...options(), method: 'POST',
         body: new URLSearchParams({security_key: key, report_type: 'profile', processor_details: 'true'}),
       });
-      return Response.json(await matches(report), {headers});
+      const names = forOwnerPage ? pageNames(key) : null;
+      const outcomes = await matches(report, names);
+      if (names) outcomes.paths = names.sorted();
+      return Response.json(outcomes, {headers});
     } catch {
       return empty(502);
     }
   };
 }
 
-export default createDiagnostic(
+const dependencies = [
   'b61b164c01f8d70cccfd225f8036c92af02c8934b362990790b0c57edd447869',
   name => Netlify.env.get(name), (url, init) => fetch(url, init),
-);
+];
+export const ownerPageDiagnostic = createDiagnostic(...dependencies, true);
+export default createDiagnostic(...dependencies);

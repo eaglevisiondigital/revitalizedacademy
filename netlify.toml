@@ -756,3 +756,12 @@
 
 [[context."codex/rva-owner-binding-status-20261224".plugins]]
   package = "./scripts/staging/owner-page"
+
+[context."codex/rva-owner-binding-structure-20261224"]
+  command = 'env -i PATH="$PATH" node --test tests/owner-binding.test.mjs tests/owner-binding-page.test.mjs && npm run build'
+
+[context."codex/rva-owner-binding-structure-20261224".functions]
+  directory = "netlify/owner-page-preview-functions"
+
+[[context."codex/rva-owner-binding-structure-20261224".plugins]]
+  package = "./scripts/staging/owner-page"
