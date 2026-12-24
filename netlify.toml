@@ -768,6 +768,9 @@
 [context."codex/rva-renewals-ready-20261224".functions]
   directory = "scripts/staging/library-preview/empty"
 
+[[context."codex/rva-renewals-ready-20261224".plugins]]
+  package = "./scripts/staging/billing-proof"
+
 [context."codex/rva-owner-binding-structure-20261224"]
   command = 'env -i PATH="$PATH" node --test tests/owner-binding.test.mjs tests/owner-binding-page.test.mjs && npm run build'
 
