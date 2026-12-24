@@ -1,3 +1,15 @@
+## TEST Financial payment requests on preview #350
+
+For an assigned Financial user, the TEST payment request form obtains one pending
+Canadian enrollment from existing row-level access and verifies the same activation
+against the scoped billing summary. The form still requires a verified TEST checkout
+and the original staff session. The server retains authorization, pricing and replay
+checks. The ordinary Owner/Admin lifecycle path is unchanged. No grants are required.
+
+The isolated billing-assigned-issuance suite exercises the real form and request
+handler with simulated Supabase reads and writes. A fresh request through an assigned
+Financial session on the hosted preview remains unproven.
+
 ## TEST partial refund on preview #350
 
 The TEST command allows a single CAD cent across the six managed originals. A fresh matching sale and a successful settlement action are both required. The [database guard](scripts/billing/preview-350-cent-refund.sql) belongs only to this isolated preview. It never runs on application deployment. The read key cannot authorize a submission. The financial command window stays closed until a settled original is selected and independently authorized. A failed or ambiguous attempt consumes the same reservation as a successful one. Reconcile without resubmission.
