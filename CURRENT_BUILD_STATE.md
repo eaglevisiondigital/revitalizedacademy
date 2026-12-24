@@ -1,3 +1,7 @@
+## Bunny lesson mappings · Staging only · December 23, 2026
+
+[Five new bindings](docs/engineering/bunny-lessons/README.md) bring the published staging catalog to 14 mapped lessons out of 91. The other 77 lack a verified Bunny match. Two enrolled synthetic identities saw all 14 through the member views, and an unenrolled identity saw none. Three hosted playback screenshots remain pending. This was a staging data update with no schema change or production release.
+
 ## Saved V4.0 Roadmap in Founder Roadmap review | December 23, 2026
 
 This draft adds a held V4.0 record to the staff queue under People → Vitality Assessments → Founder Roadmap review. It uses the existing portal session and version controls. The migration installs empty private storage and a scoped RPC. The import belongs in TEST only for this review. Proof accounts have a separate copy and history. No member release, member app change, production migration or production deploy is included.
