@@ -760,35 +760,7 @@
   directory = "scripts/staging/library-preview/empty"
 
 [[context."codex/rva-managed-ready-20261224".plugins]]
-  package = "./scripts/staging/billing-proof"
-
-[context."pull/449/head"]
-  command = 'env -i PATH="$PATH" node scripts/staging/managed-setup/build.cjs'
-  publish = "dist"
-  edge_functions = "scripts/staging/library-preview/empty"
-
-[context."pull/449/head".environment]
-  NODE_VERSION = "24"
-
-[context."pull/449/head".functions]
-  directory = "scripts/staging/library-preview/empty"
-
-[[context."pull/449/head".plugins]]
-  package = "./scripts/staging/billing-proof"
-
-[context."refs/pull/449/head"]
-  command = 'env -i PATH="$PATH" node scripts/staging/managed-setup/build.cjs'
-  publish = "dist"
-  edge_functions = "scripts/staging/library-preview/empty"
-
-[context."refs/pull/449/head".environment]
-  NODE_VERSION = "24"
-
-[context."refs/pull/449/head".functions]
-  directory = "scripts/staging/library-preview/empty"
-
-[[context."refs/pull/449/head".plugins]]
-  package = "./scripts/staging/billing-proof"
+  package = "./scripts/staging/owner-page"
 
 # Run synthetic fixtures before the normal isolated preview build.
 [context."codex/rva-owner-binding-status-20261224"]
