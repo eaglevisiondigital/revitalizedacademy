@@ -1,4 +1,4 @@
-// Isolated preview: run synthetic checks before publishing counts and a public commit reference only.
+// Isolated preview: run synthetic checks before publishing a static test summary only.
 'use strict';
 const {spawnSync}=require('node:child_process');
 const {mkdirSync,readdirSync,lstatSync,writeFileSync}=require('node:fs');
@@ -27,7 +27,13 @@ assert(!lstatSync(resolve(root,'dist')).isSymbolicLink());
 mkdirSync(output,{recursive:true});
 assert(!lstatSync(output).isSymbolicLink());
 const artifact='managed-setup-checks.json';
-assert(readdirSync(output,{withFileTypes:true}).every(entry=>entry.isFile() && entry.name===artifact),
+assert(readdirSync(output,{withFileTypes:true}).every(entry=>entry.isFile() && [artifact,'index.html'].includes(entry.name)),
   'A synthetic preview requires a dedicated output directory');
 writeFileSync(resolve(output,artifact),JSON.stringify(result)+'\n');
+writeFileSync(resolve(output,'index.html'),`<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow"><title>Managed subscription checks</title>
+<main><h1>Managed subscription setup</h1>
+<p>${result.passed} of ${result.tests} synthetic checks passed.</p>
+<p>No payments, subscriptions or emails were created.</p>
+<a href="/managed-setup-checks.json">View the counts and source commit</a></main></html>`);
 console.log('Synthetic managed schedule checks passed:',result.passed);

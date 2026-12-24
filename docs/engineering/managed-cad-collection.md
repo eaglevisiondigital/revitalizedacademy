@@ -37,7 +37,7 @@ After a verified renewal decline with a permitted reason, a separate Financial `
 
 ## Isolated checks
 
-- `node scripts/staging/managed-setup/build.cjs` runs the server and page suites with synthetic inputs. The branch preview publishes only `/managed-setup-checks.json` with aggregate counts and the source commit. The post-build check compares the summary on the immutable preview with the local result and checks its commit against the PR. It has no production function directory. It does not prove a hosted mutation.
+- `node scripts/staging/managed-setup/build.cjs` runs the server and page suites with synthetic inputs. The branch preview contains a static results page and `/managed-setup-checks.json` with aggregate counts and the source commit. The post-build check compares the summary on the immutable preview with the local result and checks its commit against the PR. It has no production function directory. It does not prove a hosted mutation.
 - The disposable database tests install with currency verification off. For all four plans they verify replay, cross-agreement refusal, amount constraints, no consent or charge, blocked collection and cancellation. They use a local eligibility substitute only after proving the unsigned path fails.
 
 - `node --test tests/managed-cad.test.mjs tests/managed-cad-page.test.mjs` uses mocked HTTP only.
