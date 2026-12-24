@@ -11,7 +11,7 @@ const html=`<!doctype html>
   <script src="/runtime-config.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
   <script defer src="/pay/nmi-card.js"></script>
-  <script defer src="/pay/managed/portal.js"></script>
+  <script defer src="/membership-payments/portal.js"></script>
 </head>
 <body>
 <main class="payment-page">
@@ -203,7 +203,7 @@ const browser=String.raw`(() => {
       const result=await api('assign',{membership_id,agreement_id});
       if(!uuid(result.schedule_id)||result.state!=='pending'||!validPrice(result))throw Error();
       const link=byId('review-link');
-      link.href='/pay/managed/#'+result.schedule_id;
+      link.href='/membership-payments/#'+result.schedule_id;
       link.hidden=false;
       byId('assign').hidden=true;
       say('Schedule assigned for CA$'+result.amount_cents/100+'. Share the review page only with the assigned payer. No payment was taken.');
@@ -221,9 +221,9 @@ const browser=String.raw`(() => {
 
 export function managedCadPage(request) {
   const url=new URL(request.url);
-  const script=url.pathname==='/pay/managed/portal.js';
+  const script=url.pathname==='/membership-payments/portal.js';
   if(url.origin!=='https://revitalizedacademy.com' || request.method!=='GET' || url.search ||
-      !(script || ['/pay/managed','/pay/managed/'].includes(url.pathname)))return new Response(null,{status:404});
+      !(script || ['/membership-payments','/membership-payments/'].includes(url.pathname)))return new Response(null,{status:404});
   return new Response(script?browser:html,{headers:{
     'Content-Type':script?'text/javascript; charset=utf-8':'text/html; charset=utf-8',
     'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',

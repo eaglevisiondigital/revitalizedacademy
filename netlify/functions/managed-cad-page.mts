@@ -9,4 +9,4 @@ export default (request: Request,context: unknown) => {
     return new Response(null,{status:404,headers:{'Cache-Control':'no-store'}});
   }
 };
-export const config={path:['/pay/managed/','/pay/managed/portal.js']};
+export const config={path:['/membership-payments/','/membership-payments/portal.js']};

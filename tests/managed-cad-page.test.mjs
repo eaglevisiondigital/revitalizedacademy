@@ -1,13 +1,15 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import {JSDOM} from 'jsdom';
 import {managedCadPage} from '../netlify/functions/_shared/managed-cad-page.mjs';
 
-const origin='https://revitalizedacademy.com', base=origin+'/pay/managed/';
+const origin='https://revitalizedacademy.com', base=origin+'/membership-payments/';
 const page=managedCadPage(new Request(base));
 const html=await page.text();
-const script=await managedCadPage(new Request(base+'portal.js')).text();
+const clientResponse=managedCadPage(new Request(base+'portal.js'));
+const script=await clientResponse.text();
 const flush=()=>new Promise(done=>setImmediate(done));
 
 function setup(t,options={}){
@@ -44,7 +46,7 @@ test('a static, no-store, same-origin page carries no identity or session data',
   assert.match(page.headers.get('content-security-policy'),/frame-ancestors 'none'/);
   assert.doesNotMatch(html,/tokenizationKey|access_token|RVA_NMI_|@example/);
   assert.doesNotMatch(script,/console\.|\.innerHTML|localStorage|sessionStorage/);
-  for(const url of ['https://other.invalid/pay/managed/',base+'?id=example',base+'other']){
+  for(const url of ['https://other.invalid/membership-payments/',base+'?id=example',base+'other']){
     assert.equal(managedCadPage(new Request(url)).status,404);
   }
 });
@@ -116,4 +118,32 @@ test('staff assign requests only the signed agreement and membership, never send
   assert.deepEqual(f.calls,[{op:'assign',body:{membership_id,agreement_id},auth:'Bearer fixture'}]);
   assert.equal(f.id('review-link').href,base+'#'+f.schedule.schedule_id);
   assert.equal(f.id('approvals').hidden,true);
+});
+
+test('managed payment routes avoid checkout rewrites and isolate hosted card scripts and frames',()=>{
+  const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+  const handler=read('netlify/functions/managed-cad-page.mts');
+  const redirects=[...read('netlify.toml').matchAll(/^\s*from\s*=\s*["']([^"']+)["']/gm)].map(m=>m[1]);
+  const paths=['/membership-payments/','/membership-payments/portal.js'];
+  assert.deepEqual([...handler.matchAll(/['"](\/[^'"]+)['"]/g)].map(m=>m[1]),paths);
+  assert.ok(html.includes('src="'+paths[1]+'"'));
+  assert.ok(!html.includes('/pay/managed'));
+  for(const [index,route] of paths.entries()){
+    for(const pattern of redirects){
+      const match=pattern.endsWith('*')?route.startsWith(pattern.slice(0,-1)):route===pattern;
+      assert.equal(match,false,route+' intercepted by '+pattern);
+    }
+    const res=index===0?page:clientResponse;
+    assert.equal(res.status,200);
+    assert.equal(res.headers.get('cache-control'),'private, no-store');
+    assert.equal(res.headers.get('referrer-policy'),'no-referrer');
+    assert.equal(res.headers.get('x-frame-options'),'DENY');
+    assert.match(res.headers.get('content-type'),index===0?/^text\/html/:/^text\/javascript/);
+    const csp=res.headers.get('content-security-policy').split('; ');
+    assert.ok(csp.includes("script-src 'self' https://cdn.jsdelivr.net https://secure.nmi.com"));
+    assert.ok(csp.includes('frame-src https://secure.nmi.com'));
+    assert.ok(csp.includes("frame-ancestors 'none'"));
+    assert.ok(csp.includes("form-action 'none'"));
+    assert.equal(managedCadPage(new Request(origin+route.replace('/membership-payments/','/pay/managed/'))).status,404);
+  }
 });
