@@ -1,3 +1,7 @@
+## Temporary Owner navigation check | December 24, 2026 | Draft #445
+
+The draft adds a direct Staff Portal route using the existing session and the unchanged #444 handler. A preview must return an empty denial before any credential lookup. Its post-deploy test checks the actual immutable preview with no operator credentials. The only real profile read is reserved for DT after grading and production publication. Open the address once by direct navigation in the signed-in Owner browser. A blank page can follow a failed or interrupted request. Check the request record before any further action. Remove both temporary handlers, tests and this preview configuration together after the results are recorded.
+
 ## Saved V4.0 Roadmap in Founder Roadmap review | December 23, 2026
 
 This draft adds a held V4.0 record to the staff queue under People → Vitality Assessments → Founder Roadmap review. It uses the existing portal session and version controls. The migration installs empty private storage and a scoped RPC. The import belongs in TEST only for this review. Proof accounts have a separate copy and history. No member release, member app change, production migration or production deploy is included.

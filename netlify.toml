@@ -743,3 +743,6 @@
 # Temporary owner page. Only this function runs on the diagnostic preview.
 [context."codex/rva-owner-binding-page-20261224".functions]
   directory = "netlify/owner-page-preview-functions"
+
+[[context."codex/rva-owner-binding-page-20261224".plugins]]
+  package = "./scripts/staging/owner-page"
