@@ -126,6 +126,7 @@ function reviewedPaths() {
   ]);
   // These exact replacements are outside the original review. Do not relax
   // the exclusion of other billing, checkout, invoice or payment files.
+  addReviewedFiles(release.coaching_checkout, ['pay/coaching/index.html', 'pay/coaching/membership.js']);
   const nmi = release.nmi_only;
   const approved = new Set([
     'journey/index.html', 'journey/journey107.js', 'js/environment.js',
