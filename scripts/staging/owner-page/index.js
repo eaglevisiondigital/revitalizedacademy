@@ -1,14 +1,8 @@
 'use strict';
 const {randomUUID} = require('node:crypto');
 
-// Independent static billing previews have no callable functions. Select
-// their verifier only for the explicitly registered review numbers.
-const staticReview = () => ['449','450','451'].includes(process.env.REVIEW_ID);
-
-
 // Only the immutable diagnostic preview. No real session or production URL.
 exports.onSuccess = async ({utils}) => {
-  if (staticReview()) return require("./static-billing.cjs").onSuccess({utils});
   const env = process.env;
   const origin = env.DEPLOY_URL;
   const statusReview = [

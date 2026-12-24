@@ -759,9 +759,6 @@
 [context."codex/rva-managed-ready-20261224".functions]
   directory = "scripts/staging/library-preview/empty"
 
-[[context."codex/rva-managed-ready-20261224".plugins]]
-  package = "./scripts/staging/owner-page"
-
 # Run synthetic fixtures before the normal isolated preview build.
 [context."codex/rva-owner-binding-status-20261224"]
   command = 'env -i PATH="$PATH" node --test tests/owner-binding.test.mjs tests/owner-binding-page.test.mjs && npm run build'
