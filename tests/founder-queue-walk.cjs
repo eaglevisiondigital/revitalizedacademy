@@ -126,6 +126,49 @@ async function walk({ page, origin, email, password, proof }) {
     await proof('02-scores', page, editor);
     return { scores, bodyHash: digest(body), planHash: digest(text), days, planLength: [...text].length };
   });
+  await step('Match the chart and Driver scores and open all 12 Drivers', async () => {
+    const chart = dialog.locator('[data-v4-radial]');
+    const targets = chart.locator('button[data-v4-score]');
+    requireCheck(await targets.count() === 12 && await dialog.locator('[data-v4-driver]').count() === 12,
+      'missing Driver');
+    requireCheck(await chart.locator('[data-v4-overall]').textContent() === String(receipt.scores[scoreName]),
+      'overall chart value');
+    const checked = new Set();
+    for (const target of await targets.all()) {
+      const key = await target.getAttribute('data-v4-score');
+      const card = dialog.locator('[data-v4-driver="' + key + '"]');
+      const name = await card.locator('summary span').textContent();
+      const score = String(receipt.scores[name]);
+      requireCheck(!checked.has(name) && name !== scoreName && Object.hasOwn(receipt.scores, name)
+        && await target.locator('strong').textContent() === score
+        && await card.locator('[data-v4-driver-score]').textContent() === score, 'Driver score mismatch');
+      if (!checked.size) await proof('02-overview', page, chart);
+      await target.click();
+      requireCheck(await card.isVisible() && await card.getAttribute('open') !== null &&
+        await card.locator('h4').count() >= 3 && await card.locator('p').count() >= 3,
+        'Driver text unavailable');
+      if (!checked.size) await proof('02-driver', page, card);
+      await card.locator(':scope > summary').click();
+      await dialog.locator('[data-v4-tab="overview"]').click();
+      checked.add(name);
+    }
+    return { openedDrivers: checked.size };
+  });
+  await step('Open the last phase and day 40 and check the review tracker', async () => {
+    await dialog.locator('[data-v4-tab="plan"]').click();
+    requireCheck(await dialog.locator('[data-v4-phase]').count() === 4
+      && await dialog.locator('[data-v4-day]').count() === 40
+      && await dialog.locator('[data-v4-track]').count() === 40, 'plan controls incomplete');
+    const phase = dialog.locator('[data-v4-phase="4"]');
+    const last = phase.locator('[data-v4-day="40"]');
+    await phase.locator(':scope > summary').click();
+    await last.locator('summary').click();
+    requireCheck(await last.locator('p').first().isVisible(), 'day 40 text missing');
+    await proof('02-day-40', page, phase);
+    await dialog.locator('[data-v4-track="40"]').check();
+    requireCheck(await dialog.locator('[data-v4-progress]').textContent() === '1 of 40 days reviewed', 'tracker count');
+    await dialog.locator('[data-v4-tab="overview"]').click();
+  });
   const changed = receipt.scores[scoreName] + 1;
   await step('Edit Overall Health Score and save numerical corrections', async () => {
     requireCheck(changed <= 100, 'score cannot increase by one');
@@ -136,6 +179,8 @@ async function walk({ page, origin, email, password, proof }) {
   await step('Reload and check the saved score', async () => {
     await reopen();
     requireCheck(await overall.locator('input[type="number"]').inputValue() === String(changed), 'score did not persist');
+    requireCheck(await dialog.locator('[data-v4-overall]').textContent() === String(changed), 'chart score did not update');
+    requireCheck(await dialog.locator('[data-v4-progress]').textContent() === '0 of 40 days reviewed', 'tracker persisted');
     await proof('03-reopened', page, overall);
   });
   await step('Save the health stage and question 92 and 123 test responses', async () => {

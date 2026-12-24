@@ -52,7 +52,7 @@ function compose(source, { preview = false } = {}) {
   replace(206,'const input=field(form,label,f.value);','if(savedV4(c))return savedField(form,f);const input=field(form,label,f.value);');
   set(207,at(207)+"if(savedV4(c))stateLabel.hidden=true;");
   replace(212,'if(busy||!c.can_edit', 'if(savedV4(c)&&!validTextChanges(c,controls,form))return;if(busy||!c.can_edit');
-  replace(225,'if(saved.version!==c.version){', "if(saved.version!==c.version){if(savedV4(c)){fenceCanonicalControls(root);preview.scrollIntoView();}");
+  replace(225,'if(saved.version!==c.version){', "if(saved.version!==c.version){if(savedV4(c)){for(const part of root.children)if(part!==preview)fenceCanonicalControls(part);preview.scrollIntoView();}");
 
   // Preserve the existing numerical correction form and its save handler.
   set(306,at(306).replace('const model=window.RVA_NUMERIC_REVIEW','const model=savedV4(c)?savedNumbers:window.RVA_NUMERIC_REVIEW')+
@@ -66,6 +66,7 @@ function compose(source, { preview = false } = {}) {
   replace(314,"box.append(n('legend'", "if(savedV4(c))box.append(n('legend',driverName(key)));else box.append(n('legend'");
   set(315,'   if(!savedV4(c)){'+at(315)+'}');
   replace(316,"input.step='any';","input.step=savedV4(c)?'1':'any';input.required=savedV4(c);");
+  replace(318,'adopt.hidden=!!c.document.numeric_review','adopt.hidden=savedV4(c)||!!c.document.numeric_review');
   replace(320,'if(busy||!form.reportValidity()', "if(savedV4(c)&&priorDirty?.()){notice(panel,'Save or undo the text changes first.');return;}if(busy||!form.reportValidity()");
   replace(321,'reason:adopting?', "reason:savedV4(c)?'Score correction':adopting?");
 
