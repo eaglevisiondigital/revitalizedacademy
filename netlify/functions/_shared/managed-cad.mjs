@@ -1,3 +1,4 @@
+import {renewalEnabled,validateRenewal} from './managed-renewals.mjs';
 import {SaxesParser} from 'saxes';
 import {decimal, PaymentError} from './payment-domain.mjs';
 import {paymentEnvironment, paymentRpc} from './payment-rpc.mjs';
@@ -20,16 +21,22 @@ const uncertain = () => reject('provider_response_uncertain',503);
 // duplicate field, ambiguous order or a test-mode response cannot verify a sale.
 export function verifyManagedQuery(xml, claim, transaction, processor) {
   if (typeof xml !== 'string' || xml.length>256000) uncertain();
-  const parser = new SaxesParser(), path = [], tx = new Map(), actions = [];
+  const parser = new SaxesParser(), path = [], tx = new Map(), envelope = new Map(), actions = [];
   let capture, text, seen = false;
   parser.on('doctype',uncertain);
   parser.on('opentag',({name})=>{
-    if (capture || name==='error_response') uncertain();
+    if (capture || /^error/i.test(name) || path.length>24) uncertain();
     path.push(name);
     if (path.length===1 && name!=='nm_response') uncertain();
     if (name==='transaction') {
       if (seen || path.length!==2) uncertain();
       seen=true;
+    }
+    if(path.length===2 && ['merchant_id','test_mode','test_mode_enabled'].includes(name)) {
+      if(envelope.has(name)) uncertain();
+      capture=envelope;
+      text='';
+      return;
     }
     if(path[1]!=='transaction') return;
     if (name==='action') {
@@ -37,7 +44,7 @@ export function verifyManagedQuery(xml, claim, transaction, processor) {
       actions.push(new Map());
     }
     if (path.length===3 && ['transaction_id','order_id','processor_id','condition','currency',
-      'test_mode','test_mode_enabled','initial_transaction_id'].includes(name)) capture=tx;
+      'merchant_id','test_mode','test_mode_enabled','initial_transaction_id'].includes(name)) capture=tx;
     if(path.length===4 && path[2]==='action' && ['action_type','success','response_code','amount'].includes(name)) {
       capture=actions.at(-1);
     }
@@ -53,11 +60,13 @@ export function verifyManagedQuery(xml, claim, transaction, processor) {
   if (!seen || tx.get('transaction_id')!==transaction || tx.get('order_id')!==claim.attempt.reference ||
       tx.get('currency')!=='CAD' || !processor || tx.get('processor_id')!==processor ||
       !['complete','pendingsettlement'].includes(tx.get('condition')) ||
-      ['test_mode','test_mode_enabled'].some(k=>tx.has(k)&&!['0','false','disabled'].includes(tx.get(k))) ||
+      [tx,envelope].some(m=>(m.has('merchant_id') && m.get('merchant_id')!=='1373228') ||
+        ['test_mode','test_mode_enabled'].some(k=>m.has(k)&&!['0','false','disabled'].includes(m.get(k)))) ||
       (claim.cycle>1 && tx.has('initial_transaction_id') && tx.get('initial_transaction_id')!==claim.initial_transaction_id) ||
       actions.length<1 || actions.length>2 || sale.get('action_type')!=='sale' ||
       sale.get('amount')!==decimal(claim.amount_cents) ||
-      (actions.length===2 && (actions[1].get('action_type')!=='settle' || tx.get('condition')!=='complete')) ||
+      (actions.length===2 && (actions[1].get('action_type')!=='settle' || tx.get('condition')!=='complete' ||
+        (actions[1].has('amount') && actions[1].get('amount')!==decimal(claim.amount_cents)))) ||
       actions.some(a=>a.get('success')!=='1'||(a.has('response_code')&&a.get('response_code')!=='100'))) uncertain();
   return true;
 }
@@ -108,9 +117,14 @@ export function managedCadApp(env, fetcher=fetch) {
 
   async function collect(action,input,token) {
     if(!available() || requireEnrollmentNmi(env,'CAD')!=='live') reject('payments_unavailable',503);
-    const claim=await command(action,input);
+    const renewal=action!=='start';
+    if(renewal && !renewalEnabled(env,action)) reject('payments_unavailable',503);
+    const claim=renewal
+      ? await rpc('managed_cad_renewal_claim',{p_action:action,p_data:input})
+      : await command(action,input);
     if(action==='due' && claim===null) return {processed:0};
     validateClaim(claim,action,input);
+    if(renewal) validateRenewal(claim,action,input);
     const provider=gateway(env,fetcher);
     const outcome=await recordNmiOutcome((op,data)=>command(op,{...data,query_verified:data.status==='paid'}),
       claim.attempt,async()=>{
@@ -139,7 +153,7 @@ export function managedCadApp(env, fetcher=fetch) {
 
   return {
     async worker() {
-      return available() ? collect('due',{}) : {processed:0};
+      return renewalEnabled(env,'due') && available() ? collect('due',{}) : {processed:0};
     },
     async handle(request) {
       const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -148,6 +162,8 @@ export function managedCadApp(env, fetcher=fetch) {
         const route=new URL(request.url), action=route.pathname.split('/').at(-1);
         if(route.origin!==origin || request.method!=='POST' || request.headers.get('origin')!==origin ||
           !['summary','assign','start','retry','pause','resume','cancel'].includes(action)) reject('request_not_allowed',403);
+        if(action==='retry' && (!renewalEnabled(env,'retry') || route.search ||
+            route.pathname!=='/api/payments/managed/retry')) reject('payments_unavailable',503);
         const auth=request.headers.get('authorization');
         if(!auth?.startsWith('Bearer ') || auth.length<=7) reject('sign_in_required',401);
         const raw=await request.text();
@@ -162,9 +178,11 @@ export function managedCadApp(env, fetcher=fetch) {
            Object.keys(data).some(f=>!accepted.includes(f))) reject('invalid_request',400);
         const verified=await fetcher(url+'/auth/v1/user',{headers:{Authorization:auth,
           apikey:env.get('RVA_PAYMENTS_SUPABASE_ANON_KEY')},redirect:'error',signal:AbortSignal.timeout(8000)});
-        if(!verified.ok) reject('verified_sign_in_required',403);
+        if(!verified.ok || verified.redirected) reject('verified_sign_in_required',403);
         const user=await verified.json();
         if(!uuid(user.id) || !user.email_confirmed_at || user.is_anonymous || !user.email) reject('verified_sign_in_required',403);
+        if(action==='retry' && (user.is_anonymous!==false || user.deleted_at ||
+            !Number.isFinite(Date.parse(user.email_confirmed_at)))) reject('verified_sign_in_required',403);
         const {payment_token:token,...input}=data;
         Object.assign(input,{actor_id:user.id,actor_email:user.email.toLowerCase()});
         if(action==='start') {

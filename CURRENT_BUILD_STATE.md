@@ -24,6 +24,10 @@ My Program → Progress → Quick track → Bowel movement opens the Bowel log t
 
 The [signed-in hosted TEST walk](docs/engineering/progress-bowel-log/hosted/README.md) passed all four checks on `2935703`. The saved entry showed Chicago time and survived reload. After deletion, history stayed empty on reload and all three counts returned to zero. Intake loaded with HTTP 200. Both synthetic sessions signed out and cleanup was verified. The separate optional height lookup remains limited to Metrics. No coach, permission, schema or production changes. No merge.
 
+## Managed CAD renewals and Financial retry | December 24, 2026
+
+The [renewal draft](docs/engineering/managed-renewals.md) separates recurring collection, scheduled execution and Financial retries. It retains the existing schedule and requires new explicit switches plus one expiring database permit. The preview runs synthetic checks with sockets disabled. The supplemental claim SQL has only been tested in disposable PostgreSQL. Hosted collection, signed delivery and a real renewal receipt remain unproven. No switch or customer schedule was changed.
+
 ## Member local midnight · December 21, 2026 · Draft #391
 
 Rebased on `c0bc4c6` with the workout player and the Progress shortcut from #419. The [Chicago TEST verification](docs/engineering/local-day/chicago-test.md) covers the existing three-track migration, a synthetic member’s mission and habit receipts, and the 23-hour spring day. Repeated mission saves preserved one credit per local day. All TEST writes rolled back.

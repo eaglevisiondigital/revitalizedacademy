@@ -12,7 +12,9 @@ if (!/^rva_gate_\d+_\d+$/.test(process.env.RVA_TEST_DATABASE||'') ||
 const db=new Client();
 const q=(sql,params)=>db.query(sql,params);
 const row=async(sql,params)=>(await q(sql,params)).rows[0];
-const run=async(action,data={})=>(await row('select public.managed_cad_command($1,$2) result',[action,data])).result;
+const run=async(action,data={})=>(await row(['due','retry'].includes(action)
+  ? 'select public.managed_cad_renewal_claim($1,$2) result'
+  : 'select public.managed_cad_command($1,$2) result',[action,data])).result;
 const script=name=>readFileSync('scripts/billing/'+name+'.sql','utf8');
 before(()=>db.connect());
 after(()=>db.end());
@@ -27,13 +29,17 @@ beforeEach(async()=>{
   await q(script('managed-cad-collection').replace(/^BEGIN;$/m,'').replace(/^COMMIT;$/m,''));
 });
 afterEach(()=>q('rollback'));
+beforeEach(async()=>{
+  await q(script('managed-cad-renewals').replace(/^BEGIN;$/m,'').replace(/^COMMIT;$/m,''));
+});
 test('empty by default, no worker grant, no direct application role access',async()=>{
   assert.equal(await run('due'),null);
   for(const role of ['anon','authenticated','service_role']) {
     const access=await row(`select has_function_privilege($1,'public.managed_cad_command(text,jsonb)','EXECUTE') rpc,
+      has_function_privilege($1,'public.managed_cad_renewal_claim(text,jsonb)','EXECUTE') renewal,
       has_table_privilege($1,'private.managed_cad_permits','SELECT,INSERT,UPDATE') direct,
       has_function_privilege($1,'private.managed_cad_outcome(jsonb)','EXECUTE') internal`,[role]);
-    assert.deepEqual(access,{rpc:role==='service_role',direct:false,internal:false});
+    assert.deepEqual(access,{rpc:role==='service_role',renewal:role==='service_role',direct:false,internal:false});
   }
 });
 
@@ -112,11 +118,16 @@ for(const plan of plans) test(`schedule + decline + protected retry + cancel ${p
   await permit(args,2,'due');
   assert.equal(await run('due'),null);
   await q("update private.managed_cad_schedules set anchor_at=now()-make_interval(months=>months)-interval '1 day', due_at=(now()-make_interval(months=>months)-interval '1 day')+make_interval(months=>months)");
+  // Move the synthetic consent with its anchor when simulating elapsed calendar time.
+  await refuses('due',{},/nothing_due/);
+  await q("update private.managed_cad_schedules set consent_at=anchor_at,saved_method_consent_at=anchor_at");
   await run('pause',{...staff,schedule_id});
   assert.equal(await run('due'),null);
   await run('resume',{...staff,schedule_id});
   const renewal=await run('due');
   assert.equal(renewal.vault_id,'local');
+  assert.equal(renewal.prior_decline,null);
+  assert.ok(Date.parse(renewal.deadline)>Date.parse(renewal.due_at));
   assert.equal(await run('due'),null);
   const a=renewal.attempt;
   await run('outcome',{reference:a.reference,currency:'CAD',provider_mode:'live',amount_cents:a.amount_cents,status:'failed',failure_code:'nmi_200'});
@@ -124,7 +135,10 @@ for(const plan of plans) test(`schedule + decline + protected retry + cancel ${p
   await permit(args,2,'retry',a.id);
   await refuses('retry',{...staff,schedule_id,prior_decline:randomUUID()},/nothing_due/);
   const retry=await run('retry',{...staff,schedule_id,prior_decline:a.id});
+  assert.equal(retry.prior_decline,a.id);
   assert.equal(retry.attempt.payment_request_id,a.payment_request_id);
+  assert.equal(retry.attempt.installment_id,a.installment_id);
+  await refuses('retry',{...staff,schedule_id,prior_decline:a.id},/nothing_due/);
   await settle(retry,args.months===6);
   assert.equal((await summary()).cycle,3);
   assert.deepEqual(await row(`select (select count(*)::int from private.managed_cad_cycles where paid_attempt is not null) invoices,
@@ -138,6 +152,46 @@ for(const plan of plans) test(`schedule + decline + protected retry + cancel ${p
   await run('cancel',{...payer,schedule_id});
   assert.equal((await summary()).state,'cancelled');
   await refuses('resume',{...staff,schedule_id},/payment_processing/);
+});
+
+test('renewal RPC refuses extra payloads and non-renewal actions',async()=>{
+  await refuses('due',{amount_cents:9900},/invalid_action/);
+  await refuses('retry',{...staff,amount_cents:9900},/invalid_action/);
+  await assert.rejects(q("select public.managed_cad_renewal_claim('start','{}')"),/invalid_action/);
+});
+
+test('a missed cycle cannot create another invoice or consume a permit',async()=>{
+  const args=await prepare(plans[0]);
+  await permit(args,1,'start');
+  await settle(await run('start',args));
+  await permit(args,2,'due');
+  await q("update private.managed_cad_schedules set anchor_at=now()-interval '3 months'");
+  await q("update private.managed_cad_schedules set consent_at=anchor_at,saved_method_consent_at=anchor_at,due_at=anchor_at+interval '1 month'");
+  await refuses('due',{},/nothing_due/);
+  assert.deepEqual(await row(`select
+    (select count(*)::int from private.managed_cad_cycles) invoices,
+    (select count(*)::int from private.nmi_payment_attempts) attempts,
+    (select count(*)::int from private.managed_cad_permits where attempt_id is not null) consumed`),
+    {invoices:1,attempts:1,consumed:1});
+});
+
+test('late contradictory payment evidence blocks retry and preserves the original claim',async()=>{
+  const args=await prepare(plans[0]);
+  await permit(args,1,'start');
+  await settle(await run('start',args));
+  await permit(args,2,'due');
+  await q("update private.managed_cad_schedules set anchor_at=now()-interval '35 days'");
+  await q("update private.managed_cad_schedules set consent_at=anchor_at,saved_method_consent_at=anchor_at,due_at=anchor_at+interval '1 month'");
+  const {attempt}=await run('due');
+  await run('outcome',{reference:attempt.reference,currency:'CAD',provider_mode:'live',
+    amount_cents:args.amount_cents,status:'failed',failure_code:'nmi_201'});
+  await permit(args,2,'retry',attempt.id);
+  await q(`insert into private.nmi_webhook_inbox
+    (provider_mode,event_id,operation,outcome,reference,amount_cents,currency)
+    values ('live',$1,'sale','paid',$2,$3,'CAD')`,[randomUUID(),attempt.reference,args.amount_cents]);
+  await refuses('retry',{...staff,schedule_id:args.schedule_id,prior_decline:attempt.id},/nothing_due/);
+  assert.equal((await row('select count(*)::int n from private.nmi_payment_attempts')).n,2);
+  assert.equal((await row("select attempt_id from private.managed_cad_permits where action='retry'")).attempt_id,null);
 });
 
 test('a signed event alone or ambiguous outcome never advances or grants a retry',async()=>{

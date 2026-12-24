@@ -757,6 +757,17 @@
 [[context."codex/rva-owner-binding-status-20261224".plugins]]
   package = "./scripts/staging/owner-page"
 
+[context."codex/rva-renewals-ready-20261224"]
+  command = 'env -i PATH="$PATH" node scripts/staging/managed-renewals/preview.cjs'
+  publish = "dist/managed-renewals"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-renewals-ready-20261224".environment]
+  NODE_VERSION = "24"
+
+[context."codex/rva-renewals-ready-20261224".functions]
+  directory = "scripts/staging/library-preview/empty"
+
 [context."codex/rva-owner-binding-structure-20261224"]
   command = 'env -i PATH="$PATH" node --test tests/owner-binding.test.mjs tests/owner-binding-page.test.mjs && npm run build'
 
