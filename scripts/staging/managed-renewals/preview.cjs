@@ -11,9 +11,9 @@ if (require.main !== module) {
   globalThis.fetch = deny;
 } else {
   const result = spawnSync(process.execPath, [
-    '--require',__filename,'--test','--test-reporter=tap',
+    '--require',__filename,'--test','--test-concurrency=1','--test-reporter=tap',
     'tests/managed-cad.test.mjs', 'tests/managed-cad-page.test.mjs',
-  ],{encoding:'utf8',env:{PATH:process.env.PATH},timeout:60000});
+  ],{encoding:'utf8',env:{PATH:process.env.PATH,TZ:'UTC',LANG:'en_US.UTF-8'},timeout:60000});
   const count = name => Number(result.stdout?.match(new RegExp('^# '+name+' ([0-9]+)$','m'))?.[1]);
   const tests = count('tests'), passed = count('pass'), failed = count('fail');
   if (result.status !== 0 || !(tests >= 23) || tests !== passed || failed !== 0) {

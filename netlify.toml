@@ -758,9 +758,9 @@
   package = "./scripts/staging/owner-page"
 
 [context."codex/rva-renewals-ready-20261224"]
-  # Stage only the listed proof files in a new publish directory.
-  command = 'env -i PATH="$PATH" node scripts/staging/managed-renewals/preview.cjs "$COMMIT_REF" && mkdir dist/renewals-static && cp dist/managed-renewals/index.html dist/managed-renewals/_headers dist/managed-renewals/renewals-proof.json dist/renewals-static/'
-  publish = "dist/renewals-static"
+  # Build the DOM checks from the locked development dependencies.
+  command = 'npm ci --include=dev --ignore-scripts --no-audit --no-fund && env -i PATH="$PATH" node scripts/staging/managed-renewals/preview.cjs "$COMMIT_REF"'
+  publish = "dist/managed-renewals"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."codex/rva-renewals-ready-20261224".environment]
