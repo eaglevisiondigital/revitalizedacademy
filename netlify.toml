@@ -747,6 +747,18 @@
 [[context."codex/rva-owner-binding-page-20261224".plugins]]
   package = "./scripts/staging/owner-page"
 
+# Static synthetic results only. No payment endpoints or scheduled functions.
+[context."codex/rva-managed-ready-20261224"]
+  command = 'env -i PATH="$PATH" node scripts/staging/managed-setup/build.cjs'
+  publish = "dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-managed-ready-20261224".environment]
+  NODE_VERSION = "24"
+
+[context."codex/rva-managed-ready-20261224".functions]
+  directory = "scripts/staging/library-preview/empty"
+
 # Run synthetic fixtures before the normal isolated preview build.
 [context."codex/rva-owner-binding-status-20261224"]
   command = 'env -i PATH="$PATH" node --test tests/owner-binding.test.mjs tests/owner-binding-page.test.mjs && npm run build'

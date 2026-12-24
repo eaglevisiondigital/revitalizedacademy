@@ -1,6 +1,6 @@
 import {SaxesParser} from 'saxes';
 import {decimal, PaymentError} from './payment-domain.mjs';
-import {paymentEnvironment, paymentRpc} from './payment-rpc.mjs';
+import {paymentEnvironment, paymentMode, paymentRpc} from './payment-rpc.mjs';
 import {gateway, requireEnrollmentNmi} from './payment-gateway.mjs';
 import {validNmiToken} from './nmi.mjs';
 import {recordNmiOutcome} from './nmi-outcomes.mjs';
@@ -94,9 +94,20 @@ export function managedCadApp(env, fetcher=fetch) {
   const {origin: configured,url}=paymentEnvironment(env);
   const rpc=paymentRpc(env,fetcher);
   const command=(action,data)=>rpc('managed_cad_command',{p_action:action,p_data:data});
+  // Schedule setup is independently opt-in. It cannot authorize a card,
+  // enable collection, resume a paused mandate or dispatch a gateway call.
+  function setupAvailable(action) {
+    return ['assign','summary','pause','cancel'].includes(action) &&
+      env.get('RVA_MANAGED_SETUP_ENABLED')==='true' && configured===origin &&
+      env.get('CONTEXT')==='production' && env.get('SITE_ID')==='ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06' &&
+      env.get('RVA_PAYMENT_GATEWAY')==='nmi' && paymentMode(env)==='live' &&
+      !!env.get('RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY')?.trim() &&
+      !!env.get('RVA_PAYMENTS_SUPABASE_ANON_KEY')?.trim();
+  }
   function available() {
     try {
-      return configured===origin && env.get('RVA_MANAGED_COLLECTION_ENABLED')==='true' &&
+      return configured===origin && env.get('RVA_MANAGED_SETUP_ENABLED')!=='true' &&
+        env.get('RVA_MANAGED_COLLECTION_ENABLED')==='true' &&
         env.get('CONTEXT')==='production' && env.get('SITE_ID')==='ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06' &&
         env.get('RVA_PAYMENT_GATEWAY')==='nmi' && requireEnrollmentNmi(env,'CAD')==='live' &&
         !!env.get('RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY')?.trim() &&
@@ -144,8 +155,9 @@ export function managedCadApp(env, fetcher=fetch) {
     async handle(request) {
       const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
       try {
-        if(!available()) reject('payments_unavailable',503);
         const route=new URL(request.url), action=route.pathname.split('/').at(-1);
+        const collecting=available();
+        if(!collecting && !setupAvailable(action)) reject('payments_unavailable',503);
         if(route.origin!==origin || request.method!=='POST' || request.headers.get('origin')!==origin ||
           !['summary','assign','start','retry','pause','resume','cancel'].includes(action)) reject('request_not_allowed',403);
         const auth=request.headers.get('authorization');
@@ -181,6 +193,10 @@ export function managedCadApp(env, fetcher=fetch) {
         // Never forward an unreviewed RPC payload or private payment reference.
         const result=Object.fromEntries(['schedule_id','plan_code','amount_cents','months','currency','cycle',
           'state','due_at','projected_renewal','can_start'].map(key=>[key,record[key]]));
+        if(!collecting) {
+          result.can_start=false;
+          result.projected_renewal=null;
+        }
         if(action==='summary' && result.state==='pending' && result.can_start===true) {
           if(requireEnrollmentNmi(env,'CAD')!=='live') reject('payments_unavailable',503);
           return reply({...result,card:gateway(env,fetcher).cardForm('CAD')});

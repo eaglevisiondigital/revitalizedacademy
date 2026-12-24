@@ -1,0 +1,24 @@
+// Isolated preview: run synthetic checks before publishing counts only.
+'use strict';
+const {spawnSync}=require('node:child_process');
+const {mkdirSync,readdirSync,lstatSync,writeFileSync}=require('node:fs');
+const {resolve}=require('node:path');
+const {strict:assert}=require('node:assert');
+const root=resolve(__dirname,'../../..');
+const suites=['managed-cad-setup','managed-cad','managed-cad-page'];
+const run=spawnSync(process.execPath,['--test','--test-reporter=tap',...suites.map(x=>'tests/'+x+'.test.mjs')],{
+  cwd:root,encoding:'utf8',timeout:90000,env:{PATH:process.env.PATH},
+});
+if(run.error)throw run.error;
+assert.equal(run.status,0,'Managed schedule synthetic checks failed');
+const count=label=>Number(run.stdout.match(new RegExp('^# '+label+' (\\d+)$','m'))?.[1]);
+const result={synthetic:true,tests:count('tests'),passed:count('pass'),failed:count('fail')};
+assert(result.tests>=27 && result.tests===result.passed && result.failed===0);
+const output=resolve(root,'dist');
+mkdirSync(output,{recursive:true});
+assert(!lstatSync(output).isSymbolicLink());
+const artifact='managed-setup-checks.json';
+assert(readdirSync(output,{withFileTypes:true}).every(entry=>entry.isFile() && entry.name===artifact),
+  'A synthetic preview requires a dedicated output directory');
+writeFileSync(resolve(output,artifact),JSON.stringify(result)+'\n');
+console.log('Synthetic managed schedule checks passed:',result.passed);
