@@ -1,7 +1,7 @@
 'use strict';
 const {run} = require('node:test');
 const {resolve} = require('node:path');
-const {mkdirSync, lstatSync, readdirSync, writeFileSync} = require('node:fs');
+const {mkdirSync, lstatSync, mkdtempSync, renameSync, readdirSync, writeFileSync} = require('node:fs');
 const {strict:assert} = require('node:assert');
 
 // One process, no subprocess configuration, no card entry or server access.
@@ -27,19 +27,29 @@ async function build() {
   const {tests,passed,failed,skipped,cancelled,todo} = summary.counts;
   assert(tests >= 35 && passed === tests && failed+skipped+cancelled+todo === 0);
   const name = 'managed-setup-checks.json';
-  const out = resolve(root,'dist',deploy ? 'managed-setup-review' : 'managed-setup');
-  for (const dir of [resolve(root,'dist'),out]) {
-    mkdirSync(dir,{recursive:true});
-    assert(!lstatSync(dir).isSymbolicLink());
-  }
-  assert(readdirSync(out,{withFileTypes:true}).every(entry=>entry.isFile() &&
-    [name,'index.html','_headers'].includes(entry.name)), 'Unexpected preview files');
+  const base = resolve(root,'dist');
+  mkdirSync(base,{recursive:true});
+  assert(lstatSync(base).isDirectory());
+  const target = resolve(base,deploy ? 'review-449' : 'managed-setup');
+  const old = lstatSync(target,{throwIfNoEntry:false});
+  if (old) assert(old.isDirectory(),'Unexpected preview files');
+  // Keep any previous output outside the new publish directory. Never
+  // traverse, delete or serve extra files from a restored build cache.
+  const out = mkdtempSync(resolve(base,'.review-449-'));
   writeFileSync(resolve(out,name),JSON.stringify({synthetic:true,tests,passed,failed,commit})+'\n');
   writeFileSync(resolve(out,'index.html'),'<!doctype html><html lang="en"><meta charset="utf-8">'+
     '<meta name="robots" content="noindex,nofollow"><title>Managed subscription checks</title><main><h1>Managed subscription checks</h1>'+
     '<p>'+passed+' of '+tests+' synthetic checks passed. No money moved and no messages were sent.</p>'+
     '<a href="/'+name+'">View the counts and source commit</a></main></html>');
   writeFileSync(resolve(out,'_headers'),"/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex, nofollow\n  Content-Security-Policy: default-src 'none'; frame-ancestors 'none'\n");
+  assert.deepEqual(readdirSync(out).sort(), [name,'index.html','_headers'].sort());
+  if (old) {
+    const cache=resolve(root,'.netlify');
+    mkdirSync(cache,{recursive:true});
+    assert(lstatSync(cache).isDirectory());
+    renameSync(target,resolve(mkdtempSync(resolve(cache,'old-review-')),'files'));
+  }
+  renameSync(out,target);
   console.log(passed+' offline checks passed.');
 }
 if (require.main === module) build().catch(error=>{

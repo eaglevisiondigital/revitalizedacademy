@@ -743,8 +743,8 @@
 # Static synthetic results only. No payment endpoints or scheduled functions.
 [context."codex/rva-managed-ready-20261224"]
   # A restored production install can omit the browser test dependency.
-  command = 'npm ci --include=dev --ignore-scripts --no-audit --no-fund && env -i PATH="$PATH" node scripts/staging/managed-setup/build.cjs "$COMMIT_REF" "$DEPLOY_ID"'
-  publish = "dist/managed-setup-review"
+  command = '(test -f node_modules/jsdom/package.json || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && env -i PATH="$PATH" node scripts/staging/managed-setup/build.cjs "$COMMIT_REF" "$DEPLOY_ID"'
+  publish = "dist/review-449"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."codex/rva-managed-ready-20261224".environment]
