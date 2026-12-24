@@ -758,8 +758,7 @@
   package = "./scripts/staging/owner-page"
 
 [context."codex/rva-renewals-ready-20261224"]
-  # Build the DOM checks from the locked development dependencies.
-  command = 'npm ci --include=dev --ignore-scripts --no-audit --no-fund && env -i PATH="$PATH" node scripts/staging/managed-renewals/preview.cjs "$COMMIT_REF"'
+  command = 'env -i PATH="$PATH" node scripts/staging/managed-renewals/preview.cjs "$COMMIT_REF"'
   publish = "dist/managed-renewals"
   edge_functions = "scripts/staging/library-preview/empty"
 

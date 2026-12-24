@@ -3,7 +3,7 @@ const {spawnSync} = require('node:child_process');
 const {mkdirSync,writeFileSync,lstatSync,readdirSync} = require('node:fs');
 const {Socket} = require('node:net');
 
-// The test process and every test file preload this guard. No hosted requests,
+// The single test process preloads this guard. No hosted requests,
 // environment credentials, session or provider details enter the proof.
 if (require.main !== module) {
   const deny = () => { throw Error('Network disabled for the renewal preview'); };
@@ -11,7 +11,7 @@ if (require.main !== module) {
   globalThis.fetch = deny;
 } else {
   const result = spawnSync(process.execPath, [
-    '--require',__filename,'--test','--test-concurrency=1','--test-reporter=tap',
+    '--require',__filename,'--test','--test-isolation=none','--test-reporter=tap',
     'tests/managed-cad.test.mjs', 'tests/managed-cad-page.test.mjs',
   ],{encoding:'utf8',env:{PATH:process.env.PATH,TZ:'UTC',LANG:'en_US.UTF-8'},timeout:60000});
   const count = name => Number(result.stdout?.match(new RegExp('^# '+name+' ([0-9]+)$','m'))?.[1]);
