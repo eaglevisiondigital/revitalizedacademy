@@ -44,4 +44,4 @@ After a verified renewal decline with a permitted reason, a separate Financial `
 - `node scripts/test-payment-database.cjs tests/backend/managed-cad-collection.test.cjs` uses disposable PostgreSQL 17. An unsigned membership is rejected first. The positive tests substitute only the signed-eligibility result in the rolled-back fixture. They simulate verified events through the restricted database command and never sign an agreement or call a gateway. With the branded receipt migration present they also assert exactly one membership and one renewal notice across duplicate webhooks.
 - `npm run test:payments` checks the existing routes.
 
-The hosted checks exercise the server and the page handler with in-memory HTTP requests. Run the separate eight browser interaction checks with `node --test tests/managed-cad-page.test.mjs` in a local checkout with development dependencies. Both suites are required for review.
+The preview runs the server, HTTP and browser interaction checks in one process with network connections blocked. A failed, cancelled or skipped test prevents the summary from being generated.

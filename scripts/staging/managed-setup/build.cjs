@@ -1,39 +1,43 @@
-// Isolated preview: run synthetic checks before publishing a static test summary only.
 'use strict';
-const {spawnSync}=require('node:child_process');
-const {mkdirSync,readdirSync,lstatSync,writeFileSync}=require('node:fs');
-const {resolve}=require('node:path');
-const {strict:assert}=require('node:assert');
-const root=resolve(__dirname,'../../..');
-const suites=['managed-cad-setup','managed-cad','managed-cad-http'];
-const run=spawnSync(process.execPath,['--require',resolve(__dirname,'offline.cjs'),
-  '--test','--test-concurrency=1','--test-reporter=tap',...suites.map(x=>'tests/'+x+'.test.mjs')],{
-  cwd:root,encoding:'utf8',timeout:90000,env:{PATH:process.env.PATH,TZ:'UTC',LANG:'en_US.UTF-8'},
-});
-if(run.error)throw run.error;
-assert.equal(run.status,0,'Managed schedule synthetic checks failed');
-const count=label=>Number(run.stdout.match(new RegExp('^# '+label+' (\\d+)$','m'))?.[1]);
-const result={synthetic:true,tests:count('tests'),passed:count('pass'),failed:count('fail')};
-assert(result.tests>=27 && result.tests===result.passed && result.failed===0);
-// A branch alias can point to a previous success after a failed deploy.
-if (process.argv[2] !== undefined) {
-  assert.match(process.argv[2],/^[0-9a-f]{40}$/);
-  result.commit=process.argv[2];
+const {run} = require('node:test');
+const {resolve} = require('node:path');
+const {mkdirSync, lstatSync, readdirSync, writeFileSync} = require('node:fs');
+const {strict:assert} = require('node:assert');
+
+// One process, no subprocess configuration, no card entry or server access.
+require('./offline.cjs');
+
+async function build() {
+  const root = resolve(__dirname,'../../..');
+  const commit = process.argv[2];
+  if (commit !== undefined) assert.match(commit,/^[0-9a-f]{40}$/);
+  const suites = ['managed-cad-setup', 'managed-cad', 'managed-cad-http', 'managed-cad-page'];
+  const results = run({files:suites.map(f=>resolve(root,'tests/'+f+'.test.mjs')),
+    isolation:'none', concurrency:1, timeout:60000});
+  let summary;
+  for await (const {type,data} of results) {
+    if (type === 'test:summary' && !data.file) summary = data;
+  }
+  assert(summary?.success, 'Offline checks failed');
+  const {tests,passed,failed,skipped,cancelled,todo} = summary.counts;
+  assert(tests >= 35 && passed === tests && failed+skipped+cancelled+todo === 0);
+  const name = 'managed-setup-checks.json';
+  const out = resolve(root,'dist/managed-setup');
+  for (const dir of [resolve(root,'dist'),out]) {
+    mkdirSync(dir,{recursive:true});
+    assert(!lstatSync(dir).isSymbolicLink());
+  }
+  assert(readdirSync(out,{withFileTypes:true}).every(entry=>entry.isFile() &&
+    [name,'index.html','_headers'].includes(entry.name)), 'Unexpected preview files');
+  writeFileSync(resolve(out,name),JSON.stringify({synthetic:true,tests,passed,failed,commit})+'\n');
+  writeFileSync(resolve(out,'index.html'),'<!doctype html><html lang="en"><meta charset="utf-8">'+
+    '<meta name="robots" content="noindex,nofollow"><title>Managed subscription checks</title><main><h1>Managed subscription checks</h1>'+
+    '<p>'+passed+' of '+tests+' synthetic checks passed. No money moved and no messages were sent.</p>'+
+    '<a href="/'+name+'">View the counts and source commit</a></main></html>');
+  writeFileSync(resolve(out,'_headers'),"/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex, nofollow\n  Content-Security-Policy: default-src 'none'; frame-ancestors 'none'\n");
+  console.log(passed+' offline checks passed.');
 }
-assert.equal(count('cancelled') + count('skipped') + count('todo'),0);
-const output=resolve(root,'dist/managed-setup');
-mkdirSync(resolve(root,'dist'),{recursive:true});
-assert(!lstatSync(resolve(root,'dist')).isSymbolicLink());
-mkdirSync(output,{recursive:true});
-assert(!lstatSync(output).isSymbolicLink());
-const artifact='managed-setup-checks.json';
-assert(readdirSync(output,{withFileTypes:true}).every(entry=>entry.isFile() && [artifact,'index.html'].includes(entry.name)),
-  'A synthetic preview requires a dedicated output directory');
-writeFileSync(resolve(output,artifact),JSON.stringify(result)+'\n');
-writeFileSync(resolve(output,'index.html'),`<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="robots" content="noindex,nofollow"><title>Managed subscription checks</title>
-<main><h1>Managed subscription setup</h1>
-<p>${result.passed} of ${result.tests} synthetic checks passed.</p>
-<p>No payments, subscriptions or emails were created.</p>
-<a href="/managed-setup-checks.json">View the counts and source commit</a></main></html>`);
-console.log('Synthetic managed schedule checks passed:',result.passed);
+if (require.main === module) build().catch(()=>{
+  console.error('Static preview failed. Run the synthetic suites locally for details.');
+  process.exitCode=1;
+});
