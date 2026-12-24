@@ -5,7 +5,7 @@ const {mkdirSync,readdirSync,lstatSync,writeFileSync}=require('node:fs');
 const {resolve}=require('node:path');
 const {strict:assert}=require('node:assert');
 const root=resolve(__dirname,'../../..');
-const suites=['managed-cad-setup','managed-cad','managed-cad-page'];
+const suites=['managed-cad-setup','managed-cad','managed-cad-http'];
 const run=spawnSync(process.execPath,['--require',resolve(__dirname,'offline.cjs'),
   '--test','--test-concurrency=1','--test-reporter=tap',...suites.map(x=>'tests/'+x+'.test.mjs')],{
   cwd:root,encoding:'utf8',timeout:90000,env:{PATH:process.env.PATH,TZ:'UTC',LANG:'en_US.UTF-8'},

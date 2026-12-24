@@ -37,9 +37,11 @@ After a verified renewal decline with a permitted reason, a separate Financial `
 
 ## Isolated checks
 
-- `node scripts/staging/managed-setup/build.cjs` runs the server and page suites with synthetic inputs. The branch preview contains a static results page and `/managed-setup-checks.json` with aggregate counts and the source commit. The post-build check compares the summary on the immutable preview with the local result and checks its commit against the PR. It has no production function directory. It does not prove a hosted mutation.
+- `node scripts/staging/managed-setup/build.cjs` runs the server and HTTP suites with synthetic inputs. The branch preview contains a static results page and `/managed-setup-checks.json` with aggregate counts and the source commit. The post-build check compares the summary on the immutable preview with the local result and checks its commit against the PR. It has no production function directory. It does not prove a hosted mutation.
 - The disposable database tests install with currency verification off. For all four plans they verify replay, cross-agreement refusal, amount constraints, no consent or charge, blocked collection and cancellation. They use a local eligibility substitute only after proving the unsigned path fails.
 
 - `node --test tests/managed-cad.test.mjs tests/managed-cad-page.test.mjs` uses mocked HTTP only.
 - `node scripts/test-payment-database.cjs tests/backend/managed-cad-collection.test.cjs` uses disposable PostgreSQL 17. An unsigned membership is rejected first. The positive tests substitute only the signed-eligibility result in the rolled-back fixture. They simulate verified events through the restricted database command and never sign an agreement or call a gateway. With the branded receipt migration present they also assert exactly one membership and one renewal notice across duplicate webhooks.
 - `npm run test:payments` checks the existing routes.
+
+The hosted checks exercise the server and the page handler with in-memory HTTP requests. Run the separate eight browser interaction checks with `node --test tests/managed-cad-page.test.mjs` in a local checkout with development dependencies. Both suites are required for review.

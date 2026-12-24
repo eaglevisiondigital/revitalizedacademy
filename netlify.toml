@@ -749,8 +749,7 @@
 
 # Static synthetic results only. No payment endpoints or scheduled functions.
 [context."codex/rva-managed-ready-20261224"]
-  # Build the DOM checks from the locked development dependencies.
-  command = 'npm ci --include=dev --ignore-scripts --no-audit --no-fund && env -i PATH="$PATH" node scripts/staging/managed-setup/build.cjs "$COMMIT_REF"'
+  command = 'env -i PATH="$PATH" node scripts/staging/managed-setup/build.cjs "$COMMIT_REF"'
   publish = "dist/managed-setup"
   edge_functions = "scripts/staging/library-preview/empty"
 
