@@ -714,8 +714,8 @@
 
 [context."codex/rva-renewals-ready-20261224"]
   # A restored production install can omit the browser test dependency.
-  command = 'npm ci --include=dev --ignore-scripts --no-audit --no-fund && env -i PATH="$PATH" node scripts/staging/managed-renewals/preview.cjs "$COMMIT_REF" "$DEPLOY_ID"'
-  publish = "dist/managed-renewals-review"
+  command = '(test -f node_modules/jsdom/package.json || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && env -i PATH="$PATH" node scripts/staging/managed-renewals/preview.cjs "$COMMIT_REF" "$DEPLOY_ID"'
+  publish = "dist/review-451"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."codex/rva-renewals-ready-20261224".environment]

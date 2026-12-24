@@ -3,12 +3,12 @@ const {readFileSync} = require('node:fs');
 const {resolve} = require('node:path');
 
 const reviews = new Map([
-  ['449', ['managed','managed-setup','managed-setup-checks.json',35]],
-  ['451', ['renewals','managed-renewals','renewals-proof.json',31]],
+  ['449', ['managed','managed-setup-checks.json',35]],
+  ['451', ['renewals','renewals-proof.json',31]],
 ]);
 
 function target(env) {
-  const [area,folder,file,minimum] = reviews.get(env.REVIEW_ID) || [];
+  const [area,file,minimum] = reviews.get(env.REVIEW_ID) || [];
   if (!area || env.CONTEXT !== 'deploy-preview' ||
       (env.HEAD || env.BRANCH) !== 'codex/rva-'+area+'-ready-20261224' ||
       env.SITE_ID !== 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06' ||
@@ -18,7 +18,7 @@ function target(env) {
       env.DEPLOY_PRIME_URL !== 'https://deploy-preview-' + env.REVIEW_ID + '--revitalizedacademy.netlify.app') {
     throw Error('Unexpected subscription preview context');
   }
-  return {area,dir:'dist/'+folder+'-review',file,minimum};
+  return {area,dir:'dist/review-'+env.REVIEW_ID,file,minimum};
 }
 
 exports.onSuccess = async ({utils,constants}) => {
