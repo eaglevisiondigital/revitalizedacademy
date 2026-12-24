@@ -164,7 +164,7 @@ REVOKE ALL ON FUNCTION private.gift_live_post(uuid,bigint,uuid,text) FROM PUBLIC
 
 -- Financial authority is independent of the purchaser. This locks the balance
 -- before the original-card operation. A freeze never marks a payment reversed.
-CREATE FUNCTION private.gift_live_freeze(p_order uuid,p_version bigint,p_kind text)
+CREATE FUNCTION private.gift_live_freeze(p_order uuid,p_version bigint,p_kind text,p_staff uuid DEFAULT auth.uid())
 RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 DECLARE g private.gift_live_orders;
 BEGIN
@@ -173,7 +173,7 @@ BEGIN
   SELECT * INTO STRICT g FROM private.gift_live_orders WHERE id=p_order AND version=p_version
     AND status='issued' AND balance_cents=amount_cents FOR UPDATE;
   IF NOT EXISTS (SELECT FROM private.nmi_payment_attempts a
-      JOIN public.staff_access s ON s.user_id=auth.uid() AND s.status='active' AND s.onboarding_status='complete'
+      JOIN public.staff_access s ON s.user_id=p_staff AND s.status='active' AND s.onboarding_status='complete'
       WHERE a.id=g.funding_attempt AND a.provider_mode='live' AND a.status='succeeded'
         AND a.provider_transaction_id=g.original_tx AND private.staff_action_allowed(s.user_id,'finance.manage',a.contact_id))
     OR EXISTS (SELECT FROM private.nmi_payment_attempts WHERE original_attempt_id=g.funding_attempt)
@@ -181,9 +181,9 @@ BEGIN
     OR EXISTS (SELECT FROM private.gift_live_notices WHERE order_id=g.id AND claimed_at IS NOT NULL AND accepted_at IS NULL)
   THEN RAISE EXCEPTION 'gift_reversal_unavailable' USING ERRCODE='42501'; END IF;
   UPDATE private.gift_live_orders SET version=version+1,status='reversing',reversal_kind=p_kind,
-    reversal_actor=auth.uid() WHERE id=g.id;
+    reversal_actor=p_staff WHERE id=g.id;
 END $$;
-REVOKE ALL ON FUNCTION private.gift_live_freeze(uuid,bigint,text) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION private.gift_live_freeze(uuid,bigint,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 
 -- The caller must first resolve the public document or invoice to its payment
 -- request. Never trust a supplied member ID, amount due, or remaining balance.

@@ -6,6 +6,7 @@ SET LOCAL search_path='';
 CREATE TABLE private.gift_release (
   singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
   enabled boolean NOT NULL DEFAULT false,
+  reversal_ready boolean NOT NULL DEFAULT false,
   deploy_id text CHECK (deploy_id ~ '^[0-9a-f]{24}$'),
   code_key_stamp text CHECK (code_key_stamp ~ '^[0-9a-f]{64}$'),
   CHECK (NOT enabled OR (deploy_id IS NOT NULL AND code_key_stamp IS NOT NULL))
@@ -17,6 +18,10 @@ ALTER TABLE private.gift_live_orders
   ADD COLUMN buyer_id uuid REFERENCES auth.users(id),
   ADD COLUMN recipient_id uuid REFERENCES auth.users(id),
   ADD COLUMN checkout_nonce uuid UNIQUE,
+  ADD COLUMN reversal_attempt uuid UNIQUE REFERENCES private.nmi_payment_attempts(id) DEFERRABLE INITIALLY DEFERRED,
+  ADD COLUMN reversal_tx text UNIQUE CHECK (reversal_tx ~ '^[1-9][0-9]{0,39}$'),
+  ADD COLUMN funding_event text UNIQUE,
+  ADD COLUMN reversal_event text UNIQUE,
   ADD COLUMN response_tx text UNIQUE CHECK (response_tx ~ '^[1-9][0-9]{0,39}$');
 CREATE UNIQUE INDEX gift_one_pending_buyer ON private.gift_live_orders(buyer_id) WHERE status='pending';
 ALTER TABLE private.gift_live_notices ADD COLUMN provider_ack text UNIQUE
@@ -28,14 +33,19 @@ CREATE FUNCTION private.gift_attempt_guard() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 BEGIN
   IF NEW.provider_mode='live' AND (
-    EXISTS(SELECT FROM private.gift_live_orders WHERE funding_attempt=NEW.original_attempt_id)
+    EXISTS(SELECT FROM private.gift_live_orders g WHERE g.funding_attempt=NEW.original_attempt_id
+       AND (g.reversal_attempt IS DISTINCT FROM NEW.id OR g.status NOT IN ('reversing','voided','refunded')
+         OR g.reversal_kind IS DISTINCT FROM NEW.purpose OR g.amount_cents<>NEW.amount_cents))
+    OR (NEW.status='succeeded' AND EXISTS(SELECT FROM private.gift_live_orders g WHERE
+       (g.funding_attempt=NEW.id AND g.funding_event IS NULL)
+       OR (g.reversal_attempt=NEW.id AND g.reversal_event IS NULL)))
     OR EXISTS(SELECT FROM private.gift_live_allocations WHERE installment_id=NEW.installment_id
          AND state IN ('held','redeemed')))
   THEN RAISE EXCEPTION 'gift_locked'; END IF;
   RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION private.gift_attempt_guard() FROM PUBLIC,anon,authenticated,service_role;
-CREATE TRIGGER gift_attempt_guard BEFORE INSERT ON private.nmi_payment_attempts
+CREATE TRIGGER gift_attempt_guard BEFORE INSERT OR UPDATE OF status ON private.nmi_payment_attempts
   FOR EACH ROW EXECUTE FUNCTION private.gift_attempt_guard();
 
 -- Reuse the existing cash ledger without representing redeemed value as a
@@ -103,12 +113,16 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
  'id',g.id,'reference','gift-'||g.id,'status',g.status,'currency',g.currency,
  'version',g.version,'provider_mode',g.provider_mode,'amount_cents',g.amount_cents,
  'transaction_id',coalesce(g.original_tx,g.response_tx),'consent_at',g.consent_at,
- 'purchaser_email',g.purchaser_email,'recipient_email',g.recipient_email,'reversal',null,
+ 'purchaser_email',g.purchaser_email,'recipient_email',g.recipient_email,'reversal',
+   CASE WHEN g.reversal_kind IS NOT NULL THEN jsonb_build_object(
+     'operation',g.reversal_kind,'original_id',g.original_tx,'transaction_id',g.reversal_tx,
+     'signed_amount_cents',CASE WHEN g.status IN ('refunded','voided') THEN -g.amount_cents END) END,
  'hold',(SELECT id FROM private.gift_live_allocations WHERE order_id=g.id AND state='held'),
  'notices',(SELECT jsonb_object_agg(n.kind,CASE WHEN n.accepted_at IS NOT NULL THEN 'accepted'
       WHEN n.claimed_at IS NOT NULL THEN 'claimed' ELSE 'queued' END)
       FROM private.gift_live_notices n WHERE n.order_id=g.id),
- 'card',CASE WHEN g.status='issued' THEN jsonb_build_object('order_id',g.id,'status','active',
+ 'card',CASE WHEN g.status<>'pending' THEN jsonb_build_object('order_id',g.id,'status',
+    CASE g.status WHEN 'issued' THEN 'active' WHEN 'reversing' THEN 'frozen' ELSE 'voided' END,
     'currency','CAD','balance_cents',g.balance_cents,'initial_amount_cents',g.amount_cents,
     'code_hash',g.code_hash,'code_last4',g.code_last4) END)
 $$;
@@ -137,10 +151,14 @@ DECLARE
   ref text:='gift-'||oid_gift::text;
   t timestamptz:=clock_timestamp();
   k text;
+  kind text:=p_data->>'kind';
 BEGIN
   IF NOT private.gift_live_ready() OR NOT EXISTS (
       SELECT FROM private.gift_release WHERE enabled AND deploy_id=p_data->>'deploy_id' AND code_key_stamp=p_data->>'stamp')
   THEN RAISE EXCEPTION 'gift_disabled'; END IF;
+  IF p_action IN ('purchase_access','create','reverse_context','freeze') AND NOT EXISTS (
+      SELECT FROM private.gift_release WHERE enabled AND reversal_ready)
+  THEN RAISE EXCEPTION 'gift_reversals_disabled'; END IF;
   IF p_action='ready' THEN RETURN 'true'::jsonb; END IF;
   IF p_action IN ('purchase_access','redeem_access') AND actor IS NOT NULL THEN
     INSERT INTO private.payment_start_limits(key_hash,window_at,count)
@@ -161,6 +179,15 @@ BEGIN
       AND a.activated_at IS NOT NULL AND private.normalized_contact_market(c.country)='CA'
       AND coalesce(private.coaching_province(c.state),'QC')<>'QC'
       AND NOT EXISTS (SELECT FROM public.staff_access WHERE user_id=u.id) FOR SHARE OF u,p,a;
+  END IF;
+  IF p_action='staff_order' THEN
+    SELECT o.* INTO STRICT g FROM private.gift_live_orders o
+      JOIN private.nmi_payment_attempts f ON f.id=o.funding_attempt AND f.provider_mode='live'
+      JOIN public.staff_access s ON s.user_id=actor AND s.status='active' AND s.onboarding_status='complete'
+      JOIN auth.users u ON u.id=s.user_id AND u.email_confirmed_at IS NOT NULL AND NOT u.is_anonymous AND u.deleted_at IS NULL
+      WHERE f.id=(p_data->>'attempt')::uuid AND private.staff_action_allowed(actor,'finance.manage',f.contact_id)
+        AND actor NOT IN (o.buyer_id,o.recipient_id);
+    RETURN jsonb_build_object('id',g.id,'cents',g.amount_cents,'status',g.status);
   END IF;
   IF p_action='invoices' THEN
     RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('id',i.id,'cents',i.total_cents,'sent',i.sent_at))
@@ -226,14 +253,58 @@ BEGIN
     IF NOT FOUND THEN RAISE EXCEPTION 'gift_response_mismatch'; END IF;
     RETURN 'true'::jsonb;
   END IF;
+  IF p_action IN ('reverse_context','freeze') THEN
+    IF g.status<>'issued' OR g.balance_cents<>g.amount_cents OR g.amount_cents IS DISTINCT FROM amount
+      OR p_data->'approved' IS DISTINCT FROM 'true'::jsonb OR kind IS NULL OR kind NOT IN ('refund','void')
+      OR actor IS NULL OR actor IN (g.buyer_id,g.recipient_id)
+      OR NOT EXISTS (SELECT FROM public.staff_access s JOIN auth.users u ON u.id=s.user_id
+        WHERE s.user_id=actor AND s.status='active' AND s.onboarding_status='complete'
+          AND u.email_confirmed_at IS NOT NULL AND NOT u.is_anonymous AND u.deleted_at IS NULL)
+      OR NOT EXISTS (SELECT FROM private.gift_live_entries e
+        JOIN private.nmi_payment_ledger l ON l.attempt_id=e.attempt_id
+        WHERE e.order_id=g.id AND e.operation='sale' AND e.event_id=g.funding_event
+          AND l.attempt_id=g.funding_attempt AND l.status='succeeded' AND l.provider_mode='live'
+          AND l.signed_amount_cents=g.amount_cents AND l.currency='CAD' AND l.provider_transaction_id=g.original_tx)
+    THEN RAISE EXCEPTION 'gift_reversal_unavailable'; END IF;
+    PERFORM public.nmi_payment_command('reversal_context',jsonb_build_object('actor_id',actor,
+      'attempt_id',g.funding_attempt,'purpose',kind,'provider_mode','live'));
+    IF p_action='reverse_context' THEN RETURN private.gift_snapshot(g); END IF;
+    PERFORM private.gift_live_freeze(g.id,(p_data->>'version')::bigint,kind,actor);
+    -- Only this exact attempt may pass the trigger. A timeout retains the freeze.
+    attempt:=gen_random_uuid();
+    UPDATE private.gift_live_orders SET reversal_attempt=attempt WHERE id=g.id;
+    INSERT INTO private.nmi_payment_attempts(id,reference,contact_id,payment_request_id,installment_id,purpose,
+        provider_mode,currency,amount_cents,original_attempt_id)
+      SELECT attempt,'gift-reverse-'||attempt,a.contact_id,a.payment_request_id,a.installment_id,kind,
+        'live','CAD',g.amount_cents,a.id FROM private.nmi_payment_attempts a WHERE a.id=g.funding_attempt
+          AND a.status='succeeded' AND a.provider_mode='live' AND a.provider_transaction_id=g.original_tx
+          AND a.currency='CAD' AND a.amount_cents=g.amount_cents AND a.purpose='sale';
+    IF NOT FOUND THEN RAISE EXCEPTION 'gift_original_mismatch'; END IF;
+    RETURN 'true'::jsonb;
+  END IF;
+  IF p_action='reverse_response' THEN
+    UPDATE private.gift_live_orders SET reversal_tx=p_data->>'tx'
+      WHERE id=g.id AND reversal_kind=kind AND reversal_actor=actor AND reversal_tx IS NULL AND status='reversing';
+    IF NOT FOUND AND g.reversal_tx IS DISTINCT FROM p_data->>'tx' THEN RAISE EXCEPTION 'gift_response_mismatch'; END IF;
+    RETURN 'true'::jsonb;
+  END IF;
   IF p_action='post' THEN
-    IF ev->>'operation' IS DISTINCT FROM 'sale' OR ev->>'status' IS DISTINCT FROM 'paid'
-      OR ev->>'provider_mode' IS DISTINCT FROM 'live' OR ev->>'reference' IS DISTINCT FROM ref
+    IF ev->>'provider_mode' IS DISTINCT FROM 'live' OR ev->>'reference' IS DISTINCT FROM ref
       OR ev->>'currency' IS DISTINCT FROM 'CAD' OR (ev->>'amount_cents')::integer IS DISTINCT FROM g.amount_cents
-      OR (g.response_tx IS NOT NULL AND g.response_tx IS DISTINCT FROM ev->>'provider_transaction_id')
+      OR ev->>'provider_transaction_id' IS NULL OR ev->>'event_id' IS NULL
     THEN RAISE EXCEPTION 'gift_event_mismatch'; END IF;
+    IF g.status='pending' AND ev->>'operation'='sale' AND ev->>'status'='paid'
+       AND (g.response_tx IS NULL OR g.response_tx=ev->>'provider_transaction_id') THEN
+      attempt:=g.funding_attempt;
+      UPDATE private.gift_live_orders SET funding_event=ev->>'event_id' WHERE id=g.id;
+    ELSIF g.status='reversing' AND ev->>'operation'=g.reversal_kind
+       AND ev->>'status'=(CASE g.reversal_kind WHEN 'void' THEN 'voided' ELSE 'refunded' END)
+       AND (g.reversal_tx IS NULL OR g.reversal_tx=ev->>'provider_transaction_id') THEN
+      attempt:=g.reversal_attempt;
+      UPDATE private.gift_live_orders SET reversal_event=ev->>'event_id',reversal_tx=ev->>'provider_transaction_id' WHERE id=g.id;
+    ELSE RAISE EXCEPTION 'gift_event_mismatch'; END IF;
     PERFORM public.nmi_payment_command('webhook',ev);
-    PERFORM private.gift_live_post(g.id,(p_data->>'version')::bigint,g.funding_attempt,ev->>'event_id');
+    PERFORM private.gift_live_post(g.id,(p_data->>'version')::bigint,attempt,ev->>'event_id');
     RETURN 'true'::jsonb;
   END IF;
   IF p_action='claim' THEN

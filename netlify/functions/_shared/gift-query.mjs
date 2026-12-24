@@ -103,7 +103,7 @@ export async function giftAccount(env, fetcher) {
   return {merchant,processor};
 }
 
-export async function giftQuery(env, fetcher, id) {
+export async function giftQuery(env, fetcher, id, operation='sale', original=null) {
   if (!/^[1-9][0-9]{0,39}$/.test(id)) reject();
   const {merchant, processor} = await giftAccount(env,fetcher);
   const root = await report(fetcher,env.get('RVA_NMI_LIVE_API_KEY'),{transaction_id:id});
@@ -116,14 +116,35 @@ export async function giftQuery(env, fetcher, id) {
   const actions = tx.children.filter(node => node.name === 'action');
   const condition = field(tx,'condition');
   const settled = condition === 'complete';
-  if (!['pendingsettlement','complete'].includes(condition) || actions.length !== (settled ? 2 : 1)) reject();
-  const amount = cents(field(actions[0],'amount'));
+  const linked = identity(field(tx,'original_transaction_id'),field(tx,'parent_transaction_id'));
+  let expected;
+  let originalId;
+  if (operation==='void') {
+    // NMI reports a void against the original transaction. An isolated void
+    // action, an already settled sale or a second sale cannot satisfy this.
+    if (id!==original || (linked ?? original)!==original ||
+        !['voided','canceled','cancelled'].includes(condition)) reject();
+    expected=['sale','void'];
+    originalId=original;
+  } else {
+    if (!['sale','refund'].includes(operation) || !['pendingsettlement','complete'].includes(condition)) reject();
+    if (operation==='refund' && (!original || id===original || linked!==original)) reject();
+    if (operation==='sale' && (linked ?? id)!==id) reject();
+    expected=settled?[operation,'settle']:[operation];
+    originalId=linked ?? id;
+  }
+  if (actions.length!==expected.length) reject();
+  const amountOf=a=>{
+    const raw=field(a,'amount');
+    if (!raw) reject();
+    return cents(operation==='refund'?raw.replace(/^-/,''):raw);
+  };
+  const amount=amountOf(actions[0]);
   for (const [i,a] of actions.entries()) {
-    if (field(a,'action_type') !== (i ? 'settle' : 'sale') || field(a,'success') !== '1' ||
-        cents(field(a,'amount')) !== amount || (field(a,'response_code') ?? '100') !== '100') reject();
+    if (field(a,'action_type')!==expected[i] || field(a,'success')!=='1' ||
+        amountOf(a)!==amount || (field(a,'response_code') ?? '100')!=='100') reject();
   }
   return {checked_at_ms:Date.now(), test_mode:false, merchant_id:merchant, processor_id:processor,
-    transaction_id:id, original_transaction_id:field(tx,'original_transaction_id') ?? id,
-    order_id:field(tx,'order_id'), amount_cents:amount, currency:'CAD', operation:'sale',
-    success:true, condition, settled};
+    transaction_id:id, original_transaction_id:originalId, order_id:field(tx,'order_id'),
+    amount_cents:amount, currency:'CAD', operation, success:true, condition, settled};
 }

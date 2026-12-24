@@ -6,7 +6,7 @@ import {paymentEnvironment, paymentRpc} from './payment-rpc.mjs';
 import {requireEnrollmentNmi} from './payment-gateway.mjs';
 import {nmiGateway, validNmiToken} from './nmi.mjs';
 import {giftAccount, giftQuery} from './gift-query.mjs';
-import {recordGiftEvent, giftCodeDigest, dispatchGiftNotice} from './gift-live.mjs';
+import {reserveGiftReversal, recordGiftEvent, giftCodeDigest, dispatchGiftNotice} from './gift-live.mjs';
 import {giftPage} from './gift-page.mjs';
 
 const origin='https://revitalizedacademy.com';
@@ -108,6 +108,32 @@ export function giftWorkflow(source,{fetcher=fetch,context}={}) {
         const result=await call('redeem',{invoice,cents,consent,digest:giftCodeDigest(code),actor:user.actor});
         return reply({applied_cents:result.applied_cents,balance_cents:result.balance_cents});
       }
+      requireOk(env.get('RVA_GIFT_REVERSALS')==='original-full-v1',503);
+      if (url.pathname==='/api/gifts/staff-order') {
+        const {attempt}=await read(request,['attempt']);
+        requireOk(typeof attempt==='string' && uuid.test(attempt),400);
+        const summary=await call('staff_order',{attempt,actor:user.actor});
+        return reply({id:summary.id,cents:summary.cents,status:summary.status,currency:'CAD'});
+      }
+      if (url.pathname==='/api/gifts/staff-reverse') {
+        const {id,kind,cents,approved}=await read(request,['id','kind','cents','approved']);
+        requireOk(typeof id==='string' && uuid.test(id) && ['refund','void'].includes(kind) &&
+          Number.isInteger(cents) && cents>=1000 && cents<=100000 && approved===true,400);
+        const details={id,kind,cents,approved,actor:user.actor};
+        const order=await call('reverse_context',details);
+        requireOk(order.id===id && order.amount_cents===cents);
+        await reserveGiftReversal({env,order,operation:kind,lookup:tx=>giftQuery(env,fetcher,tx),
+          store:{commitOnce:cmd=>call('freeze',{...details,version:cmd.expected_version})}});
+        submitting=true;
+        // Only the frozen order supplies the original card and full value.
+        const result=await nmiGateway(env,fetcher)[kind]({reference:order.reference,currency:order.currency,
+          amountCents:order.amount_cents,transactionId:order.transaction_id});
+        if (result.status===(kind==='void'?'voided':'refunded')) {
+          await call('reverse_response',{...details,tx:result.provider_transaction_id});
+          return reply({status:'awaiting_verification'},202);
+        }
+        return reply({status:'review_required'},202);
+      }
       if (url.pathname==='/api/gifts/form') {
         await read(request,[]);
         requireOk(await call('purchase_access',{actor:user.actor})===true,429);
@@ -149,27 +175,32 @@ export function giftWorkflow(source,{fetcher=fetch,context}={}) {
 export async function acceptGiftEvent(source,fetcher,event,raw,signature,context) {
   const {call,codeFor,verifiedEnv:env}=privateService(source,fetcher,context);
   const id=event.reference.slice(5);
-  requireOk(uuid.test(id) && event.operation==='sale' && event.status==='paid');
+  const sale=event.operation==='sale';
+  const status={sale:'issued',void:'voided',refund:'refunded'}[event.operation];
+  requireOk(uuid.test(id) && status && event.status===(sale?'paid':status));
   const order=await call('inspect',{id});
   requireOk(order.id===id && order.reference===event.reference && order.amount_cents===event.amount_cents &&
     event.currency==='CAD' && event.provider_mode==='live');
   const store={
     async commitOnce(cmd) {
-      if (cmd.action==='issue') return call('post',{id,version:cmd.expected_version,event:cmd.event});
+      if (cmd.action==='issue' || cmd.action==='reverse') return call('post',{id,version:cmd.expected_version,event:cmd.event});
       requireOk(cmd.action==='claim_notice');
       return call('claim',{id,version:cmd.expected_version,kind:cmd.kind,key:cmd.delivery_key});
     },
     markAccepted:(key,ack)=>call('ack',{id,key,ack}),
   };
-  if (order.status==='pending') {
-    await recordGiftEvent({env,order,raw,signature,store,lookup:tx=>giftQuery(env,fetcher,tx)});
+  const matches=current=>current.id===id && current.status===status &&
+    (sale?current.transaction_id:current.reversal?.transaction_id)===event.provider_transaction_id;
+  if (order.status===(sale?'pending':'reversing')) {
+    await recordGiftEvent({env,order,raw,signature,store,
+      lookup:tx=>giftQuery(env,fetcher,tx,event.operation,order.transaction_id)});
   } else {
-    requireOk(order.status==='issued' && order.transaction_id===event.provider_transaction_id);
+    requireOk(matches(order));
   }
   // A retry may finish unclaimed work, but never resend an uncertain delivery.
-  for (const kind of ['buyer','recipient']) {
+  for (const kind of sale?['buyer','recipient']:[event.operation]) {
     const current=await call('inspect',{id});
-    requireOk(current.id===id && current.status==='issued' && current.transaction_id===event.provider_transaction_id);
+    requireOk(matches(current));
     if (current.notices?.[kind]!=='queued') continue;
     let ack;
     const transport=async (url,options)=>{

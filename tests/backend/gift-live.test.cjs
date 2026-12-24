@@ -19,15 +19,24 @@ async function refused(run, message) {
   await q('rollback to reject');
   await q('release reject');
 }
+// Keep each candidate entirely inside a disposable suite transaction. Tests
+// may run in any order against the same restored database without installing twice.
+async function install(file) {
+  const sql=readFileSync(resolve(__dirname,'../../scripts/billing',file),'utf8');
+  const body=sql.match(/^(?:--[^\n]*\n)*BEGIN;([\s\S]+)COMMIT;\s*$/);
+  assert.ok(body,'expected a single candidate transaction');
+  await q(body[1]);
+}
 before(async () => {
   await db.connect();
+  await q('begin');
   // Only the minimal disposable Auth fixture lacks these managed columns.
   await q('alter table auth.users add column if not exists deleted_at timestamptz, add column if not exists is_anonymous boolean default false');
-  await q(readFileSync(resolve(__dirname, '../../scripts/billing/gift-live.sql'), 'utf8'));
+  await install('gift-live.sql');
 });
-after(() => db.end());
-beforeEach(() => q('begin'));
-afterEach(() => q('rollback'));
+after(async()=>{await q('rollback');await db.end();});
+beforeEach(()=>q('savepoint one_case'));
+afterEach(()=>q('set constraints all immediate; rollback to one_case; release one_case'));
 test('private only, all eight functions and four tables closed to client and service roles', async () => {
   for (const role of ['anon','authenticated','service_role']) {
     assert.equal(await value("select count(*)::int from pg_proc where pronamespace='private'::regnamespace and proname like 'gift_live_%' and not prosecdef and not has_function_privilege($1,oid,'execute')",[role]), 8);
