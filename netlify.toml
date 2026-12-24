@@ -749,8 +749,8 @@
 
 # Static synthetic results only. No payment endpoints or scheduled functions.
 [context."codex/rva-managed-ready-20261224"]
-  command = 'env -i PATH="$PATH" node scripts/staging/managed-setup/build.cjs'
-  publish = "dist"
+  command = 'env -i PATH="$PATH" node scripts/staging/managed-setup/build.cjs "$COMMIT_REF"'
+  publish = "dist/managed-setup"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."codex/rva-managed-ready-20261224".environment]

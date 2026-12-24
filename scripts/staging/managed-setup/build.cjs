@@ -1,4 +1,4 @@
-// Isolated preview: run synthetic checks before publishing counts only.
+// Isolated preview: run synthetic checks before publishing counts and a public commit reference only.
 'use strict';
 const {spawnSync}=require('node:child_process');
 const {mkdirSync,readdirSync,lstatSync,writeFileSync}=require('node:fs');
@@ -15,7 +15,15 @@ assert.equal(run.status,0,'Managed schedule synthetic checks failed');
 const count=label=>Number(run.stdout.match(new RegExp('^# '+label+' (\\d+)$','m'))?.[1]);
 const result={synthetic:true,tests:count('tests'),passed:count('pass'),failed:count('fail')};
 assert(result.tests>=27 && result.tests===result.passed && result.failed===0);
-const output=resolve(root,'dist');
+// A branch alias can point to a previous success after a failed deploy.
+if (process.argv[2] !== undefined) {
+  assert.match(process.argv[2],/^[0-9a-f]{40}$/);
+  result.commit=process.argv[2];
+}
+assert.equal(count('cancelled') + count('skipped') + count('todo'),0);
+const output=resolve(root,'dist/managed-setup');
+mkdirSync(resolve(root,'dist'),{recursive:true});
+assert(!lstatSync(resolve(root,'dist')).isSymbolicLink());
 mkdirSync(output,{recursive:true});
 assert(!lstatSync(output).isSymbolicLink());
 const artifact='managed-setup-checks.json';
