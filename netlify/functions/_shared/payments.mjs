@@ -66,8 +66,9 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
    return quotedOption?{...form,enrollment_payment_option:quotedOption,initial_amount_cents:context.amount_cents}:form;
   }
 
-  const {attempt,description,payer_email,country,region,enrollment_payment_option:claimedOption}=await nmiCheckout('claim',checkoutInput);
-  if(liveEnrollment&&(attempt.provider_mode!==mode||attempt.currency!==context.currency||
+  const {attempt,description,payer_email,country,region,product:claimedProduct,plan:claimedPlan,enrollment_payment_option:claimedOption}=await nmiCheckout('claim',checkoutInput);
+  if(liveEnrollment&&(claimedProduct!==context.product||claimedPlan!==context.plan||region!==context.region||
+    attempt.provider_mode!==mode||attempt.currency!==context.currency||
     attempt.amount_cents!==context.amount_cents||country!==context.country||payer_email!==context.payer_email)){
    throw new PaymentError('payment_processing',409);
   }

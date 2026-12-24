@@ -129,3 +129,32 @@ test('checkout distinguishes the advertised minimum from a saved term and keeps 
     assert.deepEqual(calls,['/api/payments/summary']);
   }
 });
+
+test('the live Canadian link shows one exact election and suppresses legacy or altered terms', async t => {
+  for (const [slug, cents, interval, min, total] of [
+    ['monthly_99',9900,1,3,29700], ['3_month',26700,3,3,26700],
+    ['6_month',47400,6,6,47400], ['annual',82800,12,12,82800],
+  ]) {
+    const issued={...summary,product:'program_plan',plan:'monthly',market_code:'CA',
+      provider_mode:'live',plan_code:'holistic_foundations_'+slug,
+      billing_interval_months:interval,minimum_commitment_months:min,minimum_contract_amount_cents:total,
+      scheduled_cents:cents,monthly_amount_cents:cents,contract_total_cents:null,
+      recurring_state:'not_started', schedule:[{...summary.schedule[0],amount_cents:cents}]};
+    const valid=await checkout(t,{summary:issued});
+    assert.equal(valid.element('payment-begin').hidden,false);
+    assert.equal(valid.element('payment-enrollment-options').hidden,true);
+    assert.equal(valid.element('payment-recurring-consent').hidden,false);
+    assert.ok(valid.element('payment-consent-text').textContent.includes((cents/100).toFixed(2)));
+    for(const altered of [{monthly_amount_cents:8900},{billing_interval_months:2},
+      {minimum_contract_amount_cents:total+1},{minimum_commitment_months:1},
+      {schedule:[{...issued.schedule[0],amount_cents:1}]},{plan_code:'unknown'}]){
+      const blocked=await checkout(t,{summary:{...issued,...altered}});
+      assert.equal(blocked.element('payment-begin').hidden,true);
+      assert.equal(blocked.element('payment-consent').hidden,true);
+      assert.match(blocked.element('payment-status').textContent,/does not match/);
+      blocked.element('payment-begin').click();
+      await tick();
+      assert.deepEqual(blocked.calls,['/api/payments/summary']);
+    }
+  }
+});
