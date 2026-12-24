@@ -62,6 +62,63 @@ BEGIN
   CREATE INDEX nmi_receipt_pending ON private.payment_receipt_outbox(created_at,id)
     WHERE nmi_attempt_id IS NOT NULL AND sent_at IS NULL AND cancelled_at IS NULL AND attempts<5;
 
+  -- This separate one-time product is issued against an existing signed
+  -- external-deposit agreement. Capture the approved balance at sale claim,
+  -- before the ledger payment changes what is due. Never issue a new link.
+  CREATE FUNCTION private.receipt_installment_terms(a public.journey_enrollment_activations,
+    terms jsonb,paid bigint,due bigint,cents int) RETURNS boolean
+    LANGUAGE sql IMMUTABLE SET search_path='' AS $terms$
+    SELECT coalesce(a.market_code='CA' AND a.currency='CAD' AND a.agreement_status='signed'
+      AND a.agreement_signed_at IS NOT NULL AND a.payment_completion_method='external_deposit'
+      AND a.payment_status='paid' AND a.access_status='active'
+      AND (a.plan_code,a.amount_cents,a.minimum_contract_amount_cents) IN (
+        ('holistic_foundations_monthly_99',9900,29700),('holistic_foundations_3_month',26700,26700),
+        ('holistic_foundations_6_month',47400,47400),('holistic_foundations_annual',82800,82800))
+      AND cents>0 AND cents<>8900 AND cents<=due AND paid>=0 AND paid+due<=a.minimum_contract_amount_cents
+      AND terms @> jsonb_build_object('supersession',true,'threshold_met',true,'paid_cents',paid,
+        'due_today_cents',due,'total_cents',a.minimum_contract_amount_cents)
+      AND (terms->>'balance_cents')::bigint>=cents,false)
+  $terms$;
+  CREATE FUNCTION private.receipt_installment_due(r private.payment_requests) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $due$
+  BEGIN
+    IF r.product<>'enrollment_installment' OR to_regclass('private.enrollment_payment_links') IS NULL
+      OR to_regprocedure('private.external_enrollment_terms(public.journey_enrollment_activations)') IS NULL
+      THEN RETURN false; END IF;
+    RETURN EXISTS (
+      SELECT FROM private.enrollment_payment_links l
+      JOIN public.journey_enrollment_activations a ON a.id=l.activation_id AND a.contact_id=l.contact_id
+      WHERE l.request_id=r.id AND l.activation_id=r.activation_id AND l.contact_id=r.contact_id
+        AND l.actor_id=r.created_by AND l.currency='CAD' AND r.currency='CAD' AND r.plan='one_time'
+        AND l.amount_cents=r.total_cents AND l.expires_at=r.expires_at AND l.expires_at>now()
+        AND l.id=(SELECT id FROM private.enrollment_payment_links WHERE activation_id=a.id
+                   AND request_id IS NOT NULL ORDER BY created_at DESC,id DESC LIMIT 1)
+        AND private.receipt_installment_terms(a,private.external_enrollment_terms(a),
+          l.paid_cents,l.due_cents,r.total_cents)
+    );
+  END
+  $due$;
+
+  -- Managed collection installs after this outbox. Never hold up another
+  -- payer while the managed cycle waits for the matching Query response.
+  CREATE FUNCTION private.receipt_managed_ready(ref text,req uuid,attempt uuid,txn text) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $ready$
+  BEGIN
+    IF ref IS NULL OR ref NOT LIKE 'managed-cad:%' THEN RETURN true; END IF;
+    IF to_regclass('private.managed_cad_cycles') IS NULL OR to_regclass('private.managed_cad_permits') IS NULL
+      THEN RETURN false; END IF;
+    RETURN EXISTS (
+      SELECT FROM private.managed_cad_cycles c JOIN private.managed_cad_permits p
+        ON p.schedule_id=c.schedule_id AND p.cycle=c.cycle AND p.attempt_id=c.paid_attempt
+      WHERE c.request_id=req AND c.paid_attempt=attempt AND p.query_transaction=txn
+        AND ref='managed-cad:'||c.schedule_id||':'||c.cycle
+    );
+  END
+  $ready$;
+  REVOKE ALL ON FUNCTION private.receipt_managed_ready(text,uuid,uuid,text),
+    private.receipt_installment_terms(public.journey_enrollment_activations,jsonb,bigint,bigint,int),
+    private.receipt_installment_due(private.payment_requests) FROM PUBLIC,anon,authenticated,service_role;
+
   CREATE FUNCTION private.register_nmi_receipt_claim() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $register$
   BEGIN
@@ -72,7 +129,9 @@ BEGIN
     JOIN private.payment_configuration cfg ON cfg.singleton AND cfg.enabled AND cfg.provider_mode=r.provider_mode
     WHERE r.id=NEW.payment_request_id AND r.provider_mode='live' AND r.contact_id=NEW.contact_id
       AND r.currency=NEW.currency AND r.merchant_route=CASE r.currency WHEN 'CAD' THEN 'CA_NMI' WHEN 'USD' THEN 'US_NMI' END
-      AND r.product IN ('program_plan','custom','webinar','coaching')
+      AND (r.product IN ('program_plan','custom','webinar','coaching')
+        OR (r.product='enrollment_installment' AND i.number=1 AND i.due_at<=now() AND
+          (NEW.original_attempt_id IS NOT NULL OR private.receipt_installment_due(r))))
       AND (r.product<>'program_plan' OR r.currency<>'CAD' OR (
         r.total_cents=i.amount_cents AND (r.plan_code,i.amount_cents) IN (
           ('holistic_foundations_monthly_99',9900),('holistic_foundations_3_month',26700),
@@ -107,7 +166,7 @@ BEGIN
              WHEN r.product='coaching' AND r.internal_reference ~ '^managed-cad:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}:[1-9][0-9]*$'
                THEN CASE WHEN split_part(r.internal_reference,':',3)='1' THEN 'membership' ELSE 'renewal' END
              WHEN r.product='program_plan' AND i.number>1 AND r.plan='monthly' THEN 'renewal'
-             WHEN r.product='program_plan' THEN 'enrollment'
+             WHEN r.product IN ('program_plan','enrollment_installment') THEN 'enrollment'
              WHEN r.product='webinar' THEN 'webinar'
              ELSE 'receipt' END AS kind
       FROM private.nmi_receipt_claims c
@@ -194,7 +253,9 @@ BEGIN
       SELECT o.id,e.contact_id,e.payer_email,e.currency
       FROM private.payment_receipt_outbox o
       CROSS JOIN LATERAL private.nmi_receipt_context(o.nmi_attempt_id,o.nmi_event_id) e
+      JOIN private.payment_requests req ON req.id=e.request_id
       WHERE o.provider_mode='live' AND o.nmi_attempt_id IS NOT NULL
+        AND (e.purpose<>'sale' OR private.receipt_managed_ready(req.internal_reference,e.request_id,e.id,e.provider_transaction_id))
         AND o.request_id=e.request_id AND o.kind=e.kind AND o.amount_cents=e.amount_cents
         AND o.nmi_binding_sha256=encode(sha256(convert_to(concat_ws(chr(10),e.id,e.request_id,e.contact_id,
           e.payer_email,e.currency,e.amount_cents,e.kind),'UTF8')),'hex')

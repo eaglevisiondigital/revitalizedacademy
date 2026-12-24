@@ -6,6 +6,7 @@ The existing Netlify function `payment-worker.mts` runs once a minute. In produc
 | --- | --- |
 | Issued invoice with one matching full payment and ledger balance | Invoice payment receipt |
 | First Canadian enrollment payment at the approved plan price | Enrollment payment receipt |
+| Approved one-time installment on a signed Canadian external-deposit agreement | Enrollment payment receipt for the amount received |
 | Later monthly enrollment installment | Membership renewal receipt |
 | Managed CAD request with reserved cycle reference | Membership payment receipt for cycle one and renewal receipt afterward |
 | Successful refund or void with a matching negative posting | Refund receipt or void confirmation |
@@ -14,6 +15,8 @@ The existing Netlify function `payment-worker.mts` runs once a minute. In produc
 Both receipt entry points remain schedule-only. They require Netlify's invocation context to identify the production site and a published production deploy. Runtime settings for the site and context may be absent. Explicit settings must agree with the invocation. Headers, request bodies and user-provided URLs never supply this evidence.
 
 Every new job needs a post-installation attempt, payment consent, a matching payer address, the linked live webhook and the corresponding successful ledger event. The hosted webhook handler verifies the raw signature before calling the restricted payment RPC. The database trusts this restricted service path. The inbox does not store a separate signature verification result. Never import unsigned events into it.
+
+An external installment must match the issued one-time link, signed activation, current plan price and remaining approved amount at claim. The sale must match the verified event and ledger before any email. A managed cycle can queue early. It consumes no delivery attempt until its paid attempt and matching Query transaction are recorded. An absent managed schema holds only managed receipts.
 
 At claim time the worker checks the evidence again. It holds the job on a changed contact, conflicting amount, missing confirmation or stale payment. A reversal in progress or already posted suppresses an unsent payment receipt. A failed reversal clears that hold. Gift orders and their reversals have a separate sender. Standalone coaching charges without a payment request use `coaching-receipt-worker.mts`.
 

@@ -281,11 +281,20 @@ test('invoice receipt requires the issued invoice and its full matching ledger e
 
 test('ordinary managed first and later cycle references classify without a duplicate renewal sender',async()=>{
   await install();
+  await q('create table private.managed_cad_cycles(schedule_id uuid,cycle int,request_id uuid,paid_attempt uuid)');
+  await q('create table private.managed_cad_permits(schedule_id uuid,cycle int,attempt_id uuid,query_transaction text)');
   for (const [index,kind] of ['membership','renewal'].entries()){
     const a=await sale('live','managed'+index+'@example.invalid');
-    const ref='managed-cad:'+randomUUID()+':'+(index+1);
+    const schedule=randomUUID();
+    const ref='managed-cad:'+schedule+':'+(index+1);
     await q('update private.payment_requests set internal_reference=$1 where id=$2',[ref,a.payment_request_id]);
     await command('webhook',event(a,'sale','872'+index));
+    assert.equal(await dispatch(),null);
+    await q('insert into private.managed_cad_cycles values($1,$2,$3,null)',[schedule,index+1,a.payment_request_id]);
+    await q('insert into private.managed_cad_permits values($1,$2,$3,$4)',[schedule,index+1,a.id,'wrong']);
+    await q('update private.managed_cad_cycles set paid_attempt=$1 where schedule_id=$2',[a.id,schedule]);
+    assert.equal(await dispatch(),null);
+    await q('update private.managed_cad_permits set query_transaction=$1 where attempt_id=$2',['872'+index,a.id]);
     const claim=await dispatch();
     assert.equal(claim.kind,kind);
     await dispatch('sent',{id:claim.id,lease:claim.lease,dispatch_id:'managed-'+index});
@@ -349,4 +358,33 @@ test('synthetic enrollment ledger fixtures bind all four CAD tiers to the exact 
     await dispatch('sent',{id:job.id,lease:job.lease,dispatch_id:'enrollment-'+index});
   }
   assert.equal((await jobs()).length,4);
+});
+
+test('managed receipt waits for the separate reconciliation schema without blocking an unrelated sale',async()=>{
+  await install();
+  const a=await sale();
+  await q('update private.payment_requests set internal_reference=$1 where id=$2',['managed-cad:'+randomUUID()+':1',a.payment_request_id]);
+  await command('webhook',event(a));
+  assert.equal(await dispatch(),null);
+  assert.equal((await jobs())[0].attempts,0);
+  const b=await sale('live','another@example.invalid');
+  await command('webhook',event(b,'sale','7777'));
+  assert.equal((await dispatch()).nmi_attempt_id,b.id);
+});
+
+test('external installment only passes current signed terms and matching due snapshot',async()=>{
+  await install();
+  const activation={market_code:'CA',currency:'CAD',agreement_status:'signed',agreement_signed_at:'2026-12-01T00:00:00Z',
+    payment_completion_method:'external_deposit',payment_status:'paid',access_status:'active',
+    plan_code:'holistic_foundations_monthly_99',amount_cents:9900,minimum_contract_amount_cents:29700};
+  const terms={supersession:true,threshold_met:true,paid_cents:9900,due_today_cents:9900,balance_cents:19800,total_cents:29700};
+  const allow=async (a={},t={},cents=9900)=>(await first(`select private.receipt_installment_terms(
+    jsonb_populate_record(null::public.journey_enrollment_activations,$1),$2,9900,9900,$3) ok`,
+    [{...activation,...a},{...terms,...t},cents])).ok;
+  assert.equal(await allow(),true);
+  for(const a of [{amount_cents:8900},{agreement_status:'pending'},{agreement_signed_at:null},{access_status:'pending'}])
+    assert.equal(await allow(a),false);
+  for(const t of [{threshold_met:false},{due_today_cents:8900},{balance_cents:200},{paid_cents:0}])
+    assert.equal(await allow({},t),false);
+  for(const amount of [0,8900,9901])assert.equal(await allow({},{},amount),false);
 });

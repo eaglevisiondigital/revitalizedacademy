@@ -272,3 +272,14 @@ test('scheduled receipt entry points reject spoofed, incomplete, unpublished and
     else globalThis.Netlify=originalEnv;
   }
 });
+
+test('an approved installment sends only the received amount without claiming full agreement payment',async()=>{
+  const a=job('live','enrollment');
+  a.amount_cents=3300;
+  a.nmi_binding_sha256=createHash('sha256').update([a.nmi_attempt_id,a.request_id,a.request.contact_id,
+    recipient,'CAD',3300,a.kind].join('\n')).digest('hex');
+  const m=mock('live',{jobs:[a]});
+  assert.equal((await m.worker()).processed,1);
+  assertBranded(m.sent[0].message,'live','Enrollment payment receipt','CA$33.00');
+  assert.doesNotMatch(m.sent[0].message.html,/paid in full|zero balance|CA\$99/);
+});
