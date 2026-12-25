@@ -19,12 +19,14 @@ after(()=>db.end());
 beforeEach(async()=>{
   await q('begin');
   await q("set local timezone='UTC'");
-  await q("update private.payment_configuration set enabled=true,provider_mode='live',canadian_currency_verified=true");
+  await q("update private.payment_configuration set enabled=true,provider_mode='live',canadian_currency_verified=false");
   await q(script('nmi-receipt-outbox'));
   // The audited baseline predates this rule. No positive signature supplied.
   if(!(await row("select to_regprocedure('private.agreement_requirement_matches_price(public.program_agreement_requirements,uuid)') available")).available)
     await q("create function private.agreement_requirement_matches_price(public.program_agreement_requirements,uuid) returns boolean language sql as 'select false'");
   await q(script('managed-cad-collection').replace(/^BEGIN;$/m,'').replace(/^COMMIT;$/m,''));
+  assert.equal((await row('select canadian_currency_verified from private.payment_configuration')).canadian_currency_verified,false);
+  await q('update private.payment_configuration set canadian_currency_verified=true');
 });
 afterEach(()=>q('rollback'));
 test('empty by default, no worker grant, no direct application role access',async()=>{
@@ -158,10 +160,45 @@ test('a signed event alone or ambiguous outcome never advances or grants a retry
 
 test('expired or mismatched permission cannot claim a payment',async()=>{
   const args=await prepare(plans[1]);
-  await permit({...args,amount_cents:9900},1,'start');
+  await q('savepoint mismatch');
+  await assert.rejects(permit({...args,amount_cents:9900},1,'start'),{code:'23503'});
+  await q('rollback to mismatch');
   await refuses('start',args,/nothing_due/);
-  await q(`update private.managed_cad_permits set cents=$1,approved_at=now()-interval '12 minutes',
-    expires_at=now()-interval '1 minute'`,[args.amount_cents]);
+  await permit(args,1,'start');
+  await q(`update private.managed_cad_permits set approved_at=now()-interval '12 minutes',
+    expires_at=now()-interval '1 minute'`);
   await refuses('start',args,/nothing_due/);
   assert.equal((await row('select count(*)::int n from private.nmi_payment_attempts')).n,0);
+});
+
+for(const plan of plans) test('pending assignment without collection, CAD '+plan[1],async()=>{
+  await q('update private.payment_configuration set canadian_currency_verified=false');
+  const args=await prepare(plan);
+  const {schedule_id}=args;
+  const ids=await row('select membership_id,agreement_id from private.managed_cad_schedules where id=$1',[schedule_id]);
+  const retry=await run('assign',{...staff,...ids});
+  assert.equal(retry.schedule_id,schedule_id);
+  assert.equal(retry.state,'pending');
+  assert.equal(retry.amount_cents,plan[1]);
+  assert.equal(retry.months,plan[2]);
+  await refuses('assign',{...staff,...ids,agreement_id:randomUUID()},/subscription_managed/);
+  await q('savepoint wrong_price');
+  const wrong=plan[1]===9900?26700:9900;
+  await assert.rejects(permit({...args,amount_cents:wrong},1,'start'),{code:'23503'});
+  await q('rollback to wrong_price');
+  await assert.rejects(q(`insert into private.managed_cad_cycles
+    (schedule_id,cycle,request_id,due_at,invoice_cents) values ($1,1,gen_random_uuid(),now(),$2)`,
+    [schedule_id,wrong]),{code:'23503'});
+  await q('rollback to wrong_price');
+  await permit(args,1,'start');
+  assert.equal((await run('summary',payer)).can_start,false);
+  for(const action of ['start','due','retry','resume'])await refuses(action,args,/payments_unavailable/);
+  assert.deepEqual(await row(`select (select count(*)::int from private.managed_cad_schedules) schedules,
+    (select count(*)::int from private.managed_cad_cycles) invoices,
+    (select count(*)::int from private.nmi_payment_attempts) attempts,
+    consent_at is null and saved_method_consent_at is null and original_id is null and vault_id is null
+      and due_at is null and state='pending' untouched from private.managed_cad_schedules`),
+    {schedules:1,invoices:0,attempts:0,untouched:true});
+  assert.equal((await run('cancel',{...payer,schedule_id})).state,'cancelled');
+  await refuses('assign',{...staff,...ids},/subscription_managed/);
 });

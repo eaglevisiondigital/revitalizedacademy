@@ -30,6 +30,10 @@ Rebased on `c0bc4c6` with the workout player and the Progress shortcut from #419
 
 The shared drawer retains My Program’s seven-day range and Dashboard’s 30-day range. An open bowel entry stays on its original diary date until saved or canceled. The three [local-day migrations](docs/engineering/member-local-clock.md) were applied and verified in production before this rebase. Their SQL is unchanged. The web client remains a draft.
 
+## Managed subscription setup | December 24, 2026
+
+The pending schedule setup draft keeps all collection off during setup. It guards the payer, signed terms and assigned Financial user, makes an identical pending assignment safe to repeat and binds permits and invoices to the schedule amount. The new release procedure is manual. No SQL installation, setup activation or payment is part of the preview. See [the release checks](docs/engineering/managed-cad-collection.md).
+
 ## Member workout player · December 21, 2026 · draft #419
 
 [Workout review and signed-in TEST screenshots](docs/engineering/workout-player/README.md). My Program → Workouts combines the published library with For You. The player follows the selected exercise's video, sets, reps, duration, rest and instructions. Progress quick start opens the next personal session. Five original movement examples cover blank video fields for the documented 5x15 exercises, pending coach review. The synthetic plan stayed at 1 of 2 complete. The temporary TEST workout and four added exercises are archived. No schema change, merge or production deployment.

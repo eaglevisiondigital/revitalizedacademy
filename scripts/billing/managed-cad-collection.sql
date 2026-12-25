@@ -8,7 +8,7 @@ BEGIN
     SELECT FROM public.app_runtime_config WHERE config_key='client_onboarding' AND active
       AND config_value->>'origin'='https://revitalizedacademy.com'
   ) OR NOT EXISTS (SELECT FROM private.payment_configuration WHERE singleton AND enabled
-      AND provider_mode='live' AND canadian_currency_verified)
+      AND provider_mode='live')
     OR to_regclass('private.nmi_receipt_claims') IS NULL
     OR EXISTS (SELECT FROM unnest(ARRAY['anon','authenticated']) t(role_name)
        WHERE has_function_privilege(role_name,'public.nmi_payment_command(text,jsonb)','EXECUTE'))
@@ -20,6 +20,7 @@ $preflight$;
 -- the managed schedule private, independent of the enrollment renewal worker.
 CREATE TABLE private.managed_cad_schedules (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  UNIQUE (id,cents),
   membership_id uuid NOT NULL UNIQUE REFERENCES public.client_memberships(id),
   agreement_id uuid NOT NULL UNIQUE REFERENCES public.client_agreements(id),
   contact_id uuid NOT NULL REFERENCES public.contacts(id),
@@ -55,7 +56,8 @@ CREATE TABLE private.managed_cad_cycles (
   invoiced_at timestamptz NOT NULL DEFAULT now(),
   invoice_cents integer NOT NULL CHECK(invoice_cents IN (9900,26700,47400,82800)),
   currency text NOT NULL DEFAULT 'CAD' CHECK(currency='CAD'),
-  schedule_id uuid NOT NULL REFERENCES private.managed_cad_schedules(id),
+  schedule_id uuid NOT NULL,
+  FOREIGN KEY (schedule_id,invoice_cents) REFERENCES private.managed_cad_schedules(id,cents),
   cycle integer NOT NULL CHECK(cycle>0),
   request_id uuid NOT NULL UNIQUE REFERENCES private.payment_requests(id) DEFERRABLE INITIALLY DEFERRED,
   due_at timestamptz NOT NULL,
@@ -66,7 +68,8 @@ CREATE TABLE private.managed_cad_cycles (
 -- Empty by design. Only an independently reviewed operator action can permit
 -- one exact cycle. No API, worker, member, service or staff role can grant it.
 CREATE TABLE private.managed_cad_permits (
-  schedule_id uuid NOT NULL REFERENCES private.managed_cad_schedules(id),
+  schedule_id uuid NOT NULL,
+  FOREIGN KEY (schedule_id,cents) REFERENCES private.managed_cad_schedules(id,cents),
   cycle integer NOT NULL CHECK(cycle>0),
   action text NOT NULL CHECK(action IN ('start','due','retry')),
   CHECK((action='start')=(cycle=1)),
@@ -278,21 +281,24 @@ DECLARE
   req uuid;
   inst uuid;
   terms record;
+  cad_verified boolean;
   label text;
 BEGIN
   IF p_action IS NULL OR p_action NOT IN ('assign','summary','start','due','retry','pause','resume','cancel','outcome')
     OR jsonb_typeof(p_data) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'invalid_action'; END IF;
   IF p_action='outcome' THEN RETURN private.managed_cad_outcome(p_data); END IF;
-  IF NOT EXISTS(SELECT FROM public.app_runtime_config WHERE config_key='client_onboarding' AND active
+  -- Saving a pending schedule never grants consent. A positive currency
+  -- verification remains mandatory for each start, due, retry and resume.
+  SELECT canadian_currency_verified INTO cad_verified
+    FROM private.payment_configuration WHERE singleton AND enabled AND provider_mode='live';
+  IF NOT FOUND OR NOT EXISTS(SELECT FROM public.app_runtime_config WHERE config_key='client_onboarding' AND active
        AND config_value->>'origin'='https://revitalizedacademy.com')
-    OR NOT EXISTS (SELECT FROM private.payment_configuration WHERE singleton AND enabled
-       AND provider_mode='live' AND canadian_currency_verified)
+    OR (cad_verified IS NOT TRUE AND p_action NOT IN ('assign','summary','pause','cancel'))
     THEN RAISE EXCEPTION 'payments_unavailable'; END IF;
   IF p_action='assign' THEN
     SELECT primary_contact_id INTO STRICT contact FROM public.client_memberships WHERE id=member;
     PERFORM pg_advisory_xact_lock(hashtextextended(contact::text,14593));
-    SELECT * INTO STRICT terms FROM private.managed_cad_terms(member,agreement);
-    s.contact_id:=terms.contact_id;
+    s.contact_id:=contact;
   ELSIF p_action='due' THEN
     IF p_data<>'{}'::jsonb THEN RAISE EXCEPTION 'invalid_action'; END IF;
     SELECT m.* INTO s FROM private.managed_cad_schedules m JOIN private.managed_cad_permits p
@@ -320,10 +326,22 @@ BEGIN
     THEN RAISE EXCEPTION 'verified_sign_in_required' USING ERRCODE='42501'; END IF;
 
   IF p_action='assign' THEN
-    INSERT INTO private.managed_cad_schedules(membership_id,agreement_id,contact_id,payer_id,payer_email,
-      region,plan_code,cents,months,created_by)
-    VALUES(member,agreement,terms.contact_id,terms.payer_id,terms.payer_email,terms.region,
-      terms.plan_code,terms.cents,terms.months,actor) RETURNING * INTO s;
+    -- Staff scope is checked before reading signed terms. A lost response
+    -- can be retried by the same staff member without replacing any record.
+    SELECT * INTO STRICT terms FROM private.managed_cad_terms(member,agreement);
+    IF terms.contact_id IS DISTINCT FROM contact THEN RAISE EXCEPTION 'plan_not_available'; END IF;
+    SELECT * INTO s FROM private.managed_cad_schedules WHERE membership_id=member FOR UPDATE;
+    IF FOUND THEN
+      IF s.state<>'pending' OR (s.agreement_id,s.created_by,s.contact_id,s.payer_id,s.payer_email,
+           s.region,s.plan_code,s.cents,s.months) IS DISTINCT FROM
+           (agreement,actor,contact,terms.payer_id,terms.payer_email,terms.region,terms.plan_code,terms.cents,terms.months)
+        THEN RAISE EXCEPTION 'subscription_managed'; END IF;
+    ELSE
+      INSERT INTO private.managed_cad_schedules(membership_id,agreement_id,contact_id,payer_id,payer_email,
+        region,plan_code,cents,months,created_by)
+      VALUES(member,agreement,contact,terms.payer_id,terms.payer_email,terms.region,
+        terms.plan_code,terms.cents,terms.months,actor) RETURNING * INTO s;
+    END IF;
   ELSIF p_action IN ('pause','resume','cancel') THEN
     IF s.state='processing' OR (p_action='pause' AND s.state<>'active')
       OR (p_action='resume' AND s.state<>'paused') THEN RAISE EXCEPTION 'payment_processing'; END IF;
@@ -337,7 +355,7 @@ BEGIN
     RETURN jsonb_build_object('schedule_id',s.id,'state',s.state,'cycle',s.cycle,'due_at',s.due_at,
         'amount_cents',s.cents,'currency','CAD','months',s.months,'plan_code',s.plan_code,
         'projected_renewal',CASE WHEN s.state='pending' THEN now()+make_interval(months=>s.months) END,
-        'can_start',p_action='summary' AND s.state='pending' AND EXISTS (
+        'can_start',cad_verified IS TRUE AND p_action='summary' AND s.state='pending' AND EXISTS (
             SELECT FROM private.managed_cad_permits p WHERE p.schedule_id=s.id AND p.cycle=1 AND p.action='start'
             AND p.cents=s.cents AND p.attempt_id IS NULL AND p.approved_at<=clock_timestamp()
             AND p.expires_at>clock_timestamp()));
