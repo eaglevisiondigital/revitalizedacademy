@@ -773,9 +773,9 @@
 [[context."codex/rva-managed-ready-20261224".plugins]]
   package = "./scripts/staging/subscription-proof"
 
-# Only #455. The closed synthetic invoice fixture has no email or payment transports.
+# PR #455 only. Authenticated invoice drafts against isolated hosted TEST.
 [context."codex/rva-enrollment-invoice-20261224"]
-  command = '(test -f node_modules/jsdom/package.json || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && npm ci --prefix scripts/staging/invoice-db --ignore-scripts --no-audit --no-fund && env -i PATH="$PATH" node scripts/staging/invoice-preview/build.cjs "$COMMIT_REF" "$DEPLOY_ID" && env -i PATH="$PATH" node scripts/staging/invoice-db/setup.mjs "$COMMIT_REF" "$DEPLOY_ID" "$CONTEXT" "$REVIEW_ID" "${HEAD:-$BRANCH}" "$SITE_ID"'
+  command = '(test -f node_modules/jsdom/package.json || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && npm ci --prefix scripts/staging/invoice-preview --ignore-scripts --no-audit --no-fund && env -i PATH="$PATH" node scripts/staging/invoice-preview/build.cjs "$COMMIT_REF" "$DEPLOY_ID" "$CONTEXT" "$REVIEW_ID" "${HEAD:-$BRANCH}" "$SITE_ID"'
   publish = "dist/review-invoice"
   edge_functions = "scripts/staging/library-preview/empty"
 
@@ -784,15 +784,7 @@
   NPM_FLAGS = "--include=dev"
 
 [context."codex/rva-enrollment-invoice-20261224".functions]
-  directory = "scripts/staging/invoice-db/functions"
-
-[context."codex/rva-enrollment-invoice-20261224".functions."invoice-455"]
-  included_files = [
-    "scripts/staging/invoice-db/private/empty.tgz",
-    "scripts/staging/invoice-db/private/fixture.json",
-    "scripts/staging/invoice-db/node_modules/@electric-sql/pglite/package.json",
-    "scripts/staging/invoice-db/node_modules/@electric-sql/pglite/dist/**"
-  ]
+  directory = "scripts/staging/invoice-preview/functions"
 
 [[context."codex/rva-enrollment-invoice-20261224".plugins]]
   package = "./scripts/staging/invoice-preview"
