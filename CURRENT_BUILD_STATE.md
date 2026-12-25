@@ -1,3 +1,13 @@
+## V4 Driver source answers | Dec 24, 2026
+
+Every new private V4 completion builds the 12 answer lists and the Whole Person snapshot from a single submitted questionnaire. Each Driver carries its own answers on the card and in Founder Source answers. Cross-references are separate. The private worker rechecks both copies. The local regression suite compares a fictional submission with the SQL question catalog and opens every card in the existing Founder viewer.
+
+Local generator and tests only. No site deployment, production writes, approval or release. See [the input and test instructions](docs/ROADMAP_SAVE_LEARNING.md#driver-source-answers).
+
+## V4 fictional lead preview and coaching language | Dec 24, 2026
+
+The shared private generator rejects routine medical directions in Driver copy, overview and plan. It preserves specific safety instructions and the verbatim source answers. The worker checks the completed document again. This wording check does not establish whether medical advice fits an individual.
+
 ## Temporary Owner binding check | December 24, 2026
 
 This draft adds independent server-side merchant and gateway company comparisons to the temporary Owner page using the existing single read. The original three outcomes, private names-only view and standalone API contract are preserved. Company matches cannot establish the numeric binding. The profile cannot supply the missing numeric proof. Malformed and ambiguous responses remain blank.
