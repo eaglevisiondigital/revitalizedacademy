@@ -130,7 +130,18 @@ def run(browser, mobile, base, rows, files, clean, out, proof):
     ctx.route('**/*', gate)
     ctx.route_web_socket('**/*', lambda socket: (errors.append('websocket'), socket.close()))
     ctx.on('response', lambda response: responses.append(response))
-    ctx.on('requestfailed', lambda _: errors.append('request failure'))
+    def failed(req):
+        # Chromium reports scripts blocked by the page CSP even before routing.
+        # There must be no network request, response or successful execution.
+        detail = dict(path=urlsplit(req.url).path[:128], error=req.failure)
+        print('Failed resource', detail)
+        if (req.resource_type == 'script' and req.url.startswith(base + '.netlify/')
+                and not any(url == req.url for _, url in requests)):
+            proof.setdefault('pre_network_blocks', []).append(detail)
+        else:
+            errors.append('request failure')
+
+    ctx.on('requestfailed', failed)
     page = ctx.new_page()
     page.set_default_timeout(7000)
     page.on('pageerror', lambda _: errors.append('script failure'))
@@ -214,6 +225,7 @@ def run(browser, mobile, base, rows, files, clean, out, proof):
         # first. The page's own CSP only permits the integrity-pinned viewer script.
         comparable = raw
         if name == 'index.html' and digest(raw) != files[name]:
+            print('Scripts in served HTML', [tag[:130] for tag in re.findall(rb'<script[^>]*>', raw)])
             tags = re.findall(rb'<script\b[^>]*\bsrc=["\x27]/\.netlify/[^>"\x27]+["\x27][^>]*></script>', raw)
             print('Host script tags', [tag[:100] for tag in tags])
             require(len(tags) == 1, 'Unrecognized HTML change')
