@@ -19,6 +19,7 @@ const assets = new Map(paths.map(p=>[p,readFileSync(p)]));
 const script = assets.get(paths[0]);
 const policy = `default-src 'none'; script-src '${integrity(runtime)}' '${integrity(script)}'; img-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'`;
 const html = readFileSync('journey/index.html','utf8')
+  .replace('<span>YOUR REVITALIZED JOURNEY</span>', '<span>FICTIONAL NON-CLIENT PREVIEW</span>')
   .replace('<head>', `<head>\n  <meta name="preview-commit" content="${commit}">\n  <meta http-equiv="Content-Security-Policy" content="${policy}">`)
   .replace('<script src="journey107.js?', `<script integrity="${integrity(runtime)}" src="/runtime-config.js"></script>\n  <script integrity="${integrity(script)}" src="journey107.js?`);
 assert.equal((html.match(/<script integrity=/g)||[]).length,2);

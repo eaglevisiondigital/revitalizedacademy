@@ -247,6 +247,22 @@ def main():
             direct = browser.new_context(service_workers='block')
             reply = direct.request.get(base + ENDPOINT + '?token=' + 'a' * 64 + SPOOF, max_redirects=0)
             proof['direct_spoof'] = check_api(reply.body(), reply.status, reply.headers, lead, 'direct spoof')
+            proof['other_links'] = {}
+            for label, key in [('expired', 'd'), ('revoked', 'e'), ('legacy_pdf', 'f')]:
+                res = direct.request.get(base + ENDPOINT + '?token=' + key * 64, max_redirects=0)
+                case = 'invalid' if label != 'legacy_pdf' else label
+                proof['other_links'][label] = check_api(res.body(), res.status, res.headers, None, case)
+            require(proof['direct_spoof']['sha256'] == proof['desktop']['api']['sha256'] ==
+                    proof['mobile']['api']['sha256'], 'Unexpected change to the response')
+            # Only save this synthetic response after all scope and field checks pass.
+            (args.out / 'journey-response.json').write_bytes(reply.body())
+            proof['private_paths'] = {}
+            for path in ['/journey/plan.json', '/journey/held.json', '/scripts/staging/v4-journey/lead.json',
+                         '/scripts/staging/v4-journey/store.mjs']:
+                check = direct.request.get(base + path, max_redirects=0)
+                require(check.status == 404, 'Unexpected response for ' + path)
+                clean(check.body(), 'withheld file response')
+                proof['private_paths'][path] = check.status
             direct.close()
             browser.close()
             proof['status'] = 'PASS'

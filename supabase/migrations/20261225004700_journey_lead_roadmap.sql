@@ -17,6 +17,8 @@ declare
   preview jsonb;
   approvals jsonb;
   issued_version integer;
+  issued_report uuid;
+  private_days text[];
   actors uuid[] := '{}';
   seats text[] := '{}';
   card jsonb;
@@ -29,8 +31,8 @@ declare
 begin
   -- Determine the newest report and version BEFORE testing eligibility.
   -- A newer draft or conflicting record must never revive an old release.
-  select v.approved_snapshot -> 'lead_preview', v.approved_snapshot -> 'founder_approvals', v.version
-    into preview, approvals, issued_version
+  select v.approved_snapshot -> 'lead_preview', v.approved_snapshot -> 'founder_approvals', v.version, r.id
+    into preview, approvals, issued_version, issued_report
     from public.journey_access_links l
     join public.contact_journeys j on j.id = l.journey_id and j.contact_id = l.contact_id
     join public.vitality_reports r on r.journey_id = j.id and r.contact_id = j.contact_id
@@ -41,12 +43,13 @@ begin
       and l.contact_id = p_contact_id and l.journey_id = p_journey_id
       and l.active and l.expires_at > statement_timestamp() and j.status <> 'cancelled'
       and w.workflow_type = 'vitality_assessment' and w.status = 'completed'
-      and r.status = 'sent' and r.approved_by is not null
+      and r.status = 'sent' and r.approved_by is not null and r.created_at is not null
       and w.completed_at <= r.approved_at and r.approved_at <= r.sent_at
       and r.sent_at <= statement_timestamp()
       and not exists (
         select 1 from public.vitality_reports newer
-        where newer.journey_id = j.id and newer.id <> r.id and newer.created_at >= r.created_at
+        where newer.journey_id = j.id and newer.id <> r.id
+          and (newer.created_at is null or newer.created_at >= r.created_at)
       )
       and v.state = 'released' and v.scoring_version = 'V4.0' and v.approved_by is not null
       and w.completed_at <= v.approved_at and v.approved_at <= v.released_at
@@ -75,6 +78,16 @@ begin
   if actors[1] = actors[2] or not seats @> array['Justyn Oliver','Elle Sherwood']
     then return null; end if;
 
+  -- Match the generator's rule against copying a daily instruction without its
+  -- label. Comparison stays inside PostgreSQL. No day text enters the result.
+  select array_agg(btrim(regexp_replace(regexp_replace(
+      lower(normalize(line, NFKC)), '^day [0-9]+:', ''), '[[:space:]]+', ' ', 'g')))
+    into private_days
+    from private.vitality_roadmap_versions v
+    cross join lateral regexp_split_to_table(v.approved_snapshot ->> 'plan', E'\n') as lines(line)
+    where v.report_id = issued_report and v.version = issued_version
+      and line ~* '^Day [0-9]+:';
+
   -- Read only the generator's dedicated projection. Reject malformed shapes
   -- without falling back to a document, a file URL or a free-text summary.
   if jsonb_typeof(preview -> 'drivers') is distinct from 'array' then return null; end if;
@@ -98,7 +111,7 @@ begin
         or folded ~ U&'[\00ad\200b-\200f\2028-\202e\2060-\206f\feff]'
         then return null; end if;
       folded := regexp_replace(folded, '[[:space:]]+', ' ', 'g');
-      if folded = any(seen)
+      if folded = any(seen) or folded = any(coalesce(private_days, '{}'::text[]))
         or folded ~ '(^| )(\(?[0-9]{1,2}[.)]|[-*•]) '
         or folded ~ '\m(days?[ ‐‑‒–—―-]*[0-9]+|(40|forty)[ ‐‑‒–—―-]*days?|build the base|continue and review|daily tracker|revitalization plan|founder.only review notes|source answers)\M'
         or folded ~ '(https?://|www\.|data:|javascript:|\]\()'

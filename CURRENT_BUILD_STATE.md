@@ -1,3 +1,7 @@
+## V4 steps on the secure Journey link | December 24, 2026
+
+[Draft #453](https://github.com/eaglevisiondigital/revitalizedacademy/pull/453) connects the existing Journey report panel to a read-only service that returns 12 Driver names and 1 to 3 steps each. The preview uses fictional contacts and disposable PostgreSQL. No migration, release, approval, payment or member change has been made in production. A PDF alone no longer qualifies for this link. See the [read contract and tests](docs/V4_JOURNEY_LEAD.md).
+
 ## Temporary Owner binding check | December 24, 2026
 
 This draft adds independent server-side merchant and gateway company comparisons to the temporary Owner page using the existing single read. The original three outcomes, private names-only view and standalone API contract are preserved. Company matches cannot establish the numeric binding. The profile cannot supply the missing numeric proof. Malformed and ambiguous responses remain blank.
