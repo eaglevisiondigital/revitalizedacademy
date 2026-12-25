@@ -15,14 +15,14 @@ jobs:
           persist-credentials: false
       - run: python -m pip install playwright==1.57.0
       - name: Rebuild only the nine approved assets
-        run: python -B scripts/staging/v4-lead/build.py scripts/staging/v4-lead/synthetic.json public-test
+        run: python -B scripts/staging/v4-lead/build.py scripts/staging/v4-lead/synthetic.json "$RUNNER_TEMP/public-test"
       - name: Check the hosted projection in desktop and mobile Chromium
         env:
           PREVIEW: https://deploy-preview-452--revitalizedacademy.netlify.app/
         run: |
           for attempt in {1..30}; do
             if curl -fsS --max-time 12 "$PREVIEW" | grep -Fq 'Your Vitality Roadmap'; then
-              python -B tests/v4_lead_hosted.py "$PREVIEW" tests/v4-lead-controls.json public-test browser-results
+              python -B tests/v4_lead_hosted.py "$PREVIEW" tests/v4-lead-controls.json "$RUNNER_TEMP/public-test" browser-results
               exit 0
             fi
             sleep 5
