@@ -123,7 +123,7 @@ def run(browser, mobile, base, rows, files, clean, out, proof):
         req = route.request
         requests.append((req.method, req.url))
         if req.method != 'GET' or req.url not in allowed or req.post_data is not None:
-            errors.append('unexpected request')
+            errors.append('unexpected request for ' + urlsplit(req.url).path[:95])
             return route.abort()
         return route.continue_()
 
@@ -210,16 +210,30 @@ def run(browser, mobile, base, rows, files, clean, out, proof):
         raw = res.body()
         clean(raw, 'response body')
         clean(json.dumps(res.all_headers()).encode(), 'response headers')
-        require(digest(raw) == files[name], 'Response hash mismatch for ' + name + ' ' + digest(raw))
+        # Netlify can append a preview toolbar tag. Scan the complete original response
+        # first. The page's own CSP only permits the integrity-pinned viewer script.
+        comparable = raw
+        if name == 'index.html' and digest(raw) != files[name]:
+            tags = re.findall(rb'<script\b[^>]*\bsrc=["\x27]/\.netlify/[^>"\x27]+["\x27][^>]*></script>', raw)
+            print('Host script tags', [tag[:100] for tag in tags])
+            require(len(tags) == 1, 'Unrecognized HTML change')
+            prefix, _, suffix = raw.partition(tags[0])
+            candidates = [prefix + suffix, prefix.removesuffix(b'\n') + suffix,
+                          prefix + suffix.removeprefix(b'\n'), prefix.removesuffix(b'\n') + suffix.removeprefix(b'\n')]
+            comparable = next((v for v in candidates if digest(v) == files[name]), raw)
+            proof['inert_netlify_tag_sha256'] = digest(tags[0])
+        require(digest(comparable) == files[name], 'Response hash mismatch for ' + name + ' ' + digest(raw))
         manifest.append(dict(method='GET', status=res.status, file=name,
-                             bytes=len(raw), sha256=digest(raw),
+                             bytes=len(raw), sha256=digest(raw), approved_asset_sha256=digest(comparable),
                              content_type=res.headers.get('content-type')))
     require({item['file'] for item in manifest} == REQUIRED, 'Incomplete resource coverage')
     proof.update(status='PASS', viewport=size, screenshot_sha256=digest(shot), responses=manifest,
                  steps_by_driver=counts, expanded_steps=sum(counts.values()), external_requests=0,
                  requests_on_toggle=0, keyboard_toggles=12, print_steps=sum(counts.values()),
                  storage_entries=0, dom_state_sha256=states, response_private_matches=0,
-                 dom_private_matches=0, exact_asset_matches=True)
+                 dom_private_matches=0, approved_asset_matches=True,
+                 exact_response_matches=all(x['sha256'] == x['approved_asset_sha256'] for x in manifest))
+    print(json.dumps({label: proof}, separators=(',', ':')))
     ctx.close()
 
 
@@ -258,6 +272,7 @@ def main():
                     result['withheld_files'][asset] = res.status
                     require(res.status == 404, 'Expected 404 for ' + asset + ', got ' + str(res.status))
                 check.close()
+                print(json.dumps({'withheld_files': result['withheld_files']}))
             for mode in ('desktop', 'mobile'):
                 result[mode] = {'status': 'FAIL'}
                 run(browser, mode == 'mobile', result['base'], rows, files, clean,

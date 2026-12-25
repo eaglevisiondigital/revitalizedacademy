@@ -21,7 +21,7 @@ jobs:
           PREVIEW: https://deploy-preview-452--revitalizedacademy.netlify.app/
         run: |
           for attempt in {1..30}; do
-            if curl -fsS --max-time 12 "$PREVIEW" | grep -Fq 'Your Vitality Roadmap'; then
+            if curl -fsS --max-time 12 "$PREVIEW" | grep -Fq 'integrity="sha256-'; then
               python -B tests/v4_lead_hosted.py "$PREVIEW" tests/v4-lead-controls.json "$RUNNER_TEMP/public-test" browser-results
               exit 0
             fi
