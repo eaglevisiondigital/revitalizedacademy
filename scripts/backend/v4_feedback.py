@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 import v4_output
+import v4_sources
 from v4_output import DRIVERS
 
 # Hash the inputs before parsing. The attachments are private, outside the site.
@@ -67,7 +68,10 @@ class HeldReview:
               and all(type(v) is int and 0 <= v <= 100 for v in scores.values()),
               'Expected all 13 existing scores')
         self.scores = dict(scores)
-        self.answers = answers
+        submitted = canonical(answers)
+        self.submission_sha256 = sha(submitted)
+        self.answers = v4_sources.display_values(json.loads(submitted))
+        self.answer_sha256 = sha(canonical(self.answers))
         self.citations = {}
         self.used = set()
         self.cards = {}
@@ -203,7 +207,7 @@ class HeldReview:
         return self.action_plan
 
     def finish(self, body, plan, prompts):
-        body = v4_output.include_snapshot(body, self.answers)
+        check(sha(canonical(self.answers)) == self.answer_sha256, 'Submission changed during generation')
         fields = [key for key in v4_output.SNAPSHOT_LABELS if self.answers.get(key) not in (None, [], [''])]
         if 'Whole Person snapshot' not in self.citations:
             self.cite('Whole Person snapshot', ['J005', 'J021', 'W02', 'R14'], fields)
@@ -234,12 +238,15 @@ class HeldReview:
               'Check the question edition')
         check(len(prompts) == 2 and all(q.startswith(f'{n}. ') and body.count(q) == 1
                                       for n,q in zip([92,123],prompts)), 'Missing edition wording')
-        # The verbatim goal is source material, not coaching language.
-        authored = body.replace(v4_output.snapshot(self.answers), '', 1)
-        check_text(authored.replace('What your answers suggest\n', ''))
+        # Validate the authored report before inserting verbatim private answers.
+        check_text(body.replace('What your answers suggest\n', ''))
         check_text(plan)
+        body, sources = v4_sources.generate(body, self.cards, self.answers, self.citations)
         doc = dict(body=body, plan=plan, scores=self.scores, stage=self.stage or '', q92='', q123='')
         output = v4_output.output_checks(doc)
+        check(output['driver_source_sha256'] == {k: v['sha256'] for k, v in sources.items()} and
+              output['snapshot_sha256'] == sha(v4_output.snapshot(self.answers).encode()),
+              'Source readback differs from submission')
         checks = {}
         if self.learning:
             from roadmap_learning import audit
@@ -251,6 +258,9 @@ class HeldReview:
         item_hashes = {k:sha(canonical(v)) for k,v in self.book.items()}
         return doc, dict(member_release='held', inputs=[s[0] for s in SOURCE_FILES],
                          learning_manifest_sha256=self.manifest_hash, learning_checks=checks,
+                         submission_sha256=self.submission_sha256, driver_sources=sources,
+                         form_sha256=v4_sources.FORM, source_map_sha256=v4_sources.MAP,
+                         source_policy_sha256=sha(Path(v4_sources.__file__).read_bytes()),
                          generator_sha256=sha(Path(__file__).read_bytes()),
                          output_checks=output, output_policy_sha256=sha(Path(v4_output.__file__).read_bytes()),
                          verified=len(self.book), corpus_sha256=sha(canonical(item_hashes)),

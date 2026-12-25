@@ -10,7 +10,7 @@ import v4_output as rules
 from synthetic_learning_run import generate
 from v4_feedback import HeldReview
 
-GOALS = {'primary_goals': ['Time outdoors', 'Energy'],
+GOALS = {'primary_goals': ['Sleep', 'Energy'],
          'ninety_day_goal': ['Spend a morning in the garden with my family.']}
 FIRST = '1. Pick a convenient break.'
 ROUTINE = (
@@ -73,8 +73,9 @@ def fixture():
         cards.append(f'{name} | {i}\n\nWhat your answers suggest\nPrivate finding\n\n'
                      'Why this matters\nPrivate reason\n\n' + rules.STEPS + '\n' +
                      '\n'.join(steps) + '\n\nHow we review\nPrivate discussion.')
-    body = '\n\n'.join(['YOUR ROADMAP', *cards, rules.NOTES,
-                        'Source answers | Cellular Hydration\nPrivate answer.'])
+    cards = [text + rules.INLINE + 'Sample · Private answer.' for text in cards]
+    groups = [rules.SOURCE + name + '\nSample · Private answer.' for name in rules.DRIVERS]
+    body = '\n\n'.join(['YOUR ROADMAP', *cards, rules.NOTES, *groups])
     return {'body': rules.include_snapshot(body, GOALS), 'scores': scores,
             'plan': '\n'.join(f'Day {n}: Private task {n}.' for n in range(1, 41)),
             'stage': 'Private stage', 'history': ['Private editor'], 'attachments': ['Private export']}
@@ -193,7 +194,7 @@ class Generator(unittest.TestCase):
             doc, receipt = generate(self.files, step_counts=counts, goals=goals)
             self.assertEqual(receipt['output_checks'], rules.output_checks(doc))
             self.assertEqual(receipt['output_checks']['steps'], counts)
-            self.assertIn(rules.snapshot(goals), doc['body'])
+            self.assertIn(rules.snapshot(goals) + '\n', doc['body'])
             self.assertEqual(doc['body'].count(rules.SNAPSHOT), 1)
             self.assertNotIn('calendar row', json.dumps(rules.lead_preview(doc)))
             self.assertEqual(doc['plan'].count('Complete sample calendar row'), 40)

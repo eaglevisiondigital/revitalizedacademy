@@ -5,7 +5,8 @@ import tempfile
 from roadmap_learning import (audit, classify, digest, encode, extract, require, update_manifest,
                               v3_delta, v4_delta, verify_readback)
 from v4_feedback import SOURCE_FILES
-from v4_output import output_checks
+from v4_output import DRIVERS, output_checks
+import v4_sources
 
 BASE = [s[0] for s in SOURCE_FILES]
 STAGES = ('delta','classification','kb_load','manifest','generation','reaudit')
@@ -70,6 +71,12 @@ def process(delta, private, knowledge, formatter, target, *, simulation=False):
                     run['learning_checks'].get(k)==[] for k,h in expected.items()),
             'Generation evidence incomplete')
     require(output_checks(generated) == run.get('output_checks'), 'Recheck final Roadmap output')
+    sources=run.get('driver_sources',{})
+    require(run.get('source_map_sha256')==v4_sources.MAP and run.get('form_sha256')==v4_sources.FORM
+            and run.get('source_policy_sha256')==digest(Path(v4_sources.__file__).read_bytes())
+            and run.get('submission_sha256') and set(sources)==set(DRIVERS)
+            and all(sources[k]['fields'] and sources[k]['sha256']==run['output_checks']['driver_source_sha256'][k]
+                    for k in DRIVERS), 'Missing Driver evidence receipt')
     save('generation',run)
     require(target['member_release']=='held' and digest(target['document'])==target['sha256'],
             'Re-audit target changed')

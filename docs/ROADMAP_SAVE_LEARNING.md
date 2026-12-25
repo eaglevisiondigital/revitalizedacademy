@@ -7,13 +7,32 @@ The generator runs offline. The working tree contains no private feedback bundle
 The shared private generator runs these checks on every call to `HeldReview.finish`, independent of the case, KB batch or audience. The source lists and plan remain part of the held Founder document. The worker reads the formatted text again and checks the receipt before accepting the generation stage.
 
 * `HeldReview.card` requires one to three distinct, single-line steps. The finished document must have exactly 12 named, scored cards with sequential step numbers. A missing, extra or nested numbered step stops the run.
-* The Whole Person snapshot is built from the intake and placed first in Source answers. Primary goals and the 90-day goal must be present. Optional fields are included when supplied. The generator rejects a supplied snapshot if it differs from the intake. Multiline values are quoted on one line to keep an answer from becoming a report heading. In the current Founder viewer the snapshot is expanded above the 12 Driver disclosures.
+* The Whole Person snapshot is built from the intake and placed first in Source answers. Primary goals and the 90-day goal must be present. Use the complete active questionnaire and preserve explicit declines. The formatter rejects hand-written source lists. Multiline values are quoted on one line to keep an answer from becoming a report heading. In the current Founder viewer the snapshot is expanded above the 12 Driver disclosures.
 * Write emergency instructions directly wherever needed. The generator rejects references to missing or removable safety text in the overview, other sections and plan. Tests cover the former Functional Training pointer, differences in case, punctuation and spacing, and a direct emergency response.
 * `v4_output.lead_preview` builds a new object with only `drivers`, each with `driver` and `steps`. It rechecks the actual document and rejects plan headings, day labels and direct copies of daily instructions. It never serializes the private report, history, assessment, coach plan or notes to that preview. The generator includes the preview digest, step counts and snapshot digest in the private receipt. This is a local preview, with no grant or release operation.
 
 The staff save service accepts subsequent text edits. Any eventual serving integration needs to verify the final approved revision and audience on the server and run the checks again on the saved text. No public service for these V4 previews is part of this branch. The existing public sample, assessment completion and paid member route keep their existing behavior.
 
 The default test command includes synthetic output, Founder viewer and public route checks. For full generator and private worker regressions, set `RVA_FEEDBACK_DIR` to the private directory with the two pinned attachments and verified question receipt, then run `npm run test:roadmap-outputs`. The private-input exercises use fictional responses. Never commit the attachments, intake, held reports or private job receipts.
+
+### Driver source answers
+
+Give `HeldReview` the complete active Adult questionnaire as a mapping from field IDs to ordered lists of submitted values. Bind it to the same verified submission used for scoring. An integer response such as zero keeps its original value in the input digest and displays as a number. A list of selected citations is insufficient. Supply the coaching text, 12 clean cards and Founder notes without any answer lists. The generator owns those lists. Historical one-case scripts that hand-wrote lists must use their archived code for historical reproduction.
+
+Every `finish` call checks the input digest and the approved form and registry hashes. The mapping covers 26 Whole Person fields, 134 static Driver fields and 573 symptom details. Section numbers determine ownership. The two form titles Electrobiology Rhythms and Hormone Balancing map to Electrobiology Regulation and Hormonal Balancing. Each selected symptom brings its own frequency, disruption and duration. Consent, identity and closing fields stay out of the evidence. The first two Whole Person entries are primary goals and the 90-day goal.
+
+The answer list comes after How we review on each card. Additional answers cited from a different section follow under Related answers used in this review. In the Overview the Whole Person snapshot precedes the same 12 groups. Response order and explicit declines are preserved. Multiline responses and report delimiters are quoted so they stay on one line. Only the private held report contains the lists. Never send its body to a lead.
+
+The generator stops on missing active fields, inconsistent branches, invalid options, changed input, hand-written lists or a mismatch between the card, Overview and expected block hashes. If a complete body exceeds the queue limit, the generator puts the three details of each symptom on one row, in the submitted symptom order. If the result still exceeds 60,000 characters it stops without truncating. Use the original submission for any follow-up check. A digest identifies the input supplied to the formatter. It cannot establish who submitted it.
+
+For the normal test run, `npm test` checks all seven questionnaire paths and compares the form with the independent SQL catalog. For a complete local run with the private inputs use `npm run test:roadmap-outputs` as described above. After building the fictional example below, run these checks locally.
+
+```sh
+python3 -B tests/verify_v4_driver_sources.py "$PRIVATE/example"
+node tests/v4-driver-cards.cjs < "$PRIVATE/example/held.json"
+```
+
+The independent checker is specific to this fixture, including its one cross-reference to energy. It compares all entries with `submitted.json`. The local viewer test opens each Driver and compares the rendered text with its Overview group and the saved output. It uses simulated staff reads and makes no network request.
 
 ### Coaching and safety
 

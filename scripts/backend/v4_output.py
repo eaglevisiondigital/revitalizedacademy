@@ -14,6 +14,8 @@ NOTES = 'FOUNDER-ONLY REVIEW NOTES'
 SOURCE = 'Source answers | '
 SNAPSHOT = SOURCE + 'Whole Person snapshot'
 STEPS = 'Coach’s recommendations'
+INLINE = '\n\nYour answers\nFounder review only · Submitted questionnaire\n'
+RELATED = 'Related answers used in this review'
 # Match the intake keys. Missing optional responses are never inferred.
 SNAPSHOT_LABELS = {
     'primary_goals': 'Primary goals',
@@ -55,6 +57,20 @@ def normalized(text):
                             if unicodedata.category(c) != 'Cf').casefold().split())
 
 
+def answer_text(values, separator):
+    """One reversible line even if the submitted text contains a report delimiter."""
+    def quote(value):
+        if (value.strip() != value or value.splitlines() != [value] or value.startswith('"')
+                or re.search(r'<[/!a-zA-Z]', value)
+                or any(x in value for x in ('\r', '\n', ' · ', ' • ', '|', NOTES, STEPS))):
+            value = json.dumps(value, ensure_ascii=True)
+            for char in ('|', '<', '>'):
+                value = value.replace(char, r'\u%04x' % ord(char))
+            value = value.replace(NOTES, r'\u0046' + NOTES[1:])
+        return value
+    return separator.join(quote(v) for v in values)
+
+
 def snapshot(answers):
     """Keep goal wording verbatim. Quote multiline answers as one escaped source line."""
     lines = [SNAPSHOT]
@@ -65,9 +81,7 @@ def snapshot(answers):
         require(isinstance(values, (tuple, list)) and values and
                 all(isinstance(x, str) and normalized(x) for x in values),
                 'Missing or malformed Whole Person answer: ' + k)
-        text = ', '.join(values)
-        if len(text.splitlines()) != 1 or '\n' in text or '\r' in text:
-            text = json.dumps(text, ensure_ascii=True)
+        text = answer_text(values, ', ')
         lines.append(label + ' · ' + text)
     return '\n'.join(lines)
 
@@ -190,6 +204,44 @@ def check_steps(steps):
         check_safety(step)
 
 
+def read_sources(body):
+    """Read each card and its Overview copy back from the final queue text."""
+    public, _, notes = body.partition(NOTES)
+    require(body.count(NOTES) == 1 and SOURCE not in public and public.count(INLINE) == 12,
+            'Require all twelve inline answer lists')
+    first = snapshot_block(notes)
+    groups = notes[notes.index(SNAPSHOT):].split('\n\n' + SOURCE)
+    require(len(groups) == 13 and groups[0] == first and notes.count(SOURCE) == 13,
+            'Require Whole Person first and twelve Driver sources')
+    cards = list(re.finditer(r'(?m)^(' + '|'.join(map(re.escape, DRIVERS)) +
+                             r') \| \d{1,3}(?: \| separate planning score)?$', public))
+    require([m[1] for m in cards] == list(DRIVERS), 'Expected all Driver headings in order')
+    authored = [public[:cards[0].start()]]
+    hashes = {}
+    for i, card in enumerate(cards):
+        name = card[1]
+        title, _, rows = groups[i+1].partition('\n')
+        lines = rows.split('\n')
+        require(title == name and rows and lines[0] != RELATED and lines[-1] != RELATED and
+                lines.count(RELATED) <= 1 and all(line == RELATED or
+                (line.partition(' · ')[0] and normalized(line.partition(' · ')[2])) for line in lines),
+                'Invalid source rows: ' + name)
+        end = cards[i+1].start() if i+1 < len(cards) else len(public)
+        text, _, inline = public[card.start():end].partition(INLINE)
+        require('\nHow we review\n' in text and inline == rows + '\n\n',
+                'Driver and Overview answers differ: ' + name)
+        hashes[name] = hashlib.sha256(rows.encode()).hexdigest()
+        authored.append(text + '\n\n')
+    return ''.join(authored), hashes
+
+
+def coaching_text(body):
+    """Legacy drafts have no inline responses. Only exclude matching private rows."""
+    if INLINE in body:
+        return read_sources(body)[0]
+    return body.partition(NOTES)[0]
+
+
 def lead_preview(document):
     """Private validation only. Project from the actual final text, including after edits.
 
@@ -201,6 +253,7 @@ def lead_preview(document):
     public, _, notes = body.partition(NOTES)
     require(SOURCE not in public, 'Source answers outside private notes')
     snapshot_block(notes)
+    public = coaching_text(body)
     check_safety(public)
     check_safety(document['plan'])
     headings = list(re.finditer(r'(?m)^(' + '|'.join(map(re.escape, DRIVERS)) +
@@ -238,7 +291,8 @@ def output_checks(document):
     lead = lead_preview(document)
     source = snapshot_block(document['body'].partition(NOTES)[2])
     encoded = json.dumps(lead, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()
-    return {'steps': [len(row['steps']) for row in lead['drivers']],
+    return {'driver_source_sha256': read_sources(document['body'])[1],
+            'steps': [len(row['steps']) for row in lead['drivers']],
             'lead_preview_sha256': hashlib.sha256(encoded).hexdigest(),
             'snapshot_sha256': hashlib.sha256(source.encode()).hexdigest(),
             'snapshot_fields': len(source.splitlines()) - 1,

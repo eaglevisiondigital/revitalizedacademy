@@ -240,7 +240,8 @@ def load_manifest(book, path, pin, batches, base, *, simulation=False):
 
 def audit(code,body,plan):
     """Checks are scoped to the finished coaching text. Return locations without case text."""
-    body=body.split('FOUNDER-ONLY REVIEW NOTES')[0]
+    from v4_output import coaching_text
+    body=coaching_text(body)
     if code=='direct':
         return [f'{area} line {n}' for area,part in [('report',body),('plan',plan)]
                 for n,line in enumerate(part.splitlines(),1) if HEDGE.search(line)]

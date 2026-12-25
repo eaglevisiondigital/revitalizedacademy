@@ -150,6 +150,7 @@ class LearningTests(unittest.TestCase):
             run[field+'_sha256']=digest(doc[field])
             return doc,run
         for field,original,replacement,error in (
+            ('body','Use screens in bed • Sleep beside my phone','Use screens in bed','Recheck final Roadmap'),
             ('body','Open sample page 5.','Follow the emergency instructions in the overview.','safety instructions'),
             ('body','Open sample page 5.','See a doctor before you start.','medical push'),
             ('plan','Complete sample calendar row 40.','Arrange a medical evaluation.','medical push'),

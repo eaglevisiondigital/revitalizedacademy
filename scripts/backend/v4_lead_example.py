@@ -2,7 +2,7 @@
 
 The private feedback directory holds att.json, att2.json and the pinned
 pending/saved_edit_learning.py loader. No case, contact or login is an input.
-All three outputs belong in a private evidence directory outside the repository.
+All outputs belong in a private evidence directory outside the repository.
 """
 import argparse
 import importlib.util
@@ -11,6 +11,7 @@ from pathlib import Path
 
 from v4_feedback import HeldReview, canonical, check, sha
 from v4_output import DRIVERS, lead_preview
+from v4_sources import catalog, active
 
 ROOT = Path(__file__).resolve().parents[2]
 AUDIENCE = 'synthetic-non-client'
@@ -79,21 +80,51 @@ PHASES = (
 )
 
 
-def example(feedback_dir, markers):
+def synthetic_submission(marker='RVA_PRIVATE_SNAPSHOT', pathway='Male'):
+    """Complete a fictional intake separately from the coaching prose and citations."""
+    selected = {
+        'primary_goals': ['Energy', 'Other'], 'primary_goals_other': [marker],
+        'ninety_day_goal': ['Enjoy my garden after work.'],
+        'most_concerning_symptoms': ['No symptoms interfering with daily life.'],
+        'hydration_symptoms': ['Dry mouth', 'Other'], 'hydration_other': ['Dry lips after weeding.'],
+        'water_intake_consistency': ['Sometimes'], 'walking_regularity': ['Often'],
+        'device_habits': ['Use screens in bed', 'Sleep beside my phone'],
+        'sleep_wake_consistency': ['Sometimes'], 'training_program': ['Basic routine'],
+        'eating_eat_without_significant_distraction': ['Rarely'],
+        'recovery_behavior_relaxation_decompression': ['Rarely'], 'fiber_whole_foods': ['Often'],
+        'reproductive_screen_path': ['Male' if pathway == 'Male' else 'Female'],
+        'hormone_pathway': [pathway], 'challenging_learning': ['Often'],
+        'daily_habit_consistency': ['Sometimes'], 'gratitude': ['Often'],
+        'wellness_budget': ['Somewhat / informal'],
+        'additional_context': ['RVA_PRIVATE_CLOSING'],
+    }
+    submitted = {}
+    for key, spec in catalog().items():
+        if not active(spec, submitted):
+            continue
+        if key in selected:
+            submitted[key] = selected[key]
+        elif spec.get('symptom'):
+            submitted[key] = ['None of these']
+        elif spec['kind'] == 'textarea':
+            submitted[key] = ['Prefer not to answer']
+        elif spec['kind'] == 'range':
+            submitted[key] = [str(len(submitted) % 10 + 1)]
+        else:
+            submitted[key] = [spec['options'][0]]
+    return submitted
+
+
+def example(feedback_dir, markers, *, submission=None):
     path = feedback_dir / 'pending' / 'saved_edit_learning.py'
     check(sha(path.read_bytes()) == LOADER, 'Review the saved edit loader')
     spec = importlib.util.spec_from_file_location('saved_edit_learning', path)
     edits = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(edits)
     scores = {'Overall Health Score': 77}
-    answers = {'primary_goals': ['Time outdoors', 'Steady routines'],
-               'ninety_day_goal': ['Enjoy my garden after work.'],
-               'health_interference': ['Not at all'],
-               'most_concerning_symptoms': ['No symptoms interfering with daily life.'],
-               'primary_goals_other': [markers[-1]]}
-    for name, (field, score, finding, _, _) in zip(DRIVERS, EXAMPLES, strict=True):
+    answers = synthetic_submission(markers[-1]) if submission is None else submission
+    for name, (_, score, *_) in zip(DRIVERS, EXAMPLES, strict=True):
         scores[name] = score
-        answers[field] = [finding]
     v = HeldReview([feedback_dir / 'att.json', feedback_dir / 'att2.json'], scores, answers)
     v.manifest_hash = edits.SAVED_EDITS_PIN
     check(len(edits.attach_saved_edits(v)) == 16 and len(v.book) == 518, 'Wrong source count')
@@ -122,8 +153,6 @@ def example(feedback_dir, markers):
         parts.append(v.card(name, refs, [field], finding, why, steps,
                             'Compare how the practice fits on a busy day and a day off.'))
     parts.extend(['FOUNDER-ONLY REVIEW NOTES | Fictional exercise', markers[-2], *QUESTIONS])
-    parts.extend('Source answers | ' + name + '\nResponse · ' + item[2]
-                 for name, item in zip(DRIVERS, EXAMPLES, strict=True))
     phases = []
     for index, (title, why) in enumerate(PHASES):
         days = [(DRIVERS[d % 12], f'Record what you noticed during your garden visit. {markers[d]}')
@@ -156,7 +185,9 @@ def build(feedback_dir, destination, audience):
     check(not destination.resolve().is_relative_to(ROOT), 'Keep private output outside the repository')
     markers = [f'RVA_PRIVATE_DAY_{n:02}' for n in range(1, 41)] + [
         'RVA_PRIVATE_FOUNDER_NOTE', 'RVA_PRIVATE_SNAPSHOT']
-    doc, receipt = example(feedback_dir, markers)
+    submitted = synthetic_submission(markers[-1])
+    doc, receipt = example(feedback_dir, markers, submission=submitted)
+    check(sha(canonical(submitted)) == receipt['submission_sha256'], 'Submission changed')
     for key, group in [('plan', markers[:40]), ('body', markers[40:])]:
         check(all(doc[key].count(token) == 1 for token in group), 'Missing private marker')
     lead = select_preview(audience, doc, receipt)
@@ -167,11 +198,15 @@ def build(feedback_dir, destination, audience):
                  held_sha256=sha(canonical(doc)), lead_sha256=sha(data),
                  plan_sha256=receipt['plan_sha256'], plan_days=40,
                  verified=receipt['verified'], kb_index_sha256=receipt['corpus_sha256'],
+                 submission_sha256=receipt['submission_sha256'], driver_sources=receipt['driver_sources'],
+                 source_map_sha256=receipt['source_map_sha256'], form_sha256=receipt['form_sha256'],
+                 source_policy_sha256=receipt['source_policy_sha256'],
                  formatter_sha256=receipt['generator_sha256'],
                  output_policy_sha256=receipt['output_policy_sha256'],
                  fixture_builder_sha256=sha(Path(__file__).read_bytes()))
     destination.mkdir(mode=0o700, parents=True, exist_ok=True)
-    for name, contents in [('held.json', canonical(doc)), ('proof.json', canonical(proof)), ('lead.json', data)]:
+    for name, contents in [('held.json', canonical(doc)), ('submitted.json', canonical(submitted)),
+                           ('proof.json', canonical(proof)), ('lead.json', data)]:
         with (destination / name).open('xb') as stream:
             stream.write(contents)
     return proof

@@ -11,6 +11,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts' / 'backend'))
 import v4_feedback as feedback
+from v4_lead_example import EXAMPLES, synthetic_submission
 
 PROMPT_HASH = '629a7bc61884f63506592350e7c5607e0471106c9b794ae6d28f5317acd59981'
 
@@ -26,17 +27,15 @@ def _questions(first_file):
 def generate(files, *, step_counts=None, goals=None, prepare=None, **kwargs):
     """Forward optional learning settings directly to the real formatter."""
     files = tuple(files)
-    book = feedback.load_feedback(files)
     prompts = _questions(files[0])
     scores = {name: 8 * n for n, name in enumerate(
         ('Overall Health Score', *feedback.DRIVERS))}
-    fields = {n: tuple(book[f'D{n:02}']['habits']) or (f'fictional_field_{n}',)
-              for n in range(1, 13)}
-    answers = {field: ['Synthetic response'] for group in fields.values() for field in group}
-    answers.update(goals if goals is not None else {
-        'primary_goals': ['Sample goal'],
-        'ninety_day_goal': ['Private sample target in the next three months.']
-    })
+    fields = {n: [example[0]] for n, example in enumerate(EXAMPLES, 1)}
+    answers = synthetic_submission()
+    if goals is not None:
+        for key in ('primary_goals', 'primary_goals_other', 'ninety_day_goal'):
+            answers.pop(key)
+        answers.update(goals)
     v = feedback.HeldReview(files, scores, answers, **kwargs)
     if prepare is not None:
         prepare(v)
@@ -56,7 +55,6 @@ def generate(files, *, step_counts=None, goals=None, prepare=None, **kwargs):
             f'Count the marks on sample page {n}.'))
     parts.extend(['FOUNDER-ONLY REVIEW NOTES | synthetic exercise', *prompts])
 
-    parts.extend(f'Source answers | {name}\nEntry · Synthetic response' for name in feedback.DRIVERS)
     blocks = []
     for index in range(4):
         days = [(feedback.DRIVERS[(day - 1) % 12], f'Complete sample calendar row {day}.')
