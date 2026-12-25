@@ -7,7 +7,6 @@ private markers locally in Python. Never put them into a browser or a test URL.
 """
 import argparse
 import hashlib
-import difflib
 import json
 import os
 import re
@@ -229,25 +228,20 @@ def run(browser, mobile, base, rows, files, clean, out, proof, expected_html):
             tag = b'<script async src="/.netlify/scripts/cdp"></script>'
             require(raw.count(tag) == 1 and len(proof.get('pre_network_blocks', [])) == 1,
                     'Unrecognized HTML change or unblocked script')
-            delta = list(difflib.diff_bytes(difflib.unified_diff, expected_html.splitlines(True),
-                                            raw.splitlines(True), n=0))
-            print('Hosted HTML difference', delta[:15])
-            # Host may include whitespace and a comment enclosing its toolbar.
-            # Account for the complete difference and require all original bytes.
-            start = next(i for i,(a,b) in enumerate(zip(expected_html,raw)) if a != b)
-            extra = len(raw) - len(expected_html)
-            require(extra > 0, 'Missing HTML')
-            index = raw.index(tag)
-            for i in range(max(0, index + len(tag) - extra), min(start, index) + 1):
-                inserted = raw[i:i + extra]
-                if raw[:i] + raw[i + extra:] != expected_html:
-                    continue
-                if re.sub(rb'<!--[^<>]*-->', b'', inserted.replace(tag, b'')).strip():
-                    continue
-                comparable = expected_html
-                proof['netlify_insert'] = {'offset':i, 'text': inserted.decode('ascii'),
-                                           'sha256':digest(inserted)}
-                break
+            require(raw.startswith(expected_html), 'HTML changed before the host footer')
+            inserted = raw[len(expected_html):]
+            host = re.fullmatch(
+                rb'<div data-netlify-deploy-id="([0-9a-f]{24})" '
+                rb'data-netlify-site-id="ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06" '
+                rb'data-vcs="github" style="position:fixed">\n'
+                rb'  <!-- This div is automatically inserted by Netlify for all Deploy Preview URLs\. -->\n'
+                rb'  <script async src="/\.netlify/scripts/cdp"></script>\n</div>\n?', inserted)
+            print('Netlify preview footer', inserted[:420])
+            require(host, 'Unexpected hosted HTML suffix')
+            comparable = raw[:len(expected_html)]
+            proof['netlify_insert'] = {'deploy_id': host[1].decode('ascii'),
+                                       'offset': len(expected_html), 'text': inserted.decode('ascii'),
+                                       'sha256': digest(inserted)}
         require(digest(comparable) == files[name], 'Response hash mismatch for ' + name + ' ' + digest(raw))
         manifest.append(dict(method='GET', status=res.status, file=name,
                              bytes=len(raw), sha256=digest(raw), approved_asset_sha256=digest(comparable),
@@ -304,6 +298,11 @@ def main():
                 run(browser, mode == 'mobile', result['base'], rows, files, clean,
                     args.out, result[mode], (args.public / 'index.html').read_bytes())
             browser.close()
+        if not local:
+            for label in ('desktop','mobile'):
+                require(result[label].get('netlify_insert', {}).get('deploy_id') ==
+                        result['desktop'].get('netlify_insert', {}).get('deploy_id'),
+                        'Both modes must use the same deployment')
         result['status'] = 'PASS'
     finally:
         (args.out / 'browser-proof.json').write_text(json.dumps(result, indent=2) + '\n')
