@@ -1,3 +1,7 @@
+## V4 non-client preview | December 24, 2026
+
+This draft builds a standalone example on a single preview branch. It reads a fixed synthetic projection with 12 Driver names and 24 steps. The build checks its SHA-256 and copies only the approved assets. The private generator, plan, source answers, accounts and review controls stay out of the preview. No production build change or member release.
+
 ## Temporary Owner binding check | December 24, 2026
 
 This draft adds independent server-side merchant and gateway company comparisons to the temporary Owner page using the existing single read. The original three outcomes, private names-only view and standalone API contract are preserved. Company matches cannot establish the numeric binding. The profile cannot supply the missing numeric proof. Malformed and ambiguous responses remain blank.
