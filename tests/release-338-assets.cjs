@@ -59,7 +59,7 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js']);
   assert.deepEqual(release.homepage_hero, ['index.html', 'css/hero54.css', 'css/header-glass.css', 'js/app.js']);
   for (const file of release.homepage_hero) assert.ok(paths.includes(file), file);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 5 + 2);
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 5 + 2 + 2);
   for (const file of release.foundations_pricing) {
     assert.ok(require('../config/public-files.json').includes(file), file);
     assert.ok(paths.includes(file), file);
@@ -196,7 +196,12 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     'portal/portal-agreements.js': read('portal/portal-agreements.js')
       .replace(/  function prefillFoundations\([\s\S]*?(?=  async function prefillClientContract\()/, '')
       .replace('if(prefillFoundations(intent))return;', 'const agreementBillingInterval=intent.offer_billing_interval_months;'),
-    'journey/index.html': read('journey/index.html'),
+    'journey/index.html': read('journey/index.html')
+      .replace(/journey107\.(css|js)\?v=\d+/g, 'journey107.$1?v=112')
+      .replace(/      <section id="cj-report-section"[\s\S]*?(?=      <section id="cj-schedule-section")/,
+        '      <section id="cj-report-section"><a id="cj-report-link">Previous report</a></section>\n')
+      .replace(/<p class="cj107-privacy">[^<]+/, '<p class="cj107-privacy">Previous link notice.')
+      .replace('<footer>', '<footer data-locked="true">'),
     'js/environment.js': read('js/environment.js'),
     'css/dashboard-splash.css': read('css/dashboard-splash.css'),
     'portal/portal.js': '// Locked staff session logic',
@@ -247,6 +252,24 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.equal(receipt.production_ready, false);
   assert.deepEqual(receipt.packaged_files.sort(), [...all].sort());
   assert.equal(receipt.files, all.length + 1);
+  await t.test('Journey keeps the locked shell and loads the V4 lead assets after runtime configuration', () => {
+    const assets = ['journey/index.html', 'journey/journey107.css', 'journey/journey107.js', 'journey/panorama.svg'];
+    for (const list of [all, require('../config/public-files.json'), require('../config/production-public-files.json')]) {
+      assert.deepEqual(list.filter(file => file.startsWith('journey/')).sort(), assets);
+    }
+    const html = output('journey/index.html');
+    assert.match(html, /<footer data-locked="true">/);
+    assert.doesNotMatch(html, /cj-report-link|Previous link notice/);
+    const { window } = new JSDOM(html);
+    const document = window.document;
+    assert.equal(document.querySelectorAll('#cj-report-section #drivers').length, 1);
+    assert.equal(document.querySelector('link[rel="stylesheet"]').getAttribute('href'), 'journey107.css?v=113');
+    assert.deepEqual([...document.scripts].map(script => script.getAttribute('src')), [
+      '/runtime-config.js', '/js/environment.js?v=nmi-20261214', 'journey107.js?v=113',
+    ]);
+    assert.match(output('journey/journey107.css'), /panorama\.svg/);
+    window.close();
+  });
   await t.test('the packaged homepage keeps four hero lines with single spaces between them', () => {
     assert.equal(output('index.html'), expectedHomepage);
     assert.match(output('js/app.js'), /header-glass\.css\?v=20261218-1/);

@@ -38,8 +38,218 @@ body{margin:0;min-height:100vh;font-family:Inter,ui-sans-serif,-apple-system,Bli
 #cj-error a{display:inline-flex;margin-top:8px;color:var(--green);font-weight:850;text-decoration:none}
 footer{text-align:center;color:#7c8881;font-size:10px;margin-top:20px}
 @media(max-width:700px){.cj107-page{width:min(100% - 18px,920px);padding-top:18px}.cj107-brand{align-items:flex-start;flex-direction:column}.cj107-brand img{width:200px}.cj107-hero{grid-template-columns:1fr}.cj107-hero h1{font-size:37px}.cj107-card{padding:20px 15px}.cj107-step{grid-template-columns:28px 1fr}.cj107-step>span{grid-column:2}.cj107-action{width:100%}}
-.cj107-report-card{border-color:#d7c69d;background:linear-gradient(180deg,#fffdf8,#fff)}
-.cj107-report-card small{display:block;margin-top:10px;color:#879088;font-size:9px;line-height:1.45}
-
 .cj107-member-card{border-color:#cfe0d4;background:linear-gradient(180deg,#f9fdf9,#fff)}
 .cj107-member-card h2{margin-bottom:8px}
+
+
+/* The Roadmap shares the existing Journey page and has no report links. */
+.cj107-report-card {
+  --border: #d6dfd4;
+  padding: 0 20px 20px;
+  background: #f7f8f2;
+  border-color: var(--border);
+  color: #123e32;
+}
+.cj107-report-card .roadmap-banner {
+  position: relative;
+  isolation: isolate;
+  margin: 0 -20px;
+  padding: 32px 26px;
+  overflow: hidden;
+  border-radius: 19px 19px 0 0;
+  background: #f0f2df;
+  border-bottom: 1px solid #d3ddc9;
+}
+.cj107-report-card .roadmap-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("panorama.svg") right bottom / auto 100% no-repeat;
+  mask-image: linear-gradient(to right, transparent 34%, #000 74%);
+}
+.cj107-report-card .roadmap-banner h2 {
+  font-size: clamp(32px, 4.8vw, 44px);
+  letter-spacing: -.04em;
+  margin: 9px 0;
+}
+.cj107-report-card .roadmap-banner p {
+  max-width: 43%;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #335348;
+}
+.cj107-report-card .roadmap-tools,
+.cj107-report-card .roadmap-tools > div {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+}
+.cj107-report-card .roadmap-tools { margin: 20px 1px 14px; }
+.cj107-report-card .roadmap-tools p {
+  font: 25px/1.1 Georgia, "Times New Roman", serif;
+  letter-spacing: -.025em;
+  margin: 0;
+}
+.cj107-report-card button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cj107-report-card button:focus-visible { outline: 3px solid #995119; outline-offset: 2px; }
+.cj107-report-card svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.cj107-report-card .roadmap-tools button {
+  color: var(--green);
+  min-height: 38px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.cj107-report-card #print {
+  background: #165b41;
+  color: white;
+  padding: 0 13px;
+  border-radius: 9px;
+}
+.cj107-report-card #print:hover { background: var(--deep); }
+.cj107-report-card #toggle-all:hover span { text-decoration: underline; text-underline-offset: 4px; }
+.cj107-report-card #drivers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.cj107-report-card .driver {
+  --tone: #336f54;
+  --wash: #e4f1e4;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 2px 3px #22482904;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.cj107-report-card .driver[data-tone="water"] { --tone: #2b6b80; --wash: #e1f1f5; }
+.cj107-report-card .driver[data-tone="light"] { --tone: #9d5c1c; --wash: #fcf0d7; }
+.cj107-report-card .driver[data-tone="rest"] { --tone: #635b91; --wash: #eeebf8; }
+.cj107-report-card .driver[data-tone="body"] { --tone: #a4513d; --wash: #fbe8de; }
+.cj107-report-card .driver:has([aria-expanded="false"]) { align-self: start; }
+.cj107-report-card h3 { font-size: 17px; line-height: 1.25; margin: 0; }
+.cj107-report-card h3 button {
+  width: 100%;
+  text-align: left;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 16px;
+}
+.cj107-report-card .emblem,
+.cj107-report-card .chevron {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: var(--wash);
+  color: var(--tone);
+  border-radius: 50%;
+}
+.cj107-report-card .emblem svg { width: 26px; height: 26px; stroke-width: 1.5; }
+.cj107-report-card .name { flex: 1; }
+.cj107-report-card .number {
+  display: block;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .145em;
+  font-weight: 700;
+  color: var(--tone);
+  margin-bottom: 4px;
+}
+.cj107-report-card .driver-name { font-weight: 660; letter-spacing: -.02em; }
+.cj107-report-card .chevron { width: 31px; height: 31px; background: #f4f6ef; color: #33604d; }
+.cj107-report-card button:hover .chevron { background: #e3ede3; }
+.cj107-report-card [aria-expanded="true"] .chevron { transform: rotate(180deg); }
+.cj107-report-card ol {
+  margin: 0 18px 18px;
+  padding: 15px 0 0;
+  border-top: 1px solid #e6ebe4;
+  list-style: none;
+  counter-reset: choices;
+}
+.cj107-report-card li {
+  counter-increment: choices;
+  display: flex;
+  gap: 11px;
+  color: #33463e;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.cj107-report-card li + li { margin-top: 12px; }
+.cj107-report-card li::before {
+  content: counter(choices);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 650;
+  flex: 0 0 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: #f0f4ec;
+  color: #38583f;
+}
+@media(max-width: 780px) {
+  .cj107-report-card #drivers { grid-template-columns: 1fr; }
+  .cj107-report-card .roadmap-banner::before { mask-image: linear-gradient(to right, transparent 40%, #000 82%); }
+  .cj107-report-card .roadmap-banner p { max-width: 50%; }
+}
+@media(max-width: 600px) {
+  .cj107-report-card { padding: 0 11px 13px; }
+  .cj107-report-card .roadmap-banner { margin: 0 -11px; padding: 23px 17px 110px; }
+  .cj107-report-card .roadmap-banner::before {
+    background-size: 100% auto;
+    mask-image: linear-gradient(to top, #000 20%, transparent 46%);
+  }
+  .cj107-report-card .roadmap-banner p { max-width: 400px; font-size: 14px; }
+  .cj107-report-card .roadmap-tools {
+    align-items: stretch;
+    flex-direction: column;
+    margin: 19px 4px 12px;
+    gap: 8px;
+  }
+  .cj107-report-card .roadmap-tools p { font-size: 23px; }
+  .cj107-report-card h3 button { padding: 15px 13px; gap: 10px; }
+  .cj107-report-card .emblem { width: 40px; height: 40px; }
+  .cj107-report-card ol { margin: 0 13px 16px; padding-top: 13px; }
+  .cj107-report-card li { font-size: 14px; }
+}
+@media print {
+  @page { margin: 14mm; }
+  body:has(.cj107-report-card:not(.hidden)) { background: white; }
+  #cj-content:has(.cj107-report-card:not(.hidden)) > :not(.cj107-report-card),
+  .cj107-report-card .roadmap-banner::before, .cj107-report-card .roadmap-tools > div,
+  .cj107-report-card .chevron, .cj107-report-card .emblem { display: none; }
+  .cj107-page { width: 100%; padding: 0; }
+  .cj107-report-card { padding: 0; border: 0; background: white; box-shadow: none; }
+  .cj107-report-card .roadmap-banner { margin: 0; padding: 0 0 12px; background: white; }
+  .cj107-report-card .roadmap-banner p { max-width: none; }
+  .cj107-report-card #drivers { display: block; }
+  .cj107-report-card .driver { border: 0; break-inside: avoid; box-shadow: none; margin-bottom: 15px; }
+  .cj107-report-card h3 button { padding: 6px 0; }
+  .cj107-report-card ol, .cj107-report-card ol[hidden] { display: block !important; margin: 0; padding-top: 6px; }
+  .cj107-report-card li { font-size: 11pt; }
+  .cj107-report-card li + li { margin-top: 5px; }
+}

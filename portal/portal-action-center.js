@@ -12,7 +12,9 @@
   let step = null;
   let templates = [];
   let openActions = [];
-  let journeyLink = "";
+  let journeyLink = null;
+  let loadRevision = 0;
+  let templateRevision = 0;
   let appointment = null;
   let activation = null;
   let report = null;
@@ -125,8 +127,20 @@
     if (matching.length) select.value = matching[0].id;
   }
 
-  async function ensureJourneyLink() {
-    if (journeyLink || !summary?.journey_id || !contact?.id) return journeyLink;
+  function clearJourneyLink() {
+    ++templateRevision;
+    journeyLink = null;
+    el("action-center-link").value = "";
+    el("action-center-link-box").classList.add("hidden");
+  }
+
+  function isLeadSend(type) {
+    return report?.journey_lead_version != null && step?.step_key === "report_send" &&
+      (type === "email" || type === "sms");
+  }
+
+  async function ensureJourneyLink(revision) {
+    if (journeyLink || !summary?.journey_id || !contact?.id) return;
 
     const { data, error } = await client.functions.invoke("journey-link", {
       body: {
@@ -136,14 +150,21 @@
       }
     });
 
+    if (revision !== templateRevision) return;
     if (error || !data?.url) {
       throw new Error(error?.message || data?.error || "Could not create the secure journey link.");
     }
-
-    journeyLink = data.url;
-    el("action-center-link").value = journeyLink;
+    if (report?.journey_lead_version != null) {
+      const origin = window.RVA_ENV?.appOrigin;
+      const base = origin + "/journey/?token=";
+      if (!origin || !data.link_id || typeof data.url !== "string" ||
+          !data.url.startsWith(base) || !/^[a-f0-9]{64}$/.test(data.url.slice(base.length))) {
+        throw new Error("The secure Journey link is invalid. Reopen the Action Center.");
+      }
+    }
+    journeyLink = {url: data.url, id: data.link_id};
+    el("action-center-link").value = journeyLink.url;
     el("action-center-link-box").classList.remove("hidden");
-    return journeyLink;
   }
 
   function replaceTokens(value) {
@@ -155,33 +176,52 @@
       .replaceAll("\\n", "\n")
       .replaceAll("{{first_name}}", contact?.first_name || "there")
       .replaceAll("{{next_step}}", step?.name || "your next ReVitalized step")
-      .replaceAll("{{journey_link}}", journeyLink || "[secure journey link]")
+      .replaceAll("{{journey_link}}", journeyLink?.url || "[secure journey link]")
       .replaceAll("{{appointment_time}}", appointmentTime)
       .replaceAll("{{appointment_link_line}}", appointmentLink ? "Meeting link: " + appointmentLink : "")
       .replaceAll("{{appointment_link_short}}", appointmentLink ? "Meeting link: " + appointmentLink : "");
   }
 
   async function applySelectedTemplate() {
+    const revision = ++templateRevision;
+    const type = el("action-center-type").value;
     const template = templates.find((row) => row.id === el("action-center-template").value);
     const subject = template?.subject || "";
-    const body = template?.body || "";
+    let body = template?.body || "";
     const instructions = template?.instructions || "";
 
-    if ((subject + body + instructions).includes("{{journey_link}}")) {
+    if (isLeadSend(type) && report.status !== "approved") {
+      el("action-center-assign").disabled = true;
+      el("action-center-do-now").disabled = true;
+      el("action-center-subject").value = "";
+      el("action-center-body").value = "";
+      setStatus(el("report-file-state").textContent);
+      return;
+    }
+    const status = el("action-center-status");
+    if (!status.classList.contains("success")) setStatus("");
+    if (isLeadSend(type) && !body.includes("{{journey_link}}")) {
+      body = (body.trim() || "Your next steps") + "\n{{journey_link}}";
+    }
+    if (!journeyLink && (subject + body + instructions).includes("{{journey_link}}")) {
+      el("action-center-assign").disabled = true;
+      el("action-center-do-now").disabled = true;
       setStatus("Preparing secure journey link...");
       try {
-        await ensureJourneyLink();
+        await ensureJourneyLink(revision);
+        if (revision !== templateRevision) return;
+        setStatus("");
       } catch (error) {
-        setStatus(error.message, "error");
+        if (revision === templateRevision) setStatus(error.message, "error");
         return;
       }
     }
 
+    el("action-center-assign").disabled = false;
     el("action-center-subject").value = replaceTokens(subject);
     el("action-center-body").value = replaceTokens(body);
     el("action-center-instructions").value = replaceTokens(instructions);
 
-    const type = el("action-center-type").value;
     el("action-center-subject-wrap").classList.toggle("hidden", type !== "email");
     el("action-center-body-wrap").classList.toggle("hidden", !["email","sms"].includes(type));
     el("action-center-instructions-wrap").classList.toggle("hidden", !["call","task","review"].includes(type));
@@ -290,14 +330,21 @@
   }
 
   async function saveReportReview(statusOverride = null) {
-    if (!contact?.id || !summary?.journey_id) return null;
+    if (!contact?.id || !summary?.journey_id || !["report_review", "report_send"].includes(step?.step_key)) return null;
 
     try {
-      await uploadSelectedReportPdf();
-      const record = await ensureReportRecord();
+      const revision = loadRevision;
+      const linked = report?.journey_lead_version != null;
+      if (!linked) await uploadSelectedReportPdf();
+      if (revision !== loadRevision) return null;
+      const record = linked ? report : await ensureReportRecord();
+      if (revision !== loadRevision) return null;
       const statusValue = statusOverride || el("report-status").value || record.status || "in_review";
 
-      if (statusValue === "approved" && !record.storage_path) {
+      if (linked && (statusValue === "sent" || record.status === "sent")) {
+        throw new Error("Complete the email or text action to mark this version sent.");
+      }
+      if (!linked && statusValue === "approved" && !record.storage_path) {
         throw new Error("Upload the final report PDF before approving it.");
       }
 
@@ -310,18 +357,17 @@
         updated_at: now
       };
 
-      if (statusValue === "approved") {
+      if (statusValue === "approved" && !(linked && record.status === "approved")) {
         updates.approved_by = portal.currentUserId();
         updates.approved_at = report?.approved_at || now;
       }
 
-      const { data, error } = await client
-        .from("vitality_reports")
-        .update(updates)
-        .eq("id", record.id)
-        .select("*")
-        .single();
+      let update = client.from("vitality_reports").update(updates).eq("id", record.id);
+      if (linked) update = update.eq("journey_lead_version", record.journey_lead_version);
+      const { data, error } = await update.select("*").single();
 
+      if (revision !== loadRevision) return null;
+      if (linked && error?.code === "PGRST116") throw new Error("The report changed. Reopen it before approving.");
       if (error) throw error;
       report = data;
 
@@ -352,6 +398,7 @@
   }
 
   async function previewReport() {
+    if (report?.journey_lead_version != null) return;
     if (!report?.storage_path) {
       setOperationalStatus("report-status-message", "Upload the report PDF first.", "error");
       return;
@@ -382,11 +429,24 @@
     el("report-status").value = report?.status || (step.step_key === "report_send" ? "approved" : "awaiting_review");
     el("report-coach-summary").value = report?.coach_summary || "";
     el("report-client-message").value = report?.client_message || "";
-    el("report-file-state").textContent = report?.original_filename
+    const linked = report?.journey_lead_version != null;
+    const sent = el("report-status").querySelector('[value="sent"]');
+    sent.hidden = sent.disabled = linked;
+    el("report-file").disabled = linked;
+    el("report-file").closest("label").classList.toggle("hidden", linked);
+    el("report-preview").classList.toggle("hidden", linked);
+    if (linked) el("report-file").value = "";
+    el("report-file-state").textContent = linked
+      ? "V4 next steps, version " + report.journey_lead_version + ". " +
+        (report.status === "approved" ? "Send the secure Journey link by email or text." :
+          report.status === "sent" ? "Sent by secure Journey link." : "Approve this version before sending the secure Journey link.")
+      : report?.original_filename
       ? "Current PDF: " + report.original_filename
       : "No report PDF uploaded yet.";
-    el("report-preview").disabled = !report?.storage_path;
-    el("report-approve").disabled = step.step_key !== "report_review" || report?.status === "approved" || report?.status === "sent";
+    el("report-preview").disabled = linked || !report?.storage_path;
+    el("report-save").disabled = linked && report.status === "sent";
+    el("report-approve").disabled = (!linked && step.step_key !== "report_review") ||
+      report?.status === "approved" || report?.status === "sent";
     setOperationalStatus("report-status-message", "");
   }
 
@@ -612,7 +672,7 @@
     step = null;
     templates = [];
     openActions = [];
-    journeyLink = "";
+    clearJourneyLink();
     appointment = null;
     activation = null;
     report = null;
@@ -622,8 +682,6 @@
     el("action-center-subject").value = "";
     el("action-center-body").value = "";
     el("action-center-instructions").value = "";
-    el("action-center-link").value = "";
-    el("action-center-link-box").classList.add("hidden");
     el("action-center-operational").classList.add("hidden");
 
     ["action-center-type","action-center-assignee","action-center-template"].forEach((id) => {
@@ -644,6 +702,12 @@
 
   async function loadActionData() {
     if (!contact?.id) return false;
+    const revision = ++loadRevision;
+    ++templateRevision;
+    el("action-center-assign").disabled = true;
+    el("action-center-do-now").disabled = true;
+    el("action-center-type").disabled = true;
+    el("action-center-template").disabled = true;
 
     const { data: journeySummary, error: summaryError } = await client
       .from("admin_contact_journey_summary")
@@ -651,6 +715,7 @@
       .eq("contact_id", contact.id)
       .maybeSingle();
 
+    if (revision !== loadRevision) return false;
     if (summaryError || !journeySummary?.journey_id || !journeySummary?.current_step_key) {
       renderNoJourneyActionState(
         summaryError?.message ||
@@ -703,12 +768,25 @@
         .maybeSingle()
     ]);
 
+    if (revision !== loadRevision) return false;
     const loadError = stepResult.error || templateResult.error || actionResult.error || appointmentResult.error || activationResult.error || reportResult.error;
     if (loadError || !stepResult.data) {
       renderNoJourneyActionState(loadError?.message || "The current journey step could not be loaded.");
       return false;
     }
 
+    const next = reportResult.data;
+    if (next?.journey_lead_version != null && (next.contact_id !== contact.id ||
+        summary.contact_id !== contact.id || next.journey_id !== summary.journey_id ||
+        stepResult.data.journey_id !== summary.journey_id || !Number.isInteger(next.journey_lead_version) ||
+        next.journey_lead_version < 1)) {
+      renderNoJourneyActionState("The report does not match this Journey. Reopen the contact.");
+      return false;
+    }
+    if (step?.id !== stepResult.data.id || report?.id !== next?.id || next?.status === "sent" ||
+        report?.journey_lead_version !== next?.journey_lead_version || report?.status !== next?.status) {
+      clearJourneyLink();
+    }
     ["action-center-type","action-center-assignee","action-center-template"].forEach((id) => {
       el(id).disabled = false;
     });
@@ -733,28 +811,41 @@
 
   async function openActionCenter() {
     if (!contact?.id) return;
-    journeyLink = "";
+    clearJourneyLink();
+    step = null;
     appointment = null;
     activation = null;
     report = null;
-    el("action-center-link").value = "";
-    el("action-center-link-box").classList.add("hidden");
+    el("action-center-body").value = "";
+    el("action-center-subject").value = "";
+    el("action-center-operational").classList.add("hidden");
     setStatus("Loading next-step options...");
     el("journey-action-modal").classList.remove("hidden");
     el("journey-action-modal").setAttribute("aria-hidden", "false");
 
-    const loaded = await loadActionData();
-    if (loaded) setStatus("");
+    await loadActionData();
   }
 
   async function saveAction(status, forceSelf = false) {
-    if (!contact?.id || !summary?.journey_id || !step?.id) return null;
+    if (!contact?.id || !summary?.journey_id || !step?.id) throw new Error("Reopen the contact before sending.");
+    const revision = loadRevision;
 
     const actionType = el("action-center-type").value;
     const templateId = el("action-center-template").value || null;
     const assignedTo = forceSelf
       ? portal.currentUserId()
       : (el("action-center-assignee").value || null);
+
+    const body = el("action-center-body").value.trim();
+    let metadata = journeyLink && report?.journey_lead_version == null ? { journey_link: journeyLink.url } : {};
+    if (isLeadSend(actionType)) {
+      if (report.status !== "approved") throw new Error("Approve this version before sending.");
+      const links = body.split(/\s+/).filter(word => /\/journey\/\?token=/i.test(word));
+      if (!journeyLink?.id || links.length !== 1 || links[0] !== journeyLink.url) {
+        throw new Error("Include the exact secure Journey link once in the message, with a space or line break on each side.");
+      }
+      metadata = { journey_link_id: journeyLink.id, report_id: report.id, version: report.journey_lead_version };
+    }
 
     const payload = {
       contact_id: contact.id,
@@ -766,10 +857,10 @@
       due_at: forceSelf ? new Date().toISOString() : fromDatetimeLocal(el("action-center-due").value),
       template_id: templateId,
       subject: el("action-center-subject").value.trim() || null,
-      body: el("action-center-body").value.trim() || null,
+      body: body || null,
       instructions: el("action-center-instructions").value.trim() || null,
       created_by: portal.currentUserId(),
-      metadata: journeyLink ? { journey_link: journeyLink } : {}
+      metadata
     };
 
     const { data, error } = await client
@@ -779,6 +870,7 @@
       .single();
 
     if (error) throw error;
+    if (revision !== loadRevision) return null;
 
     if (assignedTo) {
       await Promise.all([
@@ -787,6 +879,7 @@
       ]);
     }
 
+    if (revision !== loadRevision) return null;
     await portal.logActivity(
       contact.id,
       "journey_action_created",
@@ -801,13 +894,13 @@
       }
     );
 
-    return data;
+    return revision === loadRevision ? data : null;
   }
 
   async function assignAction() {
     setStatus("Assigning action...");
     try {
-      await saveAction("assigned", false);
+      if (!await saveAction("assigned", false)) return;
       setStatus("Action assigned and added to the task queue.", "success");
       await loadActionData();
       await portal.loadDashboard();
@@ -822,11 +915,12 @@
 
     try {
       const action = await saveAction("in_progress", true);
+      if (!action) return;
 
       if (actionType === "email") {
         if (!contact?.email) throw new Error("This contact does not have an email address.");
-        const subject = el("action-center-subject").value.trim();
-        const body = el("action-center-body").value.trim();
+        const subject = action.subject || "";
+        const body = action.body || "";
         setStatus("Opening your email app. The action remains in your task queue until completed.", "success");
         window.location.href =
           "mailto:" + encodeURIComponent(contact.email) +
@@ -836,7 +930,7 @@
         setStatus("Opening the ReVitalized text composer.", "success");
         document.dispatchEvent(new CustomEvent("ra:open-text-composer", {
           detail: {
-            body: el("action-center-body").value.trim(),
+            body: action.body || "",
             step_key: step.step_key,
             journey_id: summary.journey_id,
             journey_action_id: action.id
@@ -889,12 +983,13 @@
   }
 
   document.addEventListener("ra:contact-opened", (event) => {
+    ++loadRevision;
     contact = event.detail.contact;
     summary = null;
     step = null;
     templates = [];
     openActions = [];
-    journeyLink = "";
+    clearJourneyLink();
     appointment = null;
     activation = null;
     report = null;
@@ -932,6 +1027,8 @@
   });
 
   document.addEventListener("ra:contact-closed", () => {
+    ++loadRevision;
+    clearJourneyLink();
     contact = null;
     closeModal();
   });

@@ -38,6 +38,7 @@
     "test:habit-coaching": "node --test tests/habit-coaching.cjs"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.3.15",
     "@supabase/supabase-js": "2.57.4",
     "jsdom": "26.1.0",
     "pg": "8.16.3"

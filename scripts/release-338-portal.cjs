@@ -181,6 +181,20 @@ function onboarding(source, locked) {
   return remind(text);
 }
 
+// Keep the locked Journey shell and checkout environment. Only replace the
+// report panel, privacy notice and versioned references to its public assets.
+function journey(source, locked) {
+  const html = preserve(locked, source, [
+    ['  <link rel="stylesheet" href="journey107.css?', '</head>'],
+    ['      <section id="cj-report-section"', '      <section id="cj-schedule-section"'],
+    ['      <p class="cj107-privacy">', '</p>\n    </section>\n\n    <section id="cj-error"'],
+    ['  <script src="journey107.js?', '</body>'],
+  ]);
+  const script = '  <script src="journey107.js?';
+  return replace(html, script,
+    '  <script src="/runtime-config.js"></script>\n  <script src="/js/environment.js?v=nmi-20261214"></script>\n' + script);
+}
+
 module.exports = new Map([
   // Keep the locked Health & Hope Live section and mobile layout. Take only
   // the heading and the two versioned hero dependencies from the checkout.
@@ -223,10 +237,7 @@ module.exports = new Map([
     return replace(replace(locked, marker, helper + marker), monthly,
       '      if(prefillFoundations(intent,agreementBillingInterval))return;\n' + monthly);
   }],
-  // Use the same runtime configuration and checkout validator on the locked
-  // Journey page as on the other pages. Keep the existing environment checks.
-  ['journey/index.html', (_source, locked) => replace(locked, '  <script src="journey107.js?v=112" defer></script>',
-    '  <script src="/runtime-config.js"></script>\n  <script src="/js/environment.js?v=nmi-20261214"></script>\n  <script src="journey107.js?v=nmi-20261214" defer></script>')],
+  ['journey/index.html', journey],
   ['js/environment.js', (source, locked) => preserve(locked, source, [
     ['  function paymentUrl(', '  if (typeof module'],
   ])],
