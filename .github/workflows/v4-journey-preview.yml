@@ -19,9 +19,12 @@ jobs:
           node-version: 24
       - run: npm ci --ignore-scripts --no-fund --no-audit
       - run: python -m pip install playwright==1.57.0
-      - name: Compare full responses before and after changing 40 synthetic days
+      - name: Send a fictional lead through Action Center and compare both private calendars
         run: |
           mkdir -p proof
+          export JOURNEY_ACTION="$RUNNER_TEMP/fictional-action.json"
+          node --test tests/v4-journey-action.cjs
+          JOURNEY_SEND_RESULTS=proof/send-proof.json node --test tests/v4-journey-send.mjs
           JOURNEY_RESULTS=proof/server-proof.json node --test tests/v4-journey-server.mjs
       - name: Wait for this commit on the isolated Journey preview
         env:
@@ -36,6 +39,14 @@ jobs:
           import assert from 'node:assert/strict';
           const read = file => JSON.parse(fs.readFileSync('proof/'+file+'-proof.json'));
           const browser = read('browser'), server = read('server');
+          const send = read('send');
+          assert.equal(send.action_center_capture, true);
+          assert.equal(send.delivered.length, 2);
+          for (const receipt of send.delivered) {
+            assert.deepEqual(receipt.steps, server.plan_change.steps);
+            assert.equal(receipt.member_versions, 0);
+            assert.equal(receipt.projection_sha256, browser.synthetic_projection_sha256);
+          }
           assert.ok(browser.desktop.deployment);
           assert.deepEqual(server.plan_change.full_response_sha256,
             [browser.desktop.api.sha256, browser.mobile.api.sha256]);

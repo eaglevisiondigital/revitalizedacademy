@@ -32,44 +32,130 @@ export const snapshot = {
   signed_url:'https://example.invalid/RVA_PRIVATE_PDF',
 };
 
-export async function createStore() {
+export const reviewMigration = 'supabase/migrations/20261223151758_founder_roadmap_saved_case.sql';
+export const sendMigration = 'supabase/migrations/20261225004600_journey_lead_send.sql';
+export const workflow = 'scripts/staging/v4-journey/workflow.sql';
+export const action = {
+  contact_id:uuid(11),journey_id:uuid(21),journey_step_id:uuid(51),
+  action_type:'email',status:'assigned',assigned_to:uuid(71),created_by:uuid(71),
+  body:'Your next steps\nhttps://revitalizedacademy.com/journey/?token='+'a'.repeat(64),
+  metadata:{journey_link_id:uuid(1),report_id:uuid(41),version:3},
+};
+
+export function reviewedDocument(plan=snapshot.plan) {
+  const cards = choices.drivers.map(({driver,steps})=>[
+    driver+' | 60','RVA_PRIVATE_FINDINGS','Coach’s recommendations',
+    ...steps.map((step,i)=>(i+1)+'. '+step),'','How we review','RVA_PRIVATE_REVIEW'
+  ].join('\n'));
+  return {
+    body:['RVA_PRIVATE_BODY',...cards,'FOUNDER-ONLY REVIEW NOTES','RVA_PRIVATE_FOUNDER_NOTE'].join('\n\n'),
+    scores:Object.fromEntries([...choices.drivers.map(({driver})=>[driver,60]),['Overall Health Score',60]]),
+    stage:'Settled',q92:'Settled',q123:'Settled',plan,
+    // Deliberately stale. The final edited recommendations must win.
+    lead_preview:{drivers:[]},
+  };
+}
+
+export async function staffApprove(db) {
+  const result=await db.query(`update vitality_reports set status='approved',approved_by=$1,approved_at=now()
+    where id=$2 and journey_lead_version=3 returning status`,[uuid(71),uuid(41)]);
+  if(result.rows[0]?.status!=='approved') throw Error('Unexpected version');
+}
+export async function assign(db,payload=action) {
+  await db.query(`insert into journey_step_actions(id,contact_id,journey_id,journey_step_id,action_type,status,
+    assigned_to,body,created_by,metadata)
+    select $1,contact_id,journey_id,journey_step_id,action_type,status,assigned_to,body,created_by,metadata
+    from jsonb_populate_record(null::journey_step_actions,$2::jsonb)`,[uuid(61),JSON.stringify(payload)]);
+}
+export async function complete(db,viaTask=false) {
+  if(viaTask) return db.query("update follow_up_tasks set status='completed',completed_at=now() where journey_action_id=$1",[uuid(61)]);
+  return db.query("update journey_step_actions set status='completed',completed_at=now(),completed_by=auth.uid() where id=$1",[uuid(61)]);
+}
+
+export async function createStore({send=true,plan=snapshot.plan}={}) {
   const db = new PGlite();
   await db.exec(`
     create role anon; create role authenticated; create role service_role;
     create schema private;
+    create schema auth;
+    create table auth.users(id uuid primary key,email_confirmed_at timestamptz default now(),is_anonymous boolean default false,
+      deleted_at timestamptz,banned_until timestamptz);
+    create table auth.sessions(id uuid primary key,user_id uuid,not_after timestamptz);
+    create table public.staff_access(user_id uuid,role text,status text,onboarding_status text,contact_scope text);
+    insert into auth.users(id) values ('${uuid(81)}'),('${uuid(82)}');
+    insert into auth.sessions select id,id,null from auth.users;
+    insert into public.staff_access select id,'owner','active','complete','all' from auth.users;
+    set fixture.actor = '${uuid(71)}';
+    create function auth.uid() returns uuid language sql stable as $$
+      select current_setting('fixture.actor')::uuid $$;
+    create function auth.jwt() returns jsonb language sql stable as $$
+      select jsonb_build_object('session_id',auth.uid()) $$;
+    create function private.roadmap_b4_is_founder(uuid) returns boolean language sql stable as $$
+      select $1 in ('${uuid(81)}','${uuid(82)}') $$;
+    create function private.staff_has_permission(uuid,text) returns boolean language sql stable as $$
+      select (private.roadmap_b4_is_founder($1) and $2 in ('health.private.view','crm.view'))
+        or $1='${uuid(71)}' and $2 in ('crm.manage','health.progress.manage')
+        and $2 is distinct from current_setting('fixture.denied',true) $$;
+    create function private.staff_can_access_contact(uuid,uuid) returns boolean language sql stable as $$
+      select $1='${uuid(71)}' and $2='${uuid(11)}' and current_setting('fixture.outside',true) is distinct from '1' $$;
+    create table public.client_access(contact_id uuid,status text);
     create table public.journey_access_links(id uuid primary key,token_hash text unique,contact_id uuid,
-      journey_id uuid,active boolean,expires_at timestamptz);
+      journey_id uuid,active boolean,expires_at timestamptz,created_by uuid);
     create table public.contact_journeys(id uuid primary key, contact_id uuid,status text);
     create table public.workflow_records(id uuid primary key, contact_id uuid,workflow_type text,status text,completed_at timestamptz);
     create table public.vitality_reports(id uuid primary key,contact_id uuid,journey_id uuid,workflow_id uuid,status text,
       approved_by uuid,approved_at timestamptz,sent_at timestamptz,created_at timestamptz,storage_path text,client_message text);
-    create table private.roadmap_queue_cases(report_id uuid,member_release text);
-    create table private.vitality_roadmap_versions(
-      report_id uuid,contact_id uuid,source_workflow_id uuid,version int,state text,scoring_version text,
-      approved_by uuid,approved_at timestamptz,released_at timestamptz,approved_snapshot jsonb,
-      unique(report_id,version));
-    alter table private.roadmap_queue_cases enable row level security;
-    alter table private.vitality_roadmap_versions enable row level security;
+    create table private.vitality_roadmap_versions(report_id uuid,version int,state text);
   `);
-  await db.exec(file(migration));
+  for(const sql of [workflow,reviewMigration,sendMigration,migration]) await db.exec(file(sql));
   for (const link of links) {
-    await db.query('insert into journey_access_links values ($1,$2,$3,$4,$5,$6)',
-      [link.id,link.token_hash,link.contact_id,link.journey_id,link.active,link.expires_at]);
+    await db.query('insert into journey_access_links values ($1,$2,$3,$4,$5,$6,$7)',
+      [link.id,link.token_hash,link.contact_id,link.journey_id,link.active,link.expires_at,uuid(71)]);
   }
   for (const i of [1,2,3]) {
-    const c=uuid(10+i), j=uuid(20+i), w=uuid(30+i), r=uuid(40+i);
-    await db.query("insert into contact_journeys values($1,$2,'active')",[j,c]);
+    const c=uuid(10+i),j=uuid(20+i),w=uuid(30+i),r=uuid(40+i);
+    await db.query("insert into contact_journeys(id,contact_id,status,current_step_key) values($1,$2,'active','report_review')",[j,c]);
     await db.query("insert into workflow_records values($1,$2,'vitality_assessment','completed',$3)",[w,c,dates(-6)]);
-    await db.query(`insert into vitality_reports values($1,$2,$3,$4,'sent',$5,$6,$7,$8,
-      'RVA_PRIVATE_PDF','RVA_PRIVATE_MESSAGE')`,[r,c,j,w,uuid(81),dates(-4),dates(-1),dates(-5)]);
-    if (i===3) continue; // Legacy sent PDF only.
-    const data={...snapshot,journey_link_id:uuid(i)};
-    await db.query(`insert into private.vitality_roadmap_versions values($1,$2,$3,3,'released','V4.0',$4,$5,$6,$7)`,
-      [r,c,w,uuid(81),dates(-4),dates(-2),JSON.stringify(data)]);
-    if (i===2) await db.query("insert into private.roadmap_queue_cases values ($1,'held')",[r]);
+    await db.query(`insert into vitality_reports(id,contact_id,journey_id,workflow_id,status,created_at,storage_path,client_message)
+      values($1,$2,$3,$4,$5,$6,$7,'RVA_PRIVATE_MESSAGE')`,[r,c,j,w,i===3?'sent':'awaiting_review',dates(-5),i===3?'RVA_PRIVATE_PDF':null]);
+  }
+  await db.exec(`
+    insert into contact_journey_steps(id,journey_id,step_key,step_order,name,status) values
+      ('${uuid(50)}','${uuid(21)}','report_review',1,'Review','in_progress'),
+      ('${uuid(51)}','${uuid(21)}','report_send',2,'Deliver','pending'),
+      ('${uuid(52)}','${uuid(21)}','outbound_call',3,'Follow-up','pending');
+    insert into private.roadmap_queue_cases values
+      ('${uuid(42)}',false,'Unlinked',repeat('b',64),'held');
+  `);
+  const doc=reviewedDocument(plan);
+  const original={...doc,body:doc.body.replace(choices.drivers[0].steps[0],'First step before review.')};
+  const {rows:[{digest}]}=await db.query('select private.import_v4_journey_lead($1,$2,$3,$4,$5,$6,$7) as digest',
+    [uuid(91),uuid(41),uuid(11),uuid(31),uuid(21),'Synthetic lead',JSON.stringify(original)]);
+  await db.query("insert into private.roadmap_queue_cases values ($1,true,'Proof',$2,'held')",[uuid(91),digest]);
+  // Real queue RPC, fictional accounts and sessions. No approval receipt is pre-seeded.
+  for(const [i,seat] of ['Justyn Oliver','Elle Sherwood'].entries()) {
+    await db.query('insert into private.roadmap_queue_access values($1,false,$2,$3,$4)',[uuid(91),uuid(81+i),seat,dates(1)]);
+  }
+  async function review(actor,kind,version,sequence,fields) {
+    await db.query("select set_config('fixture.actor',$1,false)",[uuid(actor)]);
+    const input={base_document_hash:digest,expected_version:version,expected_review_revision:sequence,
+      reason:'Synthetic reviewer decision',fields};
+    const {rows}=await db.query('select public.roadmap_saved_case($1,$2,$3) as result',[kind,uuid(91),JSON.stringify(input)]);
+    if(rows[0].result.member_release!=='held'||!rows[0].result.saved) throw Error('Unexpected review state');
+  }
+  await review(81,'save',1,1,{body:doc.body.replace(choices.drivers[0].steps[0],'Intermediate step.')});
+  await review(81,'save',2,2,{body:doc.body});
+  await review(81,'approve',3,3);
+  await review(82,'approve',3,4);
+  await db.query("select set_config('fixture.actor',$1,false)",[uuid(71)]);
+  if(send) {
+    await staffApprove(db);
+    await assign(db);
+    await complete(db);
   }
   return db;
 }
+
 
 export async function rpc(db, args) {
   return db.transaction(async tx => {

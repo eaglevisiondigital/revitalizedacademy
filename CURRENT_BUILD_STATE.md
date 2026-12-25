@@ -1,6 +1,6 @@
 ## V4 steps on the secure Journey link | December 24, 2026
 
-[Draft #453](https://github.com/eaglevisiondigital/revitalizedacademy/pull/453) connects the existing Journey report panel to a read-only service that returns 12 Driver names and 1 to 3 steps each. The preview uses fictional contacts and disposable PostgreSQL. No migration, release, approval, payment or member change has been made in production. A PDF alone no longer qualifies for this link. See the [read contract and tests](docs/V4_JOURNEY_LEAD.md).
+[Draft #453](https://github.com/eaglevisiondigital/revitalizedacademy/pull/453) uses the existing Action Center email and SMS workflow. Completing an eligible non-client delivery saves 1 to 3 steps for each of 12 Drivers, the exact Journey link ID and both Founder votes on the same version. The member Roadmap store stays separate. The [send and read checks](docs/V4_JOURNEY_LEAD.md) use fictional accounts and disposable PostgreSQL. No production migration, access change, delivery or member release has taken place.
 
 ## Temporary Owner binding check | December 24, 2026
 

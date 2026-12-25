@@ -29,7 +29,7 @@ async function get(letter='a', extra='', admin=fixtureAdmin(db)) {
   assert.doesNotMatch(JSON.stringify(JSON.parse(raw)),secret);
   return {raw,status:response.status,body:JSON.parse(raw)};
 }
-const writeSnapshot = data => db.query('update private.vitality_roadmap_versions set approved_snapshot=$1 where report_id=$2',[JSON.stringify(data),uuid(41)]);
+const writeSnapshot = data => db.query(`update private.journey_lead_receipts set approved_snapshot=$1::jsonb - array['plan','history','notes','signed_url','source_answers','body'] where report_id=$2`,[JSON.stringify(data),uuid(41)]);
 function checkDenied(result) {
   assert.equal(result.status,200);
   assert.equal(result.body.report,null);
@@ -38,7 +38,7 @@ test('The service role alone can execute the reader. No direct access to snapsho
   for(const role of ['anon','authenticated','service_role']) {
     const {rows:[access]}=await db.query(`select
       has_function_privilege($1::name,'public.journey_lead_roadmap(text,uuid,uuid)','EXECUTE') as exec,
-      has_table_privilege($1::name,'private.vitality_roadmap_versions','SELECT') as direct`,[role]);
+      has_table_privilege($1::name,'private.journey_lead_receipts','SELECT') as direct`,[role]);
     assert.deepEqual(access,{exec:role==='service_role',direct:false});
     proof[role]=access;
     if(!access.exec) await assert.rejects(db.transaction(async tx=>{
@@ -52,23 +52,24 @@ test('Changing all 40 private days does not change one byte of the Journey respo
   assert.equal(first.status,200);
   assert.deepEqual(first.body.report,expected);
   assert.deepEqual(await rpc(db,args),choices);
-  const changed=structuredClone(snapshot);
-  changed.plan=Array.from({length:40},(_,i)=>'Day '+(i+1)+': PRIVATE_PLAN_REPLACEMENT_'+(i+1)).join('\n');
+  const changed=Array.from({length:40},(_,i)=>'Day '+(i+1)+': PRIVATE_PLAN_REPLACEMENT_'+(i+1)).join('\n');
   const plans=[];
-  for(const record of [snapshot,changed]){
-    await writeSnapshot(record);
-    const {rows:[{plan}]}=await db.query("select approved_snapshot->>'plan' as plan from private.vitality_roadmap_versions where report_id=$1",[uuid(41)]);
-    assert.equal(plan,record.plan);
-    assert.equal(plan.split('\n').length,40);
-    plans.push(hash(plan));
-  }
-  const second=await get();
+  const other=await createStore({plan:changed});
+  let second;
+  try {
+    for(const [store,record] of [[db,snapshot.plan],[other,changed]]) {
+      const {rows:[{plan}]}=await store.query("select document->>'plan' as plan from private.roadmap_queue_events where sequence=3");
+      assert.equal(plan,record);
+      assert.equal(plan.split('\n').length,40);
+      plans.push(hash(plan));
+    }
+    second=await get('a','',fixtureAdmin(other));
+  } finally { await other.close(); }
   assert.notEqual(plans[0],plans[1]);
   assert.equal(first.raw,second.raw);
   assert.equal(first.raw,(await get('a','&role=member&includePlan=true&report_id='+uuid(42))).raw);
   proof.plan_change={days:40,private_sha256:plans,full_response_sha256:[hash(first.raw),hash(second.raw)],
     bytes:Buffer.byteLength(first.raw),steps:expected.drivers.map(r=>r.steps.length),private_matches:0};
-  await writeSnapshot(snapshot);
 });
 test('A valid Journey link does not imply permission to see a Roadmap',async()=>{
   for(const [letter,name,status] of [['a','approved',200],['b','held',200],['c','unrelated_link_same_contact',200],
@@ -87,22 +88,27 @@ test('A valid Journey link does not imply permission to see a Roadmap',async()=>
   }
 });
 test('No earlier version, cross-contact, unreleased or incomplete release fallback',async()=>{
-  const version='update private.vitality_roadmap_versions set ';
+  // From here on corrupt rows in the disposable store to exercise the reader
+  // independently of its writer. The send suite enforces both original guards.
+  await db.exec('alter table private.journey_lead_receipts disable trigger freeze_journey_lead_receipt; alter table vitality_reports disable trigger guard_journey_lead_report');
+  const version='update private.journey_lead_sources set ';
   const report='update vitality_reports set ';
   for(const [reason,change] of Object.entries({
     'wrong version owner':version+"contact_id='"+uuid(12)+"'",
     'wrong report owner':report+"contact_id='"+uuid(12)+"'",
-    'workflow mismatch':version+"source_workflow_id='"+uuid(32)+"'",
+    'workflow mismatch':version+"workflow_id='"+uuid(32)+"'",
     'incomplete assessment':"update workflow_records set status='in_progress'",
+    'direct membership':"update contact_journeys set journey_key='direct_membership'",
+    'active client':"insert into client_access values('"+uuid(11)+"','active')",
     'cancelled Journey':"update contact_journeys set status='cancelled'",
     'report not sent':report+"status='review'",
     'missing sender approval':report+'approved_by=null',
-    'not released':version+"state='approved'",
-    'unapproved':version+'approved_by=null',
-    'future release':version+"released_at=now()+interval '1 day'",
+    'missing receipt':'delete from private.journey_lead_receipts',
+    'invalid receipt time':"update private.journey_lead_receipts set sent_at=now()+interval '1 day'",
     'future send':report+"sent_at=now()+interval '2 days'",
-    'wrong edition':version+"scoring_version='V3'",
-    'newer draft':"insert into private.vitality_roadmap_versions(report_id,contact_id,source_workflow_id,version,state) select report_id,contact_id,source_workflow_id,4,'draft' from private.vitality_roadmap_versions",
+    'wrong version':version+"version=4",
+    'newer draft':"insert into private.vitality_roadmap_versions values('"+uuid(41)+"',4,'draft')",
+    'held target':"insert into private.roadmap_queue_cases values('"+uuid(41)+"',false,'Unlinked',repeat('b',64),'held')",
     'newer report':"insert into vitality_reports(id,journey_id,status,created_at) select '"+uuid(99)+"',journey_id,'review',now() from vitality_reports where id='"+uuid(41)+"'",
   })){
     await db.transaction(async tx=>{
@@ -146,12 +152,6 @@ test('Malformed approvals and invalid projections cannot reach the browser',asyn
     if(JSON.stringify(copy.lead_preview)!==JSON.stringify(choices)) assert.equal(leadReport(copy.lead_preview),null,name);
     proof.denied.push(name);
   }
-  const copied=structuredClone(snapshot);
-  copied.lead_preview.drivers[0].steps=['rva_private_day_40'];
-  await writeSnapshot(copied);
-  assert.equal(await rpc(db,args),null);
-  checkDenied(await get());
-  proof.denied.push('unlabelled daily action copied into steps');
   await writeSnapshot(snapshot);
   for(const fake of [async()=>({data:snapshot}),async()=>({data:choices,error:new Error('failed')}),
     async()=>{throw new Error(snapshot.plan);}]) checkDenied(await get('a','',{...fixtureAdmin(db),rpc:fake}));

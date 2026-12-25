@@ -821,4 +821,10 @@
   directory = "netlify/journey-preview-functions"
   node_bundler = "esbuild"
   external_node_modules = ["@electric-sql/pglite"]
-  included_files = ["scripts/staging/v4-journey/lead.json", "supabase/migrations/20261225004700_journey_lead_roadmap.sql"]
+  included_files = [
+    "scripts/staging/v4-journey/lead.json",
+    "scripts/staging/v4-journey/workflow.sql",
+    "supabase/migrations/20261223151758_founder_roadmap_saved_case.sql",
+    "supabase/migrations/20261225004600_journey_lead_send.sql",
+    "supabase/migrations/20261225004700_journey_lead_roadmap.sql"
+  ]
