@@ -19,7 +19,7 @@ async function verify(url, bytes, mime) {
 exports.onSuccess = async ({utils, constants}) => {
   const env = process.env;
   const dir = resolve('dist/review-invoice');
-  if (env.CONTEXT !== 'deploy-preview' || !/^[1-9][0-9]*$/.test(env.REVIEW_ID || '') ||
+  if (env.CONTEXT !== 'deploy-preview' || env.REVIEW_ID !== '455' ||
       (env.HEAD || env.BRANCH) !== 'codex/rva-enrollment-invoice-20261224' ||
       env.SITE_ID !== 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06' ||
       !/^[0-9a-f]{40}$/.test(env.COMMIT_REF || '') || !/^[0-9a-f]{24}$/.test(env.DEPLOY_ID || '') ||
@@ -45,6 +45,9 @@ exports.onSuccess = async ({utils, constants}) => {
   }
   const summaryId = await verify(env.DEPLOY_URL + '/invoice-proof.json', proof, /^application\/json\b/i);
   const scriptId = await verify(env.DEPLOY_URL + '/' + modulePath, invoice, /^(application|text)\/javascript\b/i);
-  utils.status.show({title: 'Verified hosted invoice preview',
-    summary: result.passed + ' synthetic checks passed. Page request ' + pageId + ', proof request ' + summaryId + ', invoice script request ' + scriptId});
+  const {verifyDrafts} = await import('../invoice-db/probe.mjs');
+  const {requestIds} = await verifyDrafts(env.COMMIT_REF, env.DEPLOY_ID, fetch);
+  utils.status.show({title: 'Verified four persisted TEST invoice drafts',
+    summary: result.passed + ' synthetic checks passed. Page request ' + pageId + ', proof request ' + summaryId +
+      ', invoice script request ' + scriptId + ', read-only PostgreSQL read request ' + requestIds.at(-1)});
 };
