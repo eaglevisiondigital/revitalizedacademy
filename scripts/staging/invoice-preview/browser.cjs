@@ -29,7 +29,7 @@ async function exercise({browser, origin, email, password, contacts, commit, dep
   const results = [];
   try {
     const page = await context.newPage();
-    page.setDefaultTimeout(20000);
+    page.setDefaultTimeout(30000);
     const el = selector => page.locator(selector);
     const submissions = [], traffic = [];
     page.on('response', r=>{

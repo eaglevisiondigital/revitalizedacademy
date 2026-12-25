@@ -67,7 +67,7 @@ exports.onSuccess = async ({utils, constants}) => {
     stage='browser';
     const chromium=require('@sparticuz/chromium');
     const engine=require('playwright-core').chromium;
-    browser=await engine.launch({executablePath:await chromium.executablePath(),args:chromium.args,
+    browser=await engine.launch({executablePath:await chromium.executablePath(),args:['--disable-dev-shm-usage'],
       headless:true,env:{HOME:'/tmp',PATH:process.env.PATH,LD_LIBRARY_PATH:process.env.LD_LIBRARY_PATH||''}});
     stage='auth';
     const password='P455!'+require('node:crypto').randomBytes(28).toString('hex')+'V';
