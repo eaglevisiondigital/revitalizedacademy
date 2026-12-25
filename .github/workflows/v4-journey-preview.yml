@@ -1,0 +1,40 @@
+name: V4 Journey response checks
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  journey-lead:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/v4-lead-path-20261224'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-fund --no-audit
+      - run: python -m pip install playwright==1.57.0
+      - name: Wait for this commit on the isolated Journey preview
+        env:
+          PREVIEW: https://deploy-preview-${{ github.event.number }}--revitalizedacademy.netlify.app
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          for attempt in {1..36}; do
+            if curl -fsS --max-time 10 "$PREVIEW/journey/" | grep -Fq "$COMMIT"; then
+              python -B tests/v4_journey_hosted.py "$PREVIEW" proof
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: V4-Journey-proof
+          path: proof
+          if-no-files-found: error

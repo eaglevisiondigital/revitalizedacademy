@@ -3,6 +3,7 @@
   "static_files": 719,
   "inventory_sha256": "e5670dab766c35096730e107fe81a236834c6eaf034d672596de142cecef3b86",
   "homepage_hero": ["index.html", "css/hero54.css", "css/header-glass.css", "js/app.js"],
+  "journey_roadmap": ["journey/journey107.css", "journey/panorama.svg"],
   "foundations_pricing": [
     "enroll.html",
     "js/foundations-pricing.js",

@@ -110,6 +110,8 @@ function reviewedPaths() {
   ]);
   // Permit the root homepage only in this exact group, without broadening publicFile.
   addReviewedFiles(release.homepage_hero, ['index.html', 'css/hero54.css', 'css/header-glass.css', 'js/app.js']);
+  // Journey already packages the page and script. Include only its stylesheet and artwork.
+  addReviewedFiles(release.journey_roadmap, ['journey/journey107.css', 'journey/panorama.svg']);
   // The optional profile prompt uses the pinned onboarding file as its base.
   addReviewedFiles(corrections.reconciled, ['member/onboarding/onboarding.js']);
   // Only these entry pages and styles extend the onboarding allowlist.
