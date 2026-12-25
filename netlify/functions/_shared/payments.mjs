@@ -115,7 +115,7 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
     }));
     gatewayName(env);
     if(action.startsWith('staff-invoice-')){
-     return response(await handleInvoiceAction(action,body,{env,fetcher,origin,identity,invoiceCommand,sandboxRecipient}));
+     return response(await handleInvoiceAction(action,body,{env,fetcher,origin,identity,invoiceCommand,rpc,sandboxRecipient}));
     }
     if(action==='staff-nmi-reverse')return response(await reverseNmi(body,identity));
     if(action==='staff-list')return response(await rpc('staff_list_payment_requests',{p_contact:body.contact_id},identity.jwt));

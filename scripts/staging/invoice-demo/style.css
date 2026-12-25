@@ -1,0 +1,82 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #f6f9f7;
+  color: #40574b;
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+main { width: min(940px, 92%); margin: 0 auto; padding: 2rem 0; }
+header, #plans button, section { color: #154734; }
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #cfdcd4;
+  padding-bottom: 1rem;
+}
+header strong { font: bold clamp(1rem, 3vw, 1.3rem) Georgia, serif; }
+header span {
+  color: #695128;
+  background: #f6ebd4;
+  border-radius: 2rem;
+  padding: .3rem .75rem;
+  font-size: .8rem;
+  font-weight: 650;
+}
+h1 { margin: 2.5rem 0 .5rem; color: #0d3527; font: 400 clamp(2rem, 5vw, 3rem) Georgia, serif; }
+p { margin: 0; }
+#plans, .review { display: grid; gap: .75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#plans { margin: 1.8rem 0 1rem; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#plans button, .review {
+  text-align: left;
+  background: white;
+  border: 1px solid #cfdcd4;
+  border-radius: 1rem;
+}
+#plans button {
+  cursor: pointer;
+  display: block;
+  padding: 1rem;
+  font: 500 .84rem/1.45 system-ui, sans-serif;
+}
+#plans button:hover { border-color: #154734; }
+button:focus-visible { outline: 3px solid #b18845; outline-offset: 3px; }
+#plans button[aria-pressed="true"] { background: #154734; border-color: #154734; color: #fff; }
+#plans strong { display: block; font-size: 1.6rem; }
+.review { padding: clamp(1rem, 3vw, 2rem); gap: 2rem; }
+section { overflow-wrap: anywhere; }
+h2 { margin: 0 0 1rem; font-size: .75rem; text-transform: uppercase; letter-spacing: .12em; }
+.payment-request-summary p { font: 400 1.6rem Georgia, serif; margin: .5rem 0; }
+code { display: block; margin-top: .6rem; font-size: .88rem; }
+footer, #invoices-status { margin-top: 1rem; font-size: .87rem; }
+.hidden, #invoices-section button { display: none !important; }
+dialog {
+  width: min(460px, 94%);
+  padding: 1.75rem;
+  color: #154734;
+  border: none;
+  border-radius: 1rem;
+}
+dialog::backdrop { background: rgb(13 53 39 / 55%); }
+dialog::before { content: "Preview only"; font-size: .8rem; color: #695128; }
+dialog h2 { margin: .5rem 0 1rem; font: 400 1.75rem Georgia, serif; text-transform: none; letter-spacing: normal; }
+dialog [data-terms] { font-weight: 650; }
+dialog [data-status] { margin: .75rem 0 1.25rem; color: #40574b; font-size: .95rem; }
+dialog button {
+  cursor: pointer;
+  padding: .7rem 1rem;
+  border: 1px solid #154734;
+  border-radius: .65rem;
+  background: #154734;
+  color: white;
+  font: 600 .9rem system-ui, sans-serif;
+}
+dialog button:disabled { opacity: .6; cursor: default; }
+dialog [data-close] { margin-left: .5rem; background: white; color: #154734; }
+@media (max-width: 850px) {
+  #plans { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 630px) {
+  .review { grid-template-columns: 1fr; gap: 1.5rem; }
+  #plans button { padding: .75rem; }
+}
