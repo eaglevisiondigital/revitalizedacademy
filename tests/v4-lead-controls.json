@@ -1,0 +1,18 @@
+{
+  "plan_days": 40,
+  "held_sha256": "8235c10bd69aace149bcefc03c5f70751e7d62a8142d9dd8da7f988c51a3bd72",
+  "plan_sha256": "994f178e77de7da7f46ab412031ec99b963a5aeeb5ca79fd3167a9f15cb8d335",
+  "lead_sha256": "9529cd50e82cb532e41d555c94222858bd142acacfa24f2860c6cd556572cd6f",
+  "audience": "synthetic-non-client",
+  "upload_sha256": {
+    "lead.json": "9529cd50e82cb532e41d555c94222858bd142acacfa24f2860c6cd556572cd6f",
+    "index.html": "2f62d7f8d500232a2d2cf0560be69fb7f829db0c287a4829a17983cea58b9e7c",
+    "styles.css": "41dc80ab9664ad6d368f95980246d7ae0414c68b26dc0c4473f150761c83fb49",
+    "view.js": "c9affcee782c55fbb9df1373f35b17a1bb36fdeadf85a48f9c4492e69392bf57",
+    "panorama.svg": "fe1f54608099fdb9f3ffc8f9baedc8049c93b2e1864e5610780a8e5d0f4c75f9",
+    "_headers": "b1c5a0b8a8e0b65eaee7db5f29c946706ed8bdc06626d5424a80445ebfc2ee22",
+    "logo.png": "b00de1a2943bdf26cf70a265f3e2aef5614bdd59698724057f2efecffdcb3ba4",
+    "noto.woff2": "51ca196f49a33e79e7870ff88ebd2829a3f627a51e7d690986618f0e7ad2b52d",
+    "ofl.txt": "54ec7b5a35310ad66f9f3091426f7028484cbf9ae1ab5da30122ee412a3009e1"
+  }
+}
