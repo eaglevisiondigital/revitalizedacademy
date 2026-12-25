@@ -7,6 +7,7 @@ private markers locally in Python. Never put them into a browser or a test URL.
 """
 import argparse
 import hashlib
+import difflib
 import json
 import os
 import re
@@ -109,7 +110,7 @@ def inputs(fixture, public, result):
     return rows, files, clean
 
 
-def run(browser, mobile, base, rows, files, clean, out, proof):
+def run(browser, mobile, base, rows, files, clean, out, proof, expected_html):
     label = 'mobile' if mobile else 'desktop'
     size = {'width': 390, 'height': 844} if mobile else {'width': 1440, 'height': 1000}
     ctx = browser.new_context(viewport=size, is_mobile=mobile, has_touch=mobile,
@@ -135,7 +136,7 @@ def run(browser, mobile, base, rows, files, clean, out, proof):
         # There must be no network request, response or successful execution.
         detail = dict(path=urlsplit(req.url).path[:128], error=req.failure)
         print('Failed resource', detail)
-        if (req.resource_type == 'script' and req.url.startswith(base + '.netlify/')
+        if (req.resource_type == 'script' and req.url == base + '.netlify/scripts/cdp' and req.failure == 'csp'
                 and not any(url == req.url for _, url in requests)):
             proof.setdefault('pre_network_blocks', []).append(detail)
         else:
@@ -225,15 +226,28 @@ def run(browser, mobile, base, rows, files, clean, out, proof):
         # first. The page's own CSP only permits the integrity-pinned viewer script.
         comparable = raw
         if name == 'index.html' and digest(raw) != files[name]:
-            print('Scripts in served HTML', [tag[:130] for tag in re.findall(rb'<script[^>]*>', raw)])
-            tags = re.findall(rb'<script\b[^>]*\bsrc=["\x27]/\.netlify/[^>"\x27]+["\x27][^>]*></script>', raw)
-            print('Host script tags', [tag[:100] for tag in tags])
-            require(len(tags) == 1, 'Unrecognized HTML change')
-            prefix, _, suffix = raw.partition(tags[0])
-            candidates = [prefix + suffix, prefix.removesuffix(b'\n') + suffix,
-                          prefix + suffix.removeprefix(b'\n'), prefix.removesuffix(b'\n') + suffix.removeprefix(b'\n')]
-            comparable = next((v for v in candidates if digest(v) == files[name]), raw)
-            proof['inert_netlify_tag_sha256'] = digest(tags[0])
+            tag = b'<script async src="/.netlify/scripts/cdp"></script>'
+            require(raw.count(tag) == 1 and len(proof.get('pre_network_blocks', [])) == 1,
+                    'Unrecognized HTML change or unblocked script')
+            delta = list(difflib.diff_bytes(difflib.unified_diff, expected_html.splitlines(True),
+                                            raw.splitlines(True), n=0))
+            print('Hosted HTML difference', delta[:15])
+            # Host may include whitespace and a comment enclosing its toolbar.
+            # Account for the complete difference and require all original bytes.
+            start = next(i for i,(a,b) in enumerate(zip(expected_html,raw)) if a != b)
+            extra = len(raw) - len(expected_html)
+            require(extra > 0, 'Missing HTML')
+            index = raw.index(tag)
+            for i in range(max(0, index + len(tag) - extra), min(start, index) + 1):
+                inserted = raw[i:i + extra]
+                if raw[:i] + raw[i + extra:] != expected_html:
+                    continue
+                if re.sub(rb'<!--[^<>]*-->', b'', inserted.replace(tag, b'')).strip():
+                    continue
+                comparable = expected_html
+                proof['netlify_insert'] = {'offset':i, 'text': inserted.decode('ascii'),
+                                           'sha256':digest(inserted)}
+                break
         require(digest(comparable) == files[name], 'Response hash mismatch for ' + name + ' ' + digest(raw))
         manifest.append(dict(method='GET', status=res.status, file=name,
                              bytes=len(raw), sha256=digest(raw), approved_asset_sha256=digest(comparable),
@@ -288,7 +302,7 @@ def main():
             for mode in ('desktop', 'mobile'):
                 result[mode] = {'status': 'FAIL'}
                 run(browser, mode == 'mobile', result['base'], rows, files, clean,
-                    args.out, result[mode])
+                    args.out, result[mode], (args.public / 'index.html').read_bytes())
             browser.close()
         result['status'] = 'PASS'
     finally:
