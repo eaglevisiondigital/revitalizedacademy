@@ -774,3 +774,12 @@
 
 [[context."codex/rva-owner-binding-company-20261224".plugins]]
   package = "./scripts/staging/owner-page"
+
+# Isolated fictional lead view. No report endpoint or live functions.
+[context."codex/v4-lead-preview-20261224"]
+  command = "python3 -B scripts/staging/v4-lead/preview.py"
+  publish = "v4-lead-dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/v4-lead-preview-20261224".functions]
+  directory = "scripts/staging/library-preview/empty"
