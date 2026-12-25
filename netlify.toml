@@ -712,6 +712,22 @@
 [[context."codex/rva-founder-queue-v4-20261223".plugins]]
   package = "./scripts/staging/founder-queue"
 
+[context."codex/rva-renewals-ready-20261224"]
+  # A restored production install can omit the browser test dependency.
+  command = '(test -f node_modules/jsdom/package.json || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && env -i PATH="$PATH" node scripts/staging/managed-renewals/preview.cjs "$COMMIT_REF" "$DEPLOY_ID"'
+  publish = "dist/review-451"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-renewals-ready-20261224".environment]
+  NODE_VERSION = "24"
+  NPM_FLAGS = "--include=dev"
+
+[context."codex/rva-renewals-ready-20261224".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."codex/rva-renewals-ready-20261224".plugins]]
+  package = "./scripts/staging/subscription-proof"
+
 [context."pull/432/head"]
   command = "node scripts/staging/founder-queue/build.cjs"
   publish = "queue-review-dist"

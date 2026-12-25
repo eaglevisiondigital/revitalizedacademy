@@ -2,9 +2,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {managedCadApp,managedCadEnvironment,verifyManagedQuery} from '../netlify/functions/_shared/managed-cad.mjs';
+import {renewalEnabled} from '../netlify/functions/_shared/managed-renewals.mjs';
 
 const origin='https://revitalizedacademy.com';
 const bindings={
+  RVA_MANAGED_RENEWALS_ENABLED:'true',RVA_MANAGED_RENEWAL_SCHEDULE_ENABLED:'true',
+  RVA_NMI_LIVE_MERCHANT_ID:'1373228',
   CONTEXT:'production', SITE_ID:'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
   RVA_MANAGED_COLLECTION_ENABLED:'true', RVA_PAYMENT_GATEWAY:'nmi', RVA_PAYMENTS_MODE:'live', RVA_PAYMENTS_ENABLED:'true',
   RVA_PAYMENTS_ORIGIN:origin,RVA_PAYMENTS_SUPABASE_URL:'https://voalfpxiyznnqfcqcymd.supabase.co',
@@ -12,7 +15,7 @@ const bindings={
   RVA_NMI_LIVE_API_KEY:'api-fixture', RVA_NMI_LIVE_TOKENIZATION_KEY:'token-fixture',
   RVA_NMI_LIVE_WEBHOOK_SIGNING_KEY:'signing-fixture', RVA_NMI_LIVE_CAD_PROCESSOR_ID:'8520429',
 };
-const env=(options={})=>({get:k=>({...bindings,...options})[k]});
+const env=(options={})=>({get:k=>({RVA_MANAGED_RETRY_ENABLED:'true',...bindings,...options})[k]});
 const identity={id:randomUUID(),email:'payer@example.invalid',email_confirmed_at:'2026-10-10',is_anonymous:false};
 const plans=[['monthly_99',9900,1],['3_month',26700,3],['6_month',47400,6],['annual',82800,12]];
 const request=(op,body)=>new Request(origin+'/api/payments/managed/'+op,{method:'POST',
@@ -22,6 +25,8 @@ function claim([name,amount_cents,months]=plans[0],action='due'){
   return {schedule_id:randomUUID(),plan_code:'holistic_foundations_'+name,amount_cents,months,
     attempt:{id:randomUUID(),reference:randomUUID(),payment_request_id:randomUUID(),installment_id:randomUUID(),
       status:'processing',purpose:'sale',provider_mode:'live',currency:'CAD',amount_cents},
+    due_at:new Date(Date.now()-60000).toISOString(),deadline:new Date(Date.now()+86400000).toISOString(),
+    prior_decline:action==='retry'?randomUUID():null,approved_at:new Date(Date.now()-60000).toISOString(),
     action,region:'ON',expires_at:new Date(Date.now()+60000).toISOString(),payer_email:identity.email,
     ...(action==='start'?{cycle:1}:{cycle:2,vault_id:'fixture',initial_transaction_id:'1212'})};
 }
@@ -35,8 +40,9 @@ function fixture(c,options={}){
   const sales=[],queries=[],commands=[];
   const app=managedCadApp(env(options.bindings),async(url,opts)=>{
     if(url.endsWith('/auth/v1/user'))return Response.json(options.user||identity);
-    if(url.endsWith('/rpc/managed_cad_command')){
+    if(url.endsWith('/rpc/managed_cad_command') || url.endsWith('/rpc/managed_cad_renewal_claim')){
       const body=JSON.parse(opts.body);
+      assert.equal(url.endsWith('renewal_claim'), ['due','retry'].includes(body.p_action));
       commands.push(body);
       return Response.json(body.p_action==='outcome'?{status:body.p_data.status}:c);
     }
@@ -69,7 +75,7 @@ for(const plan of plans)test('exact original and due collection '+plan[1],async(
     const f=fixture(c);
     if(op==='due')assert.equal((await f.app.worker()).processed,1);
     else {
-      const res=await f.app.handle(request(op,op==='start'?customer(c):{schedule_id:c.schedule_id,prior_decline:randomUUID()}));
+      const res=await f.app.handle(request(op,op==='start'?customer(c):{schedule_id:c.schedule_id,prior_decline:c.prior_decline}));
       assert.deepEqual(await res.json(),{processed:1,status:'processing'});
       assert.equal(res.status,200);
     }
@@ -159,4 +165,68 @@ test('only the confirmed user discovers their schedule and receives approved dis
   const f=fixture(record);
   assert.equal((await f.app.handle(request('summary',{schedule_id:randomUUID()}))).ok,false);
   assert.equal((await f.app.handle(request('summary',{actor_email:'test@example.invalid'}))).ok,false);
+});
+
+test('independent switches leave renewals and retries off even with originals authorized',async()=>{
+  for(const action of ['due','retry']) {
+    const c=claim(plans[0],action);
+    const setup=env({RVA_MANAGED_SETUP_ENABLED:'true'});
+    assert.equal(renewalEnabled({get:key=>{
+      assert.ok(!key.startsWith('RVA_NMI_'),'setup must stop before provider configuration');
+      return setup.get(key);
+    }},action),false);
+    for(const override of [{RVA_MANAGED_SETUP_ENABLED:'true'},
+      {RVA_MANAGED_RENEWALS_ENABLED:''},{RVA_NMI_LIVE_MERCHANT_ID:'wrong'},
+      {[action==='due'?'RVA_MANAGED_RENEWAL_SCHEDULE_ENABLED':'RVA_MANAGED_RETRY_ENABLED']:undefined}]) {
+      const f=fixture(c,{bindings:override});
+      if(action==='due') assert.deepEqual(await f.app.worker(),{processed:0});
+      else assert.equal((await f.app.handle(request(action,{schedule_id:c.schedule_id,prior_decline:c.prior_decline}))).status,503);
+      assert.deepEqual([f.commands.length,f.sales.length,f.queries.length],[0,0,0]);
+    }
+  }
+});
+
+test('stale and future cycles, expired permits and changed decline IDs stop before submission',async()=>{
+  const c=claim(plans[0],'retry');
+  const later=new Date(Date.now()+120000).toISOString();
+  const before=new Date(Date.now()-1800000).toISOString();
+  for (const override of [{due_at:later},{deadline:before},{expires_at:before},{approved_at:later},
+      {approved_at:before},{prior_decline:randomUUID()},{vault_id:' '},{initial_transaction_id:'0'}]) {
+    const f=fixture({...c,...override});
+    const result=await f.app.handle(request('retry',{schedule_id:c.schedule_id,prior_decline:c.prior_decline}));
+    assert.equal(result.status,409);
+    assert.deepEqual([f.commands.length,f.sales.length,f.queries.length],[1,0,0]);
+  }
+});
+
+test('retry requires an independently verified identity and an exact request',async()=>{
+  const c=claim(plans[0],'retry');
+  for(const user of [{...identity,is_anonymous:undefined},{...identity,deleted_at:'2026-12-01'},{...identity,email_confirmed_at:'bad'}]){
+    const f=fixture(c,{user});
+    const result=await f.app.handle(request('retry',{schedule_id:c.schedule_id,prior_decline:c.prior_decline}));
+    assert.equal(result.status,403);
+    assert.equal(f.commands.length,0);
+  }
+  const f=fixture(c);
+  const result=await f.app.handle(request('retry',{schedule_id:c.schedule_id,prior_decline:c.prior_decline,amount_cents:1}));
+  assert.equal(result.status,400);
+  assert.equal(f.commands.length,0);
+});
+
+test('contradictory account, mode and settlement signals force review without replay',async()=>{
+  const c=claim();
+  for(const changed of [
+    xml(c).replace('<transaction>','<merchant_id>1</merchant_id><transaction>'),
+    xml(c).replace('<transaction>','<transaction><merchant_id>1</merchant_id>'),
+    xml(c).replace('<transaction>','<test_mode_enabled>true</test_mode_enabled><transaction>'),
+    xml(c).replace('<transaction>','<test_mode>0</test_mode><test_mode>0</test_mode><transaction>'),
+    xml(c).replace('pendingsettlement','complete').replace('</transaction>',
+      '<action><action_type>settle</action_type><success>1</success><amount>0.01</amount></action></transaction>'),
+  ]){
+    const f=fixture(c,{xml:changed});
+    await assert.rejects(f.app.worker(),/provider_response_uncertain/);
+    assert.deepEqual([f.sales.length,f.queries.length],[1,1]);
+    assert.equal(f.commands.at(-1).p_data.status,'review');
+    assert.equal(f.commands.at(-1).p_data.query_verified,false);
+  }
 });
