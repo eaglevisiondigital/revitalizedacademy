@@ -1,3 +1,7 @@
+## V4 fictional lead preview and coaching language | Dec 24, 2026
+
+The shared private generator rejects routine medical directions in Driver copy, overview and plan. It preserves specific safety instructions and the verbatim source answers. The worker checks the completed document again. This wording check does not establish whether medical advice fits an individual.
+
 ## Temporary Owner binding check | December 24, 2026
 
 This draft adds independent server-side merchant and gateway company comparisons to the temporary Owner page using the existing single read. The original three outcomes, private names-only view and standalone API contract are preserved. Company matches cannot establish the numeric binding. The profile cannot supply the missing numeric proof. Malformed and ambiguous responses remain blank.
