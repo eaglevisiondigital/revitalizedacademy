@@ -773,6 +773,22 @@
 [[context."codex/rva-managed-ready-20261224".plugins]]
   package = "./scripts/staging/subscription-proof"
 
+# Isolated invoice demo and offline tests. No API or scheduled functions.
+[context."codex/rva-enrollment-invoice-20261224"]
+  command = '(test -f node_modules/jsdom/package.json || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && env -i PATH="$PATH" node scripts/staging/invoice-preview/build.cjs "$COMMIT_REF" "$DEPLOY_ID"'
+  publish = "dist/review-invoice"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-enrollment-invoice-20261224".environment]
+  NODE_VERSION = "24"
+  NPM_FLAGS = "--include=dev"
+
+[context."codex/rva-enrollment-invoice-20261224".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."codex/rva-enrollment-invoice-20261224".plugins]]
+  package = "./scripts/staging/invoice-preview"
+
 # Temporary owner page. Only this function runs on the diagnostic preview.
 [context."codex/rva-owner-binding-page-20261224".functions]
   directory = "netlify/owner-page-preview-functions"

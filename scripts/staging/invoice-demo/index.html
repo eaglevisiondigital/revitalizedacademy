@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>Enrollment invoice preview | ReVitalized Academy</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/js/foundations-pricing.js"></script>
+  <script defer src="/demo.js"></script>
+  <script defer src="/portal/portal-invoices.js"></script>
+</head>
+<body>
+  <main>
+    <header><strong>ReVitalized Academy</strong><span>Preview only</span></header>
+    <h1>Enrollment invoice</h1>
+    <p>Choose a Holistic Foundations plan, review the sample enrollment and select <strong>Create draft</strong>.</p>
+    <div id="plans" role="group" aria-label="Canadian plans"></div>
+    <noscript>This preview requires JavaScript.</noscript>
+    <div class="review hidden" id="review">
+      <section id="invoices-section" class="hidden" aria-labelledby="draft-title">
+        <h2 id="draft-title">Sample invoice</h2>
+        <div id="invoices-list"></div>
+        <p id="invoices-status" role="status"></p>
+        <button type="button" hidden id="invoice-create">Create invoice</button>
+        <button type="button" hidden id="invoice-refresh">Refresh invoices</button>
+      </section>
+      <section aria-labelledby="request-title">
+        <h2 id="request-title">Issuance request</h2>
+        <p id="check" role="status"></p>
+        <code id="fields"></code>
+      </section>
+    </div>
+    <footer>All data stays in this tab. No records are saved, no emails are sent and no payment gateway is contacted.</footer>
+  </main>
+</body>
+</html>

@@ -42,6 +42,15 @@ export function checkCadIssue(plan) {
   }
 }
 
+export function checkCadInvoiceTerms(state) {
+  checkCadIssue({plan_code: state.plan_code, mode: state.billing_cadence, total_cents: state.amount_cents});
+  const [, interval, minimum] = terms.get(state.plan_code);
+  if (state.billing_interval_months !== interval ||
+      (state.commitment_months ?? state.minimum_commitment_months) !== minimum) {
+    throw new PaymentError('plan_not_available', 409);
+  }
+}
+
 export function checkCadEnrollment(summary, context) {
   const price = terms.get(summary?.plan_code);
   if (!price || summary.product !== 'program_plan' || summary.plan !== 'monthly' ||

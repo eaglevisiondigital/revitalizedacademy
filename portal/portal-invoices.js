@@ -7,6 +7,12 @@
   const list = document.getElementById('invoices-list');
   const status = document.getElementById('invoices-status');
   const create = document.getElementById('invoice-create');
+  const enrollment = document.createElement('button');
+  enrollment.id = 'invoice-enrollment-create';
+  enrollment.type = 'button';
+  enrollment.className = 'secondary-button';
+  enrollment.textContent = 'Create enrollment invoice';
+  create.after(enrollment);
   const labels = {
     draft: 'Draft', sending: 'Delivery pending', sent: 'Sent · Awaiting payment',
     payment_received: 'Payment received', payment_failed: 'Payment failed',
@@ -14,6 +20,11 @@
     refunded: 'Refunded', voided: 'Voided',
   };
   const errors = {
+    database_not_configured: 'The invoice service is missing its database configuration.',
+    plan_not_available: 'Review the saved Canadian plan and its signed agreement before invoicing.',
+    invoice_review_required: 'Refresh the invoice list and review the draft before continuing.',
+    enrollment_payment_request_exists: 'This enrollment already has a payment request.',
+    enrollment_region_unavailable: 'Save an eligible Canadian province or territory first. Québec is unavailable.',
     invoice_market_unavailable: 'This invoice requires a supported contact country and payment gateway.',
     invoice_delivery_in_progress: 'Invoice delivery is in progress. Refresh in a moment.',
     invoice_delivery_review: 'Invoice delivery requires review before another send.',
@@ -32,9 +43,10 @@
   let generation = 0;
   let dialog = null;
 
-  async function api(action, body) {
+  async function api(action, body, stillActive) {
     const session = (await portal.authClient.auth.getSession()).data.session;
     if (!session) throw Error('Sign in again to continue.');
+    if (stillActive && !stillActive()) return;
     const result = await fetch('/api/payments/' + action, {
       method: 'POST',
       headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token},
@@ -145,7 +157,7 @@
       return;
     }
     section.classList.remove('hidden');
-    create.disabled = !manage();
+    create.disabled = enrollment.disabled = !manage();
     status.textContent = 'Loading invoices…';
     try {
       const rows = await api('staff-invoice-list', {contact_id: id});
@@ -206,6 +218,82 @@
     dialog.showModal();
   }
 
+  // Every recurring enrollment uses the storage cadence "monthly". The
+  // saved catalog tier determines the actual amount and billing interval.
+  const periods = new Map([
+    ['holistic_foundations_monthly_99', 1], ['holistic_foundations_3_month', 3],
+    ['holistic_foundations_6_month', 6], ['holistic_foundations_annual', 12],
+  ]);
+  async function openEnrollment(expectedActivation) {
+    if (!contact || !manage() || !portal.hasPermission('finance.view') || dialog) return;
+    const id = contact.id;
+    const nonce = crypto.randomUUID();
+    const box = document.createElement('dialog');
+    dialog = box;
+    box.className = 'payment-request-dialog';
+    box.dataset.enrollment = '';
+    box.setAttribute('aria-labelledby', 'invoice-dialog-title');
+    box.innerHTML = '<form><h2 id="invoice-dialog-title">Create enrollment invoice</h2>' +
+      '<p data-terms></p><p data-status role="status" aria-live="polite">Checking the saved enrollment…</p>' +
+      '<div class="payment-request-actions"><button type="submit" disabled>Create draft</button>' +
+      '<button type="button" data-close>Cancel</button></div></form>';
+    const info = box.querySelector('[data-status]');
+    const submit = box.querySelector('[type=submit]');
+    const active = () => dialog === box && contact?.id === id && manage() && portal.hasPermission('finance.view');
+    box.querySelector('[data-close]').onclick = close;
+    box.addEventListener('cancel', close);
+    document.body.append(box);
+    box.showModal();
+    let state;
+    try {
+      const result = await portal.authClient.rpc('production_client_enrollment_state', {p_contact_id: id});
+      if (!active()) return;
+      if (result.error) throw result.error;
+      state = result.data;
+    } catch {
+      if (active()) info.textContent = 'Unable to read the saved enrollment. Check your access and try again.';
+      return;
+    }
+    const tier = window.RVAFoundationsPricing?.tier(state);
+    if (!state?.activation_id || (expectedActivation && expectedActivation !== state.activation_id) ||
+        state.program_code !== 'holistic-foundations' || state.currency !== 'CAD' || state.market_code !== 'CA' ||
+        state.billing_cadence !== 'monthly' || !tier || tier.savedTerm || periods.get(state.plan_code) !== tier.months ||
+        state.billing_interval_months !== tier.months ||
+        (state.commitment_months ?? state.minimum_commitment_months) !== Math.max(3, tier.months) ||
+        state.agreement_mapping_ready !== true || state.agreement_status !== 'signed' ||
+        state.external_payment || state.supersession || state.payment_satisfied || state.payment_status !== 'pending' ||
+        state.enrollment_plan?.catalog_only || ['inactive', 'suspended'].includes(state.member_access)) {
+      info.textContent = errors.plan_not_available;
+      return;
+    }
+    box.querySelector('[data-terms]').textContent = 'Holistic Foundations · ' + tier.label;
+    info.textContent = 'Creating a draft does not send the invoice or charge the client.';
+    const body = {contact_id: id, activation_id: state.activation_id, plan_code: state.plan_code, nonce};
+    box.querySelector('form').onsubmit = async event => {
+      event.preventDefault();
+      if (!active() || submit.disabled) return;
+      submit.disabled = true;
+      info.textContent = 'Creating draft…';
+      try {
+        await api('staff-invoice-create', body, active);
+        if (!active()) return;
+        close();
+        await load('Enrollment invoice draft created.');
+      } catch (error) {
+        if (active()) {
+          info.textContent = error.message;
+          submit.disabled = error.message === errors.invoice_review_required;
+        }
+      }
+    };
+    submit.disabled = false;
+  }
+
+  enrollment.addEventListener('click', () => openEnrollment());
+  document.addEventListener('ra:lifecycle-invoice-requested', ({detail}) => {
+    if (detail?.contactId === contact?.id && detail?.activationId) openEnrollment(detail.activationId);
+  });
+  document.addEventListener('ra:lifecycle-enrollment-saved', () => { if (dialog?.hasAttribute('data-enrollment')) close(); });
   create.addEventListener('click', open);
   document.getElementById('invoice-refresh').addEventListener('click', () => load());
   document.addEventListener('ra:contact-opened', event => {
@@ -213,7 +301,12 @@
     contact = event.detail.contact;
     if (contact) load();
   });
-  document.addEventListener('ra:permissions-loaded', () => { if (contact) load(); });
+  document.addEventListener('ra:permissions-loaded', () => {
+    if (contact) {
+      if (!manage() || !portal.hasPermission('finance.view')) close();
+      load();
+    }
+  });
   for (const event of ['ra:contact-closed', 'ra:staff-access-reset', 'ra:identity-reset', 'ra:permissions-reset']) {
     document.addEventListener(event, reset);
   }
