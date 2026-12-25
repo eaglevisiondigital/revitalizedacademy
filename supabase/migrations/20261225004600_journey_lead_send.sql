@@ -81,8 +81,9 @@ begin
         then return null; end if;
       folded := regexp_replace(folded, '[[:space:]]+', ' ', 'g');
       if folded = any(seen)
+        or folded like '% · %'
         or folded ~ '(^| )(\(?[0-9]{1,2}[.)]|[-*•]) '
-        or folded ~ '\m(days?[ ‐‑‒–—―-]*[0-9]+|(40|forty)[ ‐‑‒–—―-]*days?|build the base|continue and review|daily tracker|revitalization plan|founder.only review notes|source answers)\M'
+        or folded ~ '\m(days?[ ‐‑‒–—―-]*[0-9]+|(40|forty)[ ‐‑‒–—―-]*days?|build the base|continue and review|daily tracker|revitalization plan|founder.only review notes|source answers|whole person snapshot|related answers used in this review)\M'
         or folded ~ '(https?://|www\.|data:|javascript:|\]\()'
         then return null; end if;
       seen := array_append(seen, folded);

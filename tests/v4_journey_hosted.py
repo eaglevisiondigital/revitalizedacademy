@@ -1,6 +1,7 @@
 """Run only against this isolated Journey preview with its synthetic access keys.
 
 python3 -B tests/v4_journey_hosted.py PREVIEW_ORIGIN OUTPUT_DIRECTORY
+node tests/v4-journey-local.mjs [OUTPUT_DIRECTORY] starts the loopback-only fixture.
 Playwright records actual browser responses. It never fulfills a request.
 """
 import argparse
@@ -31,6 +32,8 @@ CARDS = '#cj-report-section #drivers > article.driver'
 SPOOF = '&role=member&includePlan=true'
 FORBIDDEN = re.compile(rb'rva_private_|private_plan|40[- ]day|day\s+\d{1,2}:|signed_url|storage_path|'
                        rb'client_message|source answers|build the base|daily tracker|founder-only review notes|'
+                       rb'your\s+answers|which\s+device\s+habits\s+commonly\s+apply|whole\s+person\s+snapshot|'
+                       rb'founder review only|device_habits|related answers used in this review|'
                        rb'"(?:plan|body|approved_snapshot|founder_approvals|lead_preview)"\s*:', re.I)
 
 
@@ -110,8 +113,9 @@ def exercise(page, rows, out, label, proof):
             'Wrong Driver or step count')
     require(page.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'), 'Overflow')
     expect(page.locator('#print')).to_be_visible()
-    image = out / (label + '.png')
-    proof['screenshot'] = image.name
+    image = out / (label + '.png') if out else None
+    if image:
+        proof['screenshot'] = image.name
     proof['screenshot_sha256'] = sha(page.screenshot(path=image, full_page=True, animations='disabled'))
     toggle = page.locator('#toggle-all')
     visible = page.locator(CARDS + ' ol > li:visible')
@@ -203,11 +207,22 @@ def run(browser, base, lead, label, key, out, proof):
             proof['api'] = check_api(raw, res.status, headers, expected, label)
         else:
             require(res.status == 200, 'Asset request failed ' + path)
+            if base.startswith('http://127.0.0.1:'):
+                file = 'journey/index.html' if path == ROUTE else path[1:]
+                require(raw == (ROOT / 'journey-preview-dist' / file).read_bytes(),
+                        'Served bytes differ from the isolated build ' + path)
+                require('no-store' in headers.get('cache-control', '') and
+                        "connect-src 'self'" in headers.get('content-security-policy', ''),
+                        'Missing isolated build headers ' + path)
         if path == ROUTE:
+            commit = re.search(rb'<meta name="preview-commit" content="(local|[0-9a-f]{40})">', raw)
+            if commit:
+                proof['commit'] = commit[1].decode('ascii')
             deploy = re.search(rb'data-netlify-deploy-id="([0-9a-f]{24})"', raw)
             if deploy:
                 proof['deployment'] = deploy[1].decode('ascii')
-        manifest.append(dict(method='GET', path=path, status=res.status, bytes=len(raw), sha256=sha(raw)))
+        manifest.append(dict(method='GET', path=path, status=res.status, bytes=len(raw), sha256=sha(raw),
+                             headers_sha256=sha(json.dumps(headers, sort_keys=True).encode())))
     required = {ROUTE, JS, CSS, RUNTIME, LOGO, ENDPOINT}
     if expected:
         required.add(LANDSCAPE)
@@ -220,17 +235,23 @@ def run(browser, base, lead, label, key, out, proof):
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--local', action='store_true', help='Only accept the loopback test server')
     parser.add_argument('origin')
-    parser.add_argument('out', type=Path)
+    parser.add_argument('out', type=Path, nargs='?')
     args = parser.parse_args()
     base = args.origin.rstrip('/')
-    local = re.fullmatch(r'https?://(?:localhost|127\.0\.0\.1)(?::\d+)?', base)
-    require(local or re.fullmatch(r'https://deploy-preview-[0-9]+--revitalizedacademy\.netlify\.app', base),
-            'Expected isolated test origin')
+    if args.local:
+        require(re.fullmatch(r'http://127\.0\.0\.1:[1-9][0-9]{0,4}', base) and urlsplit(base).port,
+                'Expected a loopback fixture port')
+    else:
+        require(re.fullmatch(r'https://deploy-preview-[0-9]+--revitalizedacademy\.netlify\.app', base),
+                'Expected isolated test origin')
+        require(args.out, 'Hosted checks require an output directory')
     require(sha(PROJECTION.read_bytes()) == PIN, 'Unexpected synthetic projection')
     lead = {'available': True, **json.loads(PROJECTION.read_bytes())}
-    args.out.mkdir(mode=0o700, parents=True, exist_ok=True)
-    proof = dict(status='FAIL', origin=base, hosted=not local,
+    if args.out:
+        args.out.mkdir(mode=0o700, parents=True, exist_ok=True)
+    proof = dict(status='FAIL', origin=base, hosted=not args.local,
                  utc=datetime.now(timezone.utc).isoformat(), synthetic_projection_sha256=PIN,
                  verifier_sha256=sha(Path(__file__).read_bytes()))
     try:
@@ -243,6 +264,11 @@ def main():
                 proof[label] = {'status': 'FAIL'}
                 run(browser, base, lead, label, key, args.out, proof[label])
             require(len({proof[key].get('deployment') for key in cases}) == 1, 'Mixed deploys')
+            if args.local:
+                commits = {proof[key].get('commit') for key in cases}
+                require(len(commits) == 1 and None not in commits, 'Missing or mixed local builds')
+                require(not any('deployment' in proof[key] for key in cases), 'Unexpected hosted build')
+                proof['commit'] = commits.pop()
             # Also address the server directly. UI query stripping is insufficient evidence.
             direct = browser.new_context(service_workers='block')
             reply = direct.request.get(base + ENDPOINT + '?token=' + 'a' * 64 + SPOOF, max_redirects=0)
@@ -255,19 +281,24 @@ def main():
             require(proof['direct_spoof']['sha256'] == proof['desktop']['api']['sha256'] ==
                     proof['mobile']['api']['sha256'], 'Unexpected change to the response')
             # Only save this synthetic response after all scope and field checks pass.
-            (args.out / 'journey-response.json').write_bytes(reply.body())
+            if args.out:
+                (args.out / 'journey-response.json').write_bytes(reply.body())
             proof['private_paths'] = {}
             for path in ['/journey/plan.json', '/journey/held.json', '/scripts/staging/v4-journey/lead.json',
                          '/scripts/staging/v4-journey/store.mjs']:
                 check = direct.request.get(base + path, max_redirects=0)
                 require(check.status == 404, 'Unexpected response for ' + path)
                 clean(check.body(), 'withheld file response')
+                clean(json.dumps(check.headers).encode(), 'withheld file headers')
                 proof['private_paths'][path] = check.status
             direct.close()
             browser.close()
             proof['status'] = 'PASS'
     finally:
-        (args.out / 'browser-proof.json').write_text(json.dumps(proof, indent=2) + '\n')
+        if args.out:
+            (args.out / 'browser-proof.json').write_text(json.dumps(proof, indent=2) + '\n')
+    if args.local:
+        print('Loopback build', proof['commit'], 'Journey response SHA-256', proof['desktop']['api']['sha256'])
     print('PASS', base + ROUTE, 'desktop and mobile, 12 Drivers, 24 steps, no plan, held and unrelated hidden, invalid 404, spoof unchanged.')
 
 

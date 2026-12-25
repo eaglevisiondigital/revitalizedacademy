@@ -1,7 +1,7 @@
 // Exercise the actual Action Center. The staff client and the link issuer are local doubles.
 const assert = require('node:assert/strict');
 const { readFileSync, writeFileSync } = require('node:fs');
-const { test } = require('node:test');
+const { after, test } = require('node:test');
 const { JSDOM } = require('jsdom');
 
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
@@ -13,6 +13,30 @@ const file = 'portal/portal-action-center.js';
 const source = readFileSync(file, 'utf8');
 // Run through the same overlay that preserves deployed finance permissions.
 const script = require('../scripts/release-338-portal.cjs').get(file)(source, source);
+
+// Save the exact inserts from the two separate UI flows for the database test.
+const captures = {};
+function capture(channel, inserts, message) {
+  assert.equal(inserts.length, 1);
+  const [action] = inserts;
+  assert.equal(action.action_type, channel);
+  assert.equal(action.status, channel === 'email' ? 'assigned' : 'in_progress');
+  assert.equal(action.template_id, channel === 'email' ? null : uuid(91));
+  assert.equal(action.body, message + '\n' + url);
+  assert.deepEqual(action.metadata, receipt);
+  assert.equal(action.contact_id, uuid(11));
+  assert.equal(action.journey_id, uuid(21));
+  assert.equal(action.journey_step_id, uuid(51));
+  assert.equal(action.created_by, uuid(71));
+  assert.equal(action.assigned_to, uuid(71));
+  captures[channel] = action;
+}
+
+after(() => {
+  if (!process.env.JOURNEY_ACTION) return;
+  assert.ok(captures.email && captures.sms && captures.review, 'Capture both actions before writing the fixture');
+  writeFileSync(process.env.JOURNEY_ACTION, JSON.stringify(captures) + '\n', {mode:0o600});
+});
 
 async function open(t, {step = 'report_send', status = 'approved', version = 3, link, templates = []} = {}) {
   const {window} = new JSDOM(readFileSync('portal/index.html', 'utf8'), {runScripts: 'outside-only'});
@@ -80,33 +104,26 @@ test('Assign Action captures the exact issued link and version for a fictional l
   const {el, calls, inserts} = await open(t);
   assert.deepEqual(calls, [{name:'journey-link', action:'create_link', contact_id:uuid(11), journey_id:uuid(21)}]);
   assert.match(el('report-file-state').textContent, /V4 next steps, version 3/);
+  assert.equal(el('action-center-type').value, 'email');
   assert.equal(el('action-center-body').value, 'Your next steps\n' + url);
   el('action-center-assign').click();
   await tick();
-  assert.equal(inserts.length, 1);
-  const [action] = inserts;
-  assert.deepEqual(action.metadata, receipt);
-  assert.equal(action.body, 'Your next steps\n' + url);
-  assert.equal(action.action_type, 'email');
-  assert.equal(action.status, 'assigned');
-  assert.equal(action.contact_id, uuid(11));
-  assert.equal(action.journey_id, uuid(21));
-  assert.equal(action.journey_step_id, uuid(51));
-  assert.equal(action.created_by, uuid(71));
-  if (process.env.JOURNEY_ACTION) writeFileSync(process.env.JOURNEY_ACTION, JSON.stringify(action) + '\n');
+  capture('email', inserts, 'Your next steps');
 });
 
 test('Do Now opens only the local text composer with the saved link. Metadata has no bearer token', async t => {
   const templates = [{id:uuid(91), action_type:'sms', name:'Steps', body:'Open your next steps\n{{journey_link}}'}];
-  const {el, inserts, window} = await open(t, {templates});
+  const {el, calls, inserts, window} = await open(t, {templates});
+  assert.deepEqual(calls, [{name:'journey-link', action:'create_link', contact_id:uuid(11), journey_id:uuid(21)}]);
+  assert.equal(el('action-center-type').value, 'sms');
+  assert.equal(el('action-center-body').value, 'Open your next steps\n' + url);
   let draft;
   window.document.addEventListener('ra:open-text-composer', event => { draft = event.detail; });
   el('action-center-do-now').click();
   await tick();
-  assert.equal(inserts[0].action_type, 'sms');
-  assert.deepEqual(inserts[0].metadata, receipt);
-  assert.equal(inserts[0].body, 'Open your next steps\n' + url);
-  assert.equal(draft.body, inserts[0].body);
+  assert.deepEqual(structuredClone(draft), {body:'Open your next steps\n' + url,
+    step_key:'report_send', journey_id:uuid(21), journey_action_id:uuid(61)});
+  capture('sms', inserts, 'Open your next steps');
 });
 
 test('Removed, edited, duplicated or embedded links never reach the send workflow', async t => {
@@ -134,6 +151,7 @@ for (const step of ['report_review', 'report_send']) {
     assert.deepEqual(updates[0].filters, {id:uuid(41), journey_lead_version:3});
     assert.equal(updates[0].update.status, 'approved');
     assert.equal(updates[0].update.approved_by, uuid(71));
+    if (step === 'report_review') captures.review = updates[0];
   });
 }
 

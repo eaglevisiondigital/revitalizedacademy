@@ -18,8 +18,9 @@ function safeStep(step: unknown): step is string {
   if (typeof step !== "string" || !step || step !== step.trim() || step.length > 600) return false;
   const text = step.normalize("NFKC");
   if (/[<>\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text) || /(?:https?:\/\/|www\.|data:|javascript:|\]\()/i.test(text)) return false;
-  if (/(?:^|\s)(?:\(?\d{1,2}[.)]|[-*•])\s/.test(text)) return false;
-  return !/\b(?:days?[\s\u2010-\u2015-]*\d+|(?:40|forty)[\s\u2010-\u2015-]*days?|build the base|continue and review|daily tracker|revitalization plan|founder.only review notes|source answers)\b/i.test(text.replace(/\s+/g, " "));
+  const folded = text.replace(/\s+/g, " ");
+  if (folded.includes(" · ") || /(?:^|\s)(?:\(?\d{1,2}[.)]|[-*•])\s/.test(text)) return false;
+  return !/\b(?:days?[\s\u2010-\u2015-]*\d+|(?:40|forty)[\s\u2010-\u2015-]*days?|build the base|continue and review|daily tracker|revitalization plan|founder.only review notes|source answers|whole person snapshot|related answers used in this review)\b/i.test(folded);
 }
 
 export function leadReport(value: unknown) {

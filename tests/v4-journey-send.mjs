@@ -4,11 +4,12 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import { leadReport } from '../supabase/functions/journey-link/lead.ts';
 import { action, assign, choices, complete, createStore, hash, reviewMigration, reviewedDocument, sendMigration,
-  snapshot, staffApprove, uuid, workflow } from '../scripts/staging/v4-journey/store.mjs';
+  queueReview, snapshot, staffApprove, uuid, workflow } from '../scripts/staging/v4-journey/store.mjs';
+import { email as payload, sms, original, originalHash, applyStaffReview, review } from './v4-journey-input.mjs';
 
 const proof={synthetic:true,review_sql_sha256:hash(readFileSync(reviewMigration)),send_sql_sha256:hash(readFileSync(sendMigration)),baseline:[],blocked:[],delivered:[]};
-const payload=process.env.JOURNEY_ACTION ? JSON.parse(readFileSync(process.env.JOURNEY_ACTION)) : action;
 proof.action_center_capture=Boolean(process.env.JOURNEY_ACTION);
+if (review) proof.staff_review={...review.filters,sha256:hash(JSON.stringify(review))};
 const one=async(tx,sql,params=[])=> (await tx.query(sql,params)).rows[0];
 const result=async tx=>(await one(tx,'select public.journey_lead_roadmap($1,$2,$3) as result',
   [hash('a'.repeat(64)),uuid(11),uuid(21)])).result;
@@ -21,7 +22,7 @@ const counts=async tx=>one(tx,`select
   (select member_release from private.roadmap_queue_cases where report_id=$3 and not proof) member_release`,
   [uuid(41),uuid(21),uuid(91)]);
 let db;
-before(async()=>{db=await createStore({send:false});});
+before(async()=>{db=await createStore({send:false,document:original});});
 after(async()=>{
   await db?.close();
   if(process.env.JOURNEY_SEND_RESULTS) writeFileSync(process.env.JOURNEY_SEND_RESULTS,JSON.stringify(proof,null,2)+'\n');
@@ -37,6 +38,22 @@ test('All seven existing Journey functions and triggers match the schema baselin
     proof.baseline.push({trigger:source[line-1].split(' ')[2],sha256:hash(block)});
   }
   assert.equal(proof.baseline.length,7);
+});
+
+test('The saved case has all 12 answer blocks, Whole Person first and 40 private days',async()=>{
+  const {rows}=await db.query('select version,document from private.roadmap_queue_events where report_id=$1 and not proof and document is not null order by sequence',[uuid(91)]);
+  assert.deepEqual(rows.map(row=>row.version),[1,2,3]);
+  assert.deepEqual(rows[0].document,original);
+  const {body,plan}=original;
+  assert.notEqual(rows[1].document.body,body);
+  assert.deepEqual(rows[2].document,{...original,q92:'Synthetic review complete',q123:'Synthetic review complete'});
+  const groups=Array.from(body.matchAll(/^Source answers \| (.+)$/gm),m=>m[1]);
+  assert.deepEqual(groups,['Whole Person snapshot',...choices.drivers.map(d=>d.driver)]);
+  assert.equal(body.match(/^Your answers$/gm).length,12);
+  const days=Array.from(plan.matchAll(/^Day (\d+):/gm),m=>Number(m[1]));
+  assert.deepEqual(days,Array.from({length:40},(_,i)=>i+1));
+  proof.input={full_generator:Boolean(process.env.JOURNEY_HELD),sha256:originalHash,groups,
+    private_body_sha256:hash(body),private_plan_sha256:hash(plan),days:days.length};
 });
 
 test('A reviewed version and a working link alone do not expose the steps',async()=>{
@@ -93,6 +110,14 @@ test('Check both votes on the final document again at completion',async()=>{
       await staffApprove(tx); await assign(tx,payload); await tx.exec(change); await complete(tx);
     },/Both Founders/);
   }
+  await blocked('Justyn v3 plus Elle v4 after a new save',async tx=>{
+    await queueReview(tx,82,'save',3,5,{q92:'Another synthetic correction'});
+    await queueReview(tx,82,'approve',4,6);
+    const {rows}=await tx.query("select seat,version from private.roadmap_queue_events where version=4 and kind='approve'");
+    assert.deepEqual(rows,[{seat:'Elle Sherwood',version:4}]);
+    await tx.query("select set_config('fixture.actor',$1,true)",[uuid(71)]);
+    await staffApprove(tx,4);
+  },/Both Founders/);
   await blocked('stale approval at review',async tx=>{
     await tx.exec('delete from private.roadmap_queue_events where sequence=5'); await staffApprove(tx);
   },/Both Founders/);
@@ -144,7 +169,9 @@ test('Only a scoped, active report_send action with the correct link qualifies',
 test('No fallback to stale steps, extra steps or private calendar actions',async()=>{
   const first=choices.drivers[0].steps[0];
   for(const [name,replacement] of Object.entries({
-    'unlabelled private day':'rva_private_day_40',
+    'unlabelled private day':original.plan.match(/^Day 40: (.+)$/m)[1].toLowerCase(),
+    'copied answer row':original.body.split('\nYour answers\n')[1].split('\n')[0],
+    'private snapshot heading':'Whole Person snapshot',
     'plan heading':'40-day plan',
     'daily label':'Day 9: synthetic task.',
     'markup':'<b>bold</b>',
@@ -154,7 +181,8 @@ test('No fallback to stale steps, extra steps or private calendar actions',async
     'missing review paragraph':'How we review\n\nCoach’s recommendations',
     'invalid numbering':first+'\n3. Extra',
   })) await blocked(name,async tx=>{
-    const doc=reviewedDocument(); doc.body=doc.body.replace(first,replacement);
+    const {document:doc}=await one(tx,'select document from private.roadmap_queue_events where sequence=3');
+    doc.body=doc.body.replace(first,replacement);
     await tx.query("update private.roadmap_queue_events set document=$1 where sequence=3",[JSON.stringify(doc)]);
     await staffApprove(tx);
   },/Check the V4 next steps/);
@@ -166,8 +194,13 @@ test('No fallback to stale steps, extra steps or private calendar actions',async
 });
 
 async function delivery(tx,viaTask) {
-  await staffApprove(tx);
-  await assign(tx,viaTask?{...payload,action_type:'sms'}:payload);
+  await applyStaffReview(tx);
+  const captured=viaTask?sms:payload;
+  await assign(tx,captured);
+  const stored=await one(tx,'select * from journey_step_actions where id=$1',[uuid(61)]);
+  for(const [key,value] of Object.entries(captured)){
+    assert.deepEqual(key==='due_at'?stored[key].toISOString():stored[key],value,key);
+  }
   assert.equal(await result(tx),null);
   assert.equal((await counts(tx)).receipts,0);
   await complete(tx,viaTask);
@@ -182,15 +215,21 @@ async function delivery(tx,viaTask) {
   assert.deepEqual(Object.keys(saved).sort(),['founder_approvals','journey_link_id','lead_preview']);
   assert.equal(row.report_id,uuid(41)); assert.equal(row.version,3); assert.equal(row.founder_report_id,uuid(91));
   assert.equal(row.action_id,uuid(61)); assert.equal(row.sent_by,uuid(71));
-  assert.equal(saved.journey_link_id,uuid(1));
+  assert.equal(saved.journey_link_id,captured.metadata.journey_link_id);
+  assert.equal(row.version,captured.metadata.version);
+  assert.equal(row.report_id,captured.metadata.report_id);
+  const link=await one(tx,'select contact_id,journey_id,created_by from journey_access_links where id=$1',[saved.journey_link_id]);
+  assert.deepEqual(link,{contact_id:captured.contact_id,journey_id:captured.journey_id,created_by:captured.created_by});
   assert.deepEqual(saved.lead_preview,choices);
   assert.deepEqual(await result(tx),choices);
   const votes=await tx.query(`select actor,seat,version,sequence,created_at from private.roadmap_queue_events
     where kind='approve' and not proof and report_id=$1 and version=$2 order by sequence`,[row.founder_report_id,row.version]);
   assert.equal(votes.rows.length,2);
-  for(const [i,vote] of votes.rows.entries()){
-    const {approved_at,sequence,...actual}=saved.founder_approvals[i];
-    assert.deepEqual(actual,snapshot.founder_approvals[i]);
+  assert.deepEqual(votes.rows.map(v=>v.actor),(viaTask?[82,81]:[81,82]).map(uuid));
+  assert.equal(saved.founder_approvals.length,2);
+  for(const vote of votes.rows){
+    const {approved_at,sequence,...actual}=saved.founder_approvals.find(a=>a.seat===vote.seat);
+    assert.deepEqual(actual,snapshot.founder_approvals.find(a=>a.seat===vote.seat));
     assert.deepEqual(actual,{actor:vote.actor,seat:vote.seat,version:vote.version});
     assert.equal(sequence,vote.sequence);
     assert.equal(new Date(approved_at).toISOString(),vote.created_at.toISOString());
@@ -201,11 +240,13 @@ async function delivery(tx,viaTask) {
   assert.deepEqual(wire,{available:true,...choices});
   proof.delivered.push({channel:viaTask?'sms via follow-up task':'email via action',...state,
     report_id:row.report_id,founder_report_id:row.founder_report_id,version:row.version,action_id:row.action_id,
-    link_id:saved.journey_link_id,votes:saved.founder_approvals,steps:choices.drivers.map(d=>d.steps.length),
+    link_id:saved.journey_link_id,link,action_sha256:hash(JSON.stringify(captured)),sent_by:row.sent_by,
+    approval_order:votes.rows.map(v=>v.seat),votes:saved.founder_approvals,steps:choices.drivers.map(d=>d.steps.length),
     projection_sha256:hash(JSON.stringify({drivers:wire.drivers})),private_matches:0});
 }
 test('SMS via follow-up task binds one delivery to the reviewed version',async()=>{
-  await db.transaction(async tx=>{await delivery(tx,true); await tx.rollback();});
+  const other=await createStore({send:false,document:original,reverse:true});
+  try { await delivery(other,true); } finally { await other.close(); }
 });
 test('Direct email completion saves exactly once. Replays cannot change the receipt',async()=>{
   await delivery(db,false);

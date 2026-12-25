@@ -25,18 +25,22 @@ Only assessment-first and coaching-application Journeys without client access or
 
 ## Reproduce the synthetic proof
 
-Use Node 24 after `npm ci --ignore-scripts`. Set `PRIVATE_EVIDENCE_DIR` to a private working directory and `DRAFT_ORIGIN` to this isolated draft preview.
+Use a clean checkout, Node 24, Python 3.11 or later, Playwright and Chrome or Chromium. Run `npm ci --ignore-scripts` first. Keep the evidence directory outside the checkout. The browser test binds only to 127.0.0.1.
 
 ```sh
+export PRIVATE_EVIDENCE_DIR="$(mktemp -d)"
 export JOURNEY_ACTION="$PRIVATE_EVIDENCE_DIR/fictional-action.json"
 node --test tests/v4-journey-action.cjs
 JOURNEY_SEND_RESULTS="$PRIVATE_EVIDENCE_DIR/send-proof.json" node --test tests/v4-journey-send.mjs
 JOURNEY_RESULTS="$PRIVATE_EVIDENCE_DIR/server-proof.json" node --test tests/v4-journey-server.mjs
 node --test tests/nmi-release-lock.cjs tests/release-338-assets.cjs
 deno check --frozen --config=supabase/functions/deno.json supabase/functions/journey-link/index.ts
-python3 -B tests/v4_journey_hosted.py "$DRAFT_ORIGIN" "$PRIVATE_EVIDENCE_DIR"
+COMMIT_REF="$(git rev-parse HEAD)" node scripts/staging/v4-journey/build.mjs
+node tests/v4-journey-local.mjs "$PRIVATE_EVIDENCE_DIR"
 ```
 
-The UI test captures the actual Action Center insert with a fictional staff session and link issuer. The database test starts with no receipt, imports an original, saves two revisions and records two independent decisions through the queue function. The seven copied Journey functions and triggers are checked against the repository baseline. Email completion and SMS task completion run as separate trials. All database work uses disposable PostgreSQL. Staff identities, permissions, unrelated services and surrounding activity data are simulated.
+The UI test captures the versioned staff review, assigned email and **Do Now** text from Action Center. The send test replays those writes in disposable PostgreSQL. It imports a fictional original, saves two revisions and uses separate test identities to approve version 3 through the Founder queue function in both orders. It also checks that a version 3 approval cannot complete version 4. The seven Journey functions and triggers match the repository baseline. Staff sessions, permissions, link issuance, provider handoff and surrounding Journey data are simulated. No message is transmitted.
 
-The hosted preview accepts GET only. It runs the same review and send flow inside the fixture. The checks compare desktop and mobile responses against two separate sends with entirely different 40-day plans and the exact fictional steps from draft #452. No provider is contacted and no live credentials or private reports are needed.
+The default fixture uses the source generator from #454 and independently checks every fictional answer. To repeat the full offline test with the pinned 518-record edition, run `scripts/backend/v4_lead_example.py` as described in its help, choose `synthetic-non-client`, and export `JOURNEY_HELD` as the absolute path to the generated `held.json` before the tests. Only the known synthetic file hash is accepted. Keep the input and feedback files private.
+
+The browser uses the real Journey reader on a completed synthetic send. It opens every Driver on desktop and mobile, checks every response and header, and tests requests for private files. The server test changes all 40 days, sends through the other channel and compares the full response bytes. Both responses must match the browser response. Commits marked `[skip netlify]` use this loopback proof in CI. Hosted checks require a separate authorized preview.

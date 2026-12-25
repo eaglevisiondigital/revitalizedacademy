@@ -56,15 +56,15 @@ export function reviewedDocument(plan=snapshot.plan) {
   };
 }
 
-export async function staffApprove(db) {
+export async function staffApprove(db,version=3) {
   const result=await db.query(`update vitality_reports set status='approved',approved_by=$1,approved_at=now()
-    where id=$2 and journey_lead_version=3 returning status`,[uuid(71),uuid(41)]);
+    where id=$2 and journey_lead_version=$3 returning status`,[uuid(71),uuid(41),version]);
   if(result.rows[0]?.status!=='approved') throw Error('Unexpected version');
 }
 export async function assign(db,payload=action) {
   await db.query(`insert into journey_step_actions(id,contact_id,journey_id,journey_step_id,action_type,status,
-    assigned_to,body,created_by,metadata)
-    select $1,contact_id,journey_id,journey_step_id,action_type,status,assigned_to,body,created_by,metadata
+    assigned_to,due_at,template_id,subject,body,instructions,created_by,metadata)
+    select $1,contact_id,journey_id,journey_step_id,action_type,status,assigned_to,due_at,template_id,subject,body,instructions,created_by,metadata
     from jsonb_populate_record(null::journey_step_actions,$2::jsonb)`,[uuid(61),JSON.stringify(payload)]);
 }
 export async function complete(db,viaTask=false) {
@@ -72,7 +72,16 @@ export async function complete(db,viaTask=false) {
   return db.query("update journey_step_actions set status='completed',completed_at=now(),completed_by=auth.uid() where id=$1",[uuid(61)]);
 }
 
-export async function createStore({send=true,plan=snapshot.plan}={}) {
+export async function queueReview(db,actor,kind,version,sequence,fields) {
+  const {rows:[{digest}]}=await db.query('select document_hash as digest from private.roadmap_queue_cases where report_id=$1 and not proof',[uuid(91)]);
+  await db.query("select set_config('fixture.actor',$1,false)",[uuid(actor)]);
+  const input={base_document_hash:digest,expected_version:version,expected_review_revision:sequence,
+    reason:'Synthetic reviewer decision',fields};
+  const {rows}=await db.query('select public.roadmap_saved_case($1,$2,$3) as result',[kind,uuid(91),JSON.stringify(input)]);
+  if(rows[0].result.member_release!=='held'||!rows[0].result.saved) throw Error('Unexpected review state');
+}
+
+export async function createStore({send=true,plan=snapshot.plan,document,reverse=false}={}) {
   const db = new PGlite();
   await db.exec(`
     create role anon; create role authenticated; create role service_role;
@@ -104,7 +113,7 @@ export async function createStore({send=true,plan=snapshot.plan}={}) {
     create table public.contact_journeys(id uuid primary key, contact_id uuid,status text);
     create table public.workflow_records(id uuid primary key, contact_id uuid,workflow_type text,status text,completed_at timestamptz);
     create table public.vitality_reports(id uuid primary key,contact_id uuid,journey_id uuid,workflow_id uuid,status text,
-      approved_by uuid,approved_at timestamptz,sent_at timestamptz,created_at timestamptz,storage_path text,client_message text);
+      approved_by uuid,approved_at timestamptz,sent_at timestamptz,created_at timestamptz,storage_path text,client_message text,coach_summary text);
     create table private.vitality_roadmap_versions(report_id uuid,version int,state text);
   `);
   for(const sql of [workflow,reviewMigration,sendMigration,migration]) await db.exec(file(sql));
@@ -127,8 +136,8 @@ export async function createStore({send=true,plan=snapshot.plan}={}) {
     insert into private.roadmap_queue_cases values
       ('${uuid(42)}',false,'Unlinked',repeat('b',64),'held');
   `);
-  const doc=reviewedDocument(plan);
-  const original={...doc,body:doc.body.replace(choices.drivers[0].steps[0],'First step before review.')};
+  const doc=document ?? reviewedDocument(plan);
+  const original=document ?? {...doc,body:doc.body.replace(choices.drivers[0].steps[0],'First step before review.')};
   const {rows:[{digest}]}=await db.query('select private.import_v4_journey_lead($1,$2,$3,$4,$5,$6,$7) as digest',
     [uuid(91),uuid(41),uuid(11),uuid(31),uuid(21),'Synthetic lead',JSON.stringify(original)]);
   await db.query("insert into private.roadmap_queue_cases values ($1,true,'Proof',$2,'held')",[uuid(91),digest]);
@@ -136,17 +145,12 @@ export async function createStore({send=true,plan=snapshot.plan}={}) {
   for(const [i,seat] of ['Justyn Oliver','Elle Sherwood'].entries()) {
     await db.query('insert into private.roadmap_queue_access values($1,false,$2,$3,$4)',[uuid(91),uuid(81+i),seat,dates(1)]);
   }
-  async function review(actor,kind,version,sequence,fields) {
-    await db.query("select set_config('fixture.actor',$1,false)",[uuid(actor)]);
-    const input={base_document_hash:digest,expected_version:version,expected_review_revision:sequence,
-      reason:'Synthetic reviewer decision',fields};
-    const {rows}=await db.query('select public.roadmap_saved_case($1,$2,$3) as result',[kind,uuid(91),JSON.stringify(input)]);
-    if(rows[0].result.member_release!=='held'||!rows[0].result.saved) throw Error('Unexpected review state');
+  await queueReview(db,81,'save',1,1,{body:doc.body.replace(choices.drivers[0].steps[0],'Intermediate step.'),
+    ...(!doc.q92 && !doc.q123 ? {q92:'Synthetic review complete',q123:'Synthetic review complete'} : {})});
+  await queueReview(db,81,'save',2,2,{body:doc.body});
+  for (const [i, actor] of (reverse ? [82,81] : [81,82]).entries()) {
+    await queueReview(db,actor,'approve',3,3+i);
   }
-  await review(81,'save',1,1,{body:doc.body.replace(choices.drivers[0].steps[0],'Intermediate step.')});
-  await review(81,'save',2,2,{body:doc.body});
-  await review(81,'approve',3,3);
-  await review(82,'approve',3,4);
   await db.query("select set_config('fixture.actor',$1,false)",[uuid(71)]);
   if(send) {
     await staffApprove(db);

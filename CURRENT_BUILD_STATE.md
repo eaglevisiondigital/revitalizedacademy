@@ -1,6 +1,6 @@
 ## V4 steps on the secure Journey link | December 24, 2026
 
-[Draft #453](https://github.com/eaglevisiondigital/revitalizedacademy/pull/453) uses the existing Action Center email and SMS workflow. Completing an eligible non-client delivery saves 1 to 3 steps for each of 12 Drivers, the exact Journey link ID and both Founder votes on the same version. The member Roadmap store stays separate. The [send and read checks](docs/V4_JOURNEY_LEAD.md) use fictional accounts and disposable PostgreSQL. No production migration, access change, delivery or member release has taken place.
+[Draft #453](https://github.com/eaglevisiondigital/revitalizedacademy/pull/453) uses the existing Action Center email and SMS workflow. Completing an eligible non-client delivery saves 1 to 3 steps for each of 12 Drivers, the exact Journey link ID and both Founder votes on the same version. The member Roadmap store stays separate. The [send and read checks](docs/V4_JOURNEY_LEAD.md) use fictional accounts and disposable PostgreSQL. After #454 the tests include all 12 private answer blocks and the Whole Person snapshot. They compare two different private calendars against the full Journey response in a local browser. No production migration, access change, delivery or member release has taken place.
 
 ## V4 Driver source answers | Dec 24, 2026
 

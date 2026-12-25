@@ -4,7 +4,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import { journeyGet } from '../supabase/functions/journey-link/read.ts';
 import { leadReport } from '../supabase/functions/journey-link/lead.ts';
-import { choices, createStore, fixtureAdmin, hash, migration, rpc, snapshot, uuid } from '../scripts/staging/v4-journey/store.mjs';
+import { choices, fixtureAdmin, hash, migration, rpc, snapshot, uuid } from '../scripts/staging/v4-journey/store.mjs';
+
+import { createSentStore, original } from './v4-journey-input.mjs';
 
 let db;
 const args = {p_token_hash:hash('a'.repeat(64)),p_contact_id:uuid(11),p_journey_id:uuid(21)};
@@ -13,9 +15,9 @@ const proof = {synthetic:true, migration_sha256:hash(readFileSync(migration)),
   validator_sha256:hash(readFileSync('supabase/functions/journey-link/lead.ts')),
   denied:[], cases:{}};
 const expected = {available:true,drivers:choices.drivers};
-const secret = /RVA_PRIVATE_|PRIVATE_PLAN|day\s*\d+:|40.day|signed_url|client_message|storage_path|approved_snapshot|founder_approvals|"plan"\s*:/i;
+const secret = /RVA_PRIVATE_|PRIVATE_PLAN|source answers|whole person snapshot|your answers|related answers used in this review|day\s*\d+:|40.day|signed_url|client_message|storage_path|approved_snapshot|founder_approvals|"plan"\s*:/i;
 
-before(async()=>{ db=await createStore(); });
+before(async()=>{ db=await createSentStore(); });
 after(async()=>{
   await db?.close();
   if (process.env.JOURNEY_RESULTS) writeFileSync(process.env.JOURNEY_RESULTS,JSON.stringify(proof,null,2)+'\n');
@@ -54,13 +56,13 @@ test('Changing all 40 private days does not change one byte of the Journey respo
   assert.deepEqual(await rpc(db,args),choices);
   const changed=Array.from({length:40},(_,i)=>'Day '+(i+1)+': PRIVATE_PLAN_REPLACEMENT_'+(i+1)).join('\n');
   const plans=[];
-  const other=await createStore({plan:changed});
+  const other=await createSentStore({plan:changed,viaTask:true});
   let second;
   try {
-    for(const [store,record] of [[db,snapshot.plan],[other,changed]]) {
+    for(const [store,record] of [[db,original.plan],[other,changed]]) {
       const {rows:[{plan}]}=await store.query("select document->>'plan' as plan from private.roadmap_queue_events where sequence=3");
       assert.equal(plan,record);
-      assert.equal(plan.split('\n').length,40);
+      assert.deepEqual(Array.from(plan.matchAll(/^Day (\d+):/gm),m=>Number(m[1])),Array.from({length:40},(_,i)=>i+1));
       plans.push(hash(plan));
     }
     second=await get('a','',fixtureAdmin(other));
@@ -138,6 +140,7 @@ test('Malformed approvals and invalid projections cannot reach the browser',asyn
   };
   for(const [name,steps] of Object.entries({'no choices':[],'too many':['A','B','C','D'],
     'duplicate':['Same','same'],'blank':[' '],'break':['Walk\nRead'],'nested':[{plan:snapshot.plan}],
+    'private source':['Whole Person snapshot'],'copied row':['Device habits · Sample response'],
     'daily instruction':['Day 21: Walk.'],'plan title':['40-day plan'],'markup':['<script>'],
     'external link':['https://example.invalid'],'inline numbered steps':['A. 2. Another.'],
     'hidden separator':['Da\u200by 1: Run.'],'unbounded':['a'.repeat(601)]})){

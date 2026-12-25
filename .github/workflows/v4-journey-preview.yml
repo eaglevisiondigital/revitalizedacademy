@@ -26,15 +26,26 @@ jobs:
           node --test tests/v4-journey-action.cjs
           JOURNEY_SEND_RESULTS=proof/send-proof.json node --test tests/v4-journey-send.mjs
           JOURNEY_RESULTS=proof/server-proof.json node --test tests/v4-journey-server.mjs
-      - name: Wait for this commit on the isolated Journey preview
+      - name: Verify the browser response for this commit
         env:
           PREVIEW: https://deploy-preview-${{ github.event.number }}--revitalizedacademy.netlify.app
           COMMIT: ${{ github.event.pull_request.head.sha }}
         run: |
-          for attempt in {1..36}; do
-            if curl -fsS --max-time 10 "$PREVIEW/journey/" | grep -Fq "$COMMIT"; then
-              python -B tests/v4_journey_hosted.py "$PREVIEW" proof
-              node --input-type=module <<'JS'
+          if git log -1 --format=%B | grep -Fiq '[skip netlify]'; then
+            export JOURNEY_ACTION="$RUNNER_TEMP/fictional-action.json"
+            COMMIT_REF="$COMMIT" node scripts/staging/v4-journey/build.mjs
+            node tests/v4-journey-local.mjs proof
+            export CHECK_LOCAL=1
+          else
+            for attempt in {1..36}; do
+              if curl -fsS --max-time 10 "$PREVIEW/journey/" | grep -Fq "$COMMIT"; then
+                python -B tests/v4_journey_hosted.py "$PREVIEW" proof
+                break
+              fi
+              sleep 5
+            done
+          fi
+          node --input-type=module <<'JS'
           import fs from 'node:fs';
           import assert from 'node:assert/strict';
           const read = file => JSON.parse(fs.readFileSync('proof/'+file+'-proof.json'));
@@ -45,18 +56,29 @@ jobs:
           for (const receipt of send.delivered) {
             assert.deepEqual(receipt.steps, server.plan_change.steps);
             assert.equal(receipt.member_versions, 0);
+            assert.equal(receipt.member_release, 'held');
+            assert.equal(receipt.version,send.staff_review.journey_lead_version);
+            assert.equal(receipt.report_id,send.staff_review.id);
+            assert.deepEqual(receipt.votes.map(v=>v.seat).sort(),['Elle Sherwood','Justyn Oliver']);
+            assert.ok(receipt.votes.every(v=>v.version===receipt.version));
+            assert.equal(new Set(receipt.votes.map(v=>v.actor)).size,2);
             assert.equal(receipt.projection_sha256, browser.synthetic_projection_sha256);
           }
-          assert.ok(browser.desktop.deployment);
+          assert.equal(send.input.days,40);
+          assert.equal(send.input.groups.length,13);
+          assert.equal(send.input.groups[0],'Whole Person snapshot');
+          assert.equal(send.input.private_plan_sha256,server.plan_change.private_sha256[0]);
+          assert.equal(browser.status, 'PASS');
+          if (process.env.CHECK_LOCAL) {
+            assert.equal(browser.hosted,false);
+            assert.equal(browser.commit,process.env.COMMIT);
+          } else {
+            assert.ok(browser.hosted && browser.desktop.deployment);
+          }
           assert.deepEqual(server.plan_change.full_response_sha256,
             [browser.desktop.api.sha256, browser.mobile.api.sha256]);
-          console.log('PASS',browser.desktop.deployment,browser.desktop.api.sha256);
+          console.log('PASS',browser.desktop.deployment || browser.commit,browser.desktop.api.sha256);
           JS
-              exit 0
-            fi
-            sleep 5
-          done
-          exit 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
