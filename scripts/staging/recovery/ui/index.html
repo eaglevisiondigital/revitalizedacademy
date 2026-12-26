@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="same-origin">
+  <title>Membership Billing | ReVitalized Academy TEST</title>
+  <link rel="stylesheet" href="/recovery-ui/recovery.css">
+  <script defer src="/pay/nmi-card.js"></script>
+  <script defer src="/recovery-ui/recovery.js"></script>
+</head>
+<body>
+  <header class="bar wrap">
+    <img src="/assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy" width="211">
+    <div class="actions">
+      <span class="test">TEST</span>
+      <button class="secondary" type="button" id="sign-out" hidden>Sign out</button>
+    </div>
+  </header>
+  <main class="wrap">
+    <noscript>Enable JavaScript to sign in to Membership Billing.</noscript>
+    <section id="login" class="panel split" aria-labelledby="title">
+      <div class="intro">
+        <p class="eyebrow" id="audience"></p>
+        <h1 id="title">Membership <em>Billing</em></h1>
+        <p id="description"></p>
+      </div>
+      <form id="credentials" method="post" autocomplete="off">
+        <h2>Sign in</h2>
+        <label for="email">Email address</label>
+        <input type="email" id="email" required maxlength="254" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <label for="password">Password</label>
+        <input type="password" id="password" required autocomplete="off">
+        <button type="submit" id="sign-in" disabled>Sign in</button>
+        <p role="alert" id="login-error"></p>
+      </form>
+    </section>
+    <section id="workspace" hidden>
+      <div class="bar heading">
+        <div>
+          <p class="eyebrow" id="identity"></p>
+          <h1 tabindex="-1" id="billing-title">Membership Billing</h1>
+        </div>
+        <button type="button" class="secondary" id="refresh">Refresh status</button>
+      </div>
+      <p id="message" role="status" tabindex="-1"></p>
+      <div id="details"></div>
+    </section>
+  </main>
+  <footer class="wrap">TEST environment · Use only synthetic accounts and test cards.</footer>
+
+  <template id="summary">
+    <div class="split overview">
+      <section class="panel">
+        <div class="bar">
+          <h2>Monthly membership</h2>
+          <span class="badge" id="state"></span>
+        </div>
+        <p class="amount" id="amount"></p>
+        <dl id="schedule"></dl>
+        <p id="guidance"></p>
+        <div class="actions" id="collection"></div>
+      </section>
+      <section class="panel">
+        <h2>Payment method</h2>
+        <div class="method">
+          <svg aria-hidden="true" width="40" height="32" viewBox="0 0 40 32" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="1" y="2" width="38" height="28" rx="5"/>
+            <path d="M2 11h36M7 22h7"/>
+          </svg>
+          <div>
+            <strong id="card"></strong>
+            <p id="expiry"></p>
+          </div>
+        </div>
+        <div id="method-actions"></div>
+        <div class="access">
+          <strong>Paid access</strong>
+          <span id="access"></span>
+          <div id="access-check"></div>
+        </div>
+      </section>
+    </div>
+    <section class="panel records">
+      <div class="bar">
+        <h2>Payment history</h2>
+        <span>All times in UTC</span>
+      </div>
+      <div id="history"></div>
+    </section>
+  </template>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+</body>
+</html>

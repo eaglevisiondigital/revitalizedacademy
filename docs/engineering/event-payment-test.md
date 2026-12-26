@@ -1,0 +1,21 @@
+# Event checkout · isolated TEST draft
+
+This draft builds on billing review #456, pinned to b4754b4. The first round ended with six verified starts, one completed void with zero net balance, refund blocked on settlement and zero outstanding recovery fixtures. Checks on the scheduled collector, run-due, staff-charge-due, staff-retry and the original #451 switches and claims all passed again before this branch. Neither payments nor the original agreements are to be repeated.
+
+A public plan selector contains no identity or payment authority. An authenticated synthetic member sees only their assigned TEST invoice and must explicitly confirm its exact amount. The fast path uses a current, verified saved method with fresh member confirmation for this purchase. No event URL, GET, QR scan or SMS authorizes a charge, enrollment, recurring mandate or signature. This is a separate TEST lane. It does not change scheduled billing or any existing invoice.
+
+## Review procedure
+
+* The TEST sheet is at `/event/`. The chooser is at `/q/`. Only `/q/1/`, `/q/3/`, `/q/6/` and `/q/12/` select plans. The long host is the Netlify preview. No public short domain or external redirect service is involved. QR generation uses the existing local encoder. The build checks the published bytes of the preview artefacts on the specific, unpublished deploy.
+* The operator can assign a synthetic, approved invoice within a 15 minute TEST window. No public issuance. Only a matching confirmed synthetic member may see or confirm that invoice. The reference and acceptance timestamp represent the operator's synthetic fixture, not a new agreement or a verification of real client signatures. The receipt is on screen.
+* The returning member can authorize one purchase with the current valid card from the isolated billing review. An overdue, locked, expired or unauthorized method cannot be used. A new method is saved for this invoice only. The consent to save and the payment confirmation are separate. No update to a renewal mandate. The [NMI credential-on-file rules](https://support.nmi.com/hc/en-gb/articles/11440400430481-Credential-on-File-Best-Practices) distinguish a customer-initiated purchase from a merchant retry.
+* Use only the approved alias, synthetic identities, the isolated TEST project and the verified sandbox merchant. Shared permissions stay unchanged. After any uncertain status, inspect the existing invoice. Never submit it again.
+* Reproduce with `node --test scripts/staging/event/{server,gateway}.test.mjs scripts/staging/event/ui/ui.test.cjs` and `PGBIN=/path/to/postgresql17/bin node --test scripts/staging/event/db.test.mjs`. The database test restores the isolated review in a temporary cluster and executes the rollback-only script. The synthetic approvals and simulated Query results are not processor evidence.
+
+## Evidence for review
+The 12:32 UTC rollback exercise on the isolated hosted TEST database returned two simulated, uniquely posted invoices for each of 9900, 26700, 47400 and 82800 CAD cents. For every term it selected the new method once and the returning member's replacement version once. It also checked stale method, injected amount, double submit, unverified confirmation and duplicate receipt denials. The 12:33 UTC readback showed no surviving orders, actions, methods, payments or scheduled jobs. This does not establish processor behavior or real membership activation.
+
+For replication, the four QR images are deterministic. Decode them locally with an independent decoder and compare the returned URL to the exact HTTPS preview alias plus the chosen term path, including the trailing slash. The Netlify check separately compares the delivered PNG bytes to the exact files generated for the deploy, then checks anonymous denials and readiness on the immutable host.
+
+### Installed catalog guard
+The review uses `schema.sql` followed by `catalog.sql` in the same isolated TEST scope. On every save and payment claim the private event trigger locks and reads the active row in `public.billing_plans`. Monthly Coaching, 3-Month, 6-Month and Annual must match their existing keys, CAD amounts and interval counts. It never derives a term amount from the separate enrollment or agreement metadata, modifies a plan or opens collection on the original subscriptions.

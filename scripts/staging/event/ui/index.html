@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="same-origin">
+  <title>Membership checkout | ReVitalized Academy TEST</title>
+  <link rel="stylesheet" href="/event-ui/checkout.css">
+  <script defer src="/pay/nmi-card.js"></script>
+  <script defer src="/event-ui/checkout.js"></script>
+</head>
+<body>
+  <header>
+    <img width="184" src="/assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy">
+    <span class="badge">TEST</span>
+  </header>
+  <main>
+    <section class="hero">
+      <svg class="sprig" viewBox="0 0 220 260" aria-hidden="true" fill="none" stroke="currentColor">
+        <path d="M10 260Q78 200 168 42M71 193Q78 141 61 115Q33 153 71 193ZM108 139Q104 91 124 64Q150 103 108 139ZM151 71Q154 25 202 4Q198 47 151 71ZM124 114Q172 113 203 77Q156 67 124 114ZM81 177Q160 172 179 133Q122 121 81 177ZM38 235Q109 253 149 202Q85 189 38 235Z"/>
+      </svg>
+      <p class="kicker">Holistic Foundations</p>
+      <h1 id="title">Membership checkout</h1>
+      <p id="total"></p>
+      <p id="caption">Use only synthetic accounts and test cards.</p>
+    </section>
+    <section class="body" aria-label="Membership checkout">
+      <noscript>Enable JavaScript to continue.</noscript>
+      <nav id="plans" aria-label="Membership plans" hidden></nav>
+      <form id="login" autocomplete="off" method="post" hidden>
+        <h2>Member sign-in</h2>
+        <label for="email">TEST email address</label>
+        <input type="email" id="email" required maxlength="254" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <label for="password">Password</label>
+        <input type="password" id="password" required maxlength="128" autocomplete="off">
+        <button type="submit" id="start">Review payment</button>
+      </form>
+      <p id="status" role="status" tabindex="-1"></p>
+      <div id="details"></div>
+      <div class="actions">
+        <a href="/q/" id="back" hidden>All plans</a>
+        <button type="button" class="link" id="refresh" hidden>Refresh status</button>
+        <button type="button" class="link" id="logout" hidden>Sign out</button>
+      </div>
+    </section>
+  </main>
+  <footer>TEST only · No live funds move</footer>
+</body>
+</html>
