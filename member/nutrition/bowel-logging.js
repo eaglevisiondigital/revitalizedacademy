@@ -80,6 +80,41 @@
       el("date").focus();
     }
 
+    function askToDelete(actions, button, item, time, token) {
+      const controls = [...actions.children];
+      const prompt = document.createElement("span");
+      prompt.textContent = `Delete the bowel movement at ${time} on ${item.log_date}?`;
+      prompt.setAttribute("role", "alert");
+      const cancel = document.createElement("button");
+      const remove = document.createElement("button");
+      cancel.type = remove.type = "button";
+      cancel.dataset.bowel = "keep";
+      remove.dataset.bowel = "remove";
+      cancel.textContent = "Cancel";
+      remove.textContent = "Delete entry";
+      function dismiss() {
+        actions.replaceChildren(...controls);
+        button.focus();
+      }
+      cancel.addEventListener("click", dismiss);
+      for (const control of [cancel, remove]) {
+        control.addEventListener("keydown", event => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            dismiss();
+          }
+        });
+      }
+      remove.addEventListener("click", () => {
+        if (!remove.isConnected || token !== request || !available() ||
+            !form.hidden || item.log_date !== date()) return;
+        remove.disabled = cancel.disabled = true;
+        void write("delete_my_bowel_entry", { p_id: item.id }, "Entry deleted.");
+      });
+      actions.replaceChildren(prompt, cancel, remove);
+      cancel.focus();
+    }
+
     function entry(item, token) {
       const row = document.createElement("article");
       row.className = "rvan-diary-item";
@@ -103,9 +138,7 @@
         button.addEventListener("click", () => {
           if (token !== request || !available() || !form.hidden) return;
           if (label === "Edit") openForm(item);
-          else if (window.confirm(`Delete the bowel movement at ${time} on ${item.log_date}?`)) {
-            void write("delete_my_bowel_entry", { p_id: item.id }, "Entry deleted.");
-          }
+          else askToDelete(actions, button, item, time, token);
         });
         actions.append(button);
       }

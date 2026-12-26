@@ -9,23 +9,30 @@ const { restore } = require('../../restore-public-assets.cjs');
 const profileReminder = require('../../profile-reminder.cjs');
 
 const root = path.resolve(__dirname, '../../..');
-const branch = 'codex/rva-round-a-20261222';
+const receipts = new Map([
+  ['codex/rva-round-a-20261222', 'round-a.json'],
+  ['codex/rva-round-b-20261222', 'round-b.json'],
+]);
 const projectRef = 'ferlxtisjxdvkjkgkqiy';
 const suffix = '--revitalizedacademy.netlify.app';
 const sdk = 'node_modules/@supabase/supabase-js';
+
+function receiptFile(env) {
+  return receipts.get(env.HEAD) || receipts.get(env.BRANCH);
+}
 
 function previewConfig(env) {
   assert.equal(env.NETLIFY, 'true');
   assert.equal(env.CONTEXT, 'deploy-preview');
   assert.equal(env.SITE_ID, 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06');
-  assert([env.HEAD, env.BRANCH].includes(branch));
+  assert(receiptFile(env), 'Unknown member review branch');
   assert.match(env.COMMIT_REF, /^[0-9a-f]{40}$/);
   assert.match(env.REVIEW_ID, /^[1-9]\d*$/);
   assert.match(env.DEPLOY_ID, /^[0-9a-f]{24}$/);
   assert.equal(env.DEPLOY_PRIME_URL, 'https://deploy-preview-' + env.REVIEW_ID + suffix);
   assert.equal(env.DEPLOY_URL, 'https://' + env.DEPLOY_ID + suffix);
   if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(env.RVA_R12_PREVIEW_PUBLISHABLE_KEY || '')) {
-    throw Error('Round A requires the TEST publishable key');
+    throw Error('Member reviews require the TEST publishable key');
   }
   return resolve({
     environment: 'staging',
@@ -80,7 +87,7 @@ async function build(env, output) {
   // The recovery helper uses the pinned web snapshot on Netlify. Do not fall
   // back to the live site when running with a simulated build environment.
   assert.equal(process.env.NETLIFY, 'true');
-  const temp = fs.mkdtempSync(path.join(root, '.staging-private-338-round-a-'));
+  const temp = fs.mkdtempSync(path.join(root, '.staging-private-338-round-'));
   try {
     const source = path.join(temp, 'locked');
     await restore({ source, baseline: missing, paths: [] });
@@ -108,6 +115,10 @@ async function build(env, output) {
       write(file, data);
     }
     write('runtime-config.js', 'window.RVA_PUBLIC_CONFIG = ' + JSON.stringify(config) + ';\n');
+    if (receiptFile(env) === 'round-b.json' && env.REVIEW_ID === '426') {
+      write('round-b-sign-in/index.html', read('scripts/staging/round-preview/sign-in.html'));
+      write('round-b-sign-in.js', read('scripts/staging/round-preview/sign-in.js'));
+    }
     write('_redirects', '/ /member/ 302\n');
     const policy = [
       "default-src 'self'", "style-src 'self' 'unsafe-inline'",
@@ -118,13 +129,13 @@ async function build(env, output) {
     write('_headers', '/*\n  Content-Security-Policy: ' + policy.join('; ') +
       '\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Cache-Control: no-store\n');
     const receipt = { commit: env.COMMIT_REF, projectRef };
-    write('round-a.json', JSON.stringify(receipt) + '\n');
+    write(receiptFile(env), JSON.stringify(receipt) + '\n');
 
     // Never mix an earlier deploy's files into this preview.
     if (fs.existsSync(target)) {
       assert.equal(fs.realpathSync(target), target);
       if (fs.readdirSync(target).length) {
-        const previous = path.join(target, 'round-a.json');
+        const previous = path.join(target, receiptFile(env));
         assert(fs.lstatSync(previous).isFile());
         assert.equal(JSON.parse(fs.readFileSync(previous)).projectRef, projectRef);
       }
@@ -137,4 +148,4 @@ async function build(env, output) {
   }
 }
 
-module.exports = { build };
+module.exports = { build, receiptFile, previewConfig };

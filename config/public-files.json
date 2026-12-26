@@ -214,6 +214,8 @@
   "member/app/pending-agreement.js",
   "member/index.html",
   "member/client-meal-photo.js",
+  "member/member-recipes.css",
+  "member/member-recipes.js",
   "member/navigation/local-day.js",
   "member/navigation/member-dock.css",
   "member/navigation/member-dock.js",

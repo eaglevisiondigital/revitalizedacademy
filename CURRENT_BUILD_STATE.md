@@ -24,9 +24,9 @@ This draft adds a held V4.0 record to the staff queue under People → Vitality 
 
 Progress shows dated weight and habit entries on demand, newest first, 25 per page. It requested two views for each of six groups of measurements and waited for all 16 reads. It now requests each view once and can show the overview while the other cards load. The [baseline preview](https://6b2afc6deeaef8f9f98b9d92--revitalizedacademy.netlify.app/member/) uses the previous Progress code.
 
-Workouts uses personal assignments for both For You and Library. The player keeps #422’s formatter and hides the duplicate prescription in the selected row. Stored prescriptions are unchanged. The `assigned_workout_visibility` migration ran on Supabase TEST only (ledger version `20261222224352`). Two synthetic members each saw six templates before the policy. The same database checks returned two and one respectively afterward, matching their assignments. Do not reapply the file to TEST.
+Workouts uses personal assignments for both For You and Library. The player keeps #422’s formatter and hides the duplicate prescription in the selected row. Stored prescriptions are unchanged. The `assigned_workout_visibility` migration ran on Supabase TEST (ledger version `20261222224352`) and production (`20261223050144`). Two synthetic members each saw six templates before the policy. The same database checks returned two and one respectively afterward, matching their assignments. Do not reapply the file to TEST.
 
-See the draft for [hosted checks](https://github.com/eaglevisiondigital/revitalizedacademy/pull/425). Signed-in acceptance, DT’s grade and production publication remain open.
+DT accepted [all eight signed-in checks](https://github.com/eaglevisiondigital/revitalizedacademy/pull/425), including removal after sign-out and both members’ workout lists. DT published [the merge build](https://app.netlify.com/projects/revitalizedacademy/deploys/6b2b558f6376769e5bf6bbb9) at 11:34 PM Central. Netlify shows `f7def173` published and locked. All 11 changed scripts and styles on revitalizedacademy.com matched that commit.
 
 ## Progress bowel log · December 22, 2026 · Draft #420
 
@@ -1361,3 +1361,11 @@ The original legacy goal/habit RPCs remain present for compatibility.
 Both account entry pages explain when to check the confirmation email and link directly to the public Academy support mailbox. The same guidance appears for every request, including released, invited trials that qualify for a reset before confirming their email. The existing help route returned HTTP 404. A guarded overlay preserves the locked markup and changes the coaching permission error to avoid attributing every SQL permission denial to an incorrect client assignment. Changes do not confirm an address, send mail, grant access or change any enrollment. Test a new confirmed trial, a pending trial and an assigned coach on isolated hosted TEST before release.
 
 Run `node scripts/prepare-access-guidance.cjs INPUT OUTPUT` against the reviewed member and portal tree. Use a new sibling output directory. Run `RVA_ACCESS_INPUT=INPUT RVA_ACCESS_OUTPUT=OUTPUT node --test tests/access-guidance.cjs` for the six overlay checks. An updated account shell or program module requires a fresh review before an overlay can be prepared.
+
+## Round B member navigation · December 26, 2026 · Draft #426
+
+Dashboard opens Today, Biometrics, Coaching and My Files in that order. Messaging is beside the bell on Today. Biometrics keeps the health data at `/member/progress/`. Question 10 in Weekly check-in and the heading above the weekly ratings in Metrics both read “How healthy did you feel this week?” The 1–10 scale sits beside the question.
+
+My Program opens Progress, Nutrition, Detox, Workouts and Habits. Progress keeps the seven-day view and meal and habit links at `/member/progress/?section=program`. Bowel log remains there and is still linked from Detox. Nutrition opens Meal Plans or Recipes. Existing recipe links still work. Community, Learn and Advisor keep their buttons.
+
+DT passed B1, B2, B5 and B6 in the signed-in [preview walk](https://github.com/eaglevisiondigital/revitalizedacademy/pull/426). B3 and B4 still need a second walk. The first walk showed the old question on the form. The browser canceled the delete confirmation three times. The new confirmation appears beside the chosen entry and supports Cancel and Escape. Verify that the entry and counts return to their starting state after a confirmed deletion and reload. Only the #426 TEST preview includes the sign-in page for the two sample accounts. It checks a one-time code with TEST Auth and returns to this preview’s member page. There are no database, permissions, pricing or payment changes in Round B.
