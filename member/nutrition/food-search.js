@@ -74,6 +74,7 @@
     }
     function result(row, token) {
       const item = document.createElement('article');
+      if (!row.personal && !row.fdc_id && !row.measuredWater) item.dataset.catalogId = row.id;
       const name = displayName(row);
       const action = quick => {
         if (!dialog.open || !available() || request !== token) return;
@@ -115,6 +116,7 @@
       status.textContent = hits.size ? 'Choose a food to adjust the portion. ' +
         (mode !== 'log' ? 'Save meal keeps one serving for this meal type.' : 'Quick add logs one serving.') +
         (hits.size > 60 ? ' Showing the first 60 matches. Enter a name to narrow the results.' : '')
+        : category === 1 && !personal?.loaded?.() ? 'Favorites are unavailable. Try All to search the diary catalog.'
         : category === 1 ? 'No matching favorites. You can favorite recent foods in your library.'
         : term ? 'No matching foods here. Try All or another name.' : 'Search for a food or brand to see more choices.';
       if (failed) status.textContent += ' The online search is unavailable.';

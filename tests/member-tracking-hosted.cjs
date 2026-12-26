@@ -65,52 +65,73 @@ async function detox(page, evidence) {
 }
 
 async function nutrition(page, evidence) {
-  const name = 'TEST Apple ' + randomUUID().slice(0,8);
   const request = await open(page,'/member/nutrition/');
   const field = key => page.locator('[data-nutrition="'+key+'"]');
   const food = key => page.locator('[data-food="'+key+'"]');
-  const personal = key => page.locator('[data-personal="'+key+'"]');
   const capture = (locator, key) => locator.screenshot({path:path.join(evidence,'04-'+key+'.png')});
-  await personal('new-food').click();
-  await personal('label-form').locator('[name=label]').fill(name);
-  await personal('label-form').locator('[name=energy_kcal]').fill('50');
-  await personal('label-form').getByText('Save custom food').click();
-  await personal('label-form').waitFor({state:'detached'});
-  await personal('new-food').waitFor();
   await field('quick-slots').getByText('Lunch',{exact:true}).click();
-  await field('save-slot').click();
-  const dialog = page.locator('.rvan-food-browser');
-  await dialog.locator('[type=search]').fill(name);
-  await food('categories').getByText('Vegetables & Fruits').click();
-  const match = food('results').locator('article').filter({hasText:name});
-  await match.waitFor();
-  assert.equal(await food('slot').inputValue(),'lunch');
-  await capture(dialog,'category');
-  await match.getByText('Save meal').click();
-  const saved = field('quick-items').getByText(name,{exact:false});
-  await saved.waitFor();
   await capture(field('quick'),'lunch');
-  await saved.click();
-  const item = field('diary-list').locator('article').filter({hasText:name});
+  await field('browse').click();
+  const dialog = page.locator('.rvan-food-browser');
+  assert.equal(await food('slot').inputValue(),'lunch');
+  const filters = food('categories').getByRole('button');
+  assert.equal(await filters.count(),13);
+  const catalog = food('results').locator('article[data-catalog-id]');
+  // Start with the member's existing diary options. Some deployments only
+  // return catalog rows after a query, so try the displayed suggestions too.
+  let category;
+  for (const useSuggestion of [false,true]) {
+    for (const filter of (await filters.all()).slice(2)) {
+      await dialog.locator('[type=search]').clear();
+      await filter.click();
+      if (useSuggestion) {
+        await food('ideas').getByRole('button').first().click();
+        await dialog.getByText('Searching…',{exact:true}).waitFor({state:'hidden'});
+      }
+      if (await catalog.count()) {
+        category = await filter.textContent();
+        break;
+      }
+    }
+    if (category) break;
+  }
+  assert.ok(category,'No categorized diary foods or recipes were available to this TEST member');
+  const source = await catalog.first().getAttribute('data-catalog-id');
+  assert.match(source,/^(?:recipe:)?[0-9a-f-]{36}$/i);
+  const name = (await catalog.first().getByText('Quick add').getAttribute('aria-label')).slice('Quick add '.length);
+  const search = dialog.locator('[type=search]');
+  await search.fill(name.split(' · ').at(-1).slice(0,80));
+  await search.press('Enter');
+  const match = food('results').locator('article[data-catalog-id="'+source+'"]');
+  await match.waitFor();
+  await capture(dialog,'category');
+  const endpoint = 'https://ferlxtisjxdvkjkgkqiy.supabase.co/rest/v1/rpc/log_my_client_nutrition_item';
+  const [write] = await Promise.all([
+    page.waitForResponse(res=>res.url().split('?')[0]===endpoint && res.request().method()==='POST'),
+    match.getByText('Quick add').click(),
+  ]);
+  assert.ok(write.ok(),'Diary write failed');
+  const id = await write.json();
+  assert.match(id,/^[0-9a-f-]{36}$/i);
+  const args = write.request().postDataJSON();
+  assert.equal(args.p_source_type,source.startsWith('recipe:') ? 'recipe' : 'food');
+  assert.equal(args.p_source_id,source.split(':').at(-1));
+  assert.equal(args.p_meal_slot,'lunch');
+  assert.equal(args.p_quantity,1);
+  // Only remove this exact insertion, even if Lunch already contains the same food.
+  const item = page.locator('[data-entry-id="'+id+'"]');
+  const group = field('diary-list').locator('section').filter({has:item});
   await item.waitFor();
   await page.reload();
   await item.waitFor();
-  const group = field('diary-list').locator('section').filter({hasText:name});
-  await group.getByText('Lunch',{exact:true}).waitFor();
+  await group.getByRole('heading',{name:'Lunch',exact:true}).waitFor();
   await capture(group,'reloaded');
   await item.getByText('Remove').click();
   await field('diary-status').filter({hasText:'Entry removed.'}).waitFor();
-  await field('saved-list').locator('article').filter({hasText:name}).getByText('Forget meal').click();
-  await field('diary-status').filter({hasText:'Saved meal removed'}).waitFor();
-  await personal('library').locator(':scope > summary').click();
-  await personal('lists').getByText(/^My foods and recipes/).click();
-  page.once('dialog',dialog=>dialog.accept());
-  await personal('lists').locator('article').filter({hasText:name}).getByText('Remove',{exact:true}).click();
-  await field('diary-status').filter({hasText:'Removed from your library'}).waitFor();
   await page.reload();
-  await personal('new-food').waitFor();
-  assert.equal(await page.locator('#nutrition-feature').getByText(name,{exact:false}).count(),0);
-  return {request,food:name,reloaded:true,removed:true};
+  await page.locator('[data-nutrition="browse"]:enabled').waitFor();
+  assert.equal(await item.count(),0);
+  return {request,category,food:name,sourceType:args.p_source_type,reloaded:true,removed:true};
 }
 
 module.exports = {detox,nutrition};

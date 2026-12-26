@@ -246,11 +246,12 @@
       active, available: () => active() && ready && !writing, setWriting, resumeDay,
     });
 
-    let quickSlot = "breakfast", savedMeals = [];
+    let quickSlot = "breakfast", savedMeals;
     const browser = window.RVAFoodSearch?.mount({
       panel, meals, personal, displayName, foodBasis,
       available: () => active() && ready && !writing,
-      catalog: () => [...sources.values()].filter(source => source.type === "food").map(source => source.row),
+      catalog: () => [...sources.entries()].map(([key, {type, row}]) =>
+        type === "recipe" ? { ...row, id: key, name: row.name || row.title, recipe: true } : row),
       lookup: remoteFoods,
       choose(row, slot, quick, mode) {
         if (!active() || !ready || writing || !mealSlots.has(slot)) return;
@@ -269,7 +270,7 @@
     function renderQuick() {
       if (!browser) return;
       const weekday = midday(selectedDate).getDay();
-      const matches = savedMeals.filter(meal => meal.meal_slot === quickSlot && meal.available &&
+      const matches = (savedMeals || []).filter(meal => meal.meal_slot === quickSlot && meal.available &&
         (!meal.weekdays.length || meal.weekdays.includes(weekday)));
       const label = meals.find(([key]) => key === quickSlot)[1];
       for (const button of el("quick-slots").children) button.setAttribute("aria-pressed",String(button.value === quickSlot));
@@ -280,7 +281,9 @@
         add.onclick = () => logSaved(meal);
         return add;
       }));
-      if (!matches.length) el("quick-items").append(node("p", "Save a meal here to add it with one tap next time."));
+      if (!matches.length) el("quick-items").append(node("p", savedMeals
+        ? "Save a meal here to add it with one tap next time."
+        : "Choose Search foods to add a serving to " + label + "."));
     }
     function logSaved(meal) {
       return mutate("log_my_meal_template", {
@@ -328,12 +331,12 @@
     function clear() {
       draft = false;
       ready = false;
+      browser?.close();
+      savedMeals = undefined;
+      el("quick-items").replaceChildren();
       photo?.clear();
       personal?.clear();
       bowel?.clear();
-      browser?.close();
-      savedMeals = [];
-      el("quick-items").replaceChildren();
       dayTargets = [];
       findRequest++;
       stopCamera();
@@ -409,6 +412,7 @@
           if (item.note) description.append(node("small", item.note));
           row.append(description);
           if (item.can_remove === true) {
+            row.dataset.entryId = item.id;
             const remove = node("button", "Remove");
             remove.type = "button";
             remove.setAttribute("aria-label", `Remove ${item.label || "nutrition item"}`);
@@ -571,6 +575,7 @@
       return `${row.brand ? `${row.brand} · ` : ""}${row.name || row.title}`;
     }
     function foodBasis(row) {
+      if (row.recipe) return "One recipe serving";
       const weight = number(row.grams_per_serving);
       const size = number(row.serving_size) ?? 1;
       const unit = row.serving_unit || "serving";
@@ -639,7 +644,13 @@
       if (!active() || !ready || writing) return;
       findRequest++;
       stopCamera();
-      if (row.measuredWater || row.fdc_id || row.personal) {
+      if (row.recipe && sources.get(row.id)?.type === "recipe") {
+        setManual(false);
+        el("source").value = row.id;
+        sourceHint();
+        lockControls();
+        el("find-status").textContent = `${displayName(row)} selected.`;
+      } else if (row.measuredWater || row.fdc_id || row.personal) {
         setManual(true);
         // A provider record uses a 100 g basis. Preserve the complete numeric
         // profile when users review the editable macros, including measured water.
@@ -994,9 +1005,10 @@
         renderSources(data.sources);
         renderTrends(data.trends, date);
         renderPlan(data.plan);
-        savedMeals = Array.isArray(templates) ? templates : [];
+        savedMeals = Array.isArray(templates) ? templates : undefined;
+        el("save-slot").hidden = el("create-meal").hidden = el("mode").closest("label").hidden = !savedMeals;
         renderQuick();
-        if (Array.isArray(templates)) renderSaved(templates);
+        if (savedMeals) renderSaved(savedMeals);
         else el("saved-list").textContent = "Saved meals could not be loaded. Refresh to try again.";
         ready = true;
         void personal?.refresh(data.day);
@@ -1103,12 +1115,14 @@
     });
     function rollover() {
       if (!active() || !followToday) return;
+      // Preserve the open search on its original day, even before the first keystroke.
+      if (browser?.active()) draft = true;
       rolloverPending = true;
       resumeDay();
     }
     function resumeDay(message = "") {
       if (!active() || !rolloverPending || writing) return false;
-      if (draft || browser?.active() || bowel?.editing?.() || camera || listening || captureRoot.querySelector('[data-nutrition="dismiss"]:not([hidden])')) {
+      if (draft || bowel?.editing?.() || camera || listening || captureRoot.querySelector('[data-nutrition="dismiss"]:not([hidden])')) {
         status("A new local day has started. This entry is still for " + dayLabel(selectedDate) + ". Choose Today to switch dates.");
         return false;
       }

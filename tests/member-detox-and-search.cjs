@@ -189,3 +189,59 @@ test('Full-page brand and category search, saved lunch and one-tap diary additio
   await tick();
   assert.equal(doc.querySelector('.rvan-food-browser'),null);
 });
+
+test('Absent TEST library, templates and lookups still allow category search and direct catalog logging',async t=>{
+  const unavailable = ['get_my_nutrition_library','get_my_meal_templates','search_my_usda_foods','search_my_nutrition_foods'];
+  const {doc,meal,find,calls,w} = await fixture(t,{intercept:name=>unavailable.includes(name)?{error:{code:'PGRST202'}}:null});
+  w.RVA_ENV.environment='staging';
+  let fetched = false;
+  w.fetch = async () => { fetched = true; throw Error(); };
+  assert.equal(meal('save-slot').hidden,true);
+  assert.equal(meal('create-meal').hidden,true);
+  assert.equal(meal('mode').closest('label').hidden,true);
+  meal('quick-slots').querySelector('[value=lunch]').click();
+  assert.match(meal('quick-items').textContent,/add a serving to Lunch/);
+  meal('browse').click();
+  const dialog = doc.querySelector('.rvan-food-browser');
+  find('categories').children[1].click();
+  assert.match(dialog.querySelector('[role=status]').textContent,/Favorites are unavailable/);
+  dialog.querySelector('input').value='Hill Farm';
+  find('categories').children[2].click();
+  await tick();
+  assert.equal(fetched,false);
+  assert.ok(unavailable.every(name=>calls.some(row=>row.name===name)));
+  assert.match(find('results').textContent,/Apples/);
+  assert.doesNotMatch(find('results').textContent,/Salmon/);
+  find('results').querySelector('[data-catalog-id="1"] button:last-child').click();
+  await tick();
+  assert.deepEqual(calls.filter(row=>row.name.startsWith('log_') || row.name.startsWith('save_')),[
+    {name:'log_my_client_nutrition_item',args:{p_source_id:'1',p_quantity:1,p_source_type:'food',
+      p_note:null,p_log_date:'2026-12-26',p_meal_slot:'lunch'}}]);
+});
+
+test('A diary recipe retains its actual source id, type and serving on quick add',async t=>{
+  const {meal,find,calls} = await fixture(t,{intercept:(name,args)=>name==='get_my_client_nutrition'?
+    {data:{day:{date:args.p_log_date,items:[],targets:[],totals:{}},trends:[],
+      sources:{foods:[],recipes:[{id:'3',title:'Salmon and rice'}]}}}:null});
+  meal('quick-slots').querySelector('[value=dinner]').click();
+  meal('browse').click();
+  find('categories').children[4].click();
+  assert.match(find('results').textContent,/Salmon and riceOne recipe serving/);
+  find('results').querySelector('article button:last-child').click();
+  await tick();
+  assert.deepEqual(calls.find(row=>row.name==='log_my_client_nutrition_item').args,
+    {p_source_id:'3',p_quantity:1,p_source_type:'recipe',p_note:null,p_log_date:'2026-12-26',p_meal_slot:'dinner'});
+});
+
+test('An open food browser stays on the member’s day through midnight, even before typing',async t=>{
+  const {meal,calls,w,doc} = await fixture(t);
+  meal('today').click();
+  await tick();
+  meal('browse').click();
+  const previous = calls.length;
+  w.dispatchEvent(new w.CustomEvent('rva:local-day'));
+  await tick();
+  assert.equal(calls.length,previous);
+  assert.equal(doc.querySelector('.rvan-food-browser').open,true);
+  assert.match(meal('diary-status').textContent,/A new local day/);
+});
