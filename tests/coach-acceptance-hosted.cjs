@@ -27,7 +27,9 @@ module.exports = async function walk({ base, login, fixture, save, item }) {
     assert(!contexts.has(page.context()),'Each TEST seat needs a fresh browser context');
     contexts.add(page.context());
     await page.goto(base+'/portal/#calendar',{waitUntil:'domcontentloaded'});
-    await page.locator('#portal-view:not(.hidden) #staff-role').waitFor();
+    // The header hides its role badge on phones. Wait for the signed-in shell
+    // and check the role supplied by get_my_staff_access at every width.
+    await page.locator('#portal-view.ra-shell-ready:not(.hidden)').waitFor();
     assert.equal(new URL(page.url()).origin,base);
     assert(await page.evaluate(({base,project,id})=>{
       const env=window.RVA_ENV;
@@ -35,15 +37,24 @@ module.exports = async function walk({ base, login, fixture, save, item }) {
         env.paymentMode==='synthetic' && (env.appOrigin===base || env.allowedOrigins?.includes(base)) &&
         window.RA_PORTAL?.currentUserId()===id;
     },{base,project,id:expected.id}),'Wrong TEST runtime or identity');
-    const role=(await page.locator('#staff-role').innerText()).trim().toLowerCase();
+    const role=(await page.locator('#staff-role').textContent()).trim().toLowerCase();
     assert.equal(role,key==='owner'?'owner':'coach');
     await page.locator('#team-calendar-panel').waitFor();
     receipt.actions.push({seat:key,role,time:instant()});
     return page;
   }
   async function capture(locator,name){
-    assert.equal(new URL(locator.page().url()).origin,base);
-    await save(name,await locator.screenshot({animations:'disabled'}));
+    // A dashboard refresh can replace the calendar card during capture.
+    // Re-resolve that locator without repeating any action or saving twice.
+    let png;
+    for(let attempt=0; !png; attempt++){
+      assert.equal(new URL(locator.page().url()).origin,base);
+      try { png=await locator.screenshot({animations:'disabled'}); }
+      catch(error){
+        if(attempt>=2 || !/not attached to the DOM/i.test(error.message))throw error;
+      }
+    }
+    await save(name,png);
     receipt.actions.push({name,time:instant()});
   }
   async function rpc(page,name,action) {
