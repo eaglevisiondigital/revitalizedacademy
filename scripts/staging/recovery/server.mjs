@@ -1,11 +1,14 @@
 import {randomUUID} from 'node:crypto';
 import {validNmiToken} from '../../../netlify/functions/_shared/nmi.mjs';
-import {testGateway} from './gateway.mjs';
+import {isBuildCheck} from './check/scope.mjs';
+import {testGateway,sandboxReadiness} from './gateway.mjs';
 import {alias, mailbox, sendNext} from './mail.mjs';
+import {academyOperations,readAcademy} from './academy/guard.mjs';
 
 const base='https://nqijwrtgnivvkocwqkmh.supabase.co';
 const site='ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06';
-const operations=['ready','login','logout','status','paid','replace','fields','retry','resend','recover','tick'];
+const checks=['payment-check','delivery-check'];
+const operations=[...checks,'ready','login','logout','status',...academyOperations,'replace','fields','retry','resend','recover','tick'];
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
 const account=v=>typeof v==='string'&&/^(member|financial)-[a-f0-9]{16}@recovery456\.invalid$/.test(v);
 const session=/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/;
@@ -112,7 +115,7 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,mailb
       const op=pathname.split('/').at(-1);
       // Immutable builds support only anonymous readiness and denial checks.
       const inspect=origin==='https://'+deploy?.id+'--revitalizedacademy.netlify.app'&&
-        ['ready','status','retry','fields'].includes(op)&&!request.headers.has('authorization');
+        ['ready','status','retry','resend','fields',...academyOperations,...checks].includes(op)&&!request.headers.has('authorization');
       requireThat(context?.site?.id===site&&deploy?.context==='deploy-preview'&&deploy.published===false&&
         /^[0-9a-f]{24}$/.test(deploy.id)&&(origin===alias||inspect)&&!search&&operations.includes(op)&&
         pathname==='/api/recovery/'+op&&request.method==='POST',404,'not_found');
@@ -123,14 +126,23 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,mailb
       requireThat(raw.length<=2048,413,'invalid_request');
       let body;
       try{body=JSON.parse(raw);}catch{throw new Closed(400,'invalid_request');}
+      const buildCheck=checks.includes(op);
+      if(buildCheck) requireThat(inspect&&isBuildCheck(body,deploy.id),404,'not_found');
       const api=backend(env,transport),rpc=api.rpc;
-      if(op==='ready'){
-        shape(body);
+      if(op==='ready'||buildCheck){
+        if(!buildCheck) shape(body);
         // Only the public review's availability. No provider call or identifiers.
         requireThat(env.get('RVA_PAYMENTS_PREVIEW_ORIGINS')?.split(',').map(x=>x.trim()).includes(alias),
           403,'review_origin_unapproved');
         requireThat(env.get('RVA_PAYMENTS_MODE')==='sandbox'&&env.get('RVA_PAYMENT_GATEWAY')==='nmi'&&
           env.get('RVA_PAYMENTS_ENABLED')==='true',503,'sandbox_unavailable');
+        if(op==='payment-check'){
+          const status=sandboxReadiness({get:k=>k==='CONTEXT'?deploy.context:env.get(k)});
+          return respond({ready:status===200},status);
+        }
+        if(op==='delivery-check'){
+          try { mailbox(env); } catch { return respond({ready:false},424); }
+        }
         return respond({ready:true});
       }
       let auth=request.headers.get('authorization')||'',actor=null,s;
@@ -145,14 +157,11 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,mailb
         s=safeSummary(await rpc('status',actor,{}));
         if(op==='login') return respond({token:auth.slice(7)});
         if(op==='status'){shape(body);return respond(s);}
-        if(op==='paid'){
+        if(academyOperations.includes(op)){
           shape(body);
-          requireThat(s.role==='member'&&(await rpc('paid',actor,{}))?.paid_access===true,403,'billing_only');
-          // This is the only subscriber resource on this isolated review.
-          // Keep its content off the static site and reauthorize every request.
-          return respond({allowed:true,resource:{title:'Weekly reflection',prompts:[
-            'What worked well this week?', 'What would you like to try next week?'
-          ]}});
+          const result=await readAcademy({op,actor,summary:s,rpc});
+          requireThat(result,403,'billing_only');
+          return respond(result);
         }
         requireThat(s.role===(['resend','retry'].includes(op)?'staff':'member'),403,'denied');
       }

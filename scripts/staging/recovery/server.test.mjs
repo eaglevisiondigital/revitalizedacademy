@@ -163,3 +163,24 @@ test('the subscriber resource requires a current entitlement even after a positi
     assert.equal(a.gatewayCalls(),0);
   }
 });
+test('immutable preflight needs a current build challenge, never a session or alias',async()=>{
+  const {isBuildCheck}=await import('./check/scope.mjs');
+  const {hash,randomBytes}=await import('node:crypto');
+  const body={challenge:randomBytes(32).toString('hex')},now=Date.now(),deploy=context.deploy.id;
+  const proof={deploy,until:now+60000,digest:hash('sha256',body.challenge)};
+  assert.equal(isBuildCheck(body,deploy,now,proof),true);
+  for(const args of [[body,deploy,proof.until,proof],[body,'other',now,proof],
+    [{...body,role:'staff'},deploy,now,proof],[{challenge:'0'.repeat(64)},deploy,now,proof]]){
+    assert.equal(isBuildCheck(...args),false);
+  }
+  const a=app();
+  for(const op of ['payment-check','delivery-check']){
+    assert.equal((await a.post(op,body)).status,404);
+    const origin='https://'+deploy+'--revitalizedacademy.netlify.app';
+    const r=await reviewHandler()(new Request(origin+'/api/recovery/'+op,{method:'POST',
+      headers:{origin,'Content-Type':'application/json'},body:JSON.stringify(body)}),context,
+      {get:k=>k==='RVA_BILLING_PREVIEW_SUPABASE_URL'?base:assert.fail('premature setting read')});
+    assert.equal(r.status,404);
+  }
+  assert.equal(a.calls.length+a.gatewayCalls()+a.mail.length,0);
+});

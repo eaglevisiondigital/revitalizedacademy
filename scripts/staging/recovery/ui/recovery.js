@@ -232,10 +232,11 @@
       approval, notice, fields, button('cancel', 'Cancel', dismiss, 'secondary'));
   }
 
-  function accessCheck() {
+  function accessCheck(action) {
     return run(async () => {
+      byId('member-resource').replaceChildren();
       try {
-        const {allowed,resource} = await post('paid');
+        const {allowed,resource} = await post(action);
         if (allowed !== true || !resource?.title || !Array.isArray(resource.prompts)) throw new Error('Unavailable');
         const panel = element('section');
         panel.append(element('h3', resource.title));
@@ -389,7 +390,13 @@
       }
       const content = element('div');
       content.id = 'member-resource';
-      byId('access-check').append(button('paid', 'Open member resource', accessCheck, 'link'), content);
+      content.setAttribute('aria-live', 'polite');
+      const links = element('div', '', 'actions');
+      for (const [id, label] of [
+        ['paid', 'Weekly reflection'], ['programs', 'Program library'], ['workouts', 'Workouts'],
+        ['habits', 'Habits'], ['nutrition', 'Nutrition'], ['progress', 'Progress']
+      ]) links.append(button(id, label, () => accessCheck(id), 'link'));
+      byId('access-check').append(links, content);
     }
     history(data);
   }

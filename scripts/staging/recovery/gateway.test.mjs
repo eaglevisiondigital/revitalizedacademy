@@ -324,3 +324,11 @@ test('wrong identities, contradictory evidence, nested duplicates and reversals 
     assert.equal(f.writes(), 1);
   }
 });
+test('build readiness checks the same TEST pins without transport or credential output', async()=>{
+  const {sandboxReadiness}=await import('./gateway.mjs');
+  for(const [patch,status] of [[{},200],[{RVA_NMI_SANDBOX_API_KEY:''},503],
+    [{RVA_NMI_SANDBOX_MERCHANT_ID:'other'},409],[{RVA_BILLING_NMI_SANDBOX_APPROVED:''},403],
+    [{RVA_NMI_SANDBOX_CAD_PROCESSOR_ID:'other'},412],[{RVA_NMI_SANDBOX_TOKENIZATION_KEY:'other'},503]]){
+    assert.equal(sandboxReadiness({get:k=>({...binding,...patch})[k]}),status);
+  }
+});

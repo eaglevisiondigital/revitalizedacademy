@@ -23,6 +23,14 @@ function check(ok) {
   if (!ok) throw Error('Unverified TEST operation');
 }
 
+// No transport, no credential return. Reuse the exact transaction checks.
+export function sandboxReadiness(env) {
+  if(env.get('RVA_BILLING_NMI_SANDBOX_APPROVED')!=='true') return 403;
+  if([env.get('RVA_BILLING_NMI_SANDBOX_MERCHANT_ID'),env.get('RVA_NMI_SANDBOX_MERCHANT_ID')].some(id=>id!==merchant)) return 409;
+  if(!validProcessor(env.get('RVA_NMI_SANDBOX_CAD_PROCESSOR_ID'))) return 412;
+  try { bindings(env); return 200; } catch { return 503; }
+}
+
 function bindings(env) {
   const get = name => env.get(name);
   // The private acceptance credential belongs exclusively to #350.
