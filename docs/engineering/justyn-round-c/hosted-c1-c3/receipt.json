@@ -1,0 +1,162 @@
+{
+  "origin": "https://deploy-preview-427--revitalizedacademy.netlify.app",
+  "projectRef": "ferlxtisjxdvkjkgkqiy",
+  "commit": "df75785152bdf2ea01004b36c4db489a2f44c754",
+  "runner": "0b72b0634582d94a610e4839bb31a1c76a3145c6",
+  "started": "2026-12-26T20:57:26.739Z",
+  "workflow": "52007569078",
+  "attempt": "1",
+  "sessions": {
+    "a": {
+      "route": "/member/",
+      "gate": "01MAT2AFYBHGMDCA8N4V3SASVB",
+      "verified": 200,
+      "matched": true,
+      "at": "2026-12-26T20:57:50.605Z",
+      "signedOut": true
+    },
+    "b": {
+      "route": "/member/",
+      "gate": "01MAT2AGXBC1SYGJPZ3MKGR58V",
+      "verified": 200,
+      "matched": true,
+      "at": "2026-12-26T20:57:51.208Z",
+      "signedOut": true
+    },
+    "coach": {
+      "route": "/portal/",
+      "gate": "01MAT2AHGJCHA4BMTHNH6PJTSX",
+      "verified": 200,
+      "matched": true,
+      "at": "2026-12-26T20:57:52.485Z",
+      "signedOut": true
+    }
+  },
+  "notes": [
+    {
+      "item": "C1",
+      "message": "A loaded Last 7 days (bowel_entries HTTP 200). Detox history beside Nutrition adherence matched 2 saved entries on 2026-12-25, 2026-12-23, including counts and Bristol types.",
+      "at": "2026-12-26T20:57:58.705Z"
+    },
+    {
+      "item": "C1",
+      "message": "A removed the 2 temporary diary entries. The original history was restored.",
+      "at": "2026-12-26T20:57:58.860Z"
+    },
+    {
+      "item": "C2",
+      "message": "Member B chose Skip for now on the optional photo prompt.",
+      "at": "2026-12-26T20:58:03.145Z"
+    },
+    {
+      "item": "C2",
+      "message": "Both signed-in dashboards returned HTTP 200 with zero reminders before the coach sent the ping.",
+      "at": "2026-12-26T20:58:03.146Z"
+    },
+    {
+      "item": "C2",
+      "message": "Coach sent the reminder to A. send_coach_ping returned HTTP 204 and the form confirmed delivery.",
+      "at": "2026-12-26T20:58:07.877Z"
+    },
+    {
+      "item": "C2",
+      "message": "A received HTTP 200 with exactly one matching reminder, visible once directly below the greeting without scrolling.",
+      "at": "2026-12-26T20:58:12.668Z"
+    },
+    {
+      "item": "C2",
+      "message": "B received HTTP 200 with zero reminders. The reminder panel stayed hidden and the message was absent.",
+      "at": "2026-12-26T20:58:15.235Z"
+    },
+    {
+      "item": "C2",
+      "message": "A dismissed the same reminder (HTTP 204). The panel closed and the member-scoped query returned zero rows.",
+      "at": "2026-12-26T20:58:17.581Z"
+    },
+    {
+      "item": "C3",
+      "message": "get_my_client_dashboard returned HTTP 200 for 2026-12-26. member_health_questions (summary) returned HTTP 403 (42501).",
+      "at": "2026-12-26T20:58:21.163Z"
+    },
+    {
+      "item": "C3",
+      "message": "The first Biometrics chart centered Health Score 92 from the dashboard. 12 of 12 segments were blank. No legacy profile request was made.",
+      "at": "2026-12-26T20:58:21.511Z"
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "c1-member-history.png",
+      "role": "a",
+      "at": "2026-12-26T20:57:58.570Z",
+      "url": "https://deploy-preview-427--revitalizedacademy.netlify.app/member/progress/?section=program",
+      "sha256": "2b07e30f65ddedac36e924343ddf30003f500894ed2db9ad04fefc3a666a08d6"
+    },
+    {
+      "file": "c1-member-week.png",
+      "role": "a",
+      "at": "2026-12-26T20:57:58.705Z",
+      "url": "https://deploy-preview-427--revitalizedacademy.netlify.app/member/progress/?section=program",
+      "sha256": "1147629a992bbe85738d1b210908239dd0e2965a6e3d59463792eb3aa6461df4"
+    },
+    {
+      "file": "c2-coach-addressed.png",
+      "role": "coach",
+      "at": "2026-12-26T20:58:06.380Z",
+      "url": "https://deploy-preview-427--revitalizedacademy.netlify.app/portal/#dashboard",
+      "sha256": "bc4700ca3f4aaaf16737697cd7229fc12d2bbf56f4c2385fb2d216d009f5b1ae"
+    },
+    {
+      "file": "c2-coach-sent.png",
+      "role": "coach",
+      "at": "2026-12-26T20:58:07.877Z",
+      "url": "https://deploy-preview-427--revitalizedacademy.netlify.app/portal/#dashboard",
+      "sha256": "c8efd83b5cd0060f856275dfca7f5bc20b9903d670c02c52587d577cba7c2a1f"
+    },
+    {
+      "file": "c2-member-a-dashboard.png",
+      "role": "a",
+      "at": "2026-12-26T20:58:12.668Z",
+      "url": "https://deploy-preview-427--revitalizedacademy.netlify.app/member/app/",
+      "sha256": "11d36d04532a0c4389d66fe2d0dfa5d67447d53e4c697b9ec7075b5b5f81e048"
+    },
+    {
+      "file": "c2-member-b-dashboard.png",
+      "role": "b",
+      "at": "2026-12-26T20:58:15.235Z",
+      "url": "https://deploy-preview-427--revitalizedacademy.netlify.app/member/app/",
+      "sha256": "581fd3b2336c7e00041340c5b1266e4e8d3179b869a4fe696badd8d817a3299d"
+    },
+    {
+      "file": "c3-member-biometrics.png",
+      "role": "a",
+      "at": "2026-12-26T20:58:21.381Z",
+      "url": "https://deploy-preview-427--revitalizedacademy.netlify.app/member/progress/",
+      "sha256": "40b9c3267480263b830b74878d9b264188c8509fa5bec921eda4ad525e6e931e"
+    },
+    {
+      "file": "c3-member-drivers.png",
+      "role": "a",
+      "at": "2026-12-26T20:58:21.511Z",
+      "url": "https://deploy-preview-427--revitalizedacademy.netlify.app/member/progress/",
+      "sha256": "02db85704ae69ed18fc213e9efa4c63da0fe391e030b08171a180469cde5249a"
+    }
+  ],
+  "results": {
+    "C1": "PASS",
+    "C2": "PASS",
+    "C3": "PASS"
+  },
+  "before": "01MAT29SJ6N1QP6WB18QF3694D",
+  "run": "webac6dc12f",
+  "authorized": "01MAT2AEY0Z1AC625VPSZNTY58",
+  "browser": "159.0.8154.58",
+  "deploymentChecks": {
+    "C1": "01MAT2AJKG32R5SHTA3928C1M9",
+    "C2": "01MAT2ARWESDSXDN1P85SZR0V3",
+    "C3": "01MAT2BB5484KH49W7BR5J7YA4"
+  },
+  "after": "01MAT2BEYJFVP481YKGA88TT6W",
+  "stage": "complete",
+  "ended": "2026-12-26T20:58:21.978Z"
+}
