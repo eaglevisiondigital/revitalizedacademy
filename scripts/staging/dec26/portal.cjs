@@ -6,12 +6,6 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const production = require('../../../config/production.json');
 const manifest = require('../../../config/public-files.json');
-const branch = 'codex/rva-dec26-20261226';
-
-function selected(env) {
-  return env.CONTEXT === 'deploy-preview' && [env.HEAD,env.BRANCH].includes(branch);
-}
-
 function attach({config,read,write,dist}) {
   assert.equal(config.supabaseUrl,'https://ferlxtisjxdvkjkgkqiy.supabase.co');
   assert.equal(config.environment,'staging');
@@ -47,4 +41,4 @@ function attach({config,read,write,dist}) {
   require('../founder-queue/attach.cjs')(path.resolve(dist));
 }
 
-module.exports={selected,attach};
+module.exports={attach};
