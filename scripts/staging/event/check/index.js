@@ -40,5 +40,5 @@ exports.onSuccess=async ({utils,constants})=>{
   for(const route of ['/event/','/q/','/q/1/','/q/3/','/q/6/','/q/12/','/event-proof.json',
     '/event-ui/checkout.js','/event-ui/checkout.css','/pay/nmi-card.js','/qr/1.png','/qr/3.png','/qr/6.png','/qr/12.png'])await check(route);
   for(const op of ['ready','summary','fields','pay'])await check('/api/event/'+op,true);
-  utils.status.show({title:'Billing TEST preview checks',summary:proof.offlinePassed+' offline checks. '+rows.join(' · ')});
+  utils.status.show({title:'Event TEST preview checks',summary:proof.offlinePassed+' offline checks. '+rows.join(' · ')});
 };
