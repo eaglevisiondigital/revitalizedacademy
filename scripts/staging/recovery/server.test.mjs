@@ -142,3 +142,15 @@ test('immutable deploy allows only anonymous readiness and denials',async()=>{
     assert.equal(r.status,expected);
   }
 });
+test('readiness distinguishes an unapproved review from a missing service without any IO',async()=>{
+  for (const [env,status,code] of [
+    [{RVA_PAYMENTS_PREVIEW_ORIGINS:'https://deploy-preview-350--revitalizedacademy.netlify.app'},403,'review_origin_unapproved'],
+    [{RVA_PAYMENTS_MODE:'live'},503,'sandbox_unavailable'],
+    [{RVA_BILLING_PREVIEW_SUPABASE_URL:''},503,'test_database_unavailable']
+  ]){
+    const a=app({env});
+    assert.deepEqual(await a.post('ready'),{status,data:{code}});
+    assert.equal(a.gatewayCalls(),0);
+    assert.equal(a.calls.length+a.sales.length+a.mail.length,0);
+  }
+});

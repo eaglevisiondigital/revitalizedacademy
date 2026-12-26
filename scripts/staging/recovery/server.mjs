@@ -128,7 +128,7 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,mailb
         shape(body);
         // Only the public review's availability. No provider call or identifiers.
         requireThat(env.get('RVA_PAYMENTS_PREVIEW_ORIGINS')?.split(',').map(x=>x.trim()).includes(alias),
-          503,'review_origin_unapproved');
+          403,'review_origin_unapproved');
         requireThat(env.get('RVA_PAYMENTS_MODE')==='sandbox'&&env.get('RVA_PAYMENT_GATEWAY')==='nmi'&&
           env.get('RVA_PAYMENTS_ENABLED')==='true',503,'sandbox_unavailable');
         return respond({ready:true});

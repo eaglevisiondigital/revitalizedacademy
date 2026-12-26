@@ -29,8 +29,9 @@ exports.onSuccess=async ({utils,constants})=>{
     }else{
       const data=JSON.parse(bytes);
       if(route.endsWith('/ready')){
-        assert((response.status===200&&data.ready===true)||(response.status===503&&
-          ['test_database_unavailable','review_origin_unapproved','sandbox_unavailable'].includes(data.code)));
+        assert((response.status===200&&data.ready===true)||
+          (response.status===403&&data.code==='review_origin_unapproved')||
+          (response.status===503&&['test_database_unavailable','sandbox_unavailable'].includes(data.code)));
         rows.push(data.ready?'TEST scope available':data.code);
       }else assert([401,503].includes(response.status)&&['sign_in_required','test_database_unavailable'].includes(data.code));
     }

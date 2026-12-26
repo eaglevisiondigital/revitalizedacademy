@@ -31,7 +31,13 @@ before(async () => {
   await admin.connect();
   await admin.query('create role service_role; create role anon; create role authenticated;');
   await assert.rejects(admin.query(schema), /wrong_recovery_target/);
-  await admin.query("begin; set local recovery26.project_ref='"+project+"';"+schema+"commit;");
+  await admin.query("begin; set local recovery26.project_ref='"+project+"';"+schema+readFileSync(new URL('./clock.sql',import.meta.url),'utf8')+"commit;");
+  // Exercise the two rollback-only evidence scripts under the real clock first.
+  await admin.query("create schema cron; create table cron.job(jobname text);");
+  for (const proof of ['continuity-proof.sql','rollback-proof.sql']) {
+    await admin.query(readFileSync(new URL('./'+proof, import.meta.url), 'utf8'));
+    assert.equal(await scalar('(select count(*)::int from recovery26.accounts)'),0);
+  }
   // Clock substitution is private to the disposable cluster and unavailable
   // through the RPC or the original installer.
   await admin.query(`
