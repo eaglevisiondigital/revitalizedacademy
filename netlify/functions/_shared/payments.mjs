@@ -1,3 +1,6 @@
+import {checkCadIssue, checkCadEnrollment} from './production-billing.mjs';
+import {sendBillingEmail} from './billing-mail.mjs';
+import {deliverPaymentReceipt} from './payment-receipts.mjs';
 import {gateway, gatewayName, rejectGatewayOverrides, requireEnrollmentNmi} from './payment-gateway.mjs';
 import {validNmiToken} from './nmi.mjs';
 import {recordNmiOutcome} from './nmi-outcomes.mjs';
@@ -45,6 +48,13 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
    requireEnrollmentNmi(env,context.currency);
    if(recurring&&!checkoutInput.recurring_consent)throw new PaymentError('consent_required');
   }
+  const liveEnrollment=mode==='live'&&context.product==='program_plan'&&context.currency==='CAD';
+  if(liveEnrollment){
+   if(!input.actor_id||!context.payer_email||input.actor_email?.toLowerCase()!==context.payer_email.toLowerCase()){
+    throw new PaymentError('verified_sign_in_required',403);
+   }
+   checkCadEnrollment(await nmiSummary(input),context);
+  }
   const quotedOption=context.enrollment_payment_option;
   if((quotedOption==='prepaid'&&paymentOption!=='prepaid')||
      (paymentOption!==undefined&&(!recurring||context.currency!=='CAD'||quotedOption!==paymentOption))){
@@ -57,7 +67,12 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
    return quotedOption?{...form,enrollment_payment_option:quotedOption,initial_amount_cents:context.amount_cents}:form;
   }
 
-  const {attempt,description,payer_email,country,region,enrollment_payment_option:claimedOption}=await nmiCheckout('claim',checkoutInput);
+  const {attempt,description,payer_email,country,region,product:claimedProduct,plan:claimedPlan,enrollment_payment_option:claimedOption}=await nmiCheckout('claim',checkoutInput);
+  if(liveEnrollment&&(claimedProduct!==context.product||claimedPlan!==context.plan||region!==context.region||
+    attempt.provider_mode!==mode||attempt.currency!==context.currency||
+    attempt.amount_cents!==context.amount_cents||country!==context.country||payer_email!==context.payer_email)){
+   throw new PaymentError('payment_processing',409);
+  }
   if(quotedOption&&(claimedOption!==quotedOption||attempt.currency!==context.currency||attempt.amount_cents!==context.amount_cents)){
    throw new PaymentError('enrollment_payment_option_unavailable',409);
   }
@@ -100,7 +115,7 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
     }));
     gatewayName(env);
     if(action.startsWith('staff-invoice-')){
-     return response(await handleInvoiceAction(action,body,{env,fetcher,origin,identity,invoiceCommand,sandboxRecipient}));
+     return response(await handleInvoiceAction(action,body,{env,fetcher,origin,identity,invoiceCommand,rpc,sandboxRecipient}));
     }
     if(action==='staff-nmi-reverse')return response(await reverseNmi(body,identity));
     if(action==='staff-list')return response(await rpc('staff_list_payment_requests',{p_contact:body.contact_id},identity.jwt));
@@ -128,6 +143,7 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
       route:country==='CA'?'CA_NMI':'US_NMI',
      });
      const provider_mode=requireEnrollmentNmi(env,currency);
+     if(provider_mode==='live'&&currency==='CAD')checkCadIssue(plan);
      const token=newToken();
      await rpc('staff_create_enrollment_payment_request',{
       p_contact:body.contact_id,p_token_hash:hash(token),p_nonce:body.nonce,
@@ -153,18 +169,22 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
    // Receipt delivery is independent of the dedicated NMI renewal worker.
    gatewayName(env);
    const mode=paymentMode(env);
+   if(mode==='live')return deliverPaymentReceipt(env,{fetcher});
    const configuration=await command('configuration');
    if(!configuration.enabled||configuration.provider_mode!==mode)throw new PaymentError('payments_unavailable',503);
    let processed=0;
    for(const job of await command('receipts_claim')){
     try{
      const r=job.request,key=env.get('RESEND_API_KEY'),from=env.get('REVITALIZED_EMAIL_FROM');if(!key||!from)throw Error();
+     if(!job.id||job.provider_mode!==mode||r.provider_mode!==mode)throw Error();
      sandboxRecipient(r.payer_email);
-     const amount=(job.amount_cents/100).toFixed(2)+' '+r.currency;
-     const text='ReVitalized Academy\n\nPayment received: '+amount+'\n'+r.description+'\nTransaction: '+job.transaction_id+
-      (r.product==='webinar'?'\nYour webinar registration is confirmed.':'\nYour payment is recorded. Enrollment/account access follows the separate enrollment process.');
-     const res=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':'rva-payment-receipt-'+job.id},body:JSON.stringify({from,to:[r.payer_email],subject:'Your ReVitalized Academy payment receipt',text}),signal:AbortSignal.timeout(10000)});
-     if(!res.ok)throw Error();await command('receipt_done',{id:job.id});processed++;
+     // A reversal notice requires an explicit server-side outbox kind. Do
+     // not infer it from a mutable request status or a staff submission.
+     const kind=job.kind??(r.product==='webinar'?'webinar':r.product==='program_plan'?'enrollment':'receipt');
+     if(!['receipt','invoice_paid','webinar','enrollment','membership','renewal','refund','void'].includes(kind))throw Error();
+     await sendBillingEmail(fetcher,{key,from},'rva-payment-receipt-'+job.id,r.payer_email,
+      {mode,kind,currency:r.currency,cents:job.amount_cents});
+     await command('receipt_done',{id:job.id});processed++;
     }catch{await command('receipt_done',{id:job.id,error_code:'receipt_delivery_pending'});}
    }
    return{processed};

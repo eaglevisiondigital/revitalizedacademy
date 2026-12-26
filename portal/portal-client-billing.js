@@ -10,6 +10,8 @@
   let membership=null;
   let subscription=null;
   let plans=[];
+  const isFoundations=row=>row?.program_code==="holistic-foundations";
+  const viewOnlyMessage="Holistic Foundations plans are view only here. A subscription requires the member’s payment and approval to save a payment method.";
 
   function setStatus(id,message,type=""){
     const target=el(id);if(!target)return;
@@ -95,7 +97,7 @@
     }
 
     const [membershipResult,subscriptionResult]=await Promise.all([
-      client.from("client_memberships").select("id,starts_at,commitment_ends_at").eq("id",accessResult.data.membership_id).maybeSingle(),
+      client.from("client_memberships").select("id,program_code,starts_at,commitment_ends_at").eq("id",accessResult.data.membership_id).maybeSingle(),
       client.from("membership_subscriptions").select("billing_plan_id,status,started_at,next_charge_at,commitment_ends_at").eq("membership_id",accessResult.data.membership_id).maybeSingle()
     ]);
 
@@ -119,6 +121,7 @@
     plans.forEach((plan)=>{
       const option=document.createElement("option");
       option.value=plan.id;
+      option.disabled=isFoundations(plan);
       const label=window.RVAFoundationsPricing?.summary(plan);
       option.textContent=label ? "Holistic Foundations · "+label :
         plan.name+" · "+money(plan.amount_cents,plan.currency)+" / "+portal.titleCase(plan.billing_interval);
@@ -129,7 +132,11 @@
     el("client-billing-subscription-status").value=subscription?.status||"pending";
     el("client-billing-start").value=localDateTime(subscription?.started_at||membership.starts_at);
     el("client-billing-next-charge").value=localDateTime(subscription?.next_charge_at);
-    setStatus("client-billing-form-status","");
+    const viewOnly=isFoundations(membership)||isFoundations(plans.find(plan=>plan.id===subscription?.billing_plan_id));
+    el("client-billing-form").querySelectorAll('input,select,button[type="submit"]').forEach(control=>{
+      control.disabled=viewOnly;
+    });
+    setStatus("client-billing-form-status",viewOnly?viewOnlyMessage:"");
 
     el("client-billing-modal").classList.remove("hidden");
     el("client-billing-modal").setAttribute("aria-hidden","false");
@@ -139,7 +146,12 @@
     event.preventDefault();
     if(!membership||!portal.hasPermission?.("finance.manage"))return;
     const planId=el("client-billing-plan").value;
-    if(!planId){setStatus("client-billing-form-status","Choose an approved billing plan.","error");return;}
+    const plan=plans.find(item=>item.id===planId);
+    if(isFoundations(membership)||isFoundations(plan)||isFoundations(plans.find(item=>item.id===subscription?.billing_plan_id))){
+      setStatus("client-billing-form-status",viewOnlyMessage,"error");
+      return;
+    }
+    if(!plan){setStatus("client-billing-form-status","Choose an approved billing plan.","error");return;}
 
     setStatus("client-billing-form-status","Saving subscription...");
     // Save the internal plan only. Omitted gateway fields preserve existing links.

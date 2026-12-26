@@ -1,3 +1,19 @@
+## V4 Driver source answers | Dec 24, 2026
+
+Every new private V4 completion builds the 12 answer lists and the Whole Person snapshot from a single submitted questionnaire. Each Driver carries its own answers on the card and in Founder Source answers. Cross-references are separate. The private worker rechecks both copies. The local regression suite compares a fictional submission with the SQL question catalog and opens every card in the existing Founder viewer.
+
+Local generator and tests only. No site deployment, production writes, approval or release. See [the input and test instructions](docs/ROADMAP_SAVE_LEARNING.md#driver-source-answers).
+
+## V4 fictional lead preview and coaching language | Dec 24, 2026
+
+The shared private generator rejects routine medical directions in Driver copy, overview and plan. It preserves specific safety instructions and the verbatim source answers. The worker checks the completed document again. This wording check does not establish whether medical advice fits an individual.
+
+## Temporary Owner binding check | December 24, 2026
+
+This draft adds independent server-side merchant and gateway company comparisons to the temporary Owner page using the existing single read. The original three outcomes, private names-only view and standalone API contract are preserved. Company matches cannot establish the numeric binding. The profile cannot supply the missing numeric proof. Malformed and ambiguous responses remain blank.
+
+The pinned Owner and Founder authorization checks still run before credential access. The preview runs synthetic tests and expects empty denials from both deployed routes. No production read or credential change is part of this patch. Keep both handlers and hold credential replacement until DT gives a separate direction.
+
 ## Saved V4.0 Roadmap in Founder Roadmap review | December 23, 2026
 
 This draft adds a held V4.0 record to the staff queue under People → Vitality Assessments → Founder Roadmap review. It uses the existing portal session and version controls. The migration installs empty private storage and a scoped RPC. The import belongs in TEST only for this review. Proof accounts have a separate copy and history. No member release, member app change, production migration or production deploy is included.
@@ -30,11 +46,19 @@ My Program → Progress → Quick track → Bowel movement opens the Bowel log t
 
 The [signed-in hosted TEST walk](docs/engineering/progress-bowel-log/hosted/README.md) passed all four checks on `2935703`. The saved entry showed Chicago time and survived reload. After deletion, history stayed empty on reload and all three counts returned to zero. Intake loaded with HTTP 200. Both synthetic sessions signed out and cleanup was verified. The separate optional height lookup remains limited to Metrics. No coach, permission, schema or production changes. No merge.
 
+## Managed CAD renewals and Financial retry | December 24, 2026
+
+The [renewal draft](docs/engineering/managed-renewals.md) separates recurring collection, scheduled execution and Financial retries. It retains the existing schedule and requires new explicit switches plus one expiring database permit. The preview runs synthetic checks with sockets disabled. The supplemental claim SQL has only been tested in disposable PostgreSQL. Hosted collection, signed delivery and a real renewal receipt remain unproven. No switch or customer schedule was changed.
+
 ## Member local midnight · December 21, 2026 · Draft #391
 
 Rebased on `c0bc4c6` with the workout player and the Progress shortcut from #419. The [Chicago TEST verification](docs/engineering/local-day/chicago-test.md) covers the existing three-track migration, a synthetic member’s mission and habit receipts, and the 23-hour spring day. Repeated mission saves preserved one credit per local day. All TEST writes rolled back.
 
 The shared drawer retains My Program’s seven-day range and Dashboard’s 30-day range. An open bowel entry stays on its original diary date until saved or canceled. The three [local-day migrations](docs/engineering/member-local-clock.md) were applied and verified in production before this rebase. Their SQL is unchanged. The web client remains a draft.
+
+## Managed subscription setup | December 24, 2026
+
+The pending schedule setup draft keeps all collection off during setup. It guards the payer, signed terms and assigned Financial user, makes an identical pending assignment safe to repeat and binds permits and invoices to the schedule amount. The new release procedure is manual. No SQL installation, setup activation or payment is part of the preview. See [the release checks](docs/engineering/managed-cad-collection.md).
 
 ## Member workout player · December 21, 2026 · draft #419
 

@@ -1,0 +1,9 @@
+{
+  "name": "invoice455-browser",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "@sparticuz/chromium": "133.0.0",
+    "playwright-core": "1.55.1"
+  }
+}
