@@ -64,7 +64,7 @@ create index on revenue26.declines(subscription,cycle,failed_at);
 
 -- NULL scope is reserved for authorized founders. An empty scope always
 -- returns zero. Contacts are resolved by the caller inside the database.
-create function revenue26.summary(p_period text,p_date date,p_contacts int[] default null)
+create or replace function revenue26.summary(p_period text,p_date date,p_contacts int[] default null)
 returns jsonb language plpgsql stable security invoker
 set search_path='' set timezone='UTC' as $$
 declare
@@ -122,6 +122,11 @@ begin
     left join revenue26.postings p on p.invoice=i.invoice and p.contact=i.contact
       and p.posted_at>=i.issued_at and p.posted_at<hi
       and (i.cancelled_at is null or p.posted_at<i.cancelled_at)
+      -- A void cancels the matching receipt in full from its posting
+      -- time onward. The earlier report remains closed as originally paid.
+      and not exists (select from revenue26.postings v
+        where v.original=p.id and v.contact=p.contact and v.kind='void'
+          and v.posted_at>=p.posted_at and v.posted_at<hi)
     where i.issued_at<hi
     group by i.invoice
   ), invoices as (

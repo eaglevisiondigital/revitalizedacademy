@@ -23,7 +23,8 @@ before that boundary. All calculations use integer CAD cents.
 * Issued and paid totals use the invoice face amount at issue and at full
   payment respectively. Outstanding includes older balances and subtracts
   partial receipts. Drafts and cancelled balances are excluded. A later
-  refund does not reopen an invoice. Test cases include future events.
+  refund does not reopen an invoice. A void invalidates the original receipt
+  at the time of the void and reopens its unpaid balance. Test cases include future events.
 
 ## Access and deployment boundary
 

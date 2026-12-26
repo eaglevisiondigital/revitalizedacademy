@@ -44,4 +44,23 @@ begin
       then raise exception 'Invalid privileges'; end if;
   end loop;
 end $$;
+-- An invoice payment can be voided the following day. The earlier day stays
+-- paid, its balance reopens, then a replacement receipt closes it again.
+-- These extra rows exist only inside this rollback test.
+insert into revenue26.invoices values (1001,2,9900,'2030-01-01 01:00+00',null);
+insert into revenue26.postings(id,contact,posted_at,kind,cents,invoice,original) values
+  (1001,2,'2030-01-01 02:00+00','receipt',9900,1001,null),
+  (1002,2,'2030-01-02 00:00+00','void',9900,null,1001),
+  (1003,2,'2030-01-03 02:00+00','receipt',9900,1001,null);
+do $$
+declare r jsonb;
+begin
+  for n in 1..3 loop
+    r:=revenue26.summary('day',make_date(2030,1,n),array[2]);
+    if (r->>'paid_count')::int is distinct from (case n when 2 then 0 else 1 end)
+       or (r->>'outstanding_cents')::int is distinct from (case n when 2 then 9900 else 0 end)
+       or (r->>'net_cents')::int is distinct from (case n when 2 then -9900 else 9900 end)
+    then raise exception 'Voided receipt at day %',n; end if;
+  end loop;
+end $$;
 select now() as verified, 'passed' as access_and_aggregate_checks, (select count(*) from revenue26.sessions) as open_sessions;
