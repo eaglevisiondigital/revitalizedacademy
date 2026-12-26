@@ -28,7 +28,12 @@ before(async () => {
   await admin.query('create role service_role; create role anon; create role authenticated;');
   await assert.rejects(admin.query(schema), /wrong_recovery_target/);
   await admin.query("begin; set local recovery26.project_ref='"+project+"';"+schema+readFileSync(new URL('../recovery/clock.sql',import.meta.url),'utf8')+"commit;");
-  const event=readFileSync(new URL('./schema.sql',import.meta.url),'utf8');
+  await admin.query(`create table public.billing_plans(plan_key text,amount_cents integer,currency text,billing_interval text,interval_count integer,active boolean);
+    insert into public.billing_plans values('rva_coaching_monthly',9900,'CAD','monthly',1,true),
+     ('rva_3_month',26700,'CAD','custom',3,true),('rva_6_month',47400,'CAD','custom',6,true),
+     ('rva_annual',82800,'CAD','custom',12,true)`);
+  const event=readFileSync(new URL('./schema.sql',import.meta.url),'utf8')+
+    readFileSync(new URL('./catalog.sql',import.meta.url),'utf8');
   await assert.rejects(admin.query(event),/wrong_event_project/);
   await admin.query("begin; set local event26.project_ref='"+project+"';"+event+"commit;");
 });
@@ -51,4 +56,18 @@ test('no direct access or open order, only service may call the dedicated RPC',a
     assert.deepEqual(rows,[{rpc:role==='service_role',direct:false}]);
   }
   await assert.rejects(admin.query("select public.rva_event26('summary',$1,'{}')",[randomUUID()]),/no rows/);
+});
+test('a disabled plan, stale total or mismatched term blocks the claim and leaves no attempt',async()=>{
+  for(const patch of ['active=false','amount_cents=8900','interval_count=3']){
+    await admin.query('begin');
+    try {
+      const member=randomUUID(), invoice=randomUUID();
+      await admin.query("update public.billing_plans set "+patch+" where plan_key='rva_coaching_monthly'");
+      await admin.query(`insert into event26.orders(id,member,plan,amount_cents,agreement_ref,active,accepted_at,authorized_at,expires_at)
+        values($1,$2,'1',9900,gen_random_uuid(),true,now(),now(),now()+interval '10 minutes')`,[invoice,member]);
+      await assert.rejects(admin.query("select public.rva_event26('save',$1,$2)",
+        [member,{invoice_id:invoice,plan:'1',version:0,confirm:true}]),/no rows/);
+    }finally{await admin.query('rollback');}
+    assert.equal((await admin.query('select * from event26.actions')).rowCount,0);
+  }
 });
