@@ -287,11 +287,17 @@ test('Progress reads the selected day and server totals after save, edit and con
   await settle();
   assert.equal(b('day').value, day);
   assert.match(b('list').textContent, /09:15/);
-  w.confirm = () => false;
   b('delete').click();
+  assert.match(b('list').textContent,/Delete the bowel movement at [0-9:]+ on [0-9-]+[?]/);
+  const stale = b('remove');
+  b('keep').dispatchEvent(new w.KeyboardEvent('keydown', {key:'Escape'}));
+  assert.equal(b('remove'),null);
+  stale.click();
+  b('delete').click();
+  b('keep').click();
   assert(!calls.some(([name]) => name === 'delete_my_bowel_entry'));
-  w.confirm = () => true;
   b('delete').click();
+  b('remove').click();
   await settle();
   assert.deepEqual(structuredClone(calls.slice(-2)), [
     ['delete_my_bowel_entry', {p_id:'entry'}], ['get_my_bowel_day', {p_date:day}],
@@ -308,8 +314,8 @@ test('A failed delete clears stale counts and requires a fresh member read, even
     }};
     if (name === 'delete_my_bowel_entry') return {data:false};
   });
-  w.confirm = () => true;
   find('[data-bowel=delete]').click();
+  find('[data-bowel=remove]').click();
   await settle();
   assert.equal(find('[data-bowel=counts]').textContent, '');
   assert.equal(find('[data-bowel=delete]'), null);

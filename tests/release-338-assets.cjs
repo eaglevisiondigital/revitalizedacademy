@@ -279,8 +279,8 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   for (const page of ['enrollment-thank-you.html', 'member/app/index.html', 'member/roadmap/index.html']) {
     assert.match(output(page), /src="\/member\/app\/pending-agreement\.js"/);
   }
-  assert.match(output('member/progress/index.html'), /weekly-checkin\.css\?v=20261221/);
-  assert.match(output('member/progress/index.html'), /bowel-logging\.js\?v=20261221[\s\S]+progress\.js\?v=biometrics-20261222-2"/);
+  assert.match(output('member/progress/index.html'), /weekly-checkin\.css\?v=20261226/);
+  assert.match(output('member/progress/index.html'), /bowel-logging\.js\?v=20261226[\s\S]+progress\.js\?v=biometrics-20261222-2"/);
   assert.match(output('member/progress/index.html'), /page\.js\?v=biometrics-20261222/);
   assert.match(output('portal/index.html'), /href="portal-coaching\.css\?v=weekly-20261217"/);
   assert.match(output('portal/index.html'), /src="portal-coaching\.js\?v=weekly-20261217"/);
