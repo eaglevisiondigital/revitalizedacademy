@@ -69,6 +69,13 @@
           </div>
           <div class="rvan-plan-body">
             <div class="rvan-week-days" aria-label="Meal plan days" data-nutrition="week-days"></div>
+            <section class="rvan-quick" data-nutrition="quick" aria-label="Quick add" hidden>
+              <h3>Quick add</h3>
+              <div class="rvan-quick-slots" role="group" aria-label="Meal type" data-nutrition="quick-slots"></div>
+              <div data-nutrition="quick-items"></div>
+              <button type="button" class="rvan-summary-cta" data-nutrition="browse">Search foods</button>
+              <button type="button" class="rvan-summary-cta" data-nutrition="save-slot">Save a meal</button>
+            </section>
             <div class="rvan-hydration">
               <div class="rvan-heading">
                 <div><strong>Hydration</strong><span data-nutrition="water-total" aria-live="polite"></span></div>
@@ -239,13 +246,67 @@
       active, available: () => active() && ready && !writing, setWriting, resumeDay,
     });
 
+    let quickSlot = "breakfast", savedMeals = [];
+    const browser = window.RVAFoodSearch?.mount({
+      panel, meals, personal, displayName, foodBasis,
+      available: () => active() && ready && !writing,
+      catalog: () => [...sources.values()].filter(source => source.type === "food").map(source => source.row),
+      lookup: remoteFoods,
+      choose(row, slot, quick, mode) {
+        if (!active() || !ready || writing || !mealSlots.has(slot)) return;
+        quickSlot = el("slot").value = slot;
+        el("mode").value = mode;
+        if (quick) el("note").value = "";
+        updateMode();
+        chooseLookupResult(row);
+        renderQuick();
+        if (quick && !submitButton.disabled) {
+          el("log-form").requestSubmit();
+          el("diary-status").scrollIntoView({block:"center"});
+        } else el("log-form").scrollIntoView({block:"center"});
+      },
+    });
+    function renderQuick() {
+      if (!browser) return;
+      const weekday = midday(selectedDate).getDay();
+      const matches = savedMeals.filter(meal => meal.meal_slot === quickSlot && meal.available &&
+        (!meal.weekdays.length || meal.weekdays.includes(weekday)));
+      const label = meals.find(([key]) => key === quickSlot)[1];
+      for (const button of el("quick-slots").children) button.setAttribute("aria-pressed",String(button.value === quickSlot));
+      el("save-slot").textContent = "Save a meal for " + label;
+      el("quick-items").replaceChildren(...matches.map(meal => {
+        const add = node("button", "+ " + meal.label + " · " + format(meal.quantity) + " × serving");
+        add.type = "button";
+        add.onclick = () => logSaved(meal);
+        return add;
+      }));
+      if (!matches.length) el("quick-items").append(node("p", "Save a meal here to add it with one tap next time."));
+    }
+    function logSaved(meal) {
+      return mutate("log_my_meal_template", {
+        p_template_id: meal.id, p_log_date: selectedDate, p_request_id: crypto.randomUUID(),
+      }, "Saved meal added to your diary.");
+    }
+    if (browser) {
+      el("quick").hidden = false;
+      for (const [slot,label] of meals) {
+        const button = node("button", label);
+        button.type = "button";
+        button.value = slot;
+        button.onclick = () => { quickSlot = slot; renderQuick(); };
+        el("quick-slots").append(button);
+      }
+      el("browse").onclick = () => browser.open(quickSlot);
+      el("save-slot").onclick = () => browser.open(quickSlot,"fixed");
+    }
+
     function status(message = "", error = false) {
       el("diary-status").textContent = message;
       el("diary-status").classList.toggle("rvan-error", error);
     }
     function lockControls() {
       const disabled = !active() || !ready || writing;
-      panel.querySelectorAll(".rvan-add input,.rvan-add select,.rvan-add button,.rvan-hydration :is(input,select,button),.rvan-saved button")
+      panel.querySelectorAll(".rvan-add input,.rvan-add select,.rvan-add button,.rvan-hydration :is(input,select,button),.rvan-saved button,.rvan-quick button")
         .forEach((n) => { if (!personalRoot.contains(n) && !captureRoot.contains(n)) n.disabled = disabled; });
       personalRoot.inert = disabled;
       captureRoot.inert = disabled;
@@ -270,6 +331,9 @@
       photo?.clear();
       personal?.clear();
       bowel?.clear();
+      browser?.close();
+      savedMeals = [];
+      el("quick-items").replaceChildren();
       dayTargets = [];
       findRequest++;
       stopCamera();
@@ -395,9 +459,7 @@
           count++;
           const log = node("button", "Add to diary");
           log.type = "button";
-          log.addEventListener("click", () => mutate("log_my_meal_template", {
-            p_template_id: meal.id, p_log_date: selectedDate, p_request_id: crypto.randomUUID(),
-          }, "Saved meal added to your diary."));
+          log.addEventListener("click", () => logSaved(meal));
           row.append(log);
         }
         const remove = node("button", "Forget meal");
@@ -604,11 +666,21 @@
         lockControls();
       } else {
         selectFood(row);
+        lockControls();
         el("find-status").textContent = `${displayName(row)} selected.`;
       }
       el("quantity").focus();
     }
     async function providerLookup(action, query) {
+      // Hosted TEST has no production lookup function. Use that same project's
+      // membership-gated reference RPC, never a cross-project API fallback.
+      if (window.RVA_ENV?.environment === "staging") {
+        const foods = await rpc("search_my_usda_foods", { p_query: query, p_barcode: action === "barcode" });
+        if (!Array.isArray(foods) || !foods.every(row => usableFood(row) && Number.isSafeInteger(row.fdc_id))) {
+          throw new Error("Incomplete USDA FoodData Central results");
+        }
+        return foods;
+      }
       const { data, error } = await client.auth.getSession();
       const token = data?.session?.access_token;
       if (error || !token) throw new Error("Sign-in required");
@@ -922,6 +994,8 @@
         renderSources(data.sources);
         renderTrends(data.trends, date);
         renderPlan(data.plan);
+        savedMeals = Array.isArray(templates) ? templates : [];
+        renderQuick();
         if (Array.isArray(templates)) renderSaved(templates);
         else el("saved-list").textContent = "Saved meals could not be loaded. Refresh to try again.";
         ready = true;
@@ -1034,7 +1108,7 @@
     }
     function resumeDay(message = "") {
       if (!active() || !rolloverPending || writing) return false;
-      if (draft || bowel?.editing?.() || camera || listening || captureRoot.querySelector('[data-nutrition="dismiss"]:not([hidden])')) {
+      if (draft || browser?.active() || bowel?.editing?.() || camera || listening || captureRoot.querySelector('[data-nutrition="dismiss"]:not([hidden])')) {
         status("A new local day has started. This entry is still for " + dayLabel(selectedDate) + ". Choose Today to switch dates.");
         return false;
       }
@@ -1058,6 +1132,7 @@
     el("create-meal").addEventListener("click", () => {
       el("mode").value = "fixed";
       updateMode();
+      if (browser) return browser.open(quickSlot, "fixed");
       el("search").focus();
       el("search-form").scrollIntoView({block:"start"});
     });
@@ -1084,7 +1159,8 @@
     el("search-form").addEventListener("submit", event => {
       event.preventDefault();
       const query = el("search").value.trim();
-      if (query) void searchFoods(query);
+      if (browser) browser.open(el("slot").value,el("mode").value,query);
+      else if (query) void searchFoods(query);
     });
     el("barcode-form").addEventListener("submit", event => {
       event.preventDefault();
@@ -1200,6 +1276,7 @@
     return () => {
       if (disposed) return;
       disposed = true;
+      browser?.close();
       window.removeEventListener("rva:local-day", rollover);
       photo?.clear();
       personal?.clear();

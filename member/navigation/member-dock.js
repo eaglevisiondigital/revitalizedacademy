@@ -263,6 +263,7 @@
   docks.forEach(mount);
 
   function currentRoute() {
+    if (document.body.dataset.nutritionView === 'detox') return '/member/courses/?view=detox';
     const query = new URLSearchParams(location.search);
     if (category === 'courses') {
       const view = query.get('view');
