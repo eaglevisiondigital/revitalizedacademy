@@ -135,6 +135,9 @@ async function build(env, output) {
       let data = read(file);
       if (file.endsWith('.html')) data = memberHtml(file, data.toString(), files);
       if (file === 'member/onboarding/onboarding.js') data = profileReminder(data.toString());
+      if (coachReview && env.REVIEW_ID === '427' && file === 'member/progress/page.js') {
+        data = require('./biometrics.cjs').biometricsPage(data.toString());
+      }
       write(file, data);
     }
     write('runtime-config.js', 'window.RVA_PUBLIC_CONFIG = ' + JSON.stringify(config) + ';\n');

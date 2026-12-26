@@ -4,9 +4,9 @@ const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {JSDOM} = require('jsdom');
 
-function page(t, route) {
+function page(t, route, url = 'https://example.invalid/') {
   const {window} = new JSDOM(route ? readFileSync(route+'/index.html', 'utf8') : '<main></main>', {
-    url:'https://example.invalid/', runScripts:'outside-only'
+    url, runScripts:'outside-only'
   });
   t.after(() => window.close());
   return {w:window, find:selector=>window.document.querySelector(selector),
@@ -17,11 +17,11 @@ const makeHabits = count => Array.from({length:200}, (_,i)=>({id:String(i),name:
 const settle = () => new Promise(done => setImmediate(done));
 
 async function openProgress(t, query, paid = true, intercept = () => undefined, options = {}) {
-  const {w, find, run} = page(t, 'member/progress');
+  const {w, find, run} = page(t, 'member/progress', options.url);
   w.history.replaceState(null, '', '/member/progress/' + query);
   const calls = [];
   let authChange;
-  w.RVA_ENV = {};
+  w.RVA_ENV = options.env || {};
   w.supabase = {createClient: () => ({
     auth: {
       getUser: async () => ({data:{user:{id:'member'}}}),
@@ -60,7 +60,10 @@ async function openProgress(t, query, paid = true, intercept = () => undefined, 
   run('navigation/member-dock');
   if (find('script[src^="/member/nutrition/bowel-logging.js"]')) run('nutrition/bowel-logging');
   run('progress/progress');
-  run('progress/page');
+  if (options.preview) {
+    const {biometricsPage} = require('../scripts/staging/round-preview/biometrics.cjs');
+    w.eval(biometricsPage(readFileSync('member/progress/page.js','utf8')));
+  } else run('progress/page');
   await settle();
   return {w, find, calls, signOut: () => authChange('SIGNED_OUT', null)};
 }
@@ -664,4 +667,34 @@ test('Biometrics preserves starting zero, omits missing results and drops late r
   late.resolve({data:{items:{},starting_score:73}});
   await settle();
   assert.equal(session.find('#progress-workspace').childElementCount, 0);
+});
+
+test('Only #427 Biometrics accepts a server-confirmed migrated TEST membership', async t => {
+  const url = 'https://deploy-preview-427--revitalizedacademy.netlify.app';
+  const env = {environment:'staging', paymentMode:'synthetic', appOrigin:url,
+    supabaseUrl:'https://ferlxtisjxdvkjkgkqiy.supabase.co'};
+  const rpc = (name) => name === 'justyn_test_member_access' ? {data:true} : undefined;
+  const opts = {url,env,preview:true};
+  const reads = [];
+  const session = await openProgress(t,'',false,rpc,{...opts,reads});
+  assert.deepEqual(session.calls.slice(0,2).map(([k]) => k), ['member_paid_access_allowed','justyn_test_member_access']);
+  assert.equal(reads[0].view,'profiles');
+  assert.deepEqual(reads[0].filters,{user_id:'member'});
+  assert(session.calls.some(([k]) => k === 'member_health_questions'));
+  const standard = [];
+  const paid = await openProgress(t,'',true,rpc,{...opts,reads:standard});
+  assert.equal(standard[0].view,'my_member_dashboard');
+  assert(!paid.calls.some(([k]) => k === 'justyn_test_member_access'));
+  for (const [query,config] of [['?section=program',opts],['?view=photos',opts],
+    ['',{...opts,preview:false}],['',{...opts,url:'https://example.invalid'}],
+    ['',{...opts,env:{...env,environment:'production'}}],['',{...opts,env:{...env,supabaseUrl:'https://other.invalid'}}]]) {
+    const denied = await openProgress(t,query,false,rpc,config);
+    assert.deepEqual(denied.calls.map(([k])=>k),['member_paid_access_allowed']);
+    assert(denied.find('#progress-workspace').hidden);
+  }
+  for (const response of [{data:false},{error:{code:'42501'}},{data:null}]) {
+    const denied = await openProgress(t,'',false,name=>name==='justyn_test_member_access'?response:undefined,opts);
+    assert(denied.find('#progress-workspace').hidden);
+    assert(!denied.calls.some(([k])=>k==='member_health_questions'));
+  }
 });

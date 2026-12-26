@@ -47,8 +47,11 @@ async function main() {
     'portal/portal-coaching.css','portal/health-hope-live.js',
   ]) {
     const bytes = Buffer.from(await (await read(name)).arrayBuffer());
-    assert(bytes.equals(fs.readFileSync(name)), name + ' differs from the PR head');
-    console.log('Matches PR head',name);
+    const expected = name === 'member/progress/page.js' && REVIEW_ID === '427'
+      ? Buffer.from(require('../scripts/staging/round-preview/biometrics.cjs').biometricsPage(fs.readFileSync(name, 'utf8')))
+      : fs.readFileSync(name);
+    assert(bytes.equals(expected), name + ' differs from the expected preview build');
+    console.log('Matches preview build',name);
   }
   const browser = await chromium.launch({executablePath:process.env.RVA_CHROMIUM_EXECUTABLE});
   try {

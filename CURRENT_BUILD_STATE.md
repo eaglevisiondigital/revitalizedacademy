@@ -30,7 +30,7 @@ See the draft for [hosted checks](https://github.com/eaglevisiondigital/revitali
 
 ## Justyn Round C · Draft #427
 
-The [Round C draft](https://github.com/eaglevisiondigital/revitalizedacademy/pull/427) builds on #426. Biometrics reads the same Health Score as Today. Only a member’s released, calibrated V4 scores fill the 12 segments. Detox history uses the dated bowel diary. Community comments show the author's first name and current profile photo when shared access permits it. The coaching drawer has a single dashboard message and private Core Content tags. Group management starts with #412. The draft uses isolated TEST. Hosted acceptance is pending. No merge or production release.
+The [Round C draft](https://github.com/eaglevisiondigital/revitalizedacademy/pull/427) builds on #426. Biometrics reads the same Health Score as Today. Only a member’s released, calibrated V4 scores fill the 12 segments. Detox history uses the dated bowel diary. Community comments show the author's first name and current profile photo when shared access permits it. The coaching drawer has a single dashboard message and private Core Content tags. Group management starts with #412. The signed-in Netlify checks passed for C1 through C6 with the driver segments empty. For the populated chart check, the #427 preview build also accepts the two migrated TEST memberships verified by the existing Justyn member service. Paid accounts keep their usual access check. The chart code and database permissions are unchanged. See the draft for the latest results. No merge or production release.
 
 ## Round B member navigation · December 23, 2026 · Draft #426
 
