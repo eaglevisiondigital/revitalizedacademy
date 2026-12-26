@@ -110,10 +110,13 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,mailb
     try{
       const {origin,pathname,search}=new URL(request.url), deploy=context?.deploy;
       const op=pathname.split('/').at(-1);
+      // Immutable builds support only anonymous readiness and denial checks.
+      const inspect=origin==='https://'+deploy?.id+'--revitalizedacademy.netlify.app'&&
+        ['ready','status','retry','fields'].includes(op)&&!request.headers.has('authorization');
       requireThat(context?.site?.id===site&&deploy?.context==='deploy-preview'&&deploy.published===false&&
-        /^[0-9a-f]{24}$/.test(deploy.id)&&origin===alias&&!search&&operations.includes(op)&&
+        /^[0-9a-f]{24}$/.test(deploy.id)&&(origin===alias||inspect)&&!search&&operations.includes(op)&&
         pathname==='/api/recovery/'+op&&request.method==='POST',404,'not_found');
-      requireThat((op==='tick'?!request.headers.has('origin'):request.headers.get('origin')===alias)&&
+      requireThat((op==='tick'?!request.headers.has('origin'):request.headers.get('origin')===origin)&&
         /^application\/json(?:;|$)/i.test(request.headers.get('content-type')||''),403,'denied');
       requireThat(env.get('RVA_BILLING_PREVIEW_SUPABASE_URL')===base,503,'test_database_unavailable');
       const raw=await request.text();

@@ -837,3 +837,6 @@
 [context."codex/rva-recovery-test-20261226".functions]
   directory = "scripts/staging/recovery/functions"
   node_bundler = "esbuild"
+
+[[context."codex/rva-recovery-test-20261226".plugins]]
+  package = "./scripts/staging/recovery/check"

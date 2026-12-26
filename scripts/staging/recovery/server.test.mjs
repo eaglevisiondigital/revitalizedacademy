@@ -130,3 +130,15 @@ test('all notices are branded TEST, fixed same-site sign-in, distinct expiry and
   await assert.rejects(sendNext(async()=>{calls++;},{get:()=>inbox},async()=>{calls++;}));
   assert.equal(calls,0);
 });
+test('immutable deploy allows only anonymous readiness and denials',async()=>{
+  const handler=reviewHandler({transport:async()=>{throw Error('no network');}});
+  const origin='https://'+context.deploy.id+'--revitalizedacademy.netlify.app';
+  const env={RVA_BILLING_PREVIEW_SUPABASE_URL:base,RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY:'fake',
+    RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY:'server',RVA_PAYMENTS_PREVIEW_ORIGINS:alias,
+    RVA_PAYMENTS_MODE:'sandbox',RVA_PAYMENT_GATEWAY:'nmi',RVA_PAYMENTS_ENABLED:'true'};
+  for(const [op,expected,token] of [['ready',200],['status',401],['fields',401],['retry',401],['login',404],['fields',404,true],['tick',404]]){
+    const r=await handler(new Request(origin+'/api/recovery/'+op,{method:'POST',headers:{origin,'Content-Type':'application/json',
+      ...(token?{Authorization:'Bearer a.b.c'}:{})},body:'{}'}),context,{get:k=>env[k]});
+    assert.equal(r.status,expected);
+  }
+});
