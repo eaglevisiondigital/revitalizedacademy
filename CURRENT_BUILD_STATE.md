@@ -1364,3 +1364,6 @@ Run `node scripts/prepare-access-guidance.cjs INPUT OUTPUT` against the reviewed
 
 ## December 26 · Billing recovery TEST review
 [Comparison and baseline](docs/engineering/recovery-test-20261226.md). Dedicated synthetic recovery review only. Main payments, the approved #350 fixtures and production controls remain unchanged. A draft review is not release authorization.
+
+### December 26 · Hosted #456 rehearsal
+The [isolated rehearsal](scripts/staging/recovery/check/README.md) checks the served billing UI and a private copy of the billing SQL with accelerated, fictional events. Its two review seats are transient. It supplies no evidence of card processing or receipt delivery. The approved collector, account authentication and delivery configuration are unchanged.

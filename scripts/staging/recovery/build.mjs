@@ -16,7 +16,7 @@ assert.match(deploy,/^[0-9a-f]{24}$/);
 const root='scripts/staging/recovery';
 const files=['tests/managed-cad.test.mjs','tests/managed-cad-page.test.mjs',
   'tests/managed-cad-http.test.mjs','tests/managed-cad-setup.test.mjs',
-  root+'/gateway.test.mjs',root+'/server.test.mjs',root+'/ui/ui.test.cjs',root+'/academy/guard.test.mjs'];
+  root+'/check/boundary.test.mjs',root+'/gateway.test.mjs',root+'/server.test.mjs',root+'/ui/ui.test.cjs',root+'/academy/guard.test.mjs'];
 const stream=run({files:files.map(f=>resolve(f)),isolation:'none',concurrency:1,timeout:60000});
 let summary;
 for await(const {type,data} of stream) {

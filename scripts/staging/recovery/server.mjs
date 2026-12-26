@@ -217,3 +217,6 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,mailb
     }
   };
 }
+
+// Reuse the claim validation and member-safe responses in the isolated build checks.
+export {collect,replace,review456Bindings,safeSummary};
