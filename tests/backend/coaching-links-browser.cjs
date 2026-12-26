@@ -25,7 +25,8 @@ const db = new Client();
 const rows = async (sql, args) => (await db.query(sql, args)).rows;
 const files = ['member/coaching/coaching.js', 'member/coaching/coaching.css', 'member/messages/links.js',
   'member/messages/messages.js', 'member/messages/controls.js', 'member/messages/messages.css',
-  'portal/portal-team-calendar.js', 'portal/portal-member-messaging.js', 'portal/portal-member-messaging.css'];
+  'portal/portal-team-calendar.js', 'portal/portal-team-calendar.css', 'portal/portal-coaching.js',
+  'portal/portal-member-messaging.js', 'portal/portal-member-messaging.css'];
 
 async function receipt() {
   const res = await fetch(origin + '/coaching-links.json', { redirect:'error', cache:'no-store', signal:AbortSignal.timeout(10000) });
@@ -161,12 +162,31 @@ async function checkLink(link, expected) {
   assert.equal(await link.evaluate(a => !!a.closest('button')), false);
 }
 
+// A real click must request the full destination, including the query string.
+// The context's external-request rule aborts navigation before it reaches Zoom.
+const joinClicks = {};
+async function checkJoin(page, link, role) {
+  await checkLink(link, zoom);
+  assert((await link.boundingBox()).height >= 44);
+  const [request] = await Promise.all([
+    page.context().waitForEvent('request', {
+      predicate: req => req.isNavigationRequest() && req.method() === 'GET' && req.url() === zoom,
+      timeout: 8000,
+    }),
+    link.click(),
+  ]);
+  joinClicks[role] = request.url();
+  await page.bringToFront();
+}
+
 async function sendFromCoach(browser) {
   const { page, close } = await open(browser, coach);
   await page.locator('.team-calendar-person button').first().click();
   const dialog = page.locator('dialog[open]');
-  await checkLink(dialog.getByRole('link', {name:'Join Zoom meeting'}), zoom);
+  const join = dialog.getByRole('link', {name:'Join Zoom meeting'});
+  await join.waitFor();
   await capture(page, '01-coach-calendar');
+  await checkJoin(page, join, 'coach');
   await page.keyboard.press('Escape');
   await page.locator('.staff-inbox-actions button').first().click();
   await page.locator('#staff-message-body').fill('Here is the link for our call: ' + zoom);
@@ -184,9 +204,9 @@ async function memberWalk(browser) {
   await capture(page, '03-next-appointment');
   await page.getByRole('link', {name:'Appointments', exact:true}).click();
   const join = page.locator('.appointments a.primary');
-  await checkLink(join, zoom);
-  await join.click({ trial:true });
+  await join.waitFor();
   await capture(page, '04-appointments');
+  await checkJoin(page, join, 'member');
   await page.getByRole('link', {name:'My Coach', exact:true}).click();
   await page.getByRole('link', {name:'Open Coach Messages'}).click();
   await checkLink(page.locator('#messages-list .message-preview a'), zoom);
@@ -233,7 +253,7 @@ test('same meeting and two-way URLs in the hosted TEST app', async () => {
     await staff.close();
     await receipt();
     fs.writeFileSync(path.join(RVA_PROOF_DIR,'proof.json'), JSON.stringify({
-      origin, commit: EXPECTED_COMMIT, files, browser: browser.version(),
+      origin, commit: EXPECTED_COMMIT, files, browser: browser.version(), joinClicks,
       data: 'Synthetic TEST sessions, isolated PostgreSQL and member access fixture. No shared writes.',
     }, null, 2));
   } finally {

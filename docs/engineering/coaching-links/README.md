@@ -2,7 +2,13 @@
 
 [Draft #434](https://github.com/eaglevisiondigital/revitalizedacademy/pull/434) · [Hosted walkthrough](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/51432523467) · [App revision ca6f513](https://github.com/eaglevisiondigital/revitalizedacademy/commit/ca6f513dbf476619cda84b306581e50f90aed969)
 
-## Member view
+## Follow-up verification
+
+The coach's calendar dialog and client record now say **Join Zoom meeting**. The [current draft checks](https://github.com/eaglevisiondigital/revitalizedacademy/pull/434/checks) include a Chromium test that clicks the member and coach buttons on the hosted preview. It records each requested destination in `proof.json` and blocks outgoing requests before they reach Zoom. That job uses synthetic authentication. The draft description reports signed-in acceptance separately.
+
+The onboarding tests use three original Portal files verified against the locked manifest. The full Office composition test still needs the owner-retained `Archive 3.zip` for deployment `6b08f18e7db6bef5873e5d1e`. Its SHA-256 is `8906345c2a2173111d69b77211eee2507053344f2bb3e08762a0d388f198c9c5`.
+
+## Member view at the original review revision
 
 The TEST booking uses Team Calendar's `Zoom / video` format. Both member views show **Join Zoom meeting**. The browser checked that the destination matched the coach's meeting link, including the passcode and query string.
 
