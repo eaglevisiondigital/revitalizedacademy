@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <title>Revenue reports · ReVitalized Academy TEST</title>
+  <link rel="stylesheet" href="/portal/revenue/report.css">
+  <script defer src="/portal/revenue/report.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="frame row">
+      <img src="/assets/images/revitalized-logo-dark-approved-v69.png" width="168" height="51" alt="ReVitalized Academy">
+      <div class="utilities">
+        <span class="tag">TEST, fictional records only</span>
+        <button id="sign-out" class="quiet" type="button" hidden>Sign out</button>
+      </div>
+    </div>
+  </header>
+  <main class="frame">
+    <noscript>Enable JavaScript to open this report.</noscript>
+    <section class="entry panel" id="entry" aria-labelledby="entry-title">
+      <div class="cover evergreen">
+        <span class="eyebrow">Academy reports</span>
+        <h1 id="entry-title">Revenue <em>overview</em></h1>
+        <p>Review income, memberships and outstanding invoices by day, week or month.</p>
+      </div>
+      <form id="credentials" method="post" autocomplete="off">
+        <h2>Sign in</h2>
+        <p class="caption" id="instructions">Use a synthetic TEST account only.</p>
+        <label for="email">Test email</label>
+        <input id="email" type="email" required pattern="[^@ ]+@revenue-test\.invalid" autocomplete="off"
+          spellcheck="false" autocapitalize="none" maxlength="254" aria-describedby="domain">
+        <span class="caption" id="domain">Ends in @revenue-test.invalid</span>
+        <label for="password">Test password</label>
+        <input id="password" type="password" required autocomplete="new-password" maxlength="128" aria-describedby="instructions">
+        <button class="primary" id="sign-in" type="submit" disabled>Sign in</button>
+        <p id="login-error" role="alert"></p>
+      </form>
+    </section>
+    <section id="workspace" hidden aria-labelledby="headline">
+      <div class="row heading">
+        <div>
+          <p id="audience" class="eyebrow"></p>
+          <h1 id="headline" tabindex="-1">Financial reports</h1>
+        </div>
+        <div class="switch" role="group" aria-label="Report period">
+          <button type="button" id="day" aria-pressed="false">Daily</button>
+          <button type="button" id="week" aria-pressed="false">Weekly</button>
+          <button type="button" id="month" aria-pressed="true">Monthly</button>
+        </div>
+      </div>
+      <div class="toolbar row">
+        <div class="range">
+          <button id="previous" type="button" class="arrow" aria-label="Previous period">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="m12 4-6 6 6 6"/></svg>
+          </button>
+          <span id="period-label"></span>
+          <button id="next" type="button" class="arrow" aria-label="Next period">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="m8 4 6 6-6 6"/></svg>
+          </button>
+        </div>
+        <div class="calendar">
+          <label for="date" class="sr-only">Choose a date in the report period, UTC</label>
+          <input type="date" id="date" min="2020-01-01" max="2099-12-31" required value="2026-12-26">
+          <button id="today" type="button" class="quiet">Today</button>
+          <button id="refresh" type="button" class="quiet">Refresh</button>
+        </div>
+      </div>
+      <p id="notice" role="status" aria-live="polite" aria-atomic="true"></p>
+      <p id="error" role="alert"></p>
+      <div id="results" aria-labelledby="period-label" role="region"></div>
+    </section>
+  </main>
+  <footer class="frame">ReVitalized Academy <span aria-hidden="true">·</span> CAD <span aria-hidden="true">·</span> UTC</footer>
+</body>
+</html>
