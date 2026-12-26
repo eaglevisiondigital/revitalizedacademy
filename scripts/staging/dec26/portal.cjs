@@ -11,6 +11,7 @@ function attach({config,read,write,dist}) {
   assert.equal(config.environment,'staging');
   assert.equal(config.paymentMode,'synthetic');
   assert.notEqual(config.supabaseKey,production.supabaseKey);
+  const office = require('./office.cjs').prepare(config);
   const assets = new Set(['js/supabase.min.js','runtime-config.js','js/environment.js',
     'css/review-standard.css','css/platform-finish.css','js/foundations-pricing.js',
     'member/navigation/local-day.js','assets/images/revitalized-icon-approved.png']);
@@ -24,7 +25,7 @@ function attach({config,read,write,dist}) {
         .replaceAll(production.supabaseKey,config.supabaseKey)
         .replaceAll(production.appOrigin,config.appOrigin);
     }
-    write(file,data);
+    write(file,office(file,data));
     assets.add(file);
   }
   const page=read('portal/index.html').toString()
