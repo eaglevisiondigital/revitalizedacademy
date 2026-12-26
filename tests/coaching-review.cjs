@@ -789,3 +789,38 @@ test('Contact editor handles SMS opt-in, stale saves, cancellation and lost perm
   form.requestSubmit();await settle();
   assert.deepEqual(calls,['edit_contact_details','edit_contact_details']);
 });
+
+test('coach switching confirms the exact member and previous assignment, then refreshes the same client',async t=>{
+  const owner='owner-id', replacement='new-coach-id', writes=[],opened=[];
+  const {$,open,window}=harness(t,'coaching',({table,rpc,args})=>{
+    if(table==='client_access')return {data:{status:'active',membership_id:'membership'}};
+    if(table==='client_memberships')return {data:{id:'membership',primary_contact_id:contact,status:'active',assigned_coach_id:coach}};
+    if(rpc==='switch_primary_coach'){writes.push(args);return {data:replacement};}
+    return {data:[]};
+  });
+  const portal=window.RA_PORTAL;
+  portal.currentUserId=()=>owner;
+  portal.currentStaffRole=()=>'owner';
+  portal.openContact=async id=>opened.push(id);
+  portal.captureStaffSession=()=>({userId:owner});
+  portal.isStaffSessionCurrent=session=>session?.userId===owner;
+  portal.staffDirectory=()=>[
+    {user_id:coach,role:'coach',display_name:'Old Coach'},
+    {user_id:replacement,role:'coach',display_name:'New Coach'}
+  ];
+  open();await settle();
+  $('#client-manage-coaching').click();await settle();
+  const selector=$('#coaching-primary-coach');
+  assert.equal(selector.value,coach);
+  selector.value=replacement;
+  window.confirm=()=>false;
+  $('#coaching-save-coach').click();
+  assert.equal(writes.length,0);
+  window.confirm=message=>message.includes('Old Coach to New Coach');
+  $('#coaching-save-coach').click();
+  $('#coaching-save-coach').click();
+  await settle();
+  assert.equal(writes.length,1);
+  assert.deepEqual({...writes[0]},{p_contact:contact,p_membership:'membership',p_previous:coach,p_coach:replacement});
+  assert.deepEqual(opened,[contact]);
+});

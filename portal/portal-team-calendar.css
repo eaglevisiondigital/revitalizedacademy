@@ -118,3 +118,15 @@
   display:block; margin-top:8px
 }
 .calendar-events-guide a {color:#0B5136; font-weight:700; text-decoration:underline; text-underline-offset:3px}
+
+#calendar-shared {margin-bottom:16px}
+#calendar-share-form[hidden] {display:none}
+#calendar-grants button {font:inherit;color:#073D27;border:0;background:none;text-decoration:underline;cursor:pointer}
+#calendar-rosters section {border-top:1px solid #c2d0c4;overflow-wrap:anywhere;line-height:1.6}
+#calendar-rosters ul {padding-inline-start:18px}
+.team-calendar-person button {text-decoration:underline;text-underline-offset:3px}
+.team-calendar-actions button {font-size:11px;min-height:34px;cursor:pointer}
+#calendar-booking-title {flex:1;min-width:0}
+#calendar-booking select:disabled {appearance:none;background-color:#eef1e9;opacity:1;color:#435c4b}
+#calendar-share-status {margin-block:12px}
+#calendar-share-form select {font-size:16px}

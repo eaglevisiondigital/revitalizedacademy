@@ -33,6 +33,9 @@
   const status = (id,message,type="") => portal.showStatus(el(id),message,type);
   const booking = el("calendar-booking");
   const bookingForm = el("calendar-booking-form");
+  // A native dialog is still invisible under the calendar workspace's
+  // display:none when opened from a client's Coaching panel.
+  document.body.append(booking);
   const settings = el("calendar-zoom-settings");
   const calendarTasks=portal.createAuthenticatedTaskGuard();
   const contactTasks=portal.createAuthenticatedTaskGuard();
@@ -41,6 +44,9 @@
   let savedLinks=[];
   let editingGroup=null;
   let bookingPending=false;
+  let editing=null;
+  const sharing=el("calendar-shared");
+  const shareTasks=portal.createAuthenticatedTaskGuard();
   let searchTimer;
 
   // One chooser serves direct bookings, the client record, and Journey.
@@ -202,7 +208,7 @@
     if(!parsed||parsed.protocol!=="https:"||parsed.username||parsed.password)throw new Error("Enter a valid HTTPS meeting link.");
     return value;
   }
-  portal.scheduling={prepare,location};
+  portal.scheduling={prepare,location,edit:editBooking};
   for(const [key,field] of Object.entries(fields)){
     field.tasks=portal.createAuthenticatedTaskGuard();
     const select=el(key+"-link-choice"), input=el(field.link);
@@ -320,7 +326,7 @@
     const select=el("calendar-contact");
     const terms=el("calendar-search").value.trim().replace(/[^\p{L}\p{N} @.'+-]/gu,"").split(/\s+/).filter(Boolean).slice(0,5);
     select.replaceChildren(new Option("Search for a person",""));
-    if(!task||!terms.length||leadMode())return;
+    if(!task||!terms.length||leadMode()||editing)return;
     let query=client.from("contacts").select("id,first_name,last_name,email")
       .eq("record_kind","crm");
     for(const word of terms)query=query.or(["first_name","last_name","email"].map(column=>column+".ilike.*"+word+"*").join(","));
@@ -351,23 +357,58 @@
     void checkCapacity("calendar");
   }
 
-  function openBooking(stamp){
+  function mayEdit(row){
+    return row.status==="scheduled" && row.updated_at && row.scheduled_start && row.staff_user_id &&
+      (row.staff_user_id===portal.currentUserId() || can("staff.manage")) &&
+      can(row.item_type==="coaching_session"?"coaching.manage":"crm.manage");
+  }
+
+  function editBooking(row,onSaved){
+    if(!mayEdit(row)||!portal.captureStaffSession()||bookingPending)return;
+    if(details.open){opener=null;details.close();}
+    openBooking(new Date(row.scheduled_start),{row,onSaved});
+  }
+
+  function openBooking(stamp,edit=null){
     if(!canBook()||bookingPending)return;
+    editing=edit;
     bookingForm.reset();
+    clearTimeout(searchTimer);
+    contactTasks.cancel();
+    const row=edit?.row;
+    fields.calendar.exclude=row?.item_id||null;
+    el("calendar-booking-title").textContent=row?"Edit or reschedule appointment":"New appointment";
+    el("calendar-book").textContent=row?"Save changes":"Save appointment";
+    for(const id of ["calendar-staff","calendar-booking-type","calendar-person-mode"]){
+      el(id).disabled=!!row;
+    }
+    el("calendar-person-mode").parentElement.classList.toggle("hidden",!!row);
     const type=el("calendar-booking-type");
     for(const option of type.options)option.disabled=!can(option.value==="coaching_session"?"coaching.manage":"crm.manage");
-    type.value=Array.from(type.options).find(o=>!o.disabled).value;
+    type.value=row?.appointment_type||Array.from(type.options).find(o=>!o.disabled).value;
     const staff=el("calendar-staff");
     staff.replaceChildren(new Option("Choose staff",""));
     for(const row of staffRows())staff.add(new Option(row.display_name,row.user_id));
-    staff.value=el("calendar-staff-filter").value||portal.currentUserId();
+    staff.value=row?.staff_user_id||el("calendar-staff-filter").value||portal.currentUserId();
+    if(row&&!staff.value)staff.add(new Option(row.staff_name||"Coach",row.staff_user_id,true,true));
     el("calendar-start").value=localTime(stamp);
-    el("calendar-end").value=localTime(new Date(stamp.getTime()+3600000));
+    el("calendar-end").value=localTime(row?.scheduled_end?new Date(row.scheduled_end):new Date(stamp.getTime()+3600000));
     el("calendar-zone").textContent="Times in "+zone+". Capacity uses the coach’s local day and Monday–Sunday week.";
     status("calendar-booking-status","");
     booking.showModal();
-    setPersonMode();
-    renderChoices("calendar","");
+    if(row){
+      for(const name of ["first","last","email","search","contact"]){
+        const input=el("calendar-"+name);
+        input.parentElement.classList.toggle("hidden",name!=="contact");
+        input.disabled=true;
+        input.required=false;
+      }
+      el("calendar-contact").replaceChildren(new Option(row.person_name||row.email||"Client",row.contact_id));
+      el("calendar-format").value=row.format||"Zoom / video";
+      el("calendar-start").focus();
+      void checkCapacity("calendar");
+    }else setPersonMode();
+    renderChoices("calendar",row?.location_url||"");
     void refreshLinks();
   }
 
@@ -379,13 +420,19 @@
     const start=new Date(el("calendar-start").value);
     const end=new Date(el("calendar-end").value);
     const newLead=leadMode();
+    const edit=editing;
+    if(edit&&!mayEdit(edit.row))return;
     button.disabled=bookingPending=true;
     try{
       if(!(end>start))throw new Error("Choose an end time after the start.");
       if(localTime(start)!==el("calendar-start").value||localTime(end)!==el("calendar-end").value)
         throw new Error("Choose a valid local time outside the daylight saving change.");
       status("calendar-booking-status","Saving appointment…");
-      const {error}=await client.rpc("schedule_calendar_appointment",{
+      const {data,error}=edit?await client.rpc("edit_calendar_appointment",{
+        p_type:edit.row.item_type,p_id:edit.row.item_id,p_version:edit.row.updated_at,
+        p_start:start.toISOString(),p_end:end.toISOString(),p_zone:zone,
+        p_format:el("calendar-format").value,p_location_url:location("calendar")
+      }):await client.rpc("schedule_calendar_appointment",{
         p_staff_id:el("calendar-staff").value,p_start:start.toISOString(),p_end:end.toISOString(),p_zone:zone,
         p_type:el("calendar-booking-type").value,p_format:el("calendar-format").value,
         p_location_url:location("calendar"),p_contact_id:newLead?null:el("calendar-contact").value,
@@ -394,16 +441,19 @@
       });
       if(!portal.isStaffSessionCurrent(token))return;
       if(error)throw error;
+      if(edit&&data!==edit.row.item_id)throw new Error("Could not confirm the change. Refresh the calendar.");
       booking.close();
       anchor=shift(start,0);
       for(const name of ["staff","status","type"])el("calendar-"+name+"-filter").value="";
       setView("today");
-      status("calendar-result",(newLead?"Lead created. ":"")+"Appointment scheduled for "+portal.formatDate(start.toISOString(),true)+".","success");
+      status("calendar-result",edit?"Appointment updated for "+portal.formatDate(start.toISOString(),true)+".":(newLead?"Lead created. ":"")+"Appointment scheduled for "+portal.formatDate(start.toISOString(),true)+".","success");
       void portal.loadDashboard();
+      if(edit?.onSaved)void edit.onSaved();
     }catch(error){
       if(!portal.isStaffSessionCurrent(token))return;
       const message=error.code==="23P01"?"That time is already taken. Choose a different slot.":
-        error.code&&!["P0001","42501"].includes(error.code)?"Appointment could not be saved. Check the details and try again.":error.message;
+        error.code==="42501"?"You no longer have permission to change this appointment.":
+        error.code&&!["P0001","PT409"].includes(error.code)?"Appointment could not be saved. Check the details and try again.":error.message;
       status("calendar-booking-status",message,"error");
       void checkCapacity("calendar");
     }finally{bookingPending=button.disabled=false;}
@@ -422,20 +472,27 @@
     opener=null;
   });
 
+  function openClient(row){
+    if(!row.contact_id||!portal.captureStaffSession()||!canView())return;
+    if(details.open){opener=null;details.close();}
+    portal.openContact(row.contact_id);
+  }
+
   function appointmentActions(row){
     const actions=document.createElement("div");
     actions.className="team-calendar-actions";
 
     const open=document.createElement("button");
     open.type="button";open.textContent="Open Contact";
-    open.addEventListener("click",()=>{
-      if(details.open){
-        opener=null;
-        details.close();
-      }
-      portal.openContact(row.contact_id);
-    });
+    open.addEventListener("click",()=>openClient(row));
     actions.append(open);
+    if(mayEdit(row)){
+      const edit=document.createElement("button");
+      edit.type="button";
+      edit.textContent="Edit or reschedule";
+      edit.addEventListener("click",()=>editBooking(row));
+      actions.append(edit);
+    }
 
     if(row.location_url){
       try{
@@ -471,7 +528,7 @@
     heading.className="calendar-dialog-title";
     const name=document.createElement("h3");
     name.id="calendar-detail-title";
-    name.textContent=trigger.textContent;
+    name.textContent=row.person_name||row.email||"Client";
     const close=document.createElement("button");
     close.type="button";
     close.className="secondary-button";
@@ -545,8 +602,8 @@
       const trigger=document.createElement("button");
       trigger.type="button";
       trigger.textContent=row.person_name||row.email||"Client";
-      trigger.setAttribute("aria-haspopup","dialog");
-      trigger.setAttribute("aria-label",trigger.textContent+" · "+title(row.appointment_type)+" · "+timeStrong.textContent);
+      trigger.setAttribute("aria-label","Open client: "+trigger.textContent);
+      trigger.addEventListener("click",()=>{if(item.isConnected)openClient(row);});
       personStrong.append(trigger);
       const personMeta=document.createElement("span");
       personMeta.textContent=title(row.appointment_type);
@@ -567,18 +624,25 @@
       state.textContent=title(row.status)+(conflicts.has(row.item_id)?" · Double-booked":"")+(issue?" · "+title(issue.issue_type):"");
       if(issue)state.title=issue.issue_detail||"";
 
+      const inspect=document.createElement("button");
+      inspect.type="button";
+      inspect.textContent="Details";
+      inspect.setAttribute("aria-haspopup","dialog");
+      inspect.setAttribute("aria-label","Details for "+trigger.textContent+" · "+timeStrong.textContent);
       const openDetails=()=>{
         if(!item.isConnected||!portal.captureStaffSession()||!canView())return;
-        trigger.focus({preventScroll:true});
-        showDetails(row,trigger,state.textContent);
+        inspect.focus({preventScroll:true});
+        showDetails(row,inspect,state.textContent);
       };
-      trigger.addEventListener("click",openDetails);
+      inspect.addEventListener("click",openDetails);
       item.addEventListener("click",event=>{
         if(!event.target.closest("button,a"))openDetails();
       });
-      item.append(time,person,staff,state,appointmentActions(row));
+      const actions=appointmentActions(row);
+      actions.append(inspect);
+      item.append(time,person,staff,state,actions);
       list.append(item);
-      if(row===active)showDetails(row,trigger,state.textContent);
+      if(row===active)showDetails(row,inspect,state.textContent);
     });
   }
 
@@ -599,6 +663,7 @@
     const task=calendarTasks.begin();
     if(!task)return;
     populateStaff();
+    if(sharing.open)void refreshShares();
     settings.classList.toggle("hidden",!canBook());
     el("calendar-create").classList.toggle("hidden",!canBook());
     if(!canView()){
@@ -648,6 +713,108 @@
     render();
   }
 
+  function clearShares(){
+    shareTasks.cancel();
+    sharing.open=false;
+    el("calendar-share-form").hidden=true;
+    for(const id of ["calendar-share-coach","calendar-share-staff","calendar-grants","calendar-rosters","calendar-share-status"]){
+      el(id).replaceChildren();
+    }
+  }
+
+  async function refreshShares(){
+    const task=shareTasks.begin();
+    const form=el("calendar-share-form"), grants=el("calendar-grants"), rosters=el("calendar-rosters");
+    const current=()=>shareTasks.current(task)&&sharing.open&&canView();
+    form.hidden=true;
+    grants.replaceChildren();
+    rosters.replaceChildren();
+    if(!task||!current())return;
+    const {start,end}=dayBounds();
+    status("calendar-share-status","Loading shared calendars…");
+    try{
+      const {data,error}=await client.rpc("shared_coach_teams",{p_start:start.toISOString(),p_end:end.toISOString()});
+      if(!current())return;
+      if(error||!data)throw error;
+      if(data.manager&&can("staff.manage")){
+        form.hidden=false;
+        for(const type of ["coach","staff"]){
+          const select=el("calendar-share-"+type);
+          const selected=select.value;
+          select.replaceChildren(new Option(type==="coach"?"Choose a coach":"Choose a staff member",""));
+          for(const row of staffRows()){
+            if(type==="coach"&&row.role==="support")continue;
+            select.add(new Option(row.display_name,row.user_id));
+          }
+          select.value=selected;
+          if(!select.value)select.selectedIndex=0;
+        }
+        for(const grant of data.grants){
+          const line=document.createElement("p");
+          line.textContent=grant.staff+" can view "+grant.coach+"’s calendar and team. ";
+          const remove=document.createElement("button");
+          remove.type="button";
+          remove.textContent="Remove access";
+          remove.addEventListener("click",()=>changeShare(grant.coach_id,grant.staff_id,false));
+          line.append(remove);
+          grants.append(line);
+        }
+      }
+      for(const team of data.teams){
+        const card=document.createElement("section"), heading=document.createElement("h3");
+        heading.textContent=team.coach;
+        const people=document.createElement("p"),appointments=document.createElement("ul");
+        people.textContent="Team · "+(team.roster?.join(", ")||"No active clients");
+        for(const row of team.appointments||[]){
+          const item=document.createElement("li");
+          item.textContent=portal.formatDate(row.start,true)+(row.end?" to "+portal.formatDate(row.end,true):"")+
+            " · "+row.name+" · "+title(row.type);
+          appointments.append(item);
+        }
+        if(!appointments.children.length)appointments.textContent="No appointments in this period.";
+        card.append(heading,people,appointments);
+        rosters.append(card);
+      }
+      const period=view==="today"?dayLabel(start):dayLabel(start)+" to "+dayLabel(shift(end,-1));
+      status("calendar-share-status",data.teams.length?"Showing appointments for "+period+".":"No one has shared a calendar with you.");
+    }catch{
+      if(current())status("calendar-share-status","Shared calendars could not load. Check your access and refresh.","error");
+    }
+  }
+
+  let sharePending=false;
+  async function changeShare(coach,staff,enabled){
+    const token=portal.captureStaffSession();
+    if(!token||!sharing.open||sharePending||!can("staff.manage"))return;
+    if(!coach||!staff||coach===staff){
+      status("calendar-share-status","Choose two different people.","error");return;
+    }
+    if(!window.confirm((enabled?"Share":"Stop sharing")+" "+staffName(coach)+"’s calendar and client list with "+staffName(staff)+"?"))return;
+    sharePending=true;
+    const current=()=>portal.isStaffSessionCurrent(token)&&sharing.open&&can("staff.manage");
+    try{
+      status("calendar-share-status","Saving access…");
+      const {data,error}=await client.rpc("set_coach_team_share",{p_coach:coach,p_staff:staff,p_enabled:enabled});
+      if(!current())return;
+      if(error||!data)throw error;
+      await refreshShares();
+    }catch{
+      if(current())status("calendar-share-status","Access could not be changed. Both people need active staff seats with coaching and contact access.","error");
+    }finally{sharePending=false;}
+  }
+  sharing.addEventListener("toggle",()=>{if(!sharing.isConnected)return;if(sharing.open)void refreshShares();else clearShares();});
+  el("calendar-share-form").addEventListener("submit",event=>{
+    event.preventDefault();
+    void changeShare(el("calendar-share-coach").value,el("calendar-share-staff").value,true);
+  });
+  function closeClientBooking(){
+    if(editing?.onSaved && booking.open)booking.close();
+  }
+  document.addEventListener("ra:contact-closed",closeClientBooking);
+  document.addEventListener("ra:contact-opened",closeClientBooking);
+  document.addEventListener("ra:permissions-refresh",clearShares);
+  document.addEventListener("ra:staff-access-refreshing",clearShares);
+
   function populateStaff(){
     const select=el("calendar-staff-filter");
     const previous=select.value;
@@ -670,6 +837,9 @@
   el("calendar-close").addEventListener("click",()=>{if(!bookingPending)booking.close();});
   booking.addEventListener("cancel",event=>{if(bookingPending)event.preventDefault();});
   booking.addEventListener("close",()=>{
+    if(booking.open)return;
+    editing=null;
+    fields.calendar.exclude=null;
     contactTasks.cancel();
     fields.calendar.tasks.cancel();
     bookingForm.reset();
@@ -680,7 +850,9 @@
   el("calendar-booking-type").addEventListener("change",setPersonMode);
   el("calendar-contact").addEventListener("change",()=>checkCapacity("calendar"));
   el("calendar-start").addEventListener("change",event=>{
-    if(event.target.value)el("calendar-end").value=localTime(new Date(Date.parse(event.target.value)+3600000));
+    const row=editing?.row;
+    const duration=row?.scheduled_end?Date.parse(row.scheduled_end)-Date.parse(row.scheduled_start):3600000;
+    if(event.target.value)el("calendar-end").value=localTime(new Date(Date.parse(event.target.value)+duration));
   });
   el("calendar-search").addEventListener("input",()=>{
     clearTimeout(searchTimer);
@@ -697,6 +869,8 @@
     else if(details.open)details.close();
   });
   document.addEventListener("ra:staff-access-reset",()=>{
+    clearShares();
+    editing=null;
     [calendarTasks,contactTasks,linkTasks].forEach(task=>task.cancel());
     clearTimeout(searchTimer);
     savedLinks=[];rows=[];editingGroup=null;
