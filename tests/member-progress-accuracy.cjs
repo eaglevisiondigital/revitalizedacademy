@@ -632,6 +632,19 @@ test('Biometrics uses Today’s recorded score, and matches sparse calibrated re
   assert.deepEqual([...card.querySelectorAll('dt')].map(node=>node.textContent), ['Electrobiology Rhythms','G.I. Renovation','Wise Budgeting']);
 });
 
+test('Biometrics keeps the dashboard score when the profile summary denies access', async t => {
+  const {find, calls} = await openProgress(t, '', true, name => {
+    if (name === 'get_my_client_dashboard') return {data:{health_score:92}};
+    if (name === 'member_health_questions') return {status:403,error:{code:'42501'}};
+  });
+  const card = find('.rva-progress-panel > .rva-progress-drivers:first-child');
+  assert.equal(card.querySelector('.rva-driver-ring strong').textContent, '92');
+  assert.equal(card.querySelectorAll('circle[data-driver]').length, 12);
+  assert.equal(card.querySelector('.rva-driver-scored, svg text, dd'), null);
+  assert.ok(calls.some(([name, args]) => name === 'member_health_questions' && args.op === 'summary'));
+  assert.ok(!calls.some(([name]) => name === 'review_member_profile'));
+});
+
 test('Biometrics preserves starting zero, omits missing results and drops late reads on sign-out', async t => {
   const absent = await openProgress(t, '', true, name => {
     if (name === 'member_health_questions') return {error:{code:'PGRST202'}};
