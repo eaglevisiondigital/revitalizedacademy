@@ -1,0 +1,35 @@
+name: December 26 hosted TEST checks
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  routes:
+    if: >-
+      github.repository == 'eaglevisiondigital/revitalizedacademy' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'codex/rva-dec26-20261226'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install the browser driver
+        run: npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-package-lock --no-save playwright@1.56.1
+      - name: Verify the signed-out gates and public preview sections
+        env:
+          REVIEW_ID: ${{ github.event.pull_request.number }}
+          EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: NODE_PATH="$RUNNER_TEMP/browser/node_modules" RVA_CHROMIUM_EXECUTABLE="$(command -v google-chrome)" node tests/dec26-hosted.cjs
+      - name: Save the public Matrix sections for visual review
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-matrix
+          path: public-checks/*.png
+          retention-days: 7

@@ -1,3 +1,11 @@
+## December 26 backlog | Draft and TEST only
+
+The [coach changes](docs/engineering/dec26-coaching.md) add scheduled appointment edits, named calendar and roster access, reassignment and current mission edits. [Member tracking](docs/engineering/nutrition/markers-and-quick-add.md) covers both daily marker types, a seven-section check-in, food search and quick add. The calendar, active mission and marker migrations are forward files on two tracks. Check the TEST ledger and prerequisites before applying any file. The preview does not apply migrations.
+
+[Founder review](docs/FOUNDER_MK11_PREVIEW.md) uses an isolated preview adapter. Existing approval and release rules are unchanged. The website sections use the supplied MK11 art. See the [four dashboards](docs/engineering/platform-finish.md) and [pricing review](docs/engineering/holistic-pricing/20261226-review.md) for the visual changes and offer labels.
+
+The draft preview writes a commit receipt in `dec26.json` and accepts only the isolated TEST configuration. Signed-out route checks and local results do not close the signed-in acceptance items. Round B remains in its own draft #426. The workout content walk is read-only. No live grants, production rollout, payment changes or member release are included.
+
 ## V4 Driver source answers | Dec 24, 2026
 
 Every new private V4 completion builds the 12 answer lists and the Whole Person snapshot from a single submitted questionnaire. Each Driver carries its own answers on the card and in Founder Source answers. Cross-references are separate. The private worker rechecks both copies. The local regression suite compares a fictional submission with the SQL question catalog and opens every card in the existing Founder viewer.

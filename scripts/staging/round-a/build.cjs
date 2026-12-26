@@ -9,6 +9,7 @@ const { restore } = require('../../restore-public-assets.cjs');
 const profileReminder = require('../../profile-reminder.cjs');
 
 const root = path.resolve(__dirname, '../../..');
+const review = require('../dec26/portal.cjs');
 const branch = 'codex/rva-round-a-20261222';
 const projectRef = 'ferlxtisjxdvkjkgkqiy';
 const suffix = '--revitalizedacademy.netlify.app';
@@ -18,7 +19,7 @@ function previewConfig(env) {
   assert.equal(env.NETLIFY, 'true');
   assert.equal(env.CONTEXT, 'deploy-preview');
   assert.equal(env.SITE_ID, 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06');
-  assert([env.HEAD, env.BRANCH].includes(branch));
+  assert([env.HEAD, env.BRANCH].includes(branch) || review.selected(env));
   assert.match(env.COMMIT_REF, /^[0-9a-f]{40}$/);
   assert.match(env.REVIEW_ID, /^[1-9]\d*$/);
   assert.match(env.DEPLOY_ID, /^[0-9a-f]{24}$/);
@@ -64,6 +65,8 @@ function memberHtml(file, source) {
 }
 
 async function build(env, output) {
+  const combined = review.selected(env);
+  const receiptName = combined ? 'dec26.json' : 'round-a.json';
   const config = previewConfig(env);
   const target = path.resolve(output);
   assert.equal(target, path.join(root, 'dist'));
@@ -107,7 +110,9 @@ async function build(env, output) {
       if (file === 'member/onboarding/onboarding.js') data = profileReminder(data.toString());
       write(file, data);
     }
-    write('runtime-config.js', 'window.RVA_PUBLIC_CONFIG = ' + JSON.stringify(config) + ';\n');
+    const runtime = combined ? { ...config, affiliateOfficeEnabled: true, affiliateReferralsEnabled: false } : config;
+    write('runtime-config.js', 'window.RVA_PUBLIC_CONFIG = ' + JSON.stringify(runtime) + ';\n');
+    if (combined) review.attach({config,read,write,dist});
     write('_redirects', '/ /member/ 302\n');
     const policy = [
       "default-src 'self'", "style-src 'self' 'unsafe-inline'",
@@ -118,13 +123,13 @@ async function build(env, output) {
     write('_headers', '/*\n  Content-Security-Policy: ' + policy.join('; ') +
       '\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Cache-Control: no-store\n');
     const receipt = { commit: env.COMMIT_REF, projectRef };
-    write('round-a.json', JSON.stringify(receipt) + '\n');
+    write(receiptName, JSON.stringify(receipt) + '\n');
 
     // Never mix an earlier deploy's files into this preview.
     if (fs.existsSync(target)) {
       assert.equal(fs.realpathSync(target), target);
       if (fs.readdirSync(target).length) {
-        const previous = path.join(target, 'round-a.json');
+        const previous = path.join(target, receiptName);
         assert(fs.lstatSync(previous).isFile());
         assert.equal(JSON.parse(fs.readFileSync(previous)).projectRef, projectRef);
       }
