@@ -46,7 +46,12 @@ async function fixture(t) {
     },
     hasPermission:()=>true,currentUserId:()=>'coach',titleCase:s=>s,formatDate:s=>s,
     staffDirectory:()=>[{user_id:'coach',role:'coach',display_name:'Coach'}],
-    scheduling:{location:()=>'https://zoom.us/j/00000000000',prepare(){}},
+    scheduling:{location:()=>'https://zoom.us/j/00000000000',prepare(){},meetingLink(url){
+      if(!url)return null;
+      const link=w.document.createElement('a');
+      link.href=url;
+      return link;
+    }},
     loadDashboard:async()=>{throw Error('independent dashboard failure');}
   };
   w.eval(source);
@@ -83,6 +88,7 @@ test('No capacity row allows a single Zoom booking and renders the confirmed row
   request.resolve({data:request.insert});await settle();
   assert.match(f.status.textContent,/scheduled/);
   assert.match(f.list.textContent,/Review walking plan/);
+  assert.equal(f.list.querySelector(".coaching-item-actions a").href,request.insert.location_url);
   assert.equal(f.agenda.value,'');
   assert.equal(f.button.disabled,false);
 });

@@ -1,3 +1,9 @@
+## Coaching appointment review · Draft #434
+
+Team Calendar and the coach's client record now use the same Join Zoom meeting action as the member appointment. They validate the HTTPS destination and preserve its query string. The preview remains TEST only.
+
+The seven recovered staff onboarding checks can run from the pinned historical Portal files. Their lengths and SHA-256 digests must match the locked manifest. The separate Office composition check still requires the complete 487-file archive for deployment `6b08f18e7db6bef5873e5d1e`. A partial snapshot cannot satisfy it.
+
 ## Coaching and message links · December 23, 2026 · Draft #434
 
 Team Calendar saves Zoom calls as `Zoom / video`. The member page only recognized `video`, so it hid the saved URL. Members can now join from Next Appointment or Appointments, including during a scheduled call. The Messages video shortcut also recognizes the calendar format. Member and coach inboxes and conversations link HTTP and HTTPS URLs while keeping HTML as text.

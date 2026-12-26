@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -8,15 +9,42 @@ const { JSDOM, VirtualConsole } = require('jsdom');
 const repository = path.resolve(__dirname, '..');
 const configuredRecovery = process.env.RVA_RECOVERED_STATIC_DIR || process.env.RVA_LOCKED_STATIC_DIR;
 const recovered = path.resolve(configuredRecovery || path.join(repository, 'recovered-production-dist'));
-if (!configuredRecovery && !fs.existsSync(recovered)) {
-  test('recovered Portal staff onboarding', {
-    skip: 'Set RVA_LOCKED_STATIC_DIR to the recovered locked snapshot',
-  });
-  return;
+const useHistory = !configuredRecovery && !fs.existsSync(recovered);
+const locked = require('../config/locked-deploy-6b08f18e7db6bef5873e5d1e.json');
+const recoveryCommit = 'bb35770b986bfd8a01601103818adabda407f8ca';
+const replacements = [
+  ['Your NDA is signed. Access remains restricted until Justyn approves your role and permissions.',
+    'Your NDA is signed. Workspace access is checked separately. Contact an Owner if your workspace is still unavailable.'],
+  ["NDA signed. Access remains restricted pending Justyn's approval.",
+    'NDA signed. Workspace access is checked separately. Contact an Owner if your workspace is still unavailable.'],
+  ['Review and sign your NDA. Access remains restricted until Justyn approves your role and permissions.',
+    'Review and sign your NDA. Workspace access is checked separately. Contact an Owner if your workspace is still unavailable.'],
+];
+
+// This suite consumes only three Portal assets. The recovery commit preserved
+// the HTML and core verbatim and changed three phrases in the NDA controller.
+// Undo just those edits in memory, then verify every byte against the archive.
+function readRecovered(file) {
+  let bytes;
+  if (useHistory) {
+    bytes = execFileSync('git', ['cat-file', 'blob', recoveryCommit + ':' + file], { cwd: repository });
+    if (file === 'portal/portal-staff-onboarding.js') {
+      let text = bytes.toString('utf8');
+      for (const [before, after] of replacements) {
+        assert.equal(text.split(after).length - 1, 1);
+        text = text.replace(after, before);
+      }
+      bytes = Buffer.from(text);
+    }
+  } else {
+    bytes = fs.readFileSync(path.join(recovered, file));
+  }
+  const entry = locked.files.find(row => row.path === file);
+  assert.equal(bytes.length, entry.bytes, file);
+  assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'), entry.sha256, file);
+  return bytes.toString('utf8');
 }
-const readRecovered = file => fs.readFileSync(path.join(recovered, file), 'utf8');
-assert.ok(fs.existsSync(path.join(recovered, 'portal/index.html')),
-  'Recover the locked deploy first, or set RVA_LOCKED_STATIC_DIR to its extracted static directory.');
+
 const html = readRecovered('portal/index.html');
 const core = readRecovered('portal/portal.js');
 const original = readRecovered('portal/portal-staff-onboarding.js');
@@ -134,17 +162,11 @@ function assertNeutral(text) {
   assert.doesNotMatch(text, /Justyn|until .*approves|pending .*approval/i);
 }
 
-test('the legacy NDA-only controller preserves its reviewed approval copy and behavior', () => {
+test('the legacy NDA-only controller preserves its reviewed approval copy and behavior', t => {
+  t.diagnostic('Verified all three Portal inputs against the locked manifest using ' +
+    (useHistory ? 'pinned Git history' : 'the supplied snapshot'));
   assert.equal(crypto.createHash('sha256').update(original).digest('hex'),
     'd4eb740611e2ca00abd4f20edd811f6bdf22156e43874db8cda70d5a4d08181e');
-  const replacements = [
-    ['Your NDA is signed. Access remains restricted until Justyn approves your role and permissions.',
-      'Your NDA is signed. Workspace access is checked separately. Contact an Owner if your workspace is still unavailable.'],
-    ["NDA signed. Access remains restricted pending Justyn's approval.",
-      'NDA signed. Workspace access is checked separately. Contact an Owner if your workspace is still unavailable.'],
-    ['Review and sign your NDA. Access remains restricted until Justyn approves your role and permissions.',
-      'Review and sign your NDA. Workspace access is checked separately. Contact an Owner if your workspace is still unavailable.'],
-  ];
   let expected = original;
   for (const [before, after] of replacements) {
     assert.equal(expected.split(before).length - 1, 1);

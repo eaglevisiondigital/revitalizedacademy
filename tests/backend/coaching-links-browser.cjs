@@ -165,7 +165,7 @@ async function sendFromCoach(browser) {
   const { page, close } = await open(browser, coach);
   await page.locator('.team-calendar-person button').first().click();
   const dialog = page.locator('dialog[open]');
-  await checkLink(dialog.getByRole('link', {name:'Meeting link'}), zoom);
+  await checkLink(dialog.getByRole('link', {name:'Join Zoom meeting'}), zoom);
   await capture(page, '01-coach-calendar');
   await page.keyboard.press('Escape');
   await page.locator('.staff-inbox-actions button').first().click();
