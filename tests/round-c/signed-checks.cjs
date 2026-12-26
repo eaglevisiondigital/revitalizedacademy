@@ -190,4 +190,4 @@ async function C6(ctx) {
   }
 }
 
-module.exports = {C4, C5, C6};
+module.exports = {C4, C5, C6, visit, observe};

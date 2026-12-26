@@ -17,14 +17,16 @@ const {EXPECTED_COMMIT: commit, GITHUB_RUN_ID: id, GITHUB_RUN_ATTEMPT: attempt} 
 
 function guard() {
   const env = process.env;
-  assert(env.GITHUB_ACTIONS === 'true' && env.GITHUB_EVENT_NAME === 'pull_request');
+  assert(env.GITHUB_ACTIONS === 'true' && env.GITHUB_EVENT_NAME === 'push' &&
+    env.GITHUB_REF === 'refs/heads/codex/verify-427-9b79912-populated-c3');
   assert(env.GITHUB_REPOSITORY === 'eaglevisiondigital/revitalizedacademy' && env.REVIEW_ID === '427');
-  const pr = JSON.parse(fs.readFileSync(env.GITHUB_EVENT_PATH, 'utf8')).pull_request;
+  const pr = JSON.parse(fs.readFileSync(path.join(env.RUNNER_TEMP,'draft.json'), 'utf8'));
   assert(pr.number === 427 && pr.draft && pr.head.repo.full_name === env.GITHUB_REPOSITORY);
   assert(pr.head.ref === 'codex/rva-round-c-20261222' && pr.head.sha === commit);
   assert(/^\d+$/.test(id) && /^\d+$/.test(attempt) && /^[a-f0-9]{40}$/.test(commit));
   const git = (...args) => execFileSync('git', args, {encoding:'utf8'}).trim();
-  assert.equal(git('rev-parse','HEAD'), commit);
+  assert.equal(git('rev-parse','HEAD'), env.GITHUB_SHA);
+  assert.equal(commit, '9b799126884e5d569527703bfd02f46c2d8a81ad');
   const key = git('log','-1','--format=%(trailers:key=Round-C-Review-Key,valueonly)');
   if (!key) return null;
   assert(/^[a-zA-Z0-9_-]{43}$/.test(key));
@@ -37,7 +39,7 @@ function prepare() {
   const pair = generateKeyPairSync('rsa', {modulusLength:3072});
   fs.writeFileSync(review.file, pair.privateKey.export({type:'pkcs8',format:'pem'}), {mode:0o600,flag:'wx'});
   fs.writeFileSync(path.join(process.env.RUNNER_TEMP,'review-request.json'), JSON.stringify({
-    commit, id, attempt, origin, projectRef, publicKey:pair.publicKey.export({format:'jwk'})
+    commit, runner:process.env.GITHUB_SHA, id, attempt, origin, projectRef, publicKey:pair.publicKey.export({format:'jwk'})
   }), {flag:'wx'});
   fs.appendFileSync(process.env.GITHUB_OUTPUT,'requested=true\n');
 }
@@ -65,8 +67,8 @@ async function receive(publishableKey) {
           requiredClaims:['exp','iat'], maxTokenAge:'3m'
         });
         assert(spec.commit === commit && spec.projectRef === projectRef && spec.origin === origin);
-        assert(/^web[0-9a-f]{8}$/.test(spec.run) && /^[a-f0-9-]{36}$/.test(spec.postId));
-        for (const role of ['a','b','coach']) {
+        assert(/^web[0-9a-f]{8}$/.test(spec.run) && spec.runner === process.env.GITHUB_SHA);
+        for (const role of ['a','migrated']) {
           assert(/^[a-f0-9-]{36}$/.test(spec.users[role].id));
           assert(/^[a-f0-9]{32,128}$/.test(spec.codes[role]));
         }

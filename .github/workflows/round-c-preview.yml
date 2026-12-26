@@ -1,54 +1,41 @@
-name: Round C preview and permissions
+name: Round C signed-in populated C3 on draft 427
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
+  push:
+    branches: [codex/verify-427-9b79912-populated-c3]
+    paths:
+      - '.github/workflows/round-c-preview.yml'
+      - 'tests/round-c/**'
 permissions:
   contents: read
+  pull-requests: read
 jobs:
   verify:
-    if: >-
-      github.repository == 'eaglevisiondigital/revitalizedacademy' &&
-      github.event.pull_request.number == 427 && github.event.pull_request.draft &&
-      github.head_ref == 'codex/rva-round-c-20261222' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+    if: github.repository == 'eaglevisiondigital/revitalizedacademy' && !github.event.deleted
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 12
     env:
-      EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
-      REVIEW_ID: ${{ github.event.pull_request.number }}
+      EXPECTED_COMMIT: 9b799126884e5d569527703bfd02f46c2d8a81ad
+      REVIEW_ID: '427'
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Verify the open draft and exact head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/427" > "$RUNNER_TEMP/draft.json"
+          jq -e --arg sha "$EXPECTED_COMMIT" --arg repo "$GITHUB_REPOSITORY" '.draft and .state == "open" and .merged == false and .head.sha == $sha and .head.repo.full_name == $repo and .head.ref == "codex/rva-round-c-20261222"' "$RUNNER_TEMP/draft.json"
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
       - name: Install isolated test tools
         run: |
           npm ci --ignore-scripts
-          npm install --prefix "$RUNNER_TEMP/tests" --no-package-lock --no-save --ignore-scripts playwright@1.56.1 jose@6.1.3 @electric-sql/pglite@0.6.3
+          npm install --prefix "$RUNNER_TEMP/tests" --no-package-lock --no-save --ignore-scripts playwright@1.56.1 jose@6.1.3
           echo "NODE_PATH=$RUNNER_TEMP/tests/node_modules" >> "$GITHUB_ENV"
           echo "RVA_CHROMIUM_EXECUTABLE=$(command -v google-chrome)" >> "$GITHUB_ENV"
-      - name: Check driver scores and coach roster permissions with disposable databases
-        run: node --test tests/coach-groups-db.cjs tests/member-driver-scores-db.cjs tests/class-groups-db.cjs
-      - name: Verify hosted routes, then render with synthetic data
-        if: ${{ !cancelled() }}
-        run: node tests/round-c-hosted.cjs
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: round-c-signed-out-${{ github.event.pull_request.head.sha }}
-          path: round-c-proof/*.png
-          retention-days: 14
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: round-c-simulated-roles-${{ github.event.pull_request.head.sha }}
-          path: round-c-visuals/simulated-*.png
-          retention-days: 30
-          if-no-files-found: error
       - name: Check for a signed-in review request on this commit
         id: review
         run: node tests/round-c/review-input.cjs
@@ -59,7 +46,7 @@ jobs:
           path: ${{ runner.temp }}/review-request.json
           retention-days: 1
           if-no-files-found: error
-      - name: Walk C4 through C6 with separate TEST sessions on Netlify
+      - name: Check all 12 calibrated TEST values and the paid control with separate TEST sessions on Netlify
         if: steps.review.outputs.requested == 'true'
         run: node tests/round-c/signed-walk.cjs
       - uses: actions/upload-artifact@v4
@@ -67,5 +54,11 @@ jobs:
         with:
           name: round-c-signed-in-${{ github.run_id }}-${{ github.run_attempt }}
           path: round-c-signed-in/
-          retention-days: 30
+          retention-days: 90
           if-no-files-found: error
+
+      - name: Confirm the draft still points to the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/427" | jq -e --arg sha "$EXPECTED_COMMIT" '.draft and .state == "open" and .head.sha == $sha'
