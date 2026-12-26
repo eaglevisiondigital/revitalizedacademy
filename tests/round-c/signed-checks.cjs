@@ -10,7 +10,12 @@ const uuid = /^[a-f0-9-]{36}$/i;
 async function visit({origin, users, run}, role, page, path) {
   assert.equal(origin, preview);
   assert(/^[a-z0-9_-]{1,50}$/i.test(run));
-  const response = await page.goto(origin + path, {waitUntil: 'domcontentloaded', timeout: 45000});
+  const options = {waitUntil: 'domcontentloaded', timeout: 45000};
+  // goto on the same #groups URL is a fragment navigation with no HTTP response.
+  // Force a fresh document when checking that the roster survived a reload.
+  const response = page.url() === origin + path
+    ? await page.reload(options)
+    : await page.goto(origin + path, options);
   assert(response?.ok() && new URL(page.url()).origin === origin, 'Preview navigation failed');
   await page.waitForFunction(() => !!window.__qa?.auth, null, wait);
   const verified = await page.evaluate(async ({test, id}) => {
@@ -116,6 +121,7 @@ async function C5(ctx) {
   note('C5', 'Coach created the group and added member A as its only member.');
 
   await visit(ctx, 'coach', coach, route);
+  await dialog.waitFor(wait);
   await picker.selectOption({value: ctx.groupId}, wait);
   await ready('1 member');
   await remove.waitFor(wait);
