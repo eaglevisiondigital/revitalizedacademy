@@ -1,4 +1,4 @@
-## Member app fixes · December 22, 2026 · Live #425
+## Member app fixes · December 22, 2026 · Draft #425
 
 [Round A](https://github.com/eaglevisiondigital/revitalizedacademy/pull/425) restores the main Health Score on Today and lets a member remove the resume prompt across sessions. The dashboard markup disappeared in `7c13b011`, before #417. Detox opens the member’s assigned detox guides and links to the bowel log. The drawer still opens Program library.
 
