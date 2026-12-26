@@ -2,12 +2,44 @@
   "use strict";
 
   const byId = id => document.getElementById(id);
+  const views = byId("nutrition-views");
+  if (views && document.body.dataset.nutritionView !== "recipes") return;
+
+  // Nutrition and existing recipe links use the same library and detail dialog.
   const library = byId("rm-recipes-card");
-  const header = document.querySelector(".rva-client-header");
+  if (library) {
+    library.innerHTML = `
+      <div class="rm-recipes-toolbar">
+        <div class="rm-recipes-searchbox">
+          <input id="rm-recipes-search" type="search" placeholder="Search recipes…" aria-label="Search recipes">
+        </div>
+        <div id="rm-recipes-filter" class="rm-recipes-filters" role="group" aria-label="Filter recipes by meal type">
+          <button type="button" aria-pressed="true" data-meal-type="all">All</button>
+          <button type="button" aria-pressed="false" data-meal-type="breakfast">Breakfast</button>
+          <button type="button" aria-pressed="false" data-meal-type="lunch">Lunch</button>
+          <button type="button" aria-pressed="false" data-meal-type="dinner">Dinner</button>
+        </div>
+      </div>
+      <p id="rm-recipes-status" class="rm-recipes-status" role="status"></p>
+      <div id="rm-recipes-list" class="rm-recipes-list"></div>
+      <button id="rm-recipes-refresh" class="rm-recipes-refresh" type="button" hidden>Refresh recipes</button>`;
+    library.insertAdjacentHTML("afterend", `
+    <div id="rm-recipe-detail-shade" class="rm-recipe-detail-shade" aria-hidden="true" hidden></div>
+    <dialog id="rm-recipe-detail-modal" class="rm-recipe-detail-dialog" aria-labelledby="rm-recipe-detail-title">
+      <div class="rm-recipe-detail-head">
+        <h2 id="rm-recipe-detail-title" tabindex="-1">Recipe</h2>
+        <button type="button" class="rm-recipe-detail-close" data-recipe-detail-close aria-label="Close recipe" autofocus>×</button>
+      </div>
+      <p id="rm-recipe-detail-status" class="rm-recipes-status" role="status"></p>
+      <div id="rm-recipe-detail-content" class="rm-recipe-detail-content"></div>
+    </dialog>`);
+  }
+  const header = document.querySelector(views ? ".rvan-masthead" : ".rva-client-header");
+  const dock = byId("nutrition-dock");
   const list = byId("rm-recipes-list");
   const listStatus = byId("rm-recipes-status");
   const search = byId("rm-recipes-search");
-  const searchAction = byId("recipes-search-action");
+  const searchAction = byId(views ? "nutrition-open-search" : "recipes-search-action");
   const filter = byId("rm-recipes-filter");
   const filters = [...document.querySelectorAll("#rm-recipes-filter button[data-meal-type]")];
   const refresh = byId("rm-recipes-refresh");
@@ -18,10 +50,11 @@
   const detailStatus = byId("rm-recipe-detail-status");
   const detailContent = byId("rm-recipe-detail-content");
   const closeButton = dialog?.querySelector("[data-recipe-detail-close]");
-  const accessStatus = byId("recipes-access-status");
-  const signIn = byId("recipes-sign-in");
-  const signOut = byId("recipes-sign-out");
-  const retryAccess = byId("recipes-access-retry");
+  const prefix = views ? "nutrition-" : "recipes-";
+  const accessStatus = byId(prefix + "access-status");
+  const signIn = byId(prefix + "sign-in");
+  const signOut = byId(prefix + "sign-out");
+  const retryAccess = byId(prefix + "access-retry");
   const env = window.RVA_ENV;
   if (!env || !window.supabase) {
     accessStatus.textContent = "Recipes are unavailable. Please try again later.";
@@ -137,7 +170,7 @@
       const body = node("div", undefined, "rm-recipes-copy");
       const heading = node("h2");
       const link = node("a", recipe.title, "rm-recipe-title-link");
-      link.href = "/member/recipes/detail/?" + new URLSearchParams({ recipe: recipe.id });
+      link.href = views ? routeFor(recipe.id) : "/member/recipes/detail/?" + new URLSearchParams({ recipe: recipe.id });
       link.setAttribute("aria-label", `View recipe: ${recipe.title}`);
       link.addEventListener("click", event => {
         if (event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -297,6 +330,7 @@
     shade.hidden = true;
     library.inert = false;
     header.inert = false;
+    if (views) views.inert = false;
     signOut.inert = false;
   }
 
@@ -338,6 +372,7 @@
       shade.hidden = false;
       library.inert = true;
       header.inert = true;
+      if (views) views.inert = true;
       signOut.inert = true;
       closeButton.focus();
     }
@@ -361,7 +396,8 @@
   }
 
   function clearAccess(message) {
-    if (sections.open) sections.close();
+    if (sections?.open) sections.close();
+    if (views) views.hidden = dock.hidden = true;
     member = undefined;
     ++listRun;
     resetDialog();
@@ -384,6 +420,7 @@
 
   function showAccessDenied() {
     clearAccess("Recipes are unavailable for this account.");
+    if (views) views.hidden = false;
     signOut.hidden = false;
   }
 
@@ -413,6 +450,7 @@
       member = userId;
       recipes = recipesForMember;
       accessStatus.hidden = true;
+      if (views) views.hidden = dock.hidden = false;
       signOut.hidden = false;
       if (library) {
         renderList();

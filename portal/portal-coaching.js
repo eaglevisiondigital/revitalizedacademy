@@ -68,6 +68,7 @@
   }
 
   function closeModal() {
+    resetDelivery();
     clearHabitCheckins();
     clearWeeklyCheckins();
     if (habitEdit) resetHabitForm();
@@ -724,8 +725,117 @@
     });
   }
 
+  let deliveryVersion = 0;
+  let contentRequest = 0;
+  let searchTimer;
+
+  function canDeliver() {
+    return !permissionsRefreshing && contact?.id && access?.status === "active" &&
+      membership?.status === "active" && !access.needs_onboarding_claim &&
+      portal.hasPermission("coaching.view") && portal.hasPermission("coaching.manage");
+  }
+
+  function resetDelivery() {
+    deliveryVersion++;
+    clearTimeout(searchTimer);
+    el("coach-delivery").classList.add("hidden");
+    el("coach-ping-form").reset();
+    el("coach-content-form").reset();
+    el("coach-content-item").replaceChildren();
+    el("coach-ping-recipient").textContent = "";
+    el("coach-content-recipient").textContent = "";
+    el("coach-ping-submit").disabled = false;
+    el("coach-content-submit").disabled = true;
+    el("coach-content-search").disabled = false;
+    el("coach-content-item").disabled = false;
+    el("coach-ping-message").disabled = false;
+    setStatus("coach-ping-status", "");
+    setStatus("coach-content-status", "");
+  }
+
+  function deliveryCurrent() {
+    const version = deliveryVersion;
+    const current = captureContact();
+    return () => version === deliveryVersion && current() && canDeliver();
+  }
+
+  function findContent(delay = 0) {
+    if (!canDeliver()) return;
+    clearTimeout(searchTimer);
+    const current = deliveryCurrent();
+    const request = ++contentRequest;
+    const select = el("coach-content-item");
+    select.replaceChildren(new Option("Loading…", ""));
+    el("coach-content-submit").disabled = true;
+    setStatus("coach-content-status", "");
+    searchTimer = setTimeout(async () => {
+      if (!current() || request !== contentRequest) return;
+      try {
+        const { data, error } = await client.rpc("coach_core_content", {
+          p_contact_id: contact.id, p_search: el("coach-content-search").value.trim()
+        });
+        if (!current() || request !== contentRequest) return;
+        if (error || !Array.isArray(data)) throw Error();
+        select.replaceChildren(new Option(data.length ? "Choose a post or article" : "No matches", ""));
+        for (const row of data) {
+          const label = row.kind === "post" ? "Post" : "Article";
+          select.append(new Option(label + " · " + row.title + " · " + portal.formatDate(row.published_at), row.kind + ":" + row.item_id));
+        }
+        if (data.length === 100) setStatus("coach-content-status", "Showing 100 matches. Enter a title to narrow the list.");
+        el("coach-content-submit").disabled = !data.length;
+      } catch {
+        if (!current() || request !== contentRequest) return;
+        select.replaceChildren(new Option("Unavailable", ""));
+        setStatus("coach-content-status", "Could not load posts and articles. Search again to retry.", "error");
+      }
+    }, delay);
+  }
+
+  function showDelivery() {
+    if (!canDeliver()) return resetDelivery();
+    if (!el("coach-delivery").classList.contains("hidden")) return;
+    const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ") || "this client";
+    el("coach-ping-recipient").textContent = "Send a reminder to " + name;
+    el("coach-content-recipient").textContent = "Tag " + name;
+    el("coach-delivery").classList.remove("hidden");
+    findContent();
+  }
+
+  async function deliver(event) {
+    event.preventDefault();
+    const ping = event.currentTarget.id === "coach-ping-form";
+    const prefix = ping ? "coach-ping-" : "coach-content-";
+    const submit = el(prefix + "submit");
+    if (!canDeliver() || submit.disabled) return;
+    const message = el("coach-ping-message").value.trim();
+    const [kind, id] = el("coach-content-item").value.split(":");
+    if (ping ? !message : !id) {
+      setStatus(prefix + "status", ping ? "Enter a message." : "Choose a post or article.", "error");
+      return;
+    }
+    const current = deliveryCurrent();
+    const controls = Array.from(event.currentTarget.elements);
+    controls.forEach(control => { control.disabled = true; });
+    setStatus(prefix + "status", "Saving…");
+    try {
+      const result = ping
+        ? await client.rpc("send_coach_ping", {p_contact_id: contact.id, p_message: message})
+        : await client.rpc("tag_core_content", {p_contact_id: contact.id, p_kind: kind, p_item_id: id});
+      if (!current()) return;
+      if (result.error) throw result.error;
+      if (ping) el("coach-ping-message").value = "";
+      setStatus(prefix + "status", ping ? "Ping sent." : "Added to Core Content.", "success");
+    } catch {
+      if (current()) setStatus(prefix + "status", "Could not confirm the save. Check this client’s access and try again.", "error");
+    } finally {
+      if (current()) controls.forEach(control => { control.disabled = false; });
+    }
+  }
+
   function renderManager() {
     if (!membership) return;
+
+    showDelivery();
 
     el("coaching-habit-form").classList.toggle("hidden", !portal.hasPermission("coaching.manage"));
     populateCoachSelect(el("coaching-primary-coach"), membership.assigned_coach_id || "");
@@ -1199,6 +1309,7 @@
   document.addEventListener("ra:contact-closed", resetContact);
   function pauseCheckinReview() {
     permissionsRefreshing = true;
+    resetDelivery();
     clearHabitCheckins();
     clearWeeklyCheckins();
     el("coaching-habit-checkin-section").classList.add("hidden");
@@ -1213,6 +1324,7 @@
       closeModal();
       return;
     }
+    showDelivery();
     el("coaching-habit-form").classList.toggle("hidden", !portal.hasPermission("coaching.manage"));
     if (!portal.hasPermission("coaching.manage")) resetHabitForm();
     renderHabits();
@@ -1226,6 +1338,10 @@
   document.querySelectorAll("[data-coaching-close]").forEach((node) => node.addEventListener("click", closeModal));
 
   el("coaching-save-coach").addEventListener("click", saveCoach);
+  el("coach-ping-form").addEventListener("submit", deliver);
+  el("coach-content-form").addEventListener("submit", deliver);
+  el("coach-content-search").addEventListener("input", () => findContent(250));
+  el("coach-content-item").addEventListener("change", () => setStatus("coach-content-status", ""));
   el("coaching-goal-form").addEventListener("submit", addGoal);
   el("coaching-habit-form").addEventListener("submit", addHabit);
   el("coaching-habit-frequency").addEventListener("change", habitScheduleLabel);

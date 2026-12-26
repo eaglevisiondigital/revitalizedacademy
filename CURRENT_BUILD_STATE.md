@@ -28,6 +28,18 @@ Workouts uses personal assignments for both For You and Library. The player keep
 
 See the draft for [hosted checks](https://github.com/eaglevisiondigital/revitalizedacademy/pull/425). Signed-in acceptance, DT’s grade and production publication remain open.
 
+## Justyn Round C · Draft #427
+
+The [Round C draft](https://github.com/eaglevisiondigital/revitalizedacademy/pull/427) builds on #426. Biometrics reads the same Health Score as Today. Only a member’s released, calibrated V4 scores fill the 12 segments. Detox history uses the dated bowel diary. Community comments show the author's first name and current profile photo when shared access permits it. The coaching drawer has a single dashboard message and private Core Content tags. Group management starts with #412. The signed-in Netlify checks passed for C1 through C6 with the driver segments empty. For the populated chart check, the #427 preview build also accepts the two migrated TEST memberships verified by the existing Justyn member service. Paid accounts keep their usual access check. The chart code and database permissions are unchanged. See the draft for the latest results. No merge or production release.
+
+## Round B member navigation · December 23, 2026 · Draft #426
+
+Dashboard opens Today, Biometrics, Coaching and My Files in that order. Messaging is beside the bell on Today. Biometrics keeps the health data at `/member/progress/`. Question 10 in Weekly check-in and the heading above the weekly ratings in Metrics both read “How healthy did you feel this week?” The 1–10 scale sits beside the question.
+
+My Program opens Progress, Nutrition, Detox, Workouts and Habits. Progress keeps the seven-day view and meal and habit links at `/member/progress/?section=program`. Bowel log remains there and is still linked from Detox. Nutrition opens Meal Plans or Recipes. Existing recipe links still work. Community, Learn and Advisor keep their buttons.
+
+DT passed B1, B2, B5 and B6 in the signed-in [preview walk](https://github.com/eaglevisiondigital/revitalizedacademy/pull/426). B3 and B4 still need a second walk. The first walk showed the old question on the form. The browser canceled the delete confirmation three times. Only the #426 TEST preview includes the sign-in page for the two sample accounts. It checks a one-time code with TEST Auth and returns to this preview’s member page. There are no database, permissions, pricing or payment changes in Round B.
+
 ## Progress bowel log · December 22, 2026 · Draft #420
 
 My Program → Progress → Quick track → Bowel movement opens the Bowel log tab. Progress and Nutrition share the existing diary, edit and delete controls, and trailing counts. Metrics keeps the last earlier Bristol measurement read-only. [Local screenshots](docs/engineering/progress-bowel-log/README.md) cover editing.

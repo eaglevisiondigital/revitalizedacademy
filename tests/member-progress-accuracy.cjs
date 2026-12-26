@@ -4,9 +4,9 @@ const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {JSDOM} = require('jsdom');
 
-function page(t, route) {
+function page(t, route, url = 'https://example.invalid/') {
   const {window} = new JSDOM(route ? readFileSync(route+'/index.html', 'utf8') : '<main></main>', {
-    url:'https://example.invalid/', runScripts:'outside-only'
+    url, runScripts:'outside-only'
   });
   t.after(() => window.close());
   return {w:window, find:selector=>window.document.querySelector(selector),
@@ -17,11 +17,11 @@ const makeHabits = count => Array.from({length:200}, (_,i)=>({id:String(i),name:
 const settle = () => new Promise(done => setImmediate(done));
 
 async function openProgress(t, query, paid = true, intercept = () => undefined, options = {}) {
-  const {w, find, run} = page(t, 'member/progress');
+  const {w, find, run} = page(t, 'member/progress', options.url);
   w.history.replaceState(null, '', '/member/progress/' + query);
   const calls = [];
   let authChange;
-  w.RVA_ENV = {};
+  w.RVA_ENV = options.env || {};
   w.supabase = {createClient: () => ({
     auth: {
       getUser: async () => ({data:{user:{id:'member'}}}),
@@ -31,12 +31,16 @@ async function openProgress(t, query, paid = true, intercept = () => undefined, 
       const request = {view, filters:{}, order:[]};
       options.reads?.push(request);
       return {
-        select() { return this; }, eq(key, value) { request.filters[key] = value; return this; },
+        select(fields, opts) { request.fields = fields; request.count = opts?.count; return this; },
+        gte(key, value) { request.start = [key, value]; return this; },
+        lte(key, value) { request.end = [key, value]; return this; },
+        eq(key, value) { request.filters[key] = value; return this; },
         in(key, values) { request.filters[key] = [...values]; return this; }, not() { return this; },
         order(key, options) { request.order.push([key, options?.ascending]); return this; },
         limit: () => options.metrics ?? {data:[]},
         maybeSingle: () => options.contact ?? {data:{contact_id:'member'}},
-        range: (first, last) => options.history(request, first, last),
+        range: (first, last) => view === 'bowel_entries'
+          ? (options.diary?.(request, first, last) ?? {data:[],count:0}) : options.history(request, first, last),
       };
     },
     async rpc(name, args) {
@@ -56,7 +60,10 @@ async function openProgress(t, query, paid = true, intercept = () => undefined, 
   run('navigation/member-dock');
   if (find('script[src^="/member/nutrition/bowel-logging.js"]')) run('nutrition/bowel-logging');
   run('progress/progress');
-  run('progress/page');
+  if (options.preview) {
+    const {biometricsPage} = require('../scripts/staging/round-preview/biometrics.cjs');
+    w.eval(biometricsPage(readFileSync('member/progress/page.js','utf8')));
+  } else run('progress/page');
   await settle();
   return {w, find, calls, signOut: () => authChange('SIGNED_OUT', null)};
 }
@@ -166,22 +173,46 @@ test('History distinguishes empty data from a failed read, refuses another membe
   assert.equal(find('#progress-workspace').childElementCount, 0);
 });
 
-test('My Program opens four tracking tools and summarizes seven days without changing Dashboard Progress', async t => {
+test('Dashboard opens Biometrics for health data. My Program keeps Progress for tracking meals and habits', async t => {
   const {find, calls, signOut} = await openProgress(t, '?section=program');
+  assert.equal(find('.progress-page-header h1').textContent, 'Progress');
+  assert.equal(find('title').textContent, 'Progress | ReVitalized Academy');
+  assert.equal(find('[role=tablist]').getAttribute('aria-label'), 'Progress views');
   assert.equal(calls.find(([name]) => name === 'get_my_client_progress')[1].p_days, 7);
   assert.deepEqual([...find('.rva-quick-track').querySelectorAll('a')].map(a => [a.textContent, a.pathname + a.search]), [
     ['Water', '/member/nutrition/?action=water'], ['Meal', '/member/nutrition/?action=meal'],
     ['Workout', '/member/workouts/?action=start'], ['Bowel movement', '/member/progress/?section=program&action=bowel'],
   ]);
   assert.equal(find('.rva-program-week .rva-progress-habits strong').textContent, '75%');
+  assert.equal(find('.rva-program-week .rva-progress-habits a').pathname, '/member/habits/');
   assert.match(find('.rva-program-week .rva-progress-habits').textContent, /1 of 2 scheduled days/);
   assert.equal(find('.rva-program-week .rva-progress-nutrition strong').textContent, '40%');
   assert.equal(find('.rva-progress-measurement details').open, false);
   signOut();
   assert.equal(find('.rva-quick-track, .rva-program-week'), null);
   const dashboard = await openProgress(t, '');
+  assert.equal(dashboard.find('.progress-page-header h1').textContent, 'Biometrics');
+  assert.equal(dashboard.w.document.title, 'Biometrics | ReVitalized Academy');
+  assert.equal(dashboard.find('[role=tablist]').getAttribute('aria-label'), 'Biometrics views');
+  assert.equal(dashboard.find('#progress-search-toggle').getAttribute('aria-label'), 'Find a Biometrics view');
+  assert.equal(dashboard.find('.rva-progress-weight summary').textContent, 'Weight history');
+  assert.ok(dashboard.find('.rva-progress-measurement select option[value=weight]'));
   assert.equal(dashboard.calls.find(([name]) => name === 'get_my_client_progress')[1].p_days, 30);
   assert.equal(dashboard.find('.rva-quick-track, .rva-program-week'), null);
+});
+
+test('Metrics uses the exact weekly summary question on both routes with or without an answer', async t => {
+  for (const query of ['', '?section=program']) {
+    const {find} = await openProgress(t, query, true, name => {
+      if (name === 'get_my_weekly_progress_checkin') {
+        return {data:{history:query ? [] : [{period_start:'2026-12-14', value:7}]}};
+      }
+    });
+    find('[role=tab]:nth-child(2)').click();
+    assert.equal(find('.rva-progress-health-history h2').textContent, 'How healthy did you feel this week?');
+    if (query) assert.match(find('.rva-progress-health-history').textContent, /first weekly check-in/);
+    else assert.equal(find('.rva-progress-health-history strong').textContent, '7/10');
+  }
 });
 
 test('A local midnight keeps the drawer and the selected Progress range', async t => {
@@ -522,4 +553,148 @@ test('Habit Tracker meter uses exact check-in counts', async t => {
   await settle();
   assert.equal(find('#habit-completion-label').textContent,'199 of 200 complete');
   assert.equal(find('#habit-completion-progress').position,199/200);
+});
+
+test('Detox history groups the member’s diary days beside meals and preserves untyped entries', async t => {
+  const requests = [];
+  const rows = [
+    ['2026-12-21', 2], ['2026-12-21', 4], ['2026-12-20', null], ['2026-12-19', 5], ['2026-12-15', 1]
+  ].map(([log_date,bristol_type]) => ({contact_id:'member',created_by:'member',log_date,bristol_type}));
+  const {find, calls} = await openProgress(t, '?section=program', true, undefined, {diary(request, first) {
+    requests.push(request);
+    return {data:rows.slice(first, first + 3), count:rows.length};
+  }});
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].fields, 'contact_id,created_by,log_date,bristol_type');
+  assert.equal(requests[0].count, 'exact');
+  assert.deepEqual(requests[0].filters, {contact_id:'member',created_by:'member'});
+  assert.deepEqual(requests[0].start, ['log_date','2026-12-15']);
+  assert.deepEqual(requests[0].end, ['log_date','2026-12-21']);
+  const card = find('.rva-progress-nutrition + .rva-progress-detox');
+  assert.equal(card.querySelector('strong').textContent, '5');
+  assert.match(card.textContent, /logged on 4 days/);
+  assert.match(card.querySelector('dd').textContent, /2 entriesBristol types 2, 4/);
+  assert.equal(card.querySelectorAll('dd')[1].textContent, '1 entry');
+  assert.equal(card.querySelector('details dt').textContent, 'Dec 15');
+  assert.equal(find('.rva-progress-drivers'), null);
+  assert.ok(!calls.some(([name]) => name === 'get_my_client_dashboard'));
+  rows.splice(1);
+  find('[role=tab]:nth-child(2)').click();
+  await settle();
+  assert.equal(find('.rva-progress-detox strong').textContent, '1');
+});
+
+test('Detox history never shows a partial, malformed or out-of-scope diary as a valid total', async t => {
+  const row = {contact_id:'member', created_by:'member', log_date:'2026-12-16', bristol_type:3};
+  const late = Promise.withResolvers();
+  const replies = [
+    {data:[],count:0}, {error:{code:'42501'}}, {data:[],count:1},
+    ...[{contact_id:'other'}, {created_by:'other'}, {bristol_type:9}, {log_date:'2026-12-22'}]
+      .map(change => ({data:[row,{...row,...change}],count:2})), late.promise
+  ];
+  const {find, signOut} = await openProgress(t, '', true, undefined, {diary:()=>replies.shift()});
+  assert.equal(find('.rva-progress-detox'), null);
+  const metrics = find('[role=tab]:nth-child(2)');
+  metrics.click();
+  await settle();
+  assert.match(find('.rva-progress-detox').textContent, /No bowel movements/);
+  while (replies.length > 1) {
+    metrics.click();
+    await settle();
+    assert.match(find('.rva-progress-detox').textContent, /Couldn’t load/);
+    assert.equal(find('.rva-progress-detox strong'), null);
+    assert.equal(find('.rva-progress-nutrition strong').textContent, '40%');
+  }
+  metrics.click();
+  const pending = find('.rva-progress-detox');
+  signOut();
+  late.resolve({data:[row], count:1});
+  await settle();
+  assert.equal(pending.querySelector('strong'), null);
+});
+
+test('Biometrics uses Today’s recorded score, and matches sparse calibrated results by driver, never position', async t => {
+  const {find} = await openProgress(t, '', true, name => {
+    if (name === 'get_my_client_dashboard') return {data:{health_score:79.6,driver_scores:[99]}};
+    if (name === 'member_health_questions') return {data:{
+      items:{}, starting_score:62, chart:[{label:'Cellular Hydration',score:90}],
+      calibrated_driver_scores:[
+        {label:'Electrobiology Regulation',score:65}, {label:'wise_budgeting',score:0}, {label:'G.I. Renovation',score:92.25},
+        {label:'the_living_diet',score:73}, {label:'The Living Diet',score:81},
+        {label:'Systemic Detoxification',score:'80'}, {label:'Stress',score:72},
+        {label:'Hormone Balancing',score:101}, {label:'Mentality Realignment',score:-1}
+      ],
+    }};
+  });
+  const card = find('.rva-progress-panel > .rva-progress-drivers:first-child');
+  assert.equal(card.querySelector('strong').textContent, '80');
+  assert.equal(card.querySelectorAll('circle').length, 12);
+  assert.deepEqual([...card.querySelectorAll('.rva-driver-scored')].map(node=>node.dataset.driver),
+    ['electrobiology_rhythms','gastrointestinal_renovation','wise_budgeting']);
+  assert.deepEqual([...card.querySelectorAll('text')].map(node=>node.textContent), ['65','92.25','0']);
+  assert.deepEqual([...card.querySelectorAll('dt')].map(node=>node.textContent), ['Electrobiology Rhythms','G.I. Renovation','Wise Budgeting']);
+});
+
+test('Biometrics keeps the dashboard score when the profile summary denies access', async t => {
+  const {find, calls} = await openProgress(t, '', true, name => {
+    if (name === 'get_my_client_dashboard') return {data:{health_score:92}};
+    if (name === 'member_health_questions') return {status:403,error:{code:'42501'}};
+  });
+  const card = find('.rva-progress-panel > .rva-progress-drivers:first-child');
+  assert.equal(card.querySelector('.rva-driver-ring strong').textContent, '92');
+  assert.equal(card.querySelectorAll('circle[data-driver]').length, 12);
+  assert.equal(card.querySelector('.rva-driver-scored, svg text, dd'), null);
+  assert.ok(calls.some(([name, args]) => name === 'member_health_questions' && args.op === 'summary'));
+  assert.ok(!calls.some(([name]) => name === 'review_member_profile'));
+});
+
+test('Biometrics preserves starting zero, omits missing results and drops late reads on sign-out', async t => {
+  const absent = await openProgress(t, '', true, name => {
+    if (name === 'member_health_questions') return {error:{code:'PGRST202'}};
+    if (name === 'review_member_profile') return {data:{items:{},starting_score:0}};
+    if (name === 'get_my_client_dashboard') return {data:{health_score:101}};
+  });
+  assert.equal(absent.find('.rva-driver-ring strong').textContent, '0');
+  assert.match(absent.find('.rva-driver-ring').textContent, /Starting score/);
+  assert.equal(absent.find('.rva-driver-scored, .rva-driver-ring text'), null);
+  const denied = await openProgress(t, '', true, () => undefined);
+  assert.equal(denied.find('.rva-driver-ring strong'), null);
+  assert.equal(denied.find('.rva-driver-scored'), null);
+  assert.ok(!denied.calls.some(([name])=>name === 'review_member_profile'));
+  const late = Promise.withResolvers();
+  const session = await openProgress(t, '', true, name => name === 'member_health_questions' ? late.promise : undefined);
+  session.signOut();
+  late.resolve({data:{items:{},starting_score:73}});
+  await settle();
+  assert.equal(session.find('#progress-workspace').childElementCount, 0);
+});
+
+test('Only #427 Biometrics accepts a server-confirmed migrated TEST membership', async t => {
+  const url = 'https://deploy-preview-427--revitalizedacademy.netlify.app';
+  const env = {environment:'staging', paymentMode:'synthetic', appOrigin:url,
+    supabaseUrl:'https://ferlxtisjxdvkjkgkqiy.supabase.co'};
+  const rpc = (name) => name === 'justyn_test_member_access' ? {data:true} : undefined;
+  const opts = {url,env,preview:true};
+  const reads = [];
+  const session = await openProgress(t,'',false,rpc,{...opts,reads});
+  assert.deepEqual(session.calls.slice(0,2).map(([k]) => k), ['member_paid_access_allowed','justyn_test_member_access']);
+  assert.equal(reads[0].view,'profiles');
+  assert.deepEqual(reads[0].filters,{user_id:'member'});
+  assert(session.calls.some(([k]) => k === 'member_health_questions'));
+  const standard = [];
+  const paid = await openProgress(t,'',true,rpc,{...opts,reads:standard});
+  assert.equal(standard[0].view,'my_member_dashboard');
+  assert(!paid.calls.some(([k]) => k === 'justyn_test_member_access'));
+  for (const [query,config] of [['?section=program',opts],['?view=photos',opts],
+    ['',{...opts,preview:false}],['',{...opts,url:'https://example.invalid'}],
+    ['',{...opts,env:{...env,environment:'production'}}],['',{...opts,env:{...env,supabaseUrl:'https://other.invalid'}}]]) {
+    const denied = await openProgress(t,query,false,rpc,config);
+    assert.deepEqual(denied.calls.map(([k])=>k),['member_paid_access_allowed']);
+    assert(denied.find('#progress-workspace').hidden);
+  }
+  for (const response of [{data:false},{error:{code:'42501'}},{data:null}]) {
+    const denied = await openProgress(t,'',false,name=>name==='justyn_test_member_access'?response:undefined,opts);
+    assert(denied.find('#progress-workspace').hidden);
+    assert(!denied.calls.some(([k])=>k==='member_health_questions'));
+  }
 });

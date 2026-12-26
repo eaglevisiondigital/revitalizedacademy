@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { JSDOM } = require('jsdom');
 
+// The TEST template still returns the original wording for question 10.
 const prompts = {
   best_health: 'Best thing that happened for your health this week?',
   could_improve: 'What could have gone better?',
@@ -23,6 +24,7 @@ const prompts = {
   weight: 'Bodyweight',
   waist: 'Waist', thigh: 'Thigh', arm: 'Arm', neck: 'Neck',
 };
+const healthQuestion = 'How healthy did you feel this week?';
 const answers = {
   best_health: 'A long walk.', could_improve: 'Earlier bedtime.', mood: 8, roadblocks: 'Rain.',
   goal_clarity: 6, energy: 7, athletic: 5, refined: 9, organized: 8, felt_healthy: 7,
@@ -53,12 +55,27 @@ function fixture(t) {
   return { main, one, all, render, submissions, mount: window.RVAClientProgress.mount };
 }
 
+test('Weekly check-in question 10 and its history use the same prompt with the rating scale separate', t => {
+  const { render, one, all } = fixture(t);
+  render({ ...week, responses: { felt_healthy: 7 } });
+  one('.rva-progress-weekly summary').click();
+  const input = one('input[name="felt_healthy"]');
+  const prompt = one('#' + input.getAttribute('aria-labelledby'));
+  assert.equal(prompt, all('.rva-checkin-prompt')[9]);
+  assert.equal(prompt.textContent, healthQuestion);
+  assert.equal(one('#' + input.getAttribute('aria-describedby')).textContent, '1–10');
+  assert.deepEqual([input.min, input.max, input.step, input.value], ['1', '10', '1', '7']);
+  all('[role=tab]')[1].click();
+  assert.equal(one('.rva-progress-health-history .rva-progress-card-heading').textContent, healthQuestion);
+  assert.equal(one('.rva-progress-health-history tbody td:last-child').textContent, '5/10');
+});
+
 test('The 12 prompts and closing values stay together across tab changes and an unsuccessful submission', async t => {
   const { render, all, one, submissions } = fixture(t);
   render({ ...week, fields: [...fields].reverse() });
   one('.rva-progress-weekly summary').click();
   const form = one('.rva-progress-weekly form');
-  assert.deepEqual(all('.rva-checkin-prompt').map(el => el.textContent), Object.values(prompts));
+  assert.deepEqual(all('.rva-checkin-prompt').map(el => el.textContent), Object.values({ ...prompts, felt_healthy: healthQuestion }));
   assert.deepEqual(all('.rva-checkin-number').map(el => Number(el.textContent)), Array.from({ length: 12 }, (_, i) => i + 1));
   assert.deepEqual(all('legend').map(el => el.textContent), ['This week', 'Closing metric updates', 'Optional body measurements']);
   assert.equal(all('form :required').length, 16);

@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="portal-action-center.css?v=109">
   <link rel="stylesheet" href="portal-work-desk.css?v=round2-20261214">
   <link rel="stylesheet" href="portal-client-foundation.css?v=113">
-  <link rel="stylesheet" href="portal-coaching.css?v=weekly-20261217">
+  <link rel="stylesheet" href="portal-coaching.css?v=round-c-20261223">
   <link rel="stylesheet" href="portal-health-mission.css?v=2">
   <link rel="stylesheet" href="portal-wellness.css?v=121">
   <link rel="stylesheet" href="portal-overrides.css?v=118">
@@ -1478,6 +1478,7 @@
           <section class="coaching-block">
             <div class="coaching-block-head">
               <div><span>COACH OWNERSHIP</span><strong>Primary coach</strong></div>
+              <a href="/portal/health-hope-live#groups">Manage groups</a>
             </div>
             <div class="coaching-inline-row">
               <select id="coaching-primary-coach"></select>
@@ -1485,6 +1486,37 @@
             </div>
             <p id="coaching-coach-status" class="form-status" aria-live="polite"></p>
           </section>
+
+          <div class="coaching-two-col hidden" id="coach-delivery">
+            <section class="coaching-block">
+              <div class="coaching-block-head">
+                <div><span>COACH PING</span><strong id="coach-ping-recipient"></strong></div>
+              </div>
+              <form class="coaching-form" id="coach-ping-form">
+                <label><span>Message for the top of the dashboard</span>
+                  <textarea id="coach-ping-message" rows="4" maxlength="400" required></textarea>
+                </label>
+                <small>A new ping replaces the previous one.</small>
+                <button class="primary-button compact-action" type="submit" id="coach-ping-submit">Send ping</button>
+                <p id="coach-ping-status" class="form-status" role="status"></p>
+              </form>
+            </section>
+            <section class="coaching-block">
+              <div class="coaching-block-head">
+                <div><span>CORE CONTENT</span><strong id="coach-content-recipient"></strong></div>
+              </div>
+              <form class="coaching-form" id="coach-content-form">
+                <label><span>Find a post or article</span>
+                  <input type="search" id="coach-content-search" placeholder="Search by title" maxlength="150">
+                </label>
+                <label><span>Published posts and articles this client can open</span>
+                  <select id="coach-content-item" required></select>
+                </label>
+                <button class="primary-button compact-action" type="submit" id="coach-content-submit" disabled>Tag client</button>
+                <p id="coach-content-status" class="form-status" role="status"></p>
+              </form>
+            </section>
+          </div>
 
           <div class="coaching-two-col">
             <section class="coaching-block">
@@ -3580,7 +3612,7 @@
   <script defer src="portal-work-desk.js?v=justyn-20261217"></script>
   <script defer src="portal-contact-details.js?v=justyn-20261217"></script>
   <script defer src="portal-client-foundation.js?v=114"></script>
-  <script defer src="portal-coaching.js?v=weekly-20261217"></script>
+  <script defer src="portal-coaching.js?v=round-c-20261223"></script>
   <script defer src="portal-health-mission.js?v=2"></script>
   <script defer src="portal-wellness.js?v=119"></script>
   <script defer src="portal-starting-score.js?v=2"></script>

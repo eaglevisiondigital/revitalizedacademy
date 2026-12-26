@@ -144,7 +144,8 @@ function reviewedPaths() {
     throw Error('Unexpected intake copy correction');
   }
   const progress = release.member_progress;
-  if (progress.length !== 1 || progress[0] !== 'member/progress/progress.js' || paths.includes(progress[0])) {
+  if (progress.length !== 2 || progress[0] !== 'member/progress/progress.js' ||
+      progress[1] !== 'member/progress/progress.css' || progress.some(file => paths.includes(file))) {
     throw Error('Unexpected member progress replacement');
   }
   return [...paths, ...nmi, ...copy, ...progress];

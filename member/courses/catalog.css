@@ -431,3 +431,9 @@
 @media (max-width: 430px) {
   .rva-course-switcher { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+#coach-content-feed { padding-bottom: 1rem; margin-bottom: 1.5rem; border-bottom: 1px solid var(--rva-divider,#d5dfd8); }
+#coach-content-feed h2 { padding-bottom: .85rem; }
+#coach-content-feed .coach-post-body { margin-top: .4rem; white-space: pre-wrap; line-height: 1.6; }
+#coach-content-feed .coach-tag-info { color: var(--rva-muted,#526d56); font-size: .85rem; }
+#coach-content-feed time { display: inline; }

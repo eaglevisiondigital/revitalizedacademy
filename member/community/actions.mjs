@@ -113,7 +113,17 @@ export function postComposer(action, allowed, refresh, { wins = false } = {}) {
   return section;
 }
 
-export function bindPostActions(card, row, action, { commentIcon, timestamp }) {
+export async function readVisiblePhotos(client, authorIds) {
+  // The photo service independently checks every author. A Community roster
+  // entry or a visible post on its own never grants access to a private photo.
+  try {
+    return await window.RVAProfilePhoto?.getVisible(client, authorIds) ?? new Map();
+  } catch {
+    return new Map();
+  }
+}
+
+export function bindPostActions(card, row, action, { commentIcon, timestamp, photoFrame }) {
   const canInteract = action.activeSpaces.has(row.space_id) && Boolean(action.userId);
   const footer = element('footer', '', 'community-engagement');
   const like = element('button', '', 'community-stat community-action');
@@ -193,21 +203,35 @@ export function bindPostActions(card, row, action, { commentIcon, timestamp }) {
     list.replaceChildren();
     threadStatus.textContent = 'Loading comments…';
     try {
-      const result = await action.client.from('community_comments')
-        .select('id,author_user_id,body,created_at', { count: 'exact' })
-        .eq('post_id', row.post_id).eq('status', 'published')
+      const result = await action.client.from('my_community_comments')
+        .select('id,author_user_id,author_name,body,created_at', { count: 'exact' })
+        .eq('post_id', row.post_id)
         .order('created_at', {ascending: false}).order('id', {ascending: false}).limit(50);
       if (!action.isCurrent() || run !== revision) return false;
       if (result.error) throw result.error;
       const entries = [...(result.data || [])].reverse();
+      const bylines = [];
       for (const entry of entries) {
         const item = element('li');
         const heading = element('div', '', 'community-comment-byline');
-        heading.append(element('strong', entry.author_user_id === action.userId ? 'You' : 'ReVitalized member'));
+        const fallback = entry.author_user_id === action.userId ? 'You' : 'ReVitalized member';
+        heading.append(element('strong', entry.author_name?.trim() || fallback));
+        if (entry.author_user_id) bylines.push({ id: entry.author_user_id.toLowerCase(), heading });
         const stamp = timestamp(entry.created_at);
         if (stamp) heading.append(stamp);
         item.append(heading, element('p', entry.body, 'walk-post-body'));
         list.append(item);
+      }
+      // Show the text immediately. Signing photos can take another round trip.
+      if (bylines.length) {
+        const authors = [...new Set(bylines.map(byline => byline.id))];
+        void readVisiblePhotos(action.client, authors).then(photos => {
+          if (!action.isCurrent() || run !== revision || thread.hidden) return;
+          for (const { id, heading } of bylines) {
+            const portrait = photoFrame(photos.get(id), 'community-avatar');
+            if (portrait) heading.prepend(portrait);
+          }
+        });
       }
       row.comment_count = result.count ?? entries.length;
       renderCommentCount();

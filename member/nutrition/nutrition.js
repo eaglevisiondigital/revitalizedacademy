@@ -9,7 +9,20 @@
   const search = document.getElementById("nutrition-open-search");
   const dock = document.getElementById("nutrition-dock");
   const environment = window.RVA_ENV;
-  const initialDate = new URLSearchParams(location.search).get("date");
+  const params = new URLSearchParams(location.search);
+  const initialDate = params.get("date");
+  const views = document.getElementById("nutrition-views");
+  // Only the selected view starts a client and checks its own access.
+  if (views && params.get("view") === "recipes") {
+    document.body.dataset.nutritionView = "recipes";
+    document.body.classList.add("rm-recipes-page");
+    document.title = "Recipes | ReVitalized Academy";
+    document.querySelector(".rvan-masthead h1").textContent = "Recipes";
+    views.querySelector("[aria-current]").removeAttribute("aria-current");
+    document.getElementById("nutrition-recipes").setAttribute("aria-current", "page");
+    search.setAttribute("aria-label", "Focus recipe search");
+    return;
+  }
   // If the initial link opened today's view, a back-forward restoration
   // should show the new day. An explicit historical link stays pinned.
   const liveDate = initialDate === window.RVALocalDay?.current().date;
@@ -44,6 +57,7 @@
     retry.hidden = true;
     search.hidden = true;
     dock.hidden = true;
+    if (views) views.hidden = true;
   }
 
   async function authorize() {
@@ -74,6 +88,8 @@
       const contactId = typeof access.data === "string" ? access.data : access.data?.contact_id;
       if (!contactId) {
         clear("Nutrition is unavailable for this account.");
+        // Recipes have a separate membership check.
+        if (views) views.hidden = false;
         if (signOut) signOut.hidden = false;
         return;
       }
@@ -89,6 +105,7 @@
       if (signOut) signOut.hidden = false;
       search.hidden = isSummary;
       dock.hidden = false;
+      if (views) views.hidden = false;
     } catch {
       if (run !== authorizationRun) return;
       clear("Your nutrition access could not be checked.");

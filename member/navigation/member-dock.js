@@ -41,21 +41,19 @@
       name: 'Dashboard', icon: 'home',
       actions: [
         ['/member/app/', 'Today', 'home'],
+        ['/member/progress/', 'Biometrics', 'progress'],
         ['/member/coaching/', 'Coaching', 'coaching'],
-        ['/member/progress/', 'Progress', 'progress'],
         ['/member/files/', 'My Files', 'file'],
-        ['/member/messages/', 'Messaging', 'message'],
       ],
     },
     program: {
-      name: 'My Program', icon: 'check',
+      name: 'My Program', icon: 'check', direct: 5,
       actions: [
         ['/member/progress/?section=program', 'Progress', 'progress'],
         ['/member/nutrition/', 'Nutrition', 'food'],
         ['/member/courses/?view=detox', 'Detox', 'book'],
         ['/member/workouts/', 'Workouts', 'workout'],
         ['/member/habits/', 'Habits', 'check'],
-        ['/member/recipes/', 'Recipes', 'food'],
       ],
     },
     community: {
@@ -104,7 +102,7 @@
   const params = new URLSearchParams(location.search);
   const route = '/member/' + category + '/';
   const key = category === 'courses' ? (params.get('view') === 'detox' ? 'program' : 'learn')
-    : category === 'program-library' ? 'program'
+    : category === 'program-library' || category === 'recipes' ? 'program'
     : category === 'progress' && params.get('section') === 'program' ? 'program'
     : category === 'challenges' ? 'community'
     : Object.keys(sections).find(id => sections[id].actions.some(([href]) => href.startsWith(route))) || 'dashboard';
@@ -223,13 +221,14 @@
     if (target) new MutationObserver(mountHeader).observe(target, { childList: true });
   }
 
-  const more = section.actions.length > 4 ? panel('shell-more', section.name + ' shortcuts') : null;
-  if (more) more.append(...section.actions.slice(4).map(link));
+  const direct = section.direct || 4;
+  const more = section.actions.length > direct ? panel('shell-more', section.name + ' shortcuts') : null;
+  if (more) more.append(...section.actions.slice(direct).map(link));
 
   // These pages put the dock outside the workspace and don't toggle it
   // themselves. Follow the existing gate without changing any access checks.
   const gate = document.querySelector('#ai-coach-workspace, [data-files-workspace], #habit-workspace, #share-workspace, ' +
-    '[data-help-workspace], #rm-recipes-card, #recipe-detail-page, #workspace[aria-label="Your Advocate work"]');
+    '[data-help-workspace], .rm-recipes-page #rm-recipes-card, #recipe-detail-page, #workspace[aria-label="Your Advocate work"]');
   const visibility = new MutationObserver(sync);
   const watch = el => visibility.observe(el, { attributes: true, attributeFilter: ['hidden'] });
   if (gate) watch(gate);
@@ -244,7 +243,7 @@
     const caption = node('span', section.name, 'shell-caption');
     if (document.documentElement.hasAttribute('data-navigation-sample')) caption.append(' · Sample account · Read only');
     const legacy = dock.querySelector('#account-notification-more');
-    dock.replaceChildren(caption, ...section.actions.slice(0, 4).map(link));
+    dock.replaceChildren(caption, ...section.actions.slice(0, direct).map(link));
     if (more) {
       const button = control('More', 'shell-overflow');
       button.append(icon('more'), node('span', 'More'));
@@ -274,6 +273,7 @@
       const tab = selected?.textContent.trim().toLowerCase() || query.get('tab');
       return tab === 'groups' || tab === 'challenges' ? route + '?tab=' + tab : route;
     }
+    if (category === 'recipes') return '/member/nutrition/';
     if (category === 'challenges') return '/member/community/?tab=challenges';
     if (category === 'progress' && key === 'program') return route + '?section=program';
     if (category === 'ai-coach' && query.get('action') === 'history') return route + '?action=history';

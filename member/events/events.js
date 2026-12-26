@@ -53,24 +53,25 @@
   }
 
   function classRegistration(panel, item, type, label) {
+    const noun = item.member_meeting === true ? 'meeting' : 'class';
     const status = node('p', '', 'registration-status');
     status.setAttribute('role', 'status');
     panel.append(status);
     function confirmed() {
       type.textContent = label + ' · Registered';
-      status.textContent = 'You’re registered for this class.';
+      status.textContent = 'You’re registered for this ' + noun + '.';
       if (item.has_zoom && item.can_join !== false) meetingButton(panel,item,status);
     }
     if (item.can_join === false) {
-      status.textContent = 'View only. Registration and joining are unavailable for this class.';
+      status.textContent = 'View only. Registration and joining are unavailable for this ' + noun + '.';
       return;
     }
     if (item.registered === true) return confirmed();
     if (!item.id || Date.parse(item.starts_at) <= Date.now()) {
-      status.textContent = 'Registration is closed for this class.';
+      status.textContent = 'Registration is closed for this ' + noun + '.';
       return;
     }
-    const submit = node('button', 'Register for this class', 'register');
+    const submit = node('button', 'Register for this ' + noun, 'register');
     submit.type = 'button';
     panel.append(submit);
     const run = generation;
@@ -89,7 +90,7 @@
       } catch (error) {
         if (run !== generation) return;
         const unavailable = ['22023','42501'].includes(error?.code);
-        status.textContent = unavailable ? 'This class is no longer available. Refresh Events to see the latest schedule.'
+        status.textContent = unavailable ? 'This ' + noun + ' is no longer available. Refresh Events to see the latest schedule.'
           : 'We couldn’t confirm your registration. You can safely try again.';
         submit.disabled = unavailable;
       }
@@ -104,7 +105,8 @@
     const stamp = node('time', '', 'date');
     stamp.dateTime = item.starts_at;
     stamp.append(parts.month, node('strong',parts.day), parts.weekday);
-    const label = (item.kind === 'class' ? 'Group class' : 'Live event') +
+    const groupLabel = item.member_meeting === true ? 'Group meeting' : 'Group class';
+    const label = (item.kind === 'class' ? groupLabel : 'Live event') +
       (item.weekly ? ' · Weekly' : item.frequency === 'custom' ? ' · Selected weekdays' :
         ['monthly','monthly_weekday'].includes(item.frequency) ? ' · Monthly' : '');
     const info = node('div'), type = node('p',label,'type');

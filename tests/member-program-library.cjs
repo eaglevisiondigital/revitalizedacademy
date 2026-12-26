@@ -181,12 +181,14 @@ test('shared member drawer keeps the staff return and chooses the correct sectio
   for (const [route, section, current] of [
     ['app/', 'Dashboard', 'Today'], ['program-library/', 'My Program', null],
     ['courses/?view=detox', 'My Program', 'Detox'],
-    ['progress/', 'Dashboard', 'Progress'], ['progress/?section=program', 'My Program', 'Progress'],
-    ['progress/?section=__proto__', 'Dashboard', 'Progress'], ['community/?tab=groups', 'Community', 'Groups'],
+    ['progress/', 'Dashboard', 'Biometrics'], ['progress/?section=program', 'My Program', 'Progress'],
+    ['progress/?section=__proto__', 'Dashboard', 'Biometrics'], ['community/?tab=groups', 'Community', 'Groups'],
     ['community/?tab=challenges', 'Community', 'Challenges'], ['events/?section=dashboard', 'Community', 'Events'],
     ['courses/', 'Learn', 'Library'], ['courses/?view=mine', 'Learn', 'My Courses'],
     ['courses/?view=resources', 'Learn', 'Core Content'], ['courses/?view=articles', 'Learn', 'Library'],
-    ['messages/', 'Dashboard', 'Messaging'], ['recipes/', 'My Program', 'Recipes'],
+    ['messages/', 'Dashboard', null], ['recipes/', 'My Program', 'Nutrition'],
+    ['recipes/detail/', 'My Program', 'Nutrition'], ['nutrition/?view=recipes', 'My Program', 'Nutrition'],
+    ['habits/', 'My Program', 'Habits'],
   ]) {
     const file = 'member/' + route.split('?')[0] + 'index.html';
     const {window} = new JSDOM(fs.readFileSync(file, 'utf8'), {
@@ -207,7 +209,16 @@ test('shared member drawer keeps the staff return and chooses the correct sectio
       a => a.textContent), current ? [current] : [], route);
     assert.equal(doc.querySelectorAll('.shell-toggle').length, 1);
     assert.doesNotMatch(nav.textContent, /Sample account/);
+    if (route === 'app/' || route === 'habits/') {
+      const labels = route === 'app/' ? ['Today', 'Biometrics', 'Coaching', 'My Files']
+        : ['Progress', 'Nutrition', 'Detox', 'Workouts', 'Habits'];
+      assert.deepEqual([...nav.querySelectorAll(':scope > a')].map(a => a.textContent), labels);
+      assert.equal(doc.querySelector('#shell-more'), null);
+    }
     if (route === 'app/') {
+      const message = doc.querySelector('.masthead a[aria-label="Messaging"]');
+      assert.equal(message.getAttribute('href'), '/member/messages/');
+      assert.equal(message.nextElementSibling.getAttribute('aria-label'), 'Notifications');
       assert.equal(doc.querySelector('a[href="/member/roadmap/"]'), null);
       assert(doc.querySelector('#shell-menu #client-sign-out'));
     }

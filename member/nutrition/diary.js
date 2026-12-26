@@ -83,7 +83,6 @@
                 <button type="submit">Done</button>
               </form>
             </div>
-            <section class="rvan-bowel" data-nutrition="bowel" aria-label="Bowel movements" hidden></section>
             <div data-nutrition="plan"></div>
             <div class="rvan-saved">
               <div class="rvan-heading">
@@ -234,10 +233,6 @@
       root: personalRoot, rpc, mutate, available: () => active() && ready && !writing,
       date: () => selectedDate, targets: () => dayTargets, search: remoteFoods, choose: chooseLookupResult, meals,
     });
-    const bowel = window.RVABowelLogging?.mount({
-      root: el("bowel"), rpc, date: () => selectedDate, dateKey, navigate,
-      active, available: () => active() && ready && !writing, setWriting, resumeDay,
-    });
 
     function status(message = "", error = false) {
       el("diary-status").textContent = message;
@@ -249,7 +244,6 @@
         .forEach((n) => { if (!personalRoot.contains(n) && !captureRoot.contains(n)) n.disabled = disabled; });
       personalRoot.inert = disabled;
       captureRoot.inert = disabled;
-      el("bowel").inert = disabled;
       el("source").disabled = disabled || manual || !sources.size;
       el("manual-label").disabled = disabled || !manual;
       el("scan").disabled = disabled || !detector || Boolean(camera);
@@ -269,7 +263,6 @@
       ready = false;
       photo?.clear();
       personal?.clear();
-      bowel?.clear();
       dayTargets = [];
       findRequest++;
       stopCamera();
@@ -926,7 +919,6 @@
         else el("saved-list").textContent = "Saved meals could not be loaded. Refresh to try again.";
         ready = true;
         void personal?.refresh(data.day);
-        void bowel?.refresh();
         status(savedMessage);
       } catch {
         if (token !== request || !active()) return;
@@ -1023,8 +1015,6 @@
     // A deliberately selected day stays selected. Never move a draft or a
     // pending save across a date boundary, or discard the review of a meal.
     panel.addEventListener("input", event => {
-      // Bowel edits close independently of the meal and hydration forms.
-      if (el("bowel").contains(event.target)) return;
       if (event.target !== el("date") && event.target.closest("form, [data-nutrition=personal]")) draft = true;
     });
     function rollover() {
@@ -1034,7 +1024,7 @@
     }
     function resumeDay(message = "") {
       if (!active() || !rolloverPending || writing) return false;
-      if (draft || bowel?.editing?.() || camera || listening || captureRoot.querySelector('[data-nutrition="dismiss"]:not([hidden])')) {
+      if (draft || camera || listening || captureRoot.querySelector('[data-nutrition="dismiss"]:not([hidden])')) {
         status("A new local day has started. This entry is still for " + dayLabel(selectedDate) + ". Choose Today to switch dates.");
         return false;
       }
@@ -1203,7 +1193,6 @@
       window.removeEventListener("rva:local-day", rollover);
       photo?.clear();
       personal?.clear();
-      bowel?.clear();
       stopCamera();
       stopVoice();
       panel.remove();

@@ -789,3 +789,45 @@ test('Contact editor handles SMS opt-in, stale saves, cancellation and lost perm
   form.requestSubmit();await settle();
   assert.deepEqual(calls,['edit_contact_details','edit_contact_details']);
 });
+
+test('Coach ping and Core Content use the selected client and clear on permission changes', async t => {
+  const calls=[];
+  let send;
+  const {$,open,emit,window}=harness(t,'coaching',({table,rpc,args})=>{
+    if(table==='client_access')return {data:{membership_id:'plan',status:'active'}};
+    if(table==='client_memberships')return {data:{id:'plan',status:'active'}};
+    if(rpc==='coach_core_content')return {data:[
+      {kind:'article',item_id:'guide',title:'<b>Guide</b>'},
+      {kind:'post',item_id:'news',title:'Walking group'}
+    ]};
+    if(rpc==='send_coach_ping'||rpc==='tag_core_content'){
+      calls.push([rpc,args.p_contact_id,args.p_message||args.p_kind,args.p_item_id]);
+      if(rpc==='send_coach_ping')return new Promise(resolve=>{send=resolve;});
+      return {error:null};
+    }
+    return {data:[]};
+  });
+  open();await settle();
+  $('#client-manage-coaching').click();
+  await new Promise(resolve=>window.setTimeout(resolve,10));
+  assert.equal($('#coaching-modal a[href="/portal/health-hope-live#groups"]').textContent,'Manage groups');
+  assert.match($('#coach-content-recipient').textContent,/Rowan/);
+  assert.equal($('#coach-content-item b'),null);
+  assert.equal($('#coach-content-item').options.length,3);
+  $('#coach-content-item').value='post:news';
+  $('#coach-content-submit').click();await settle();
+  assert.equal($('#coach-content-status').textContent,'Added to Core Content.');
+  $('#coach-ping-message').value='  Keep walking.  ';
+  $('#coach-ping-submit').click();
+  $('#coach-ping-submit').click();
+  assert.deepEqual(calls,[['tag_core_content',contact,'post','news'],['send_coach_ping',contact,'Keep walking.',undefined]]);
+  emit('ra:permissions-refresh');
+  send({error:null});await settle();
+  assert.equal($('#coach-ping-message').value,'');
+  assert.equal($('#coach-ping-status').textContent,'');
+  assert.equal($('#coach-content-item').options.length,0);
+  assert.equal($('#coach-delivery').classList.contains('hidden'),true);
+  window.RA_PORTAL.hasPermission=key=>key!=='coaching.manage';
+  emit('ra:permissions-loaded');
+  assert.equal($('#coach-delivery').classList.contains('hidden'),true);
+});

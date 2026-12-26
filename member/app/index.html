@@ -8,23 +8,23 @@
   <meta name="theme-color" content="#f5f2ec">
   <title>Member Home | ReVitalized Academy</title>
   <link rel="icon" href="/assets/images/revitalized-icon-approved.png">
-  <link rel="stylesheet" href="/member/app/client-home.css?v=home-1220">
+  <link rel="stylesheet" href="/member/app/client-home.css?v=round-c">
   <link rel="stylesheet" href="/member/app/health-mission.css?v=today-1221">
   <link rel="stylesheet" href="/member/app/member-profile-age.css?v=1">
   <link rel="stylesheet" href="/member/app/member-intake.css?v=home-1222">
   <script src="/runtime-config.js"></script>
   <script defer src="/member/navigation/local-day.js"></script>
   <script src="/js/environment.js"></script>
-  <script defer src="/member/navigation/member-dock.js?v=home-1220"></script>
+  <script defer src="/member/navigation/member-dock.js?v=round-b"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
   <script defer src="/member/profile-photo/profile-photo.js?v=1"></script>
   <script defer src="/member/profile-preferences.js?v=2"></script>
   <script defer src="/member/app/home-profile-photo.js?v=profile-1218"></script>
-  <script defer src="/member/app/member-intake.js?v=home-1222-2"></script>
+  <script defer src="/member/app/member-intake.js?v=round-b"></script>
   <script defer src="/member/app/health-mission.js?v=review-20261214"></script>
   <script defer src="/member/app/dashboard-view.js?v=home-1222"></script>
   <script defer src="/member/app/pending-agreement.js"></script>
-  <script defer src="/member/app/client-shell.js?v=today-1221"></script>
+  <script defer src="/member/app/client-shell.js?v=round-c"></script>
   <link rel="stylesheet" href="/member/navigation/member-dock.css">
   <link rel="stylesheet" href="/css/dashboard-splash.css?v=1">
   <link rel="stylesheet" href="/css/review-standard.css?v=338">
@@ -45,6 +45,9 @@
       <a href="/member/app/" aria-label="ReVitalized Academy member home">
         <img src="/assets/images/revitalized-logo-dark-approved-v69.png" alt="">
       </a>
+      <a class="messaging" href="/member/messages/" aria-label="Messaging" title="Messaging">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H9l-5 4v-4H3zm4 5h10m-10 3h7"/></svg>
+      </a>
       <a class="bell" href="/member/account/#notifications" aria-label="Notifications">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-2 7-2 9h16c0-2-2-2-2-9m-8 12a2 2 0 0 0 4 0"/></svg>
         <span id="unread-indicator" hidden></span>
@@ -56,6 +59,12 @@
         <span class="avatar" id="member-avatar" aria-hidden="true" hidden></span>
         <button type="button" id="profile-photo-add" class="photo-add" aria-haspopup="dialog" hidden>Add your photo</button>
       </header>
+      <aside id="coach-ping" aria-labelledby="coach-ping-title" hidden>
+        <h2 id="coach-ping-title"></h2>
+        <button type="button" id="coach-ping-dismiss" aria-label="Dismiss coach ping">Dismiss</button>
+        <p id="coach-ping-body"></p>
+        <small id="coach-ping-status" role="status"></small>
+      </aside>
       <section class="member-intake" id="member-intake" aria-labelledby="member-intake-title" hidden>
         <div class="profile-heading">
           <h2 id="member-intake-title" tabindex="-1">Complete your profile</h2>
@@ -133,14 +142,12 @@
       <div id="panel-content"></div>
       <nav id="more-links" aria-label="More member pages" hidden>
         <a href="/member/courses/?view=mine">My Courses</a>
+        <a href="/member/progress/">Biometrics</a>
         <a href="/member/coaching/">Coaching</a>
         <a href="/member/refuel/">Shop</a>
         <a href="/member/nutrition/">Nutrition</a>
         <a href="/member/habits/">Habit Tracker</a>
         <a href="/member/files/">Client Files</a>
-        <a href="/member/messages/">Coach Messages</a>
-        <a href="/member/progress/">Progress</a>
-        <a href="/member/recipes/">Recipes</a>
         <a href="/member/account/">Billing &amp; Notifications</a>
         <a href="/member/workouts/">Workouts</a>
         <a href="/member/help/">Help Center</a>

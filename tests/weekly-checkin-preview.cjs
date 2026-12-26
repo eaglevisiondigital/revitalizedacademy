@@ -178,3 +178,29 @@ test('draft 420 builds only the TEST member preview and accepts only its own two
   }
   for (const file of ['portal', 'scripts', 'netlify', 'supabase']) assert(!fs.existsSync(path.join(out, file)));
 });
+
+test('Round B keeps the member review on its own TEST hosts and out of production', async t => {
+  const { build: site } = require('../scripts/build-site.cjs');
+  const { previewConfig, receiptFile } = require('../scripts/staging/round-preview/build.cjs');
+  const env = {
+    NETLIFY: 'true', CONTEXT: 'deploy-preview', SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
+    HEAD: 'codex/rva-round-b-20261222', REVIEW_ID: '9999', COMMIT_REF: config.commit,
+    DEPLOY_PRIME_URL: 'https://deploy-preview-9999--revitalizedacademy.netlify.app',
+    DEPLOY_ID: 'a'.repeat(24), DEPLOY_URL: draft, RVA_R12_PREVIEW_PUBLISHABLE_KEY: config.publishableKey,
+  };
+  assert.equal(receiptFile(env), 'round-b.json');
+  assert.equal(receiptFile({ BRANCH: 'codex/rva-round-a-20261222' }), 'round-a.json');
+  const c = previewConfig(env);
+  assert.equal(c.projectRef, projectRef);
+  assert.equal(c.environment, 'staging');
+  assert.equal(c.paymentMode, 'synthetic');
+  assert.deepEqual(c.allowedOrigins, [env.DEPLOY_PRIME_URL, draft]);
+  for (const change of [{ HEAD: 'main' }, { CONTEXT: 'production' }, { SITE_ID: '' }, { REVIEW_ID: '425' },
+    { COMMIT_REF: '' }, { DEPLOY_URL: invalidHosts[0] }, { DEPLOY_PRIME_URL: invalidHosts[0] },
+    { RVA_R12_PREVIEW_PUBLISHABLE_KEY: 'sb_secret_fixture' }]) {
+    assert.throws(() => previewConfig({ ...env, ...change }));
+  }
+  const out = output(t);
+  await assert.rejects(site({ ...env, RVA_R12_PREVIEW_PUBLISHABLE_KEY: '' }, out), /TEST publishable key/);
+  assert(!fs.existsSync(out));
+});
