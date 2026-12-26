@@ -4,9 +4,13 @@
 
 ## Follow-up verification
 
+Draft #434 uses [its own browser configuration](../../../config/coaching-preview.json) for TEST project `nqijwrtgnivvkocwqkmh`. The build pairs the branch with review 434. The hosted check validates the deploy receipt, runtime and browser connection policy before simulating any session.
+
+The previous shared configuration pointed to the production affiliate branch. The earlier local booking was cancelled and both sessions signed out. Exclude those sign-ins from TEST acceptance. Hosted acceptance requires the assigned coach and paid member to sign in independently, open the same TEST appointment and request its exact saved Zoom URL. Neither signed-out screens nor simulated sessions establish this.
+
 The coach's calendar dialog and client record now say **Join Zoom meeting**. The [current draft checks](https://github.com/eaglevisiondigital/revitalizedacademy/pull/434/checks) include a Chromium test that clicks the member and coach buttons on the hosted preview. It records each requested destination in `proof.json` and blocks outgoing requests before they reach Zoom. That job uses synthetic authentication. The draft description reports signed-in acceptance separately.
 
-The onboarding tests use three original Portal files verified against the locked manifest. The full Office composition test still needs the owner-retained `Archive 3.zip` for deployment `6b08f18e7db6bef5873e5d1e`. Its SHA-256 is `8906345c2a2173111d69b77211eee2507053344f2bb3e08762a0d388f198c9c5`.
+The onboarding tests use three original Portal files verified against the locked manifest. Full Office composition is **BLOCKED**. The final repository and Drive search found no owner-retained `Archive 3.zip` for deployment `6b08f18e7db6bef5873e5d1e`. Its SHA-256 is `8906345c2a2173111d69b77211eee2507053344f2bb3e08762a0d388f198c9c5`.
 
 ## Member view at the original review revision
 
@@ -34,7 +38,7 @@ The [Team Calendar](https://deploy-preview-434--revitalizedacademy.netlify.app/p
 
 ## How the walkthrough ran
 
-Chromium loaded the Netlify deploy preview. The check compared nine deployed scripts and styles with the app revision above and verified the deployed commit and TEST project before and after the walk. The [workflow artifact](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/51432523467/artifacts/17703474540) includes the original PNGs and a `proof.json` receipt.
+Chromium loaded the Netlify deploy preview. The check compared nine deployed scripts and styles with the app revision above and verified the deployed commit and then-configured project before and after the walk. The [workflow artifact](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/51432523467/artifacts/17703474540) includes the original PNGs and a `proof.json` receipt.
 
 The [browser test](../../../tests/backend/coaching-links-browser.cjs) supplied synthetic TEST sessions and mounted the calendar and inbox in the portal shell. The UI read the booking and exchanged messages through a test adapter connected to a disposable PostgreSQL database. The [calendar fixture](../../../tests/backend/team-calendar-fixture.sql) simulated paid access for one test member. The transaction rolled back after the walk.
 

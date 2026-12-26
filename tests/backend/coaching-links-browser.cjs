@@ -13,10 +13,10 @@ const { PGHOST, PGDATABASE, RVA_TEST_DATABASE, REVIEW_ID, EXPECTED_COMMIT, RVA_P
 if (PGHOST !== '127.0.0.1' || PGDATABASE !== RVA_TEST_DATABASE || !/^rva_gate_\d+_\d+$/.test(PGDATABASE)) {
   throw Error('Disposable loopback database required');
 }
-assert.match(REVIEW_ID, /^[1-9]\d*$/);
+assert.equal(REVIEW_ID, '434');
 assert.match(EXPECTED_COMMIT, /^[0-9a-f]{40}$/);
 const origin = 'https://deploy-preview-' + REVIEW_ID + '--revitalizedacademy.netlify.app';
-const projectRef = 'ferlxtisjxdvkjkgkqiy';
+const projectRef = 'nqijwrtgnivvkocwqkmh';
 const coach = '68141214-0000-4000-8000-000000000002';
 const member = '68141214-0000-4000-8000-000000000003';
 const zoom = 'https://us02web.zoom.us/j/00000000000?pwd=TESTonly&from=coach';
@@ -39,6 +39,15 @@ async function waitForPreview() {
     try { await receipt(); break; }
     catch (error) { if (attempt >= 35) throw error; await pause(6000); }
   }
+  const runtime = await fetch(origin + '/runtime-config.js', { redirect:'error', cache:'no-store' });
+  assert.equal(runtime.status, 200);
+  const config = JSON.parse((await runtime.text()).match(/^window.RVA_PUBLIC_CONFIG = (.*);/)[1]);
+  assert.equal(config.appOrigin, origin);
+  assert.equal(config.environment, 'staging');
+  assert.equal(config.paymentMode, 'synthetic');
+  assert.equal(config.supabaseUrl, 'https://' + projectRef + '.supabase.co');
+  assert.equal(config.edgeBaseUrl, config.supabaseUrl + '/functions/v1');
+  assert(config.supabaseKey === require('../../config/coaching-preview.json').supabaseKey);
   for (const file of files) {
     const response = await fetch(origin + '/' + file, { redirect:'error' });
     assert.equal(response.status, 200, file);
@@ -162,6 +171,33 @@ async function checkLink(link, expected) {
   assert.equal(await link.evaluate(a => !!a.closest('button')), false);
 }
 
+// Exercise the unmodified app and bundled SDK first. The fixture below is
+// separate from this signed-out check and cannot establish live acceptance.
+async function checkSignInScreens(browser) {
+  for (const staff of [true, false]) {
+    const page = await browser.newPage({
+      viewport: staff ? { width:1240, height:920 } : { width:390, height:844 },
+      serviceWorkers:'block', reducedMotion:'reduce',
+    });
+    await page.context().route('**/*', route => {
+      const req = route.request();
+      return req.method() === 'GET' && new URL(req.url()).origin === origin ? route.continue() : route.abort();
+    });
+    const response = await page.goto(origin + (staff ? '/portal/#calendar' : '/member/coaching/#appointments'));
+    assert.equal(response.status(), 200);
+    assert.equal(await page.evaluate(() => window.RVA_ENV?.projectRef), projectRef);
+    const policy = response.headers()['content-security-policy'] || '';
+    const connect = policy.split(';').map(s => s.trim()).find(s => s.startsWith('connect-src '));
+    assert.equal(connect, "connect-src 'self' https://" + projectRef + '.supabase.co wss://' + projectRef + '.supabase.co');
+    if (!staff) await page.locator('#sign-in').click();
+    await page.locator('#login-form input[type=password]').waitFor();
+    assert.equal(await page.evaluate(() => window.RVA_ENV?.projectRef), projectRef);
+    assert.equal(await page.getByRole('link', { name:'Join Zoom meeting' }).count(), 0);
+    await capture(page, staff ? 'signed-out-coach' : 'signed-out-member');
+    await page.close();
+  }
+}
+
 // A real click must request the full destination, including the query string.
 // The context's external-request rule aborts navigation before it reaches Zoom.
 const joinClicks = {};
@@ -230,12 +266,13 @@ async function memberWalk(browser) {
   await close();
 }
 
-test('same meeting and two-way URLs in the hosted TEST app', async () => {
+test('signed-out gates, then same meeting and two-way links with simulated sessions', async () => {
   fs.mkdirSync(RVA_PROOF_DIR, { recursive:true });
   await waitForPreview();
   await db.connect();
   const browser = await chromium.launch({executablePath: process.env.RVA_CHROMIUM_EXECUTABLE});
   try {
+    await checkSignInScreens(browser);
     await db.query(fs.readFileSync(path.join(__dirname, 'team-calendar-fixture.sql'), 'utf8'));
     const person = (await rows('select contact_id, membership_id from public.client_access where user_id=$1',[member]))[0];
     await rows('select private.ensure_coach_client_conversation($1,$2,$3,$4)', [person.contact_id,person.membership_id,member,coach]);
@@ -253,7 +290,7 @@ test('same meeting and two-way URLs in the hosted TEST app', async () => {
     await staff.close();
     await receipt();
     fs.writeFileSync(path.join(RVA_PROOF_DIR,'proof.json'), JSON.stringify({
-      origin, commit: EXPECTED_COMMIT, files, browser: browser.version(), joinClicks,
+      origin, commit: EXPECTED_COMMIT, projectRef, files, browser: browser.version(), joinClicks,
       data: 'Synthetic TEST sessions, isolated PostgreSQL and member access fixture. No shared writes.',
     }, null, 2));
   } finally {

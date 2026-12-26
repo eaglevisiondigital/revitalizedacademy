@@ -6,6 +6,29 @@ const { readFileSync } = require('node:fs');
 const { JSDOM } = require('jsdom');
 
 const read = file => readFileSync(file, 'utf8');
+
+test('PR 434 pins TEST even when Netlify supplies a different shared preview key', () => {
+  const { previewConfig } = require('../scripts/staging/round-a/build.cjs');
+  const env = {
+    NETLIFY: 'true', CONTEXT: 'deploy-preview', SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
+    HEAD: 'codex/brandy-coaching-message-links', REVIEW_ID: '434', COMMIT_REF: 'a'.repeat(40),
+    DEPLOY_ID: 'b'.repeat(24), DEPLOY_URL: 'https://' + 'b'.repeat(24) + '--revitalizedacademy.netlify.app',
+    DEPLOY_PRIME_URL: 'https://deploy-preview-434--revitalizedacademy.netlify.app',
+    RVA_R12_PREVIEW_PUBLISHABLE_KEY: 'sb_publishable_unrelated',
+  };
+  const config = previewConfig(env);
+  assert.equal(config.supabaseUrl, 'https://nqijwrtgnivvkocwqkmh.supabase.co');
+  assert.equal(config.edgeBaseUrl, config.supabaseUrl + '/functions/v1');
+  assert.equal(config.paymentMode, 'synthetic');
+  assert.equal(config.environment, 'staging');
+  assert.notEqual(config.supabaseKey, env.RVA_R12_PREVIEW_PUBLISHABLE_KEY);
+  assert.deepEqual(previewConfig({ ...env, RVA_R12_PREVIEW_PUBLISHABLE_KEY: undefined }), config);
+  assert.throws(() => previewConfig({ ...env, CONTEXT: 'production' }));
+  assert.throws(() => previewConfig({ ...env, HEAD: 'codex/rva-round-a-20261222' }), /branch and review/);
+  assert.throws(() => previewConfig({ ...env, REVIEW_ID: '425',
+    DEPLOY_PRIME_URL: env.DEPLOY_PRIME_URL.replace('434', '425') }), /branch and review/);
+});
+
 const zoom = 'https://us02web.zoom.us/j/00000000000?pwd=example&from=coach';
 const session = {
   appointment_id: 'booking', scheduled_start: '2035-03-14T15:00:00Z',

@@ -4,9 +4,9 @@ This draft adds a held V4.0 record to the staff queue under People → Vitality 
 
 ## Coaching appointment review · Draft #434
 
-Team Calendar and the coach's client record now use the same Join Zoom meeting action as the member appointment. They validate the HTTPS destination and preserve its query string. The preview remains TEST only.
+Team Calendar and the coach's client record now use the same Join Zoom meeting action as the member appointment. They validate the HTTPS destination and preserve its query string. Draft #434 now pins the TEST project `nqijwrtgnivvkocwqkmh` and its public browser key. The previous shared setting pointed to an affiliate production branch. The earlier local sign-ins do not count as TEST evidence. Both hosted signed-in walks remain unverified.
 
-The seven recovered staff onboarding checks can run from the pinned historical Portal files. Their lengths and SHA-256 digests must match the locked manifest. The separate Office composition check still requires the complete 487-file archive for deployment `6b08f18e7db6bef5873e5d1e`. A partial snapshot cannot satisfy it.
+The seven recovered staff onboarding checks pass with the pinned historical Portal files. Their lengths and SHA-256 digests match the locked manifest. Full Office composition is blocked. The final repository and Drive search found no original 487-file `Archive 3.zip` for deployment `6b08f18e7db6bef5873e5d1e`.
 
 ## Coaching and message links · December 23, 2026 · Draft #434
 

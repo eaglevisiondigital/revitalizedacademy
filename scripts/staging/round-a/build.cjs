@@ -10,7 +10,6 @@ const profileReminder = require('../../profile-reminder.cjs');
 
 const root = path.resolve(__dirname, '../../..');
 const coachingBranch = 'codex/brandy-coaching-message-links';
-const projectRef = 'ferlxtisjxdvkjkgkqiy';
 const suffix = '--revitalizedacademy.netlify.app';
 const sdk = 'node_modules/@supabase/supabase-js';
 
@@ -24,15 +23,23 @@ function previewConfig(env) {
   assert.match(env.DEPLOY_ID, /^[0-9a-f]{24}$/);
   assert.equal(env.DEPLOY_PRIME_URL, 'https://deploy-preview-' + env.REVIEW_ID + suffix);
   assert.equal(env.DEPLOY_URL, 'https://' + env.DEPLOY_ID + suffix);
-  if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(env.RVA_R12_PREVIEW_PUBLISHABLE_KEY || '')) {
-    throw Error('Round A requires the TEST publishable key');
+  // #434 must never inherit the Round A project or its key, even on a retry.
+  const coaching = [env.HEAD, env.BRANCH].includes(coachingBranch);
+  assert.equal(coaching, env.REVIEW_ID === '434', 'Coaching branch and review must match');
+  const backend = coaching ? require('../../../config/coaching-preview.json') : {
+    supabaseUrl: 'https://ferlxtisjxdvkjkgkqiy.supabase.co',
+    supabaseKey: env.RVA_R12_PREVIEW_PUBLISHABLE_KEY,
+  };
+  if (coaching) assert.equal(backend.supabaseUrl, 'https://nqijwrtgnivvkocwqkmh.supabase.co');
+  if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(backend.supabaseKey || '')) {
+    throw Error('A browser publishable key is required');
   }
   return resolve({
     environment: 'staging',
     appOrigin: env.DEPLOY_PRIME_URL,
     fallbackOrigins: [env.DEPLOY_URL],
-    supabaseUrl: 'https://' + projectRef + '.supabase.co',
-    supabaseKey: env.RVA_R12_PREVIEW_PUBLISHABLE_KEY,
+    supabaseUrl: backend.supabaseUrl,
+    supabaseKey: backend.supabaseKey,
     paymentMode: 'synthetic',
   });
 }
@@ -73,6 +80,7 @@ function memberHtml(file, source, files) {
 
 async function build(env, output) {
   const config = previewConfig(env);
+  const { projectRef } = config;
   const target = path.resolve(output);
   assert.equal(target, path.join(root, 'dist'));
   const rows = require('../../../config/release-338-inventory.json');
@@ -153,4 +161,4 @@ async function build(env, output) {
   }
 }
 
-module.exports = { build };
+module.exports = { build, previewConfig };
