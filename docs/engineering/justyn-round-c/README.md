@@ -1,5 +1,9 @@
 # Justyn Round C, draft #427
 
+## Signed in on Netlify, Dec 26
+
+**C4, C5 and C6 passed** on the #427 preview with its own Supabase TEST project. [Hosted results, nine screenshots and the receipt](hosted-signed-in/README.md) cover the comment byline and photo, the coach's saved roster and member denial, and the private Core Content feeds. C1 through C3 remain blocked for hosted sign-in.
+
 ## Signed in on the local draft, Dec 26
 
 All six checks passed in Chromium 156 on `http://127.0.0.1:7427` with Supabase TEST. The [receipts](local-draft/receipts.json) record the origin, commit, roles, times and image hashes. The app is from `f7d42c9`, after resolving the conflicts with main through #455. The server used the preview's HTML transforms, the pinned Supabase browser client, local assets and synthetic payment mode. It served 225 files. The checkout lacked 46 assets from Netlify's locked inventory. All direct script, stylesheet and image references on the seven app pages resolved locally.
@@ -25,10 +29,10 @@ The driver reader requires the approved and sent self-assessment and the latest 
 
 The test diary entries, reminder, group and roster, discussion, comment, tag, private image and photo reference were removed. B's original photo prompt preference was restored.
 
-## Hosted sign-in attempt
+## Earlier Cloud browser attempt
 
-**BLOCKED for C1 through C6.** The requested four-host grant was submitted once. The earlier confirmation said “The confirmation did not complete. No settings changed.” This attempt returned “The exec runtime was replaced. Stored values and running cells were lost. Prior external tool operations may have completed; inspect their results before retrying.” The running environment remained at revision 1 without the preview hostname. No additional grant was requested.
+**The Cloud browser was blocked before sign-in.** The requested four-host grant was submitted once. The earlier confirmation said “The confirmation did not complete. No settings changed.” This attempt returned “The exec runtime was replaced. Stored values and running cells were lost. Prior external tool operations may have completed; inspect their results before retrying.” The running environment remained at revision 1 without the preview hostname. No additional grant was requested.
 
-The 14:42 UTC retry failed on the preview build receipt and before [member sign-in](hosted-attempt/network-error-a.png) or [coach sign-in](hosted-attempt/network-error-coach.png). The proxy returned `curl: (56) CONNECT tunnel failed, response 403`. Chromium reported `page.goto: net::ERR_TUNNEL_CONNECTION_FAILED`. [Route checks](hosted-attempt/navigation-1798296148076.json) cover each destination. No account signed in on the hosted site.
+The 14:42 UTC retry failed on the preview build receipt and before [member sign-in](hosted-attempt/network-error-a.png) or [coach sign-in](hosted-attempt/network-error-coach.png). The proxy returned `curl: (56) CONNECT tunnel failed, response 403`. Chromium reported `page.goto: net::ERR_TUNNEL_CONNECTION_FAILED`. [Route checks](hosted-attempt/navigation-1798296148076.json) cover each destination. No account signed in during this Cloud attempt. The later Actions run above reached the preview.
 
 This draft uses TEST project `ferlxtisjxdvkjkgkqiy`. The alternate TEST project in the requested grant belongs to the #455 invoice preview. The draft's binding was left intact.
