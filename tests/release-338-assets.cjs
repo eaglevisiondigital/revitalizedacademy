@@ -33,7 +33,13 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(all.slice(-1), release.member_progress);
   assert.deepEqual(release.local_day, ['member/navigation/local-day.js', 'member/challenges/index.html']);
   for (const file of release.local_day) assert.ok(all.includes(file));
-  const paths = all.slice(0, -1).filter(file => !nutrition.includes(file) && !release.local_day.includes(file));
+  assert.deepEqual(release.coaching_links, [
+    'member/coaching/index.html', 'member/coaching/coaching.js', 'member/coaching/coaching.css',
+    'member/messages/links.js',
+  ]);
+  for (const file of release.coaching_links) assert.ok(all.includes(file), file);
+  const paths = all.slice(0, -1).filter(file => !nutrition.includes(file) &&
+    !release.local_day.includes(file) && !release.coaching_links.includes(file));
   const head = '8359afb6a3518ff0c65d0e41e9eb84603cdeb4c4';
   const main = 'dfc919235522376805c90b6cbee633c2b5dfd308';
   // CI checks out full history. An exported tree can use the independent path digest.
@@ -210,7 +216,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       .replace('REFERRALS &amp; AMBASSADORS', 'REFERRALS &amp; ADVOCATES')
       .replace('portal-payment-requests.js?v=nmi-20261214', 'portal-payment-requests.js?v=locked')
       .replace('portal-coaching.css?v=weekly-20261217', 'portal-coaching.css?v=115')
-      .replace('portal-coaching.js?v=weekly-20261217', 'portal-coaching.js?v=locked')
+      .replace('portal-coaching.js?v=zoom-434', 'portal-coaching.js?v=locked')
       .replace('src="portal-health-mission.js?v=2', 'src="/portal/portal-health-mission.js?v=1')
       .replace('portal.js?v=69bbafd9e1dcd7fb', 'portal.js?v=locked'),
     'portal/portal-programs.js': read('portal/portal-programs.js').replace('let courseBuilderModal=null;', 'let courseBuilderModal=null; function saveCourseLesson(){}'),
@@ -297,7 +303,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.match(output('member/progress/index.html'), /bowel-logging\.js\?v=20261221[\s\S]+progress\.js\?v=history-20261222/);
   assert.match(output('member/progress/index.html'), /page\.js\?v=history-20261222/);
   assert.match(output('portal/index.html'), /href="portal-coaching\.css\?v=weekly-20261217"/);
-  assert.match(output('portal/index.html'), /src="portal-coaching\.js\?v=weekly-20261217"/);
+  assert.match(output('portal/index.html'), /src="portal-coaching\.js\?v=zoom-434"/);
   assert.match(output('portal/portal-coaching.js'), /async function loadWeeklyCheckins/);
   assert.match(output('portal/portal-coaching.js'), /clearWeeklyCheckins\(\);/);
   assert.match(output('portal/portal-coaching.js'), /portal\.captureStaffSession\(\)/);
@@ -306,7 +312,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.match(output('portal/index.html'), /portal-community\.js\?v=wins-2"/);
   assert.match(output('portal/index.html'), /portal-programs\.js\?v=343-articles-2-pricing"/);
   assert.match(output('portal/portal-programs.js'), /\/member\/courses\/\?view=articles/);
-  assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=20261215-event-details"/);
+  assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=zoom-434"/);
   await t.test('the standalone switcher and both profile pages ship their reviewed scripts together', () => {
     const onboarding = 'member/onboarding/onboarding.js';
     assert.ok(receipt.packaged_files.includes(onboarding));

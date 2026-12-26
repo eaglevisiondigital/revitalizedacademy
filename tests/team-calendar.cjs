@@ -64,6 +64,27 @@ async function fixture(t,{readOnly=false,appointments=[]}={}){
   };
 }
 
+test("coach sees the exact Zoom destination in the calendar and open appointment",async t=>{
+  const url="https://us02web.zoom.us/j/00000000434?pwd=TEST%2Bonly&from=calendar";
+  const row={item_type:"coaching_session",item_id:"booking",contact_id:"contact",person_name:"Test Member",
+    status:"scheduled",scheduled_start:"2035-04-02T18:00:00Z",format:"Zoom / video",location_url:url};
+  const {win,el}=await fixture(t,{appointments:[row]});
+  const card=el("team-calendar-list").querySelector(".team-calendar-item");
+  card.querySelector(".team-calendar-person button").click();
+  for(const container of [card,win.document.querySelector("dialog[open]")]){
+    const link=container.querySelector("a.coaching-join");
+    assert.equal(link.textContent,"Join Zoom meeting");
+    assert.equal(link.href,url);
+    assert.equal(link.target,"_blank");
+    assert.equal(link.rel,"noopener noreferrer");
+  }
+  const makeLink=win.RA_PORTAL.scheduling.meetingLink;
+  for(const location of [null,"","javascript:alert(1)","http://zoom.us/","https://user@zoom.us","bad"]){
+    assert.equal(makeLink(location),null);
+  }
+  assert.equal(makeLink("https://zoom.us.example.invalid").textContent,"Join meeting");
+});
+
 test("calendar card and name open the exact appointment without booking or intercepting actions",async t=>{
   const first={item_type:"journey_appointment",item_id:"first",contact_id:"person",person_name:"Sam Example",status:"scheduled",
     scheduled_start:"2026-12-15T18:00:00Z",appointment_type:"consultation",staff_name:"Coach A",location_url:"https://example.invalid/meet"};
