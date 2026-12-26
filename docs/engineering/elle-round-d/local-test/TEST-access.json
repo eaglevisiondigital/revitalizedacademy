@@ -1,0 +1,53 @@
+{
+  "coach": {
+    "verified": true,
+    "checks": {
+      "role": "coach",
+      "status": "active",
+      "onboarding": "complete",
+      "permissions": [
+        [
+          "crm.view",
+          true
+        ],
+        [
+          "crm.manage",
+          true
+        ],
+        [
+          "coaching.view",
+          true
+        ],
+        [
+          "coaching.manage",
+          true
+        ]
+      ]
+    },
+    "verifiedAt": "2026-12-26T20:11:24.623Z"
+  },
+  "female": {
+    "verified": true,
+    "checks": {
+      "paid": true,
+      "memberMatched": true,
+      "checks": [
+        200,
+        200
+      ]
+    },
+    "verifiedAt": "2026-12-26T20:11:29.367Z"
+  },
+  "male": {
+    "verified": true,
+    "checks": {
+      "paid": true,
+      "memberMatched": true,
+      "checks": [
+        200,
+        200
+      ]
+    },
+    "verifiedAt": "2026-12-26T20:11:32.700Z"
+  }
+}

@@ -1,5 +1,7 @@
 # Elle Round D review
 
+**December 26, 2026 · Local-draft TEST PASS for all three items. Hosted acceptance BLOCKED.** See the [14 signed-in screenshots and receipts](local-test/README.md) and [exact hosted errors](local-test/hosted-preview.txt). Supabase TEST authenticated the coach and both members. The new appointment and cycle functions ran in local PostgreSQL.
+
 [Draft #428](https://github.com/eaglevisiondigital/revitalizedacademy/pull/428) follows [Round C](https://github.com/eaglevisiondigital/revitalizedacademy/pull/427). The [staff portal](https://deploy-preview-428--revitalizedacademy.netlify.app/portal/) and [member Progress page](https://deploy-preview-428--revitalizedacademy.netlify.app/member/progress/?section=program) are on a Netlify deploy preview. Both require access. The three migrations and delivery worker are pending review. The shared TEST database does not have these changes.
 
 ## What a member can see
@@ -16,7 +18,7 @@ Staff can add or correct a second email on an appointment in Calendar, Journey o
 
 Team Calendar offers daily, weekly, every other week and monthly repeats. Choose a last date, included if it falls on the pattern, or a total count including the first appointment. A series has 2 to 52 appointments. The schedule keeps the local time and returns to the original day after a short month. The database checks capacity for every date before committing the set. Each coaching session gets its own preparation task. Moving an appointment changes only that date.
 
-## Hosted screenshots and checks
+## Earlier Netlify screenshots with simulated authentication
 
 [Chrome run](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/51310661226) · [Netlify build](https://app.netlify.com/projects/revitalizedacademy/deploys/6b2ba39c8ddb55767884975f) · [Browser receipt](proof.json) · [Regression run](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/51310661456)
 
@@ -34,4 +36,4 @@ Additional database tests cover duplicate addresses, canceled and corrected reci
 
 ## Before shared TEST acceptance
 
-Review the remote migration history before applying any file. In order, the draft adds `20261223101851_calendar_series_and_recipients.sql`, `20261223101907_private_member_cycle.sql` and `20261223101913_appointment_email_delivery.sql`. The last migration and `supabase/functions/notification-delivery` belong together. A separate authorized TEST check should verify real sign-in, access isolation and delivery to controlled test inboxes. No remote migration, worker deployment, merge or production change was made for this review.
+Review the remote migration history before applying any file. In order, the draft adds `20261223101851_calendar_series_and_recipients.sql`, `20261223101907_private_member_cycle.sql` and `20261223101913_appointment_email_delivery.sql`. The last migration and `supabase/functions/notification-delivery` belong together. Hosted sign-in, the deployed database functions and delivery to controlled test inboxes still need verification. No remote migration, worker deployment, merge or production change was made for this review.

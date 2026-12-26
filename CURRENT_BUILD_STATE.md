@@ -1,8 +1,10 @@
-## Elle Round D · December 23, 2026 · Draft #428
+## Elle Round D · December 26, 2026 · Draft #428
 
 [Round D](https://github.com/eaglevisiondigital/revitalizedacademy/pull/428) follows Round C (#427). Staff can add a second appointment email, book 2 to 52 dates in Team Calendar and reschedule one occurrence. The delivery worker sends a separate copy of each eligible appointment email. Only an eligible female member can see her own Cycle tab in Dashboard → Biometrics or My Program → Progress. No household, staff or coach view receives cycle data.
 
-[Hosted screenshots, access rules and migration notes](docs/engineering/elle-round-d/README.md) cover the Netlify preview with synthetic sessions and disposable PostgreSQL. Three forward migrations and the notification worker remain unapplied to shared environments. Real TEST sign-in and controlled inbox verification remain pending. No merge or production change.
+[Local-draft TEST evidence](docs/engineering/elle-round-d/local-test/README.md) records **PASS** for the second email, all four repeat patterns and the female-only tracker at `2a5de4b`. Supabase TEST authenticated the coach and both members. The new functions ran in disposable local PostgreSQL. Email verification stopped at the local queue.
+
+**Hosted acceptance remains BLOCKED** before sign-in. See the [exact errors](docs/engineering/elle-round-d/local-test/hosted-preview.txt). The [earlier Netlify screenshots](docs/engineering/elle-round-d/README.md) used simulated authentication. The three migrations and notification worker remain pending review. No merge or production change.
 
 ## Round B member navigation · December 22, 2026 · Draft #426
 

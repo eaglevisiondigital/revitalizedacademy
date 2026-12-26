@@ -1,0 +1,812 @@
+{
+  "label": "LOCAL DRAFT ONLY. Real Supabase TEST sign-in. Draft data executed by a local test adapter against disposable PostgreSQL.",
+  "started": "2026-12-26T20:12:34.595Z",
+  "origin": "http://127.0.0.1:4199",
+  "project": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "commit": "2a5de4b82db55472800f7b30d44a15f03aa73589",
+  "sourceChecks": [
+    "portal/portal-team-calendar.js",
+    "portal/portal-team-calendar.css",
+    "portal/portal.js",
+    "member/progress/cycle.js",
+    "member/progress/page.js",
+    "member/progress/progress.js",
+    "member/progress/weekly-checkin.css"
+  ],
+  "coach": {
+    "role": "coach",
+    "started": "2026-12-26T20:12:38.092Z",
+    "auth": [
+      [
+        "2026-12-26T20:12:43.133Z",
+        "POST",
+        "/auth/v1/verify",
+        200
+      ],
+      [
+        "2026-12-26T20:12:43.320Z",
+        "GET",
+        "/auth/v1/user",
+        200
+      ],
+      [
+        "2026-12-26T20:13:02.474Z",
+        "POST",
+        "/auth/v1/logout",
+        204
+      ]
+    ],
+    "checks": {
+      "staffBadge": "Coach",
+      "coachBookedFourMonthlySessions": true,
+      "bothAppointmentEmailsPersistedAfterReload": true,
+      "noCycleTabInCoachCalendar": true,
+      "firstOccurrenceMovedWithBothEmails": true,
+      "secondOccurrenceUnchangedOnLeapDay": true,
+      "dates": [
+        {
+          "number": 1,
+          "start": "2028-02-01 10:30",
+          "secondary_match": true,
+          "primary_match": true
+        },
+        {
+          "number": 2,
+          "start": "2028-02-29 09:00",
+          "secondary_match": true,
+          "primary_match": true
+        },
+        {
+          "number": 3,
+          "start": "2028-03-31 09:00",
+          "secondary_match": true,
+          "primary_match": true
+        },
+        {
+          "number": 4,
+          "start": "2028-04-30 09:00",
+          "secondary_match": true,
+          "primary_match": true
+        }
+      ],
+      "accessToFemaleMemberCycleDeniedByDatabase": true
+    },
+    "draft": [
+      [
+        "2026-12-26T20:12:45.720Z",
+        "staff_directory",
+        200,
+        1
+      ],
+      [
+        "2026-12-26T20:12:46.926Z",
+        "admin_team_calendar",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:47.071Z",
+        "admin_schedule_conflicts",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:47.151Z",
+        "admin_schedule_availability_issues",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:47.173Z",
+        "admin_team_calendar",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:47.194Z",
+        "admin_schedule_conflicts",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:47.210Z",
+        "admin_schedule_availability_issues",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:47.450Z",
+        "admin_team_calendar",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:47.505Z",
+        "admin_schedule_conflicts",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:47.528Z",
+        "admin_schedule_availability_issues",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:47.918Z",
+        "check_schedule_capacity",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:12:47.939Z",
+        "staff_zoom_links",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:48.041Z",
+        "check_schedule_capacity",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:12:48.358Z",
+        "contacts",
+        200,
+        1
+      ],
+      [
+        "2026-12-26T20:12:48.603Z",
+        "check_schedule_capacity",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:12:49.074Z",
+        "check_schedule_capacity",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:12:50.299Z",
+        "schedule_calendar_appointment",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:12:50.472Z",
+        "admin_team_calendar",
+        200,
+        1
+      ],
+      [
+        "2026-12-26T20:12:50.714Z",
+        "admin_schedule_conflicts",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:50.768Z",
+        "admin_schedule_availability_issues",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:54.411Z",
+        "staff_directory",
+        200,
+        1
+      ],
+      [
+        "2026-12-26T20:12:55.486Z",
+        "admin_team_calendar",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:55.503Z",
+        "admin_schedule_conflicts",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:55.517Z",
+        "admin_schedule_availability_issues",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:55.526Z",
+        "admin_team_calendar",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:55.554Z",
+        "admin_schedule_conflicts",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:55.732Z",
+        "admin_schedule_availability_issues",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:55.965Z",
+        "admin_team_calendar",
+        200,
+        1
+      ],
+      [
+        "2026-12-26T20:12:56.041Z",
+        "admin_schedule_conflicts",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:56.169Z",
+        "admin_schedule_availability_issues",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:57.507Z",
+        "check_schedule_capacity",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:12:57.806Z",
+        "check_schedule_capacity",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:12:58.674Z",
+        "reschedule_calendar_item",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:12:58.865Z",
+        "admin_team_calendar",
+        200,
+        1
+      ],
+      [
+        "2026-12-26T20:12:58.938Z",
+        "admin_schedule_conflicts",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:59.022Z",
+        "admin_schedule_availability_issues",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:59.047Z",
+        "admin_team_calendar",
+        200,
+        1
+      ],
+      [
+        "2026-12-26T20:12:59.098Z",
+        "admin_schedule_conflicts",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:12:59.118Z",
+        "admin_schedule_availability_issues",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:13:00.301Z",
+        "admin_team_calendar",
+        200,
+        1
+      ],
+      [
+        "2026-12-26T20:13:00.337Z",
+        "admin_schedule_conflicts",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:13:00.393Z",
+        "admin_schedule_availability_issues",
+        200,
+        0
+      ]
+    ],
+    "screenshots": [
+      {
+        "name": "01-booking",
+        "description": "The coach chose Jamie Rivera, added a second email and set four monthly sessions starting January 31.",
+        "at": "2026-12-26T20:12:49.864Z",
+        "route": "/portal/#calendar",
+        "sha256": "36049d00e4822979e60f321ff166375d36b5daa235e89deb1bbe050060a41467"
+      },
+      {
+        "name": "02-saved",
+        "description": "After a reload, the first coaching appointment showed both addresses and its place in the four-session series.",
+        "at": "2026-12-26T20:12:57.125Z",
+        "route": "/portal/#calendar",
+        "sha256": "9b51139be390e780e89a2c73782591ae7aef356cd49ca8f53992378cb8f56ac3"
+      },
+      {
+        "name": "03-move",
+        "description": "The coach moved only the first session to February 1 at 10:30 a.m., keeping the second address.",
+        "at": "2026-12-26T20:12:58.431Z",
+        "route": "/portal/#calendar",
+        "sha256": "d2e052dd6714e56d9da9027fa0887a94d781abae44cbe82731d318fc66f66ac6"
+      },
+      {
+        "name": "04-moved",
+        "description": "The saved first session starts February 1 at 10:30 a.m. and still lists both addresses.",
+        "at": "2026-12-26T20:12:59.969Z",
+        "route": "/portal/#calendar",
+        "sha256": "f74460c49df6a0e36d929025a3d41d86e772c4e4a95cde8e9573b54de0503d57"
+      },
+      {
+        "name": "05-sibling",
+        "description": "The second session remained on February 29 at 9 a.m. with both addresses.",
+        "at": "2026-12-26T20:13:01.154Z",
+        "route": "/portal/#calendar",
+        "sha256": "f45a134e65a70944fba64389c43d3140d76b43e6c89f263da28178794f8da7b0"
+      }
+    ],
+    "testIdentityMatched": true,
+    "testChecks": [
+      [
+        "2026-12-26T20:12:45.010Z",
+        "get_my_staff_access",
+        200
+      ],
+      [
+        "2026-12-26T20:12:45.717Z",
+        "my_staff_permissions_view",
+        200
+      ],
+      [
+        "2026-12-26T20:12:46.069Z",
+        "my_staff_permissions_view",
+        200
+      ],
+      [
+        "2026-12-26T20:12:47.107Z",
+        "my_staff_permissions_view",
+        200
+      ],
+      [
+        "2026-12-26T20:12:53.239Z",
+        "get_my_staff_access",
+        200
+      ],
+      [
+        "2026-12-26T20:12:54.884Z",
+        "my_staff_permissions_view",
+        200
+      ],
+      [
+        "2026-12-26T20:12:54.885Z",
+        "my_staff_permissions_view",
+        200
+      ],
+      [
+        "2026-12-26T20:12:55.672Z",
+        "my_staff_permissions_view",
+        200
+      ]
+    ],
+    "testIssuerConfirmed": true,
+    "complete": true,
+    "signedOut": true,
+    "finished": "2026-12-26T20:13:02.558Z"
+  },
+  "female": {
+    "role": "female",
+    "started": "2026-12-26T20:13:03.692Z",
+    "auth": [
+      [
+        "2026-12-26T20:13:04.936Z",
+        "POST",
+        "/auth/v1/verify",
+        200
+      ],
+      [
+        "2026-12-26T20:13:05.109Z",
+        "GET",
+        "/auth/v1/user",
+        200
+      ],
+      [
+        "2026-12-26T20:13:06.031Z",
+        "GET",
+        "/auth/v1/user",
+        200
+      ],
+      [
+        "2026-12-26T20:13:06.282Z",
+        "GET",
+        "/auth/v1/user",
+        200
+      ],
+      [
+        "2026-12-26T20:13:11.055Z",
+        "GET",
+        "/auth/v1/user",
+        200
+      ],
+      [
+        "2026-12-26T20:13:11.187Z",
+        "GET",
+        "/auth/v1/user",
+        200
+      ],
+      [
+        "2026-12-26T20:13:14.279Z",
+        "GET",
+        "/auth/v1/user",
+        200
+      ],
+      [
+        "2026-12-26T20:13:14.426Z",
+        "GET",
+        "/auth/v1/user",
+        200
+      ],
+      [
+        "2026-12-26T20:13:18.979Z",
+        "GET",
+        "/auth/v1/user",
+        200
+      ],
+      [
+        "2026-12-26T20:13:19.106Z",
+        "GET",
+        "/auth/v1/user",
+        200
+      ],
+      [
+        "2026-12-26T20:13:20.541Z",
+        "POST",
+        "/auth/v1/logout",
+        204
+      ]
+    ],
+    "checks": {
+      "femaleSavedFourPeriodDaysAndOvulation": true,
+      "femaleProgressReloadPreservedAllMarkers": true,
+      "femaleBiometricsSearchAndSharedOwnCalendar": true,
+      "femaleDeletedAllFiveMarkersAndVerifiedAfterReload": true
+    },
+    "draft": [
+      [
+        "2026-12-26T20:13:07.253Z",
+        "my_cycle_available",
+        200,
+        true
+      ],
+      [
+        "2026-12-26T20:13:07.698Z",
+        "get_my_cycle_month",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:13:07.837Z",
+        "get_my_cycle_month",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:13:08.321Z",
+        "set_my_cycle_day",
+        200,
+        true
+      ],
+      [
+        "2026-12-26T20:13:08.786Z",
+        "set_my_cycle_day",
+        200,
+        true
+      ],
+      [
+        "2026-12-26T20:13:09.393Z",
+        "set_my_cycle_day",
+        200,
+        true
+      ],
+      [
+        "2026-12-26T20:13:09.927Z",
+        "set_my_cycle_day",
+        200,
+        true
+      ],
+      [
+        "2026-12-26T20:13:10.514Z",
+        "set_my_cycle_day",
+        200,
+        true
+      ],
+      [
+        "2026-12-26T20:13:12.343Z",
+        "my_cycle_available",
+        200,
+        true
+      ],
+      [
+        "2026-12-26T20:13:12.637Z",
+        "get_my_cycle_month",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:13:12.737Z",
+        "get_my_cycle_month",
+        200,
+        5
+      ],
+      [
+        "2026-12-26T20:13:14.967Z",
+        "my_cycle_available",
+        200,
+        true
+      ],
+      [
+        "2026-12-26T20:13:15.732Z",
+        "get_my_cycle_month",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:13:15.996Z",
+        "get_my_cycle_month",
+        200,
+        5
+      ],
+      [
+        "2026-12-26T20:13:17.065Z",
+        "set_my_cycle_day",
+        200,
+        true
+      ],
+      [
+        "2026-12-26T20:13:17.364Z",
+        "set_my_cycle_day",
+        200,
+        true
+      ],
+      [
+        "2026-12-26T20:13:17.573Z",
+        "set_my_cycle_day",
+        200,
+        true
+      ],
+      [
+        "2026-12-26T20:13:17.839Z",
+        "set_my_cycle_day",
+        200,
+        true
+      ],
+      [
+        "2026-12-26T20:13:18.202Z",
+        "set_my_cycle_day",
+        200,
+        true
+      ],
+      [
+        "2026-12-26T20:13:19.672Z",
+        "my_cycle_available",
+        200,
+        true
+      ],
+      [
+        "2026-12-26T20:13:19.993Z",
+        "get_my_cycle_month",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:13:20.094Z",
+        "get_my_cycle_month",
+        200,
+        0
+      ]
+    ],
+    "screenshots": [
+      {
+        "name": "06-cycle-progress",
+        "description": "My Program → Progress. Four period days and one ovulation day persisted after reload.",
+        "at": "2026-12-26T20:13:13.409Z",
+        "route": "/member/progress/?section=program",
+        "sha256": "b68818d005d9be283eeb450221494e09c9f9ae8269b54676be7968a65827c7f7"
+      },
+      {
+        "name": "07-cycle-biometrics",
+        "description": "Dashboard → Biometrics. Searching for ovulation opened the same private entries.",
+        "at": "2026-12-26T20:13:16.820Z",
+        "route": "/member/progress/",
+        "sha256": "5819b4e859441bbaf7f90b6cbe14947fb0755ecf35264950e279d27175493df6"
+      },
+      {
+        "name": "08-cleared",
+        "description": "Biometrics after clearing the five TEST markers and reloading. The month is empty.",
+        "at": "2026-12-26T20:13:20.281Z",
+        "route": "/member/progress/",
+        "sha256": "69f377e076d5fcf1b13c6ab718f4db26e613652f661d6a0f3d08a3e37d69a318"
+      }
+    ],
+    "testIdentityMatched": true,
+    "testChecks": [
+      [
+        "2026-12-26T20:13:06.488Z",
+        "member_paid_access_allowed",
+        200
+      ],
+      [
+        "2026-12-26T20:13:06.671Z",
+        "my_member_dashboard",
+        200
+      ],
+      [
+        "2026-12-26T20:13:11.387Z",
+        "member_paid_access_allowed",
+        200
+      ],
+      [
+        "2026-12-26T20:13:11.948Z",
+        "my_member_dashboard",
+        200
+      ],
+      [
+        "2026-12-26T20:13:14.606Z",
+        "member_paid_access_allowed",
+        200
+      ],
+      [
+        "2026-12-26T20:13:14.834Z",
+        "my_member_dashboard",
+        200
+      ],
+      [
+        "2026-12-26T20:13:19.296Z",
+        "member_paid_access_allowed",
+        200
+      ],
+      [
+        "2026-12-26T20:13:19.493Z",
+        "my_member_dashboard",
+        200
+      ]
+    ],
+    "testIssuerConfirmed": true,
+    "complete": true,
+    "signedOut": true,
+    "finished": "2026-12-26T20:13:20.598Z"
+  },
+  "male": {
+    "role": "male",
+    "started": "2026-12-26T20:13:22.568Z",
+    "auth": [
+      [
+        "2026-12-26T20:13:25.944Z",
+        "POST",
+        "/auth/v1/verify",
+        200
+      ],
+      [
+        "2026-12-26T20:13:26.226Z",
+        "GET",
+        "/auth/v1/user",
+        200
+      ],
+      [
+        "2026-12-26T20:13:27.778Z",
+        "GET",
+        "/auth/v1/user",
+        200
+      ],
+      [
+        "2026-12-26T20:13:27.906Z",
+        "GET",
+        "/auth/v1/user",
+        200
+      ],
+      [
+        "2026-12-26T20:13:30.512Z",
+        "GET",
+        "/auth/v1/user",
+        200
+      ],
+      [
+        "2026-12-26T20:13:30.656Z",
+        "GET",
+        "/auth/v1/user",
+        200
+      ],
+      [
+        "2026-12-26T20:13:32.465Z",
+        "POST",
+        "/auth/v1/logout",
+        204
+      ]
+    ],
+    "checks": {
+      "maleProgressNoCycleTabOrSearchResult": true,
+      "maleBiometricsNoCycleTabOrSearchResult": true,
+      "maleNoCycleReadsOrWrites": true,
+      "accessToFemaleMemberCycleDeniedByDatabase": true
+    },
+    "draft": [
+      [
+        "2026-12-26T20:13:29.409Z",
+        "my_cycle_available",
+        200,
+        false
+      ],
+      [
+        "2026-12-26T20:13:31.667Z",
+        "my_cycle_available",
+        200,
+        false
+      ]
+    ],
+    "screenshots": [
+      {
+        "name": "09-male-progress",
+        "description": "Progress for the male TEST member. Search returned no Cycle view and no Cycle tab appeared.",
+        "at": "2026-12-26T20:13:29.961Z",
+        "route": "/member/progress/?section=program",
+        "sha256": "ffcb92b8ced167860e1e697aae679fe94c022c1439850dccfbfa47bc601e9217"
+      },
+      {
+        "name": "10-male-biometrics",
+        "description": "Biometrics for the male TEST member. Search returned no Cycle view and no Cycle tab appeared.",
+        "at": "2026-12-26T20:13:32.077Z",
+        "route": "/member/progress/",
+        "sha256": "739296ebba4248cbecb03b0ad03f56b9d77d1ed1d32856e0c3949638797eee64"
+      }
+    ],
+    "testIdentityMatched": true,
+    "testChecks": [
+      [
+        "2026-12-26T20:13:28.070Z",
+        "member_paid_access_allowed",
+        200
+      ],
+      [
+        "2026-12-26T20:13:28.318Z",
+        "my_member_dashboard",
+        200
+      ],
+      [
+        "2026-12-26T20:13:30.796Z",
+        "member_paid_access_allowed",
+        200
+      ],
+      [
+        "2026-12-26T20:13:30.993Z",
+        "my_member_dashboard",
+        200
+      ]
+    ],
+    "testIssuerConfirmed": true,
+    "complete": true,
+    "signedOut": true,
+    "finished": "2026-12-26T20:13:32.493Z"
+  },
+  "rollback": {
+    "cycle_days": 0,
+    "appointments": 0,
+    "local_accounts": 0
+  },
+  "finished": "2026-12-26T20:13:33.020Z"
+}
