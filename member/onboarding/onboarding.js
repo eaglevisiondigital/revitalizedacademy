@@ -101,8 +101,9 @@
   function showProgramCopy(card, pendingCopy){
     if(!pendingCopy)return;
     const title=card.lastElementChild;
-    pendingCopy.then(packageCopy=>{
-      if(!packageCopy||!card.isConnected)return;
+    pendingCopy.then(saved=>{
+      if(!saved||!card.isConnected)return;
+      const packageCopy=window.RVAFoundationsPricing?.catalogCopy?.(saved)??saved;
       const copy=document.createDocumentFragment();
       if(packageCopy.description){
         const description=node('p',packageCopy.description);
@@ -122,8 +123,9 @@
   function enrollmentPrice(enrollment){
     const {currency,amount_cents,billing_choice,coverage_months}=enrollment;
     const price=currency+' '+(amount_cents/100).toFixed(2);
-    const tier=window.RVAFoundationsPricing?.tier(enrollment);
-    if(tier)return tier.label;
+    const pricing=window.RVAFoundationsPricing;
+    const summary=pricing?.summary(pricing.catalogCopy?.(enrollment)??enrollment);
+    if(summary)return summary;
     if(billing_choice==='one_time'){
       const established=window.RVAFoundationsPricing?.isFoundations(enrollment)&&amount_cents===94800&&['CAD','USD'].includes(currency);
       if(established)return price+' for 12 months. One payment, no automatic renewal.';
@@ -145,7 +147,8 @@
   }
   function renderEnrollment(enrollment, fullAccess, packages){
     const card=node('article');
-    card.append(node('h2',enrollment.program_name));
+    const name=window.RVAFoundationsPricing?.catalogCopy?.(enrollment)?.program_name??enrollment.program_name;
+    card.append(node('h2',name));
     showProgramCopy(card,packages.get(enrollment.program_code));
     if(enrollment.external_payment){
       showExternalPayment(card,enrollment);

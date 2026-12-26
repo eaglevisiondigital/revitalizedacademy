@@ -43,7 +43,9 @@
     for (const card of document.querySelectorAll('#programs article[id], #ra93-program-comparison [data-ra93-plan]')) {
       const code = card.dataset.ra93Plan || card.id;
       const row = rows.find(item => item?.program_code === code);
-      if (row) updateCard(card, row);
+      if (!row) continue;
+      if (code !== 'holistic-foundations') updateCard(card, row);
+      else if (window.RVAFoundationsPricing?.catalogCopy) updateCard(card, window.RVAFoundationsPricing.catalogCopy(row));
     }
   }).catch(() => {});
 })();

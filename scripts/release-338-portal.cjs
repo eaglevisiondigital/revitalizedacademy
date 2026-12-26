@@ -198,22 +198,29 @@ module.exports = new Map([
     return locked;
   }],
   ['member/onboarding/onboarding.js', (source, locked) => {
-    const labels = section(source, '  function enrollmentPrice(', '  function renderEnrollment(');
-    const old = section(locked, '  // The legacy context calls', '  // Only use a checkout supplied');
+    const labels = section(source, '  function showProgramCopy(', '  function renderEnrollment(');
+    const old = section(locked, '  function showProgramCopy(', '  // Only use a checkout supplied');
+    const heading = section(source, '    const name=window.RVAFoundationsPricing', '    showProgramCopy(card,packages.get(');
+    const page = replace(locked, "    card.append(node('h2',enrollment.program_name));\n", heading);
     // Replace the pricing copy before either onboarding path applies the reminder.
-    return onboarding(source, replace(locked, old, labels));
+    return onboarding(source, replace(page, old, labels));
   }],
   ['portal/portal-client-foundation.js', (source, locked) => preserve(locked, source, [
+    ['    el("client-program-name").textContent =', '    el("client-membership-status").textContent =',
+      '    const displayProgram = window.RVAFoundationsPricing'],
     ['    el("client-billing-summary").textContent =', '    el("client-assigned-coach").textContent =',
       '    const billing = window.RVAFoundationsPricing?.summary(membership);'],
   ])],
   ['portal/portal-client-lifecycle.js', (source, locked) => {
     const text = preserve(locked, source, [
       ['  function planText(', '  // Preview data can populate', '  function foundationsTerms('],
-      ['  function renderPlanDetail()', '  function renderOptions()'],
+      ['  function appendProgramDetails(', '  function renderOptions()'],
       ['    const saved=state.enrollment_plan', '\n    const payment='],
     ]);
-    return replace(text, "Plan:saved?.display_name||state.plan_code||'Not selected',Market:", 'Plan:planName,Market:');
+    const list = section(source, '    for(const row of rows)programs.add(', '    programs.disabled=!rows.length;');
+    const result = replace(text, section(text, '    for(const row of rows)programs.add(', '    programs.disabled=!rows.length;'), list);
+    return replace(result, "Program:state.program_name||'Not selected',Plan:saved?.display_name||state.plan_code||'Not selected',Market:",
+      "Program:programName||'Not selected',Plan:planName,Market:");
   }],
   ['portal/portal-agreements.js', (source, locked) => {
     const marker = '  async function prefillClientContract()';

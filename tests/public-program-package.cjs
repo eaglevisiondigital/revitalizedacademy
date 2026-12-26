@@ -7,9 +7,19 @@ const config = {
   environment: 'local', appOrigin: 'http://localhost:3000',
   supabaseUrl: 'http://127.0.0.1:54321', supabaseKey: 'sb_publishable_TEST', paymentMode: 'synthetic'
 };
-const monthly = '$99/month with a 3-month minimum';
-const prepaid = '$267 for 3 months paid up front, $474 for 6 months or $828 for 12 months.';
+const monthly = '$99 a month with a 3-month minimum';
+const prepaid = 'Or pay $267 for the first three months up front. Longer plans cost $474 for 6 months or $828 for 12 months.';
 const summary = monthly + '. ' + prepaid;
+
+test('the public manifest contains no retired membership offer in markup, scripts or content', () => {
+  const files = new Set([...require('../config/public-files.json'), ...require('../scripts/prepare-release-338.cjs').reviewedPaths()]);
+  for (const file of files) {
+    if (!/\.(html|js|mjs|json|css|svg)$/.test(file)) continue;
+    const text=read(file).replace(/^\s*\/\/.*$/gm,'').normalize('NFKC').replace(/&(?:dollar|#0*36|#x0*24);|\\u0024|\\x24|%24/gi,'$')
+      .replace(/&nbsp;/gi,' ').replace(/<[^<>\n]{1,110}>/g,'');
+    assert.doesNotMatch(text,/(?:\$|\bUSD|\bCAD)\s*89\b|\b89(?:\.00)?\s*(?:per|each|a|\/)\s*(?:mo|month)\b/i,file);
+  }
+});
 
 function checkPricing(doc, foundations) {
   if (foundations.id === 'holistic-foundations') {
@@ -42,7 +52,7 @@ async function render(t, page, rows) {
   const scripts = [...document.scripts].map(script => script.getAttribute('src')?.split('?')[0]);
   assert.ok(scripts.includes('/runtime-config.js'));
   for (const src of scripts) {
-    if (src === '/js/environment.js' || src?.startsWith('js/enrollment') || src === 'js/program-package.js') {
+    if (src === '/js/environment.js' || src?.startsWith('js/enrollment') || src === 'js/foundations-pricing.js' || src === 'js/program-package.js') {
       window.eval(read(src.replace(/^\//, '')));
     }
   }
@@ -87,6 +97,19 @@ for (const page of ['plans.html', 'enroll.html']) {
     assert.match(foundations.textContent, /Families who want the most budget-friendly way/);
     assert.match(foundations.textContent, /ReVitalized Academy platform access/);
   });
+
+  test(page + ' never promotes an older amount embedded in a published description or benefit', async t => {
+    const doc = await render(t, page, [
+      {program_code:'holistic-foundations', description:'Pay CAD 89 per month.',
+        inclusions:['Shared meal plans', 'US$ 89.00/month', '89 dollars', '&#36;89/mo', '89 monthly', 'USD 89', '89% participation']},
+      {program_code:'vitality-accelerator',description:'Keep unrelated TEST $ 89 value'}
+    ]);
+    const foundations = card(doc,'holistic-foundations');
+    checkPricing(doc, foundations);
+    assert.match(foundations.textContent,/Families who want the most budget-friendly way/);
+    assert.deepEqual([...foundations.querySelectorAll('li')].map(node=>node.textContent),['Shared meal plans','89% participation']);
+    assert.match(card(doc,'vitality-accelerator').textContent,/unrelated TEST/);
+  });
 }
 
 test('a Foundations link leaves the billing tier open and each choice keeps its existing plan code', async t => {
@@ -95,8 +118,8 @@ test('a Foundations link leaves the billing tier open and each choice keeps its 
   const field = doc.getElementById('holistic-billing-tier-field');
   const selected = doc.getElementById('selected-plan-code');
   const choices = [
-    ['holistic_foundations_monthly_99', '$99/month (3-month minimum)'],
-    ['holistic_foundations_3_month', '$267 for 3 months paid up front'],
+    ['holistic_foundations_monthly_99', '$99 a month'],
+    ['holistic_foundations_3_month', '$267 for the first 3 months'],
     ['holistic_foundations_6_month', '$474 for 6 months'],
     ['holistic_foundations_annual', '$828 for 12 months']
   ];

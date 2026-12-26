@@ -53,7 +53,8 @@
       return;
     }
 
-    subscriptions.forEach((row)=>{
+    subscriptions.forEach((record)=>{
+      const row=window.RVAFoundationsPricing?.catalogCopy?.(record)??record;
       const item=document.createElement("article");
       item.className="billing-subscription-item"+(row.status==="past_due"?" past-due":"");
 
@@ -65,9 +66,10 @@
       const plan=document.createElement("div");plan.className="billing-subscription-plan";
       const tier=window.RVAFoundationsPricing?.tier(row);
       const p1=document.createElement("strong");
-      p1.textContent=tier ? "Holistic Foundations · "+tier.name : row.billing_plan_name||row.program_name||"Membership";
+      const summary=window.RVAFoundationsPricing?.summary(row);
+      p1.textContent=tier ? "Holistic Foundations · "+tier.name : summary ? "Holistic Foundations" : row.billing_plan_name||row.program_name||"Membership";
       const p2=document.createElement("span");
-      p2.textContent=window.RVAFoundationsPricing?.summary(row) ?? (row.billing_interval
+      p2.textContent=summary ?? (row.billing_interval
         ?money(row.amount_cents,row.currency)+" · "+portal.titleCase(row.billing_interval)
         :"Billing plan not assigned");
       plan.append(p1,p2);
@@ -125,7 +127,7 @@
     const select=el("billing-plan-program");
     select.innerHTML='<option value="">Any / not tied to one program</option>';
     programs.forEach((row)=>{
-      const o=document.createElement("option");o.value=row.program_code;o.textContent=row.name;
+      const o=document.createElement("option");o.value=row.program_code;o.textContent=window.RVAFoundationsPricing?.catalogCopy?.(row)?.name??row.name;
       if(row.program_code==="holistic-foundations"){
         o.disabled=true;
         o.textContent+=" (fixed prices)";

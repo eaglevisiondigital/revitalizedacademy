@@ -214,6 +214,31 @@ test('preview attachment requires TEST, carries MK11 art and real website sectio
   const generated=file=>fs.readFileSync(path.join(dir,file),'utf8');
   assert(generated('portal/v3-founder-review/founder.js')===script);
   assert.equal(generated('portal/index.html').split('/portal/v3-founder-review/founder.js').length,2);
+  for(const route of ['plans','enroll']){
+    const markup=generated('pricing/'+route+'/index.html');
+    assert.doesNotMatch(markup,/<form|https?:|\/pay\/|<iframe|\$\s*89\b/i);
+    const {window}=new JSDOM(markup,{runScripts:'outside-only',url:'http://localhost:4455/pricing/'+route+'/'});
+    t.after(()=>window.close());
+    const doc=window.document;
+    for(const el of doc.querySelectorAll('script[src],link[href]')){
+      const name=new URL(el.src||el.href).pathname.slice(1);
+      if(name==='js/environment.js')continue; // present in the full TEST build
+      assert(fs.existsSync(path.join(dir,name)),name);
+      if(name.startsWith('js/enrollment')) window.eval(generated(name));
+    }
+    const fields=route==='plans'?['#holistic-foundations .ra85-left','#holistic-foundations .ra85-detail','#compare .ra85-compare-row']:
+      ['.ra-program-choice','[data-ra93-plan="holistic-foundations"]'];
+    for(const selector of fields){
+      const text=doc.querySelector(selector).textContent;
+      assert.match(text,/\$99 a month with a 3-month minimum.*\$267 for the first three months/);
+    }
+    if(route==='enroll'){
+      assert.equal(doc.getElementById('holistic-billing-tier-field').hidden,false);
+      assert.match(doc.getElementById('holistic-billing-tier').textContent,/\$99 a month\s*\$267 for the first 3 months/);
+      doc.querySelector('.ra-program-help a').click();
+      assert.equal(doc.getElementById('ra93-program-comparison').getAttribute('aria-hidden'),'false');
+    }
+  }
   const order=['energized','refined','athletic','organized'];
   const names=['Cellular Hydration','Cellular Detoxification','Cellular Nourishment','Cellular Regeneration'];
   for(const page of ['home','webinar','families']) {

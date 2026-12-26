@@ -6,6 +6,7 @@
   "foundations_pricing": [
     "enroll.html",
     "js/foundations-pricing.js",
+    "js/program-package.js",
     "portal/portal-client-foundation.js",
     "portal/portal-client-lifecycle.js",
     "portal/portal-agreements.js"

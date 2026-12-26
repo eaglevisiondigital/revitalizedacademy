@@ -78,4 +78,39 @@ module.exports = function attach(output) {
       '<title>Longevity Matrix | '+route+' TEST</title>'+css+'</head><body class="'+bodyClass+'"><main>'+
       markup+'</main><script src="/js/app.js"></script></body></html>\n');
   }
+  // Read-only snapshots of the membership offer reuse the real page markup
+  // and the picker. There is no lead form, checkout or contact submission.
+  const pricing = [
+    ['plans',['enrollment82','plans85-premium']],
+    ['enroll',['enrollment82','enrollment82-program-picker','enrollment83-premium','enrollment84-premium','enrollment88-refinement']]
+  ];
+  const dependencies = ['plans85-base','plans86-readability','header87-continuity',...pricing.flatMap(([,styles])=>styles)];
+  for (const file of [...new Set(dependencies.map(name=>'css/'+name+'.css')),
+      'js/enrollment83-bridge.js','js/enrollment88-family.js','js/foundations-pricing.js','js/program-package.js']) {
+    assert(manifest.has(file),file);
+    write(file,read(file));
+  }
+  const modal='css/enrollment93-program-modal.css';
+  assert(manifest.has(modal));
+  write('pricing/enroll/'+modal,read(modal));
+  const planCard=section('plans.html','<article class="ra85-card ra85-card-wide" id="holistic-foundations"','</article>')+'</article>';
+  const comparison=section('plans.html','<section class="ra85-compare-zone"','</section>')+'</section>';
+  const chooser=section('enroll.html','<fieldset class="ra-program-fieldset','</fieldset>')+'</fieldset>';
+  for(const [route,styles] of pricing){
+    const content=route==='plans'
+      ?('<section id="programs" class="ra85-section"><div class="ra85-plan-grid">'+planCard+'</div></section>'+comparison)
+        .replaceAll('href="enroll.html?plan=holistic-foundations"','href="/pricing/enroll/"')
+        .replace(/<a\b[^>]*href="enroll\.html[^"]*"[^>]*>[\s\S]*?<\/a>/g,'')
+      :'<div class="ra-form-card" id="enrollment-step-one">'+chooser.replace('href="plans.html"','href="/pricing/plans/"')
+        .replace('data-plan="holistic-foundations"','data-plan="holistic-foundations" checked')+'</div>'+
+        '<script defer src="/js/enrollment83-bridge.js"></script><script defer src="/js/enrollment88-family.js"></script>';
+    assert(!/https?:|<form|<iframe|enroll\.html/i.test(content));
+    write('pricing/'+route+'/index.html','<!doctype html><html lang="en"><head><meta charset="utf-8">'+
+      '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow">'+
+      '<title>Holistic Foundations | '+route+' TEST</title>'+
+      styles.map(name=>'<link rel="stylesheet" href="/css/'+name+'.css">').join('')+
+      '</head><body class="ra-journey'+(route==='plans'?' ra85-plans':'')+'"><main style="max-width:1120px;margin:auto;padding:16px">'+
+      content+'</main><script defer src="/runtime-config.js"></script><script defer src="/js/environment.js"></script>'+
+      '<script defer src="/js/foundations-pricing.js"></script><script defer src="/js/program-package.js"></script></body></html>\n');
+  }
 };

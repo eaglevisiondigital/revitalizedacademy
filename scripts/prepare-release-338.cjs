@@ -128,7 +128,7 @@ function reviewedPaths() {
   ]);
   // Keep the live tier selector and the locked staff modules' independent changes.
   addReviewedFiles(release.foundations_pricing, [
-    'enroll.html', 'js/foundations-pricing.js', 'portal/portal-client-foundation.js',
+    'enroll.html', 'js/foundations-pricing.js', 'js/program-package.js', 'portal/portal-client-foundation.js',
     'portal/portal-client-lifecycle.js', 'portal/portal-agreements.js',
   ]);
   // These exact replacements are outside the original review. Do not relax
