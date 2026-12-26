@@ -39,7 +39,7 @@ function compose(source, { preview = false } = {}) {
     lines[16] = lines[16].replace('function api(', 'function previousApi(');
   }
   const adapter = fs.readFileSync(__dirname+'/../portal/v3-founder-review/saved-case.js','utf8');
-  set(10,at(10)+'\n'+adapter);
+  set(10,at(10)+'\n'+(preview ? require('./staging/founder-queue/preview.cjs')(adapter) : adapter));
   replace(159,'if(c.registry_fingerprint', 'if(!savedV4(c) && (c.registry_fingerprint');
   replace(159,"'version_label_only')throw", "'version_label_only'))throw");
   replace(187,'canonicalSelectors(c){', "canonicalSelectors(c){if(savedV4(c))return savedSelectors(c);");
