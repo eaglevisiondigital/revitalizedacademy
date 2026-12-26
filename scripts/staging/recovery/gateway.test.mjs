@@ -11,7 +11,7 @@ const binding = {
   RVA_BILLING_NMI_SANDBOX_MERCHANT_ID: '1376550',
   RVA_NMI_SANDBOX_MERCHANT_ID: '1376550',
   RVA_NMI_SANDBOX_API_KEY: api,
-  RVA_NMI_SANDBOX_CAD_PROCESSOR_ID: 'ccprocessora',
+  RVA_RECOVERY456_CAD_SELECTOR: 'ccprocessora',
   RVA_BILLING_NMI_SANDBOX_TOKENIZATION_KEY: fields,
   RVA_NMI_SANDBOX_TOKENIZATION_KEY: fields,
   RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: 'synthetic-signature-key',
@@ -116,7 +116,7 @@ test('each field request verifies fresh TEST reports on fixed Query host, expose
 test('missing, mixed or unapproved keys and alternate merchants fail closed before any network call', async () => {
   for (const env of [
     ...Object.keys(binding).map(k => ({[k]: undefined})),
-    {CONTEXT: 'production'}, {RVA_NMI_SANDBOX_CAD_PROCESSOR_ID: 'ccprocessorb'}, {RVA_BILLING_NMI_SANDBOX_APPROVED: 'false'},
+    {CONTEXT: 'production'}, {RVA_RECOVERY456_CAD_SELECTOR: 'ccprocessorb'}, {RVA_BILLING_NMI_SANDBOX_APPROVED: 'false'},
     {RVA_NMI_SANDBOX_MERCHANT_ID: '1373228', RVA_BILLING_NMI_SANDBOX_MERCHANT_ID: '1373228'},
     {RVA_NMI_SANDBOX_API_KEY: fields}, {RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: api},
     {RVA_NMI_SANDBOX_TOKENIZATION_KEY: 'other'}, {RVA_NMI_SANDBOX_API_KEY: ' ' + api},
@@ -328,7 +328,14 @@ test('build readiness checks the same TEST pins without transport or credential 
   const {sandboxReadiness}=await import('./gateway.mjs');
   for(const [patch,status] of [[{},200],[{RVA_NMI_SANDBOX_API_KEY:''},503],
     [{RVA_NMI_SANDBOX_MERCHANT_ID:'other'},409],[{RVA_BILLING_NMI_SANDBOX_APPROVED:''},403],
-    [{RVA_NMI_SANDBOX_CAD_PROCESSOR_ID:'other'},412],[{RVA_NMI_SANDBOX_TOKENIZATION_KEY:'other'},503]]){
+    [{RVA_RECOVERY456_CAD_SELECTOR:'other'},412],[{RVA_NMI_SANDBOX_TOKENIZATION_KEY:'other'},503]]){
     assert.equal(sandboxReadiness({get:k=>({...binding,...patch})[k]}),status);
   }
+});
+test('shared setting cannot supply or override the isolated #456 CAD selector', async()=>{
+  const {sandboxReadiness}=await import('./gateway.mjs');
+  const check=settings=>sandboxReadiness({get:name=>settings[name]});
+  assert.equal(check({...binding,RVA_NMI_SANDBOX_CAD_PROCESSOR_ID:'other'}),200);
+  for(const value of [undefined,'8548094','ccprocessorb',' CCProcessorA '])
+    assert.equal(check({...binding,RVA_NMI_SANDBOX_CAD_PROCESSOR_ID:'ccprocessora',RVA_RECOVERY456_CAD_SELECTOR:value}),412);
 });

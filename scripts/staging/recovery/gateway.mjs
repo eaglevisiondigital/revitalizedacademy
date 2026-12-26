@@ -27,14 +27,14 @@ function check(ok) {
 export function sandboxReadiness(env) {
   if(env.get('RVA_BILLING_NMI_SANDBOX_APPROVED')!=='true') return 403;
   if([env.get('RVA_BILLING_NMI_SANDBOX_MERCHANT_ID'),env.get('RVA_NMI_SANDBOX_MERCHANT_ID')].some(id=>id!==merchant)) return 409;
-  if(!validProcessor(env.get('RVA_NMI_SANDBOX_CAD_PROCESSOR_ID'))) return 412;
+  if(env.get('RVA_RECOVERY456_CAD_SELECTOR')!==processor) return 412;
   try { bindings(env); return 200; } catch { return 503; }
 }
 
 function bindings(env) {
   const get = name => env.get(name);
   // The private acceptance credential belongs exclusively to #350.
-  // Only the canonical sandbox configuration may serve this separate review.
+  // The key stays canonical. Only the CAD processor selection is review-specific.
   const key = get('RVA_NMI_SANDBOX_API_KEY');
   const fields = get('RVA_BILLING_NMI_SANDBOX_TOKENIZATION_KEY');
   const signing = get('RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY');
@@ -42,7 +42,7 @@ function bindings(env) {
     get('RVA_BILLING_NMI_SANDBOX_APPROVED') === 'true' &&
     get('RVA_BILLING_NMI_SANDBOX_MERCHANT_ID') === merchant &&
     get('RVA_NMI_SANDBOX_MERCHANT_ID') === merchant &&
-    validProcessor(get('RVA_NMI_SANDBOX_CAD_PROCESSOR_ID')) &&
+    get('RVA_RECOVERY456_CAD_SELECTOR')===processor &&
     [key, fields, signing].every(v => typeof v === 'string' && v.length > 0 && !/\s/.test(v)) &&
     new Set([key, fields, signing]).size === 3 &&
     get('RVA_NMI_SANDBOX_TOKENIZATION_KEY') === fields && crypto.hash('sha256', fields) === fieldsDigest);

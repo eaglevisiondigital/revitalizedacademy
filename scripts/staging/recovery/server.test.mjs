@@ -184,3 +184,35 @@ test('immutable preflight needs a current build challenge, never a session or al
   }
   assert.equal(a.calls.length+a.gatewayCalls()+a.mail.length,0);
 });
+test('the authorized #456 alias uses its own processor, independent of other reviews',async()=>{
+  const observed=[];
+  const settings={
+    RVA_BILLING_PREVIEW_SUPABASE_URL:base,RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY:'anon',
+    RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY:'server',RVA_PAYMENTS_PREVIEW_ORIGINS:alias,
+    RVA_PAYMENT_GATEWAY:'nmi',RVA_PAYMENTS_MODE:'sandbox',RVA_PAYMENTS_ENABLED:'true'
+  };
+  const handler=reviewHandler({
+    transport:async (url,options)=>{
+      if(url===base+'/auth/v1/user')return Response.json({id:actor,email:account,email_confirmed_at:now,is_anonymous:false});
+      assert.equal(url,base+'/rest/v1/rpc/rva_recovery26');
+      assert.equal(JSON.parse(options.body).p_action,'status');
+      return Response.json(status);
+    },
+    providerFactory:scope=>({cardForm:async()=>{
+      observed.push([scope.get('CONTEXT'),scope.get('RVA_RECOVERY456_CAD_SELECTOR')]);
+      return {fixture:true};
+    }})
+  });
+  async function request(origin,body={},ctx=context){
+    return handler(new Request(origin+'/api/recovery/fields',{method:'POST',body:JSON.stringify(body),
+      headers:{'content-type':'application/json',origin,authorization:'Bearer a.b.c'}}),ctx,{get:name=>{
+        assert.doesNotMatch(name,/RVA_NMI_SANDBOX_CAD_PROCESSOR_ID|RVA_BILLING_NMI_SANDBOX_API_KEY|RVA_RECOVERY456_CAD_SELECTOR/);
+        return settings[name];
+      }});
+  }
+  assert.equal((await request(alias)).status,200);
+  assert.equal((await request(alias,{processor:'other'})).status,400);
+  for(const number of ['350','457'])assert.equal((await request(alias.replace('456',number))).status,404);
+  assert.equal((await request(alias,{}, {...context,deploy:{...context.deploy,published:true}})).status,404);
+  assert.deepEqual(observed,[['deploy-preview','ccprocessora']]);
+});

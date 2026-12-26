@@ -59,6 +59,18 @@ function backend(env,transport) {
       {p_token:token,p_deploy:deploy},true),
   };
 }
+// DT approved this selector for the isolated #456 review only. This adapter
+// runs after the site, origin, deploy, database, and sandbox checks. Both
+// readiness and member operations take the same route without reading or
+// mutating the shared preview selector or using a different review's key.
+function review456Bindings(env,deploy) {
+  return Object.freeze({get(name) {
+    if(name==='CONTEXT') return deploy.context;
+    if(name==='RVA_RECOVERY456_CAD_SELECTOR') return 'ccprocessora';
+    return env.get(name);
+  }});
+}
+
 function safeSummary(s) {
   requireThat(['member','staff'].includes(s?.role)&&s.currency==='CAD'&&s.amount_cents===9900&&uuid(s.invoice_id));
   const pick=(obj,keys)=>Object.fromEntries(keys.split(' ').map(k=>[k,obj[k]]));
@@ -137,7 +149,7 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,mailb
         requireThat(env.get('RVA_PAYMENTS_MODE')==='sandbox'&&env.get('RVA_PAYMENT_GATEWAY')==='nmi'&&
           env.get('RVA_PAYMENTS_ENABLED')==='true',503,'sandbox_unavailable');
         if(op==='payment-check'){
-          const status=sandboxReadiness({get:k=>k==='CONTEXT'?deploy.context:env.get(k)});
+          const status=sandboxReadiness(review456Bindings(env,deploy));
           return respond({ready:status===200},status);
         }
         if(op==='delivery-check'){
@@ -172,7 +184,7 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,mailb
         503,'review_origin_unapproved');
       requireThat(env.get('RVA_PAYMENTS_MODE')==='sandbox'&&env.get('RVA_PAYMENT_GATEWAY')==='nmi'&&
         env.get('RVA_PAYMENTS_ENABLED')==='true',503,'sandbox_unavailable');
-      const preview={get:k=>k==='CONTEXT'?deploy.context:env.get(k)};
+      const preview=review456Bindings(env,deploy);
       const provider=c=>providerFactory(preview,transport,()=>!c||Date.parse(c.expires_at)>Date.now());
       if(op==='fields'){
         shape(body);
