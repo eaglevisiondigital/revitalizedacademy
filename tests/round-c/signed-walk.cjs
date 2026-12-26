@@ -4,13 +4,13 @@ const fs = require('node:fs');
 const {createHash} = require('node:crypto');
 const {chromium} = require('playwright');
 const {origin, test, projectRef, commit, receive} = require('./review-input.cjs');
-const checks = require('./signed-checks.cjs');
+const checks = {...require('./signed-metrics.cjs'), ...require('./signed-ping.cjs')};
 
 const dir = 'round-c-signed-in';
 const roles = ['a','b','coach'];
 const now = () => new Date().toISOString();
 const report = {
-  origin, projectRef, commit, started:now(), workflow:process.env.GITHUB_RUN_ID,
+  origin, projectRef, commit, runner:process.env.GITHUB_SHA, started:now(), workflow:process.env.GITHUB_RUN_ID,
   attempt:process.env.GITHUB_RUN_ATTEMPT, sessions:{}, notes:[], screenshots:[], results:{},
 };
 let stage = 'hosted receipt';
@@ -86,13 +86,13 @@ async function main() {
   report.browser = browser.version();
   const pages = new Map();
   const ctx = {
-    origin,run:spec.run,users:spec.users,post:{id:spec.postId, body:'Round C ' + spec.run + ' · Walk after lunch'},
+    origin,run:spec.run,users:spec.users,
     note(item,message) { report.notes.push({item,message,at:now()}); },
     async shot(target, name) {
       const page = typeof target.url === 'function' ? target : target.page();
       const role = pages.get(page);
       const url = new URL(page.url());
-      assert(role && url.origin === origin && /^c[4-6]-[a-z-]+$/.test(name));
+      assert(role && url.origin === origin && /^c[1-3]-[a-z-]+$/.test(name));
       await page.bringToFront();
       await page.locator('.rva-dashboard-splash:visible').first().waitFor({state:'hidden'});
       await page.evaluate(() => document.fonts.ready);
@@ -104,7 +104,7 @@ async function main() {
         mask:[page.locator('input[type=email]:visible,#contact-email:visible,#contact-phone:visible,#staff-email:visible'),
           page.getByText(/\S+@\S+\.\w+/)], maskColor:'#35495e'});
       report.screenshots.push({file,role,at:now(),url:origin+url.pathname+
-        (url.search === '?view=resources' ? url.search : '')+url.hash,sha256:createHash('sha256').update(bytes).digest('hex')});
+        (url.search === '?section=program' ? url.search : '')+url.hash,sha256:createHash('sha256').update(bytes).digest('hex')});
     }
   };
   try {
@@ -112,15 +112,15 @@ async function main() {
       stage = 'TEST login ' + role;
       ctx[role] = await login(browser,role,spec,pages);
     }
-    for (const item of ['C4','C5','C6']) {
+    for (const item of ['C1','C2','C3']) {
       stage = item;
-      await checkDeploy();
+      (report.deploymentChecks ??= {})[item] = await checkDeploy();
       try {
         await checks[item](ctx);
         report.results[item] = 'PASS';
       } catch (error) {
         // Full Playwright errors can contain signed URLs or private contact details.
-        const line = error.stack?.match(/signed-checks\.cjs:(\d+)/)?.[1];
+        const line = error.stack?.match(/signed-(?:metrics|ping|checks)\.cjs:(\d+)/)?.[1];
         report.results[item] = 'FAIL';
         report.notes.push({item,line,timeout:error.name === 'TimeoutError',at:now()});
         process.exitCode = 1;
@@ -141,7 +141,7 @@ async function main() {
   }
 }
 main().catch(() => { console.log('Stopped at',stage); process.exitCode = 1; }).finally(() => {
-  for (const item of ['C4','C5','C6']) report.results[item] ??= 'BLOCKED';
+  for (const item of ['C1','C2','C3']) report.results[item] ??= 'BLOCKED';
   report.stage = stage;
   report.ended = now();
   fs.writeFileSync(dir+'/receipt.json',JSON.stringify(report,null,2)+'\n');
