@@ -33,7 +33,7 @@ function page(t, role = 'member', changes = {}) {
     login: () => ({token: 'fixture-session'}),
     logout: () => ({ok: true}),
     status: () => account,
-    paid: () => account.paid_access ? {allowed: true} : {error: 403},
+    paid: () => account.paid_access ? {allowed: true, resource: {title:'Fictional lesson',prompts:['A members-only question']}} : {error: 403},
     fields: () => ({gateway: 'nmi', mode: 'sandbox', tokenizationKey: 'fixture-publishable'}),
   };
   const requests = action => calls.filter(call => call.action === action).map(call => call.body);
@@ -291,4 +291,35 @@ test('an old receipt cannot confirm a new payment, and a review pauses all mutat
   await click('#refresh');
   assert.equal(q('#replace, #recover, #retry, #resend'), null);
   assert.ok(q('#paid'));
+});
+
+test('access is checked again for the resource and denial leaves billing available',async t=>{
+  const {q,login,click,account}=page(t);
+  await login();
+  await click('#paid');
+  assert.match(q('#member-resource').textContent,/members-only/);
+  account.paid_access=false;
+  await click('#paid');
+  assert.equal(q('#member-resource').textContent,'');
+  assert.ok(q('#replace'));
+  assert.ok(q('#history'));
+});
+test('member and staff search only the displayed payment history, with receipts attached to paid rows',async t=>{
+  for(const role of ['member','staff']){
+    const {q,login,window,calls}=page(t,role,{history:[failed,{...failed,receipt_id,status:'success',last4:'6543'}]});
+    await login();
+    const filter=term=>{
+      q('#filter').value=term;
+      q('#filter').dispatchEvent(new window.Event('input'));
+    };
+    filter('declined');
+    assert.equal(q('#history button'),null);
+    filter('6543');
+    assert.ok(q('#history button'));
+    filter('nothing here');
+    assert.match(q('#history').textContent,/No matching/);
+    filter(invoice_id);
+    assert.equal(q('#history tbody').rows.length,2);
+    assert.deepEqual(calls.map(c=>c.action),['login','status']);
+  }
 });

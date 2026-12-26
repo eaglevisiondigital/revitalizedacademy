@@ -235,10 +235,16 @@
   function accessCheck() {
     return run(async () => {
       try {
-        if ((await post('paid')).allowed !== true) throw new Error('Unavailable');
+        const {allowed,resource} = await post('paid');
+        if (allowed !== true || !resource?.title || !Array.isArray(resource.prompts)) throw new Error('Unavailable');
+        const panel = element('section');
+        panel.append(element('h3', resource.title));
+        for (const prompt of resource.prompts) panel.append(element('p', prompt));
+        byId('member-resource').replaceChildren(panel);
         byId('access').textContent = 'Available';
         message('Paid member access confirmed.');
       } catch (error) {
+        byId('member-resource').replaceChildren();
         if (error.status !== 403) throw error;
         byId('access').textContent = 'Restricted';
         message('Paid access is restricted. You can still manage billing here.', true);
@@ -293,7 +299,35 @@
         valid ? money(row.amount_cents) : 'Unavailable', status,
         paid ? button('', 'View receipt', () => receipt(row), 'link') : null];
     });
-    table(byId('history'), 'Payment history', ['Date', 'Attempt', 'Card', 'Amount', 'Result', 'Receipt'], rows);
+    const container = byId('history');
+    const resultsTable = element('div');
+    const count = element('p');
+    count.setAttribute('role', 'status');
+    const filter = element('input');
+    filter.type = 'search';
+    filter.id = 'filter';
+    filter.maxLength = 80;
+    filter.autocomplete = 'off';
+    filter.placeholder = 'Date, result, last four digits or invoice ID';
+    const caption = element('label', 'Filter payment history');
+    caption.htmlFor = filter.id;
+    const update = () => {
+      const term = filter.value.trim().toLowerCase();
+      const selected = rows.filter((cells,i) => {
+        const row = data.history[i];
+        return [cells[0],cells[1],cells[2],cells[3],cells[4].textContent,
+          validId(row.invoice_id) ? row.invoice_id : '',validId(row.receipt_id) ? row.receipt_id : '']
+          .some(text => text.toLowerCase().includes(term));
+      });
+      resultsTable.replaceChildren();
+      count.textContent = selected.length + ' of ' + rows.length + ' recent attempts';
+      if (term && !selected.length) resultsTable.append(element('p','No matching payments.'));
+      else table(resultsTable, 'Payment history', ['Date', 'Attempt', 'Card', 'Amount', 'Result', 'Receipt'], selected);
+    };
+    if (rows.length) container.append(caption, filter, count);
+    container.append(resultsTable);
+    filter.addEventListener('input',update);
+    update();
     if (staff) {
       const section = element('section', '', 'panel records');
       section.append(element('h2', 'Notification history'));
@@ -353,7 +387,9 @@
       if (data.state !== 'review') {
         byId('method-actions').append(button('replace', card ? 'Replace card' : 'Add card', () => editCard(data)));
       }
-      byId('access-check').append(button('paid', 'Check paid access', accessCheck, 'link'));
+      const content = element('div');
+      content.id = 'member-resource';
+      byId('access-check').append(button('paid', 'Open member resource', accessCheck, 'link'), content);
     }
     history(data);
   }

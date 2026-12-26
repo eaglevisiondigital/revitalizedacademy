@@ -10,7 +10,8 @@ const binding = {
   RVA_BILLING_NMI_SANDBOX_APPROVED: 'true',
   RVA_BILLING_NMI_SANDBOX_MERCHANT_ID: '1376550',
   RVA_NMI_SANDBOX_MERCHANT_ID: '1376550',
-  RVA_BILLING_NMI_SANDBOX_API_KEY: api,
+  RVA_NMI_SANDBOX_API_KEY: api,
+  RVA_NMI_SANDBOX_CAD_PROCESSOR_ID: 'ccprocessora',
   RVA_BILLING_NMI_SANDBOX_TOKENIZATION_KEY: fields,
   RVA_NMI_SANDBOX_TOKENIZATION_KEY: fields,
   RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: 'synthetic-signature-key',
@@ -115,13 +116,13 @@ test('each field request verifies fresh TEST reports on fixed Query host, expose
 test('missing, mixed or unapproved keys and alternate merchants fail closed before any network call', async () => {
   for (const env of [
     ...Object.keys(binding).map(k => ({[k]: undefined})),
-    {CONTEXT: 'production'}, {RVA_BILLING_NMI_SANDBOX_APPROVED: 'false'},
+    {CONTEXT: 'production'}, {RVA_NMI_SANDBOX_CAD_PROCESSOR_ID: 'ccprocessorb'}, {RVA_BILLING_NMI_SANDBOX_APPROVED: 'false'},
     {RVA_NMI_SANDBOX_MERCHANT_ID: '1373228', RVA_BILLING_NMI_SANDBOX_MERCHANT_ID: '1373228'},
-    {RVA_BILLING_NMI_SANDBOX_API_KEY: fields}, {RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: api},
-    {RVA_NMI_SANDBOX_TOKENIZATION_KEY: 'other'}, {RVA_BILLING_NMI_SANDBOX_API_KEY: ' ' + api},
+    {RVA_NMI_SANDBOX_API_KEY: fields}, {RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: api},
+    {RVA_NMI_SANDBOX_TOKENIZATION_KEY: 'other'}, {RVA_NMI_SANDBOX_API_KEY: ' ' + api},
     {RVA_NMI_SANDBOX_TOKENIZATION_KEY: 'other', RVA_BILLING_NMI_SANDBOX_TOKENIZATION_KEY: 'other'},
   ]) {
-    const f = fixture({env: {...env, RVA_NMI_SANDBOX_API_KEY: 'no-fallback'}});
+    const f = fixture({env: {...env, RVA_BILLING_NMI_SANDBOX_API_KEY: 'no-fallback'}});
     await assert.rejects(f.gateway.renew(renewal), unavailable);
     assert.equal(f.calls.length, 0);
   }

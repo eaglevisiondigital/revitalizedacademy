@@ -25,13 +25,16 @@ function check(ok) {
 
 function bindings(env) {
   const get = name => env.get(name);
-  const key = get('RVA_BILLING_NMI_SANDBOX_API_KEY');
+  // The private acceptance credential belongs exclusively to #350.
+  // Only the canonical sandbox configuration may serve this separate review.
+  const key = get('RVA_NMI_SANDBOX_API_KEY');
   const fields = get('RVA_BILLING_NMI_SANDBOX_TOKENIZATION_KEY');
   const signing = get('RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY');
   check(get('CONTEXT') === 'deploy-preview' &&
     get('RVA_BILLING_NMI_SANDBOX_APPROVED') === 'true' &&
     get('RVA_BILLING_NMI_SANDBOX_MERCHANT_ID') === merchant &&
     get('RVA_NMI_SANDBOX_MERCHANT_ID') === merchant &&
+    validProcessor(get('RVA_NMI_SANDBOX_CAD_PROCESSOR_ID')) &&
     [key, fields, signing].every(v => typeof v === 'string' && v.length > 0 && !/\s/.test(v)) &&
     new Set([key, fields, signing]).size === 3 &&
     get('RVA_NMI_SANDBOX_TOKENIZATION_KEY') === fields && crypto.hash('sha256', fields) === fieldsDigest);

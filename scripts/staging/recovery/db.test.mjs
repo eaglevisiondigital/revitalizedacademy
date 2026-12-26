@@ -380,3 +380,27 @@ test('a normal clock needs fresh, independent permits and respects mandate revoc
   await assert.rejects(permit(f,'auto',day3.id),/permit_ineligible/);
   assert.equal(await auto(f),null);
 });
+
+test('the operator clock rejects a different build, replay and elapsed tickets even with the service role',async()=>{
+  const deploy='1'.repeat(24);
+  const ticket=(randomUUID()+randomUUID()).replaceAll('-','');
+  await admin.query('begin');
+  try {
+    await admin.query(`insert into recovery26.clock(deploy,expires_at,ticket,ticket_expires)
+      values($1,clock_timestamp()+interval '2 minutes',sha256(convert_to($2,'UTF8')),clock_timestamp()+interval '25 seconds')`,[deploy,ticket]);
+    await admin.query('set local role service_role');
+    const tick=id=>scalar('public.rva_recovery26_tick($1,$2)',[ticket,id]);
+    assert.equal(await tick('2'.repeat(24)),false);
+    assert.equal(await tick(deploy),true);
+    assert.equal(await tick(deploy),false);
+    await admin.query('reset role');
+    assert.equal(await scalar('(select received from recovery26.clock)'),1);
+    await admin.query(`update recovery26.clock set ticket=sha256(convert_to($1,'UTF8')),
+      ticket_expires=clock_timestamp()-interval '1 second'`,[ticket]);
+    assert.equal(await tick(deploy),false);
+    for (const role of ['anon','authenticated','service_role']){
+      assert.equal(await scalar("has_function_privilege($1,'public.rva_recovery26_tick(text,text)','execute')",[role]),role==='service_role');
+      assert.equal(await scalar("has_function_privilege($1,'recovery26.start_clock(text)','execute')",[role]),false);
+    }
+  }finally{await admin.query('rollback');}
+});

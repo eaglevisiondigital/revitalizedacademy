@@ -154,3 +154,12 @@ test('readiness distinguishes an unapproved review from a missing service withou
     assert.equal(a.calls.length+a.sales.length+a.mail.length,0);
   }
 });
+test('the subscriber resource requires a current entitlement even after a positive summary',async()=>{
+  for (const [role,paid_access,ok] of [['member',true,true],['member',false,false],['staff',true,false]]){
+    const a=app({rpc:{status:{...status,role,paid_access:true},paid:{paid_access}}});
+    const r=await a.post('paid');
+    assert.equal(r.status,ok?200:403);
+    assert.equal(JSON.stringify(r.data).includes('Weekly reflection'),ok);
+    assert.equal(a.gatewayCalls(),0);
+  }
+});

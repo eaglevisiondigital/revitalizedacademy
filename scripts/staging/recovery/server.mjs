@@ -148,7 +148,11 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,mailb
         if(op==='paid'){
           shape(body);
           requireThat(s.role==='member'&&(await rpc('paid',actor,{}))?.paid_access===true,403,'billing_only');
-          return respond({allowed:true});
+          // This is the only subscriber resource on this isolated review.
+          // Keep its content off the static site and reauthorize every request.
+          return respond({allowed:true,resource:{title:'Weekly reflection',prompts:[
+            'What worked well this week?', 'What would you like to try next week?'
+          ]}});
         }
         requireThat(s.role===(['resend','retry'].includes(op)?'staff':'member'),403,'denied');
       }
