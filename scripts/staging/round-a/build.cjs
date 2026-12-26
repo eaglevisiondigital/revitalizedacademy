@@ -39,7 +39,7 @@ function previewConfig(env) {
 
 function memberFiles(inventory) {
   const files = new Set([
-    'js/environment.js', 'js/foundations-pricing.js', 'css/dashboard-splash.css', 'css/review-standard.css',
+    'js/environment.js', 'js/foundations-pricing.js', 'css/dashboard-splash.css', 'css/review-standard.css', 'css/platform-finish.css',
     'assets/images/revitalized-icon-approved.png', 'assets/images/revitalized-logo-dark-approved-v69.png',
     'assets/images/revitalized-logo-light-approved.png', 'assets/images/approved-hero-justyn-elle.png',
     'assets/images/justyn-elle-approved-untouched.png', 'assets/social-share/website.png',

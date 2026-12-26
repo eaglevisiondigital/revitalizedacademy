@@ -43,7 +43,7 @@ function build(env=process.env,out=path.join(root,'dist')) {
   }
   for (const file of ['assets/fonts/noto-sans/noto-sans-latin-wght-normal.woff2','assets/fonts/noto-sans/ofl.txt',
     'health-hope-live.html','js/health-hope-live.js','css/health-hope-live.css','assets/images/justyn-elle-approved-untouched.png',
-    'css/review-standard.css','css/dashboard-splash.css','portal/portal-starting-score.js','portal/health-hope-live.html',
+    'css/review-standard.css','css/platform-finish.css','css/dashboard-splash.css','portal/portal-starting-score.js','portal/health-hope-live.html',
     'portal/health-hope-live.css','portal/health-hope-live.js','portal/portal-dashboard-switcher.js','portal/portal-dashboard-switcher.css',
     'portal/affiliate-office/referral-qr.mjs','member/recipe-photography.js','member/share-graphics/health-hope-live-real-photo.png',
     'assets/images/justyn-elle-professional-approved-102.png','portal/manifest.webmanifest','assets/social-share/website.png','assets/social-share/vitality-roadmap.png']) files.add(file);

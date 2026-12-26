@@ -33,7 +33,10 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(all.slice(-1), release.member_progress);
   assert.deepEqual(release.local_day, ['member/navigation/local-day.js', 'member/challenges/index.html']);
   for (const file of release.local_day) assert.ok(all.includes(file));
-  const paths = all.slice(0, -1).filter(file => !nutrition.includes(file) && !release.local_day.includes(file));
+  assert.deepEqual(release.platform_finish, ['css/platform-finish.css']);
+  assert.ok(all.includes('css/platform-finish.css'));
+  const paths = all.slice(0, -1).filter(file =>
+    !nutrition.includes(file) && !release.local_day.includes(file) && !release.platform_finish.includes(file));
   const head = '8359afb6a3518ff0c65d0e41e9eb84603cdeb4c4';
   const main = 'dfc919235522376805c90b6cbee633c2b5dfd308';
   // CI checks out full history. An exported tree can use the independent path digest.
@@ -204,6 +207,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     'portal/portal.js': '// Locked staff session logic',
     'portal/portal-people.js': '// Locked CRM logic',
     'portal/index.html': read('portal/index.html')
+      .replace('  <link rel="stylesheet" href="/css/platform-finish.css?v=1">\n', '')
       .replace('  <script defer src="portal-member-recovery.js?v=1"></script>\n', '')
       .replace(/\/css\/review-standard\.css\?v=\d+/, '/portal/portal-coach-workspace.css?v=1')
       .replace('<section id="client-starting-score"', '<section id="coach-record-actions"')
@@ -262,6 +266,13 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       assert.doesNotMatch(output(file), /#hero54-title\s+br:nth-of-type\(3\)\s*\{[^}]*display\s*:\s*none/i);
       assert.doesNotMatch(output(file), /#hero54-title\s*>?\s*span::?before\s*\{[^}]*content\s*:/i);
     }
+  });
+  await t.test('only the member and staff entry points load the platform finish once', () => {
+    for (const file of ['member/app/index.html', 'portal/index.html', 'index.html', 'portal/health-hope-live.html']) {
+      const expected = ['member/app/index.html', 'portal/index.html'].includes(file) ? 1 : 0;
+      assert.equal(output(file).split('href="/css/platform-finish.css?v=1"').length - 1, expected, file);
+    }
+    assert.equal(output('css/platform-finish.css'), read('css/platform-finish.css'));
   });
   await t.test('both production portal documents load the packaged workspace borders', () => {
     for (const file of ['portal/index.html', 'portal/health-hope-live.html']) {

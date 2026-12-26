@@ -67,6 +67,7 @@ function reviewedPaths() {
     }
     paths.push(...files);
   }
+  addReviewedFiles(release.platform_finish, ['css/platform-finish.css']);
   addReviewedFiles(release.local_day, ['member/navigation/local-day.js', 'member/challenges/index.html']);
   const corrections = release.acceptance_corrections;
   // Check the existing groups without adding duplicate entries to the overlay.

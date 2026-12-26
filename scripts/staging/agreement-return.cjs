@@ -118,7 +118,7 @@ module.exports = async function agreementPreview(env, config, destination) {
       'member/app/dashboard-view.js', 'member/app/health-mission.css', 'member/app/health-mission.js',
       'member/app/home-profile-photo.js', 'member/app/member-intake.css', 'member/app/member-intake.js',
       'member/app/member-profile-age.css', 'member/app/pending-agreement.js',
-      'css/dashboard-splash.css', 'css/review-standard.css', 'assets/images/revitalized-icon-approved.png',
+      'css/dashboard-splash.css', 'css/review-standard.css', 'css/platform-finish.css', 'assets/images/revitalized-icon-approved.png',
       'assets/images/revitalized-logo-dark-approved-v69.png', 'assets/images/revitalized-logo-light-approved.png',
       ...receipt.packaged.map(entry => entry.path).filter(file => file.startsWith('assets/fonts/noto-sans/')),
     ];
