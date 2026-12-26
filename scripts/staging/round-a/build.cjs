@@ -144,7 +144,12 @@ async function build(env, output) {
     const receipt = { commit: env.COMMIT_REF, projectRef };
     write(receiptFile, JSON.stringify(receipt) + '\n');
 
-    // Never mix an earlier deploy's files into this preview.
+    // Netlify can restore dist from the previous #434 deploy, including
+    // its obsolete backend receipt. Keep it outside the new publish tree.
+    if (coaching) {
+      replaceCoachingOutput(root, dist);
+      return receipt;
+    }
     if (fs.existsSync(target)) {
       assert.equal(fs.realpathSync(target), target);
       if (fs.readdirSync(target).length) {
@@ -161,4 +166,18 @@ async function build(env, output) {
   }
 }
 
-module.exports = { build, previewConfig };
+function replaceCoachingOutput(base, staged) {
+  const target = path.join(base, 'dist');
+  const old = fs.lstatSync(target, { throwIfNoEntry: false });
+  if (old) {
+    assert(old.isDirectory(), 'Unsafe preview output path');
+    const cache = path.join(base, '.netlify');
+    fs.mkdirSync(cache, { recursive: true });
+    assert(fs.lstatSync(cache).isDirectory(), 'Unsafe preview cache path');
+    const backup = fs.mkdtempSync(path.join(cache, 'previous-434-'));
+    fs.renameSync(target, path.join(backup, 'dist'));
+  }
+  fs.renameSync(staged, target);
+}
+
+module.exports = { build, previewConfig, replaceCoachingOutput };

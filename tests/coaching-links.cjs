@@ -29,6 +29,26 @@ test('PR 434 pins TEST even when Netlify supplies a different shared preview key
     DEPLOY_PRIME_URL: env.DEPLOY_PRIME_URL.replace('434', '425') }), /branch and review/);
 });
 
+test('the previous preview receipt and assets stay out of the new coaching deploy', t => {
+  const { replaceCoachingOutput } = require('../scripts/staging/round-a/build.cjs');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const base = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'coaching-output-'));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const target = path.join(base, 'dist');
+  const staged = path.join(base, 'staged');
+  for (const dir of [target, staged]) fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(target, 'coaching-links.json'), JSON.stringify({ projectRef:'obsolete' }));
+  fs.writeFileSync(path.join(target, 'stale.js'), 'old');
+  fs.writeFileSync(path.join(staged, 'coaching-links.json'), JSON.stringify({ projectRef:'nqijwrtgnivvkocwqkmh' }));
+  replaceCoachingOutput(base, staged);
+  assert.deepEqual(fs.readdirSync(target), ['coaching-links.json']);
+  assert.equal(JSON.parse(read(path.join(target, 'coaching-links.json'))).projectRef, 'nqijwrtgnivvkocwqkmh');
+  fs.renameSync(target, staged);
+  fs.symlinkSync(staged, target, 'dir');
+  assert.throws(() => replaceCoachingOutput(base, staged), /Unsafe preview output/);
+});
+
 const zoom = 'https://us02web.zoom.us/j/00000000000?pwd=example&from=coach';
 const session = {
   appointment_id: 'booking', scheduled_start: '2035-03-14T15:00:00Z',
