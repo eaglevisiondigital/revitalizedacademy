@@ -116,6 +116,11 @@ function portal({origin,post,html,script},role) {
       check(q('#dialog').open && (op==='resend' || /CA\$99\.00/.test(q('#confirm').textContent)),'explicit confirmation');
       await perform(op,[op,'status'],()=>click('#confirm'));
     },
+    async staleAccess(){
+      check(current.paid_access && q('#member-resource h3'),'existing lesson');
+      await perform('fresh decision',[['paid',403]],()=>click('#paid'));
+      check(!q('#member-resource').childElementCount && q('#access').textContent==='Restricted','clear stale content');
+    },
     async access(allowed){
       check(current.paid_access===allowed,'access flag');
       for(const op of resources){
@@ -165,8 +170,31 @@ module.exports=async function drive(options){
     await member.login();
     await staff.login();
     let phase='Read-only billing views';
-    const initial=member.data;
+    let initial=member.data;
     check(initial.invoice_id===staff.data.invoice_id,'assigned member');
+    // Keep the existing member session alive through the final scheduled
+    // retry. The driver can read status but can never cause a clock tick.
+    if(initial.state==='grace' && version(initial)===2 && initial.history.length===3){
+      declines(initial,3);
+      const due=Date.parse(initial.next_retry_at);
+      const wait=due-Date.now();
+      check(initial.accelerated && due===Date.parse(initial.due_at)+420000 &&
+        wait<=240000 && wait>=-30000 && !staff.data.can_retry && !staff.data.can_resend,'day 7 due');
+      if(wait>20000){
+        await member.access(true);
+        await letters(staff,[...letters1,'failure']);
+        await delay(Math.max(0,due-Date.now()));
+        let latest;
+        do {
+          await delay(2500);
+          latest=await member.read('status');
+        }while(latest.state==='grace' && Date.now()<due+35000);
+        check(latest.state==='past_due' && latest.invoice_id===initial.invoice_id,'automatic pause');
+        await member.staleAccess();
+      }else await delay(Math.max(0,due+14000-Date.now()));
+      initial=await member.refresh();
+      check(initial.state==='past_due' && initial.history.length===4,'past due after scheduled decline');
+    }
     if(initial.state==='current' && version(initial)===0 && !initial.history.length){
       await member.replace(1);
       check(!member.data.history.length,'first save did not pay');

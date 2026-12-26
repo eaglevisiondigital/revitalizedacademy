@@ -69,12 +69,19 @@ test('Two immutable builds exercise portal, access and private clock with fixtur
       return drive({origin,post,html:{member:html,staff:html},script:read('ui/recovery.js')});
     }
     assert.match(await phase(),/grace/);
-    for(const offset of [181,422]){
+    // Optional longer check of an already-open portal losing access.
+    // Only this socket-only database uses shifted fixture dates.
+    const sustained=process.env.RVA_PROBE_SUSTAINED==='1';
+    for(const offset of sustained?[394]:[181,422]){
       await sql("begin;update probe456.clock set due_at=clock_timestamp()-make_interval(secs=>"+offset+");"+
         "update probe456.invoices set due_at=(select due_at from probe456.clock);"+
         "update probe456.accounts set first_due=(select due_at from probe456.clock);select probe456.tick();commit;");
     }
-    assert.match(await phase(),/past due/);
+    if(sustained){
+      const tick=new Promise(resolve=>setTimeout(resolve,26500)).then(()=>sql('select probe456.tick()'));
+      const [result]=await Promise.all([phase(),tick]);
+      assert.match(result,/past due/);
+    }else assert.match(await phase(),/past due/);
     assert.deepEqual((await sql('select slot from probe456.slots order by slot')).rows.map(r=>r.slot),[0,3,7]);
     for(const table of ['cron.job','recovery26.accounts','probe456.sessions where digest is not null','probe456.outbox where message_id is not null']){
       assert.equal((await sql('select * from '+table)).rowCount,0);
