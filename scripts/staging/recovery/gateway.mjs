@@ -202,6 +202,11 @@ function parseReply(body, request) {
   check(!form.has('amount') || form.get('amount') === (request.amount ?? '0.00'));
   check(!form.get('partial_payment_balance') || /^0(?:\.0+)?$/.test(form.get('partial_payment_balance')));
   if (request.type === 'sale') check(!vaultId || vaultId === request.customer_vault_id);
+  if (request.initiated_by === 'customer' && !request.billing_method) {
+    check([null, 'customer'].includes(form.get('initiated_by')) &&
+      [null, request.stored_credential_indicator].includes(form.get('stored_credential_indicator')) &&
+      !form.get('billing_method'));
+  }
   if (!approved) return decline(disposition(code, text, adviceFields.map(k => form.get(k))), code, transactionId);
   if (request.type === 'validate') check(validVault(vaultId));
   return {status: 'approved', transactionId, vaultId};
@@ -222,6 +227,12 @@ function readTransaction(xml, expected) {
     [undefined, transactionId, initialTransactionId].includes(original) &&
     (initial === undefined || initial === initialTransactionId) &&
     (!returnedVault || returnedVault === vaultId));
+  // An unscheduled event charge must belong to the authorized card.
+  if (expected.eventPurchase) {
+    check(returnedVault === vaultId || initial === initialTransactionId || original === initialTransactionId);
+    check([undefined, 'customer'].includes(field(tx, 'initiated_by')) &&
+      [undefined, 'used'].includes(field(tx, 'stored_credential_indicator')) && !field(tx, 'billing_method'));
+  }
   const actions = tx.children.filter(v => v.name === 'action');
   check(actions.length === 1 || (!validate && actions.length === 2 && condition === 'complete'));
   const [action, settlement] = actions;
@@ -302,6 +313,16 @@ function renewal(data, confirm) {
 }
 
 export function testGateway(env, transport = fetch, maySubmit = () => true) {
+  return createGateway(env, transport, maySubmit, false);
+}
+
+// Separate, server-only factory. Its caller supplies no gateway form fields
+// or transaction type. Event purchases cannot authorize subsequent renewals.
+export function eventCardGateway(env, transport = fetch, maySubmit = () => false) {
+  return createGateway(env, transport, maySubmit, true);
+}
+
+function createGateway(env, transport, maySubmit, event) {
   let used = false;
   async function preflight() {
     try {
@@ -359,7 +380,7 @@ export function testGateway(env, transport = fetch, maySubmit = () => true) {
     }
   }
 
-  return Object.freeze({
+  const card = {
     async cardForm() {
       const {fields} = await preflight();
       return {gateway: 'nmi', mode: 'sandbox', tokenizationKey: fields};
@@ -369,9 +390,26 @@ export function testGateway(env, transport = fetch, maySubmit = () => true) {
       check(validNmiToken(item.paymentToken) && /[a-z]/i.test(item.paymentToken));
       return submit(item, {
         type: 'validate', payment_token: item.paymentToken, customer_vault: 'add_customer',
-        initiated_by: 'customer', stored_credential_indicator: 'stored', billing_method: 'initial_recurring',
+        initiated_by: 'customer', stored_credential_indicator: 'stored',
+        ...(!event && {billing_method: 'initial_recurring'}),
       });
     },
+  };
+  if (event) return Object.freeze({
+    ...card,
+    async payOnce(data) {
+      const item = claim(data, ['reference', 'amountCents', 'vaultId', 'initialTransactionId']);
+      check([9900, 26700, 47400, 82800].includes(item.amountCents) &&
+        validVault(item.vaultId) && validTransaction(item.initialTransactionId));
+      // NMI Credential on File Best Practices, unscheduled customer transaction.
+      return submit({...item, eventPurchase: true}, {
+        type: 'sale', amount: decimal(item.amountCents), customer_vault_id: item.vaultId,
+        initial_transaction_id: item.initialTransactionId, initiated_by: 'customer', stored_credential_indicator: 'used',
+      });
+    },
+  });
+  return Object.freeze({
+    ...card,
     async renew(data) {
       const item = renewal(data, false);
       return submit(item, {

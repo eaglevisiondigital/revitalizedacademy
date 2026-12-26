@@ -840,3 +840,20 @@
 
 [[context."codex/rva-recovery-test-20261226".plugins]]
   package = "./scripts/staging/recovery/check"
+
+# Unpublished synthetic event review. No default build, worker or public site changes.
+[context."codex/rva-event-test-20261226"]
+  command = '(test -f node_modules/jsdom/package.json || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && env -i PATH="$PATH" node scripts/staging/event/build.mjs "$COMMIT_REF" "$DEPLOY_ID" "$CONTEXT" "$REVIEW_ID" "${HEAD:-$BRANCH}" "$SITE_ID"'
+  publish = "dist/event457"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-event-test-20261226".environment]
+  NODE_VERSION = "24"
+  NPM_FLAGS = "--include=dev"
+
+[context."codex/rva-event-test-20261226".functions]
+  directory = "scripts/staging/event/functions"
+  node_bundler = "esbuild"
+
+[[context."codex/rva-event-test-20261226".plugins]]
+  package = "./scripts/staging/event/check"

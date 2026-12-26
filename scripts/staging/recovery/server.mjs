@@ -21,7 +21,7 @@ function shape(obj,...keys){
 // Supabase Auth validates the member or staff session. The database assigns
 // the account and role. No actor, amount, timing, method ID or mail address is
 // taken from a browser. Anonymous and unrelated users never reach billing.
-function backend(env,transport) {
+function backend(env,transport,event=false) {
   const anon=env.get('RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY');
   const service=env.get('RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY');
   requireThat(anon && service && anon!==service,503,'test_database_unavailable');
@@ -47,10 +47,10 @@ function backend(env,transport) {
     async user(auth) {
       requireThat(session.test(auth),401,'sign_in_required');
       const u=await request('/auth/v1/user',auth);
-      requireThat(uuid(u?.id)&&u.email_confirmed_at&&u.is_anonymous===false&&account(u.email),403,'synthetic_only');
+      requireThat((!event || u?.email?.startsWith('member-'))&&uuid(u?.id)&&u.email_confirmed_at&&u.is_anonymous===false&&account(u.email),403,'synthetic_only');
       return u.id;
     },
-    rpc:(action,actor,data)=>request('/rest/v1/rpc/rva_recovery26','Bearer '+service,
+    rpc:(action,actor,data)=>request(event?'/rest/v1/rpc/rva_event26':'/rest/v1/rpc/rva_recovery26','Bearer '+service,
       {p_action:action,p_actor:actor,p_data:data},true),
     tick:(token,deploy)=>request('/rest/v1/rpc/rva_recovery26_tick','Bearer '+service,
       {p_token:token,p_deploy:deploy},true),
@@ -196,3 +196,7 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,mailb
     }
   };
 }
+
+// Share session verification, never a URL, amount, actor or credential supplied by the browser.
+export {Closed, requireThat, shape, uuid, respond};
+export const eventBackend=(env,transport)=>backend(env,transport,true);

@@ -1364,3 +1364,6 @@ Run `node scripts/prepare-access-guidance.cjs INPUT OUTPUT` against the reviewed
 
 ## December 26 · Billing recovery TEST review
 [Comparison and baseline](docs/engineering/recovery-test-20261226.md). Dedicated synthetic recovery review only. Main payments, the approved #350 fixtures and production controls remain unchanged. A draft review is not release authorization.
+
+## December 26 · Event checkout TEST review
+[Quick links and QR codes](docs/engineering/event-payment-test.md) are a separate draft stacked on #456. No enrollment, schedule changes, SMS, published site or existing payment records are part of this review.
