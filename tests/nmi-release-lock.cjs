@@ -89,6 +89,11 @@ test('Account current plan uses the full Foundations charge and leaves other pro
   Object.assign(plan,{amount_cents:9900,commitment_months:1});
   await account.load();
   assert.match(root.textContent,/99\.00\/month · 3-month minimum advertised.*saved minimum is 1 month/);
+  plan.amount_cents=8900;
+  await account.load();
+  assert.match(root.textContent,/Review the saved billing terms.*\$99 a month.*\$267 for the first three months/);
+  assert.doesNotMatch(root.textContent,/89/);
+  assert.equal(plan.amount_cents,8900);
   Object.assign(plan,{name:'Another plan',amount_cents:26700});
   await account.load();
   assert.match(root.textContent,/267\.00 per month/);

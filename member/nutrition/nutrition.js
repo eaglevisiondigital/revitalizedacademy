@@ -14,7 +14,9 @@
   // should show the new day. An explicit historical link stays pinned.
   const liveDate = initialDate === window.RVALocalDay?.current().date;
   const isSummary = document.body.dataset.nutritionView === "summary";
-  const mount = isSummary ? window.RVAClientNutrition?.mountSummary : window.RVAClientNutrition?.mount;
+  const isDetox = document.body.dataset.nutritionView === "detox";
+  const mount = isDetox ? window.RVADetox?.mount :
+    isSummary ? window.RVAClientNutrition?.mountSummary : window.RVAClientNutrition?.mount;
   if (isSummary && /^\d{4}-\d{2}-\d{2}$/.test(initialDate || "")) {
     document.getElementById("nutrition-back").href = `/member/nutrition/?date=${initialDate}`;
   }
@@ -42,7 +44,7 @@
     signIn.hidden = true;
     if (signOut) signOut.hidden = true;
     retry.hidden = true;
-    search.hidden = true;
+    if (search) search.hidden = true;
     dock.hidden = true;
   }
 
@@ -87,7 +89,7 @@
       status.hidden = true;
       root.hidden = false;
       if (signOut) signOut.hidden = false;
-      search.hidden = isSummary;
+      if (search) search.hidden = isSummary;
       dock.hidden = false;
     } catch {
       if (run !== authorizationRun) return;
@@ -97,7 +99,11 @@
   }
 
   retry.addEventListener("click", authorize);
-  search.addEventListener("click", () => root.querySelector('[data-nutrition="search"]')?.focus());
+  search?.addEventListener("click", () => {
+    const browse = root.querySelector('[data-nutrition="browse"]');
+    if (browse && window.RVAFoodSearch) browse.click();
+    else root.querySelector('[data-nutrition="search"]')?.focus();
+  });
   signOut?.addEventListener("click", async () => {
     authorizationRun++;
     verifyingUserId = undefined;

@@ -148,3 +148,41 @@ test('late fonts remeasure all visible fallback fields without changing the miss
   assert.ok(inputs.every(input => input.style.height === '82px'));
   assert.equal(fields().length, 0);
 });
+
+test('a started mission lets the coach change all three parts without unlocking earlier stages', async t => {
+  const data = {
+    can_manage: true, can_view_completion: true, can_edit_start: false, state: 'active',
+    revision: '2026-12-24T14:30:12.034321Z', starts_on: '2026-12-12',
+    milestones: [10,20,30,40].map(day => ({
+      day, status: day===10?'elapsed':day===20?'active':'upcoming',
+      can_edit: day>20, can_revise: day===20, target: 'Walk more',
+      focus_areas:'', recommendations:'',
+      habits:['A','B','C','D'].map(title => ({title,completed_days:1,target_days:10}))
+    }))
+  };
+  let writes=0;
+  const {form,panel,fields,fill,open}=editor(t,async (name,args)=>{
+    if(name==='set_client_health_mission'){
+      writes++;
+      assert.equal(args.p_milestones[1].revision,data.revision);
+      assert.equal(args.p_milestones[1].habits[0],'Evening walk');
+      assert.equal(args.p_milestones[1].focus_areas,'Movement');
+      assert.equal(args.p_milestones[1].recommendations,'Start slowly');
+      return {error:{code:'PT409'}};
+    }
+    return {data};
+  });
+  await open();
+  assert.equal(form.querySelector('input[type=date]').disabled,true);
+  assert.equal(fields()[1].matches(':disabled'),true);
+  assert.equal(fields()[8].matches(':disabled'),false);
+  assert.match(panel.textContent,/1 of 10 days completed/);
+  fill(fields()[8],'Evening walk');
+  fill(fields()[12],'Movement');
+  fill(fields()[13],'Start slowly');
+  form.requestSubmit();
+  await settle();
+  assert.equal(writes,1);
+  assert.match(panel.querySelector('[role=status]').textContent,/latest version/);
+  assert.equal(fields()[8].value,'Evening walk');
+});

@@ -33,7 +33,10 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(all.slice(-1), release.member_progress);
   assert.deepEqual(release.local_day, ['member/navigation/local-day.js', 'member/challenges/index.html']);
   for (const file of release.local_day) assert.ok(all.includes(file));
-  const paths = all.slice(0, -1).filter(file => !nutrition.includes(file) && !release.local_day.includes(file));
+  assert.deepEqual(release.platform_finish, ['css/platform-finish.css']);
+  assert.ok(all.includes('css/platform-finish.css'));
+  const paths = all.slice(0, -1).filter(file =>
+    !nutrition.includes(file) && !release.local_day.includes(file) && !release.platform_finish.includes(file));
   const head = '8359afb6a3518ff0c65d0e41e9eb84603cdeb4c4';
   const main = 'dfc919235522376805c90b6cbee633c2b5dfd308';
   // CI checks out full history. An exported tree can use the independent path digest.
@@ -60,7 +63,7 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js']);
   assert.deepEqual(release.homepage_hero, ['index.html', 'css/hero54.css', 'css/header-glass.css', 'js/app.js']);
   for (const file of release.homepage_hero) assert.ok(paths.includes(file), file);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 5 + 2 + 1);
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 6 + 2 + 1);
   for (const file of release.foundations_pricing) {
     assert.ok(require('../config/public-files.json').includes(file), file);
     assert.ok(paths.includes(file), file);
@@ -186,14 +189,17 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       .replace(/<h1 id="hero54-title">.*?<\/h1>/, '<h1 id="hero54-title">Chronic Health<br>Struggles Don’t<br>Have to Define Your<br><span>Family’s Future</span></h1>')
       .replace('js/app.js?v=20261218-1', 'js/app.js?v=matrix-popups-20260909'),
     'member/onboarding/onboarding.js': '// Locked account and agreement logic\n' + read('member/onboarding/onboarding.js')
+      .replace(/    const name=window\.RVAFoundationsPricing[\s\S]*?(?=    showProgramCopy\(card,packages\.get\()/, "    card.append(node('h2',enrollment.program_name));\n")
       .replace(/  function enrollmentPrice\([\s\S]*?(?=  function renderEnrollment\()/,
         '  // The legacy context calls every tier monthly\n  // Only use a checkout supplied by the server\n'),
     'portal/portal-client-foundation.js': read('portal/portal-client-foundation.js')
+      .replace(/    const displayProgram[\s\S]*?(?=    el\("client-membership-status"\))/, '    el("client-program-name").textContent = program?.name;\n')
       .replace(/    const billing = window.RVAFoundationsPricing[\s\S]*?(?=    el\("client-assigned-coach"\))/,
         '    el("client-billing-summary").textContent = "old summary";\n'),
     'portal/portal-client-lifecycle.js': read('portal/portal-client-lifecycle.js')
       .replace(/  function foundationsTerms\([\s\S]*?(?=  function planText\()/, '')
       .replace(/    const saved=state.enrollment_plan[\s\S]*?(?=\n    const payment=)/, '    const saved=state.enrollment_plan;')
+      .replace('Program:programName', 'Program:state.program_name')
       .replace('Plan:planName,Market:', "Plan:saved?.display_name||state.plan_code||'Not selected',Market:"),
     'portal/portal-agreements.js': read('portal/portal-agreements.js')
       .replace(/  function prefillFoundations\([\s\S]*?(?=  async function prefillClientContract\()/, '')
@@ -204,6 +210,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     'portal/portal.js': '// Locked staff session logic',
     'portal/portal-people.js': '// Locked CRM logic',
     'portal/index.html': read('portal/index.html')
+      .replace('  <link rel="stylesheet" href="/css/platform-finish.css?v=1">\n', '')
       .replace('  <script defer src="portal-member-recovery.js?v=1"></script>\n', '')
       .replace(/\/css\/review-standard\.css\?v=\d+/, '/portal/portal-coach-workspace.css?v=1')
       .replace('<section id="client-starting-score"', '<section id="coach-record-actions"')
@@ -262,6 +269,13 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       assert.doesNotMatch(output(file), /#hero54-title\s+br:nth-of-type\(3\)\s*\{[^}]*display\s*:\s*none/i);
       assert.doesNotMatch(output(file), /#hero54-title\s*>?\s*span::?before\s*\{[^}]*content\s*:/i);
     }
+  });
+  await t.test('only the member and staff entry points load the platform finish once', () => {
+    for (const file of ['member/app/index.html', 'portal/index.html', 'index.html', 'portal/health-hope-live.html']) {
+      const expected = ['member/app/index.html', 'portal/index.html'].includes(file) ? 1 : 0;
+      assert.equal(output(file).split('href="/css/platform-finish.css?v=1"').length - 1, expected, file);
+    }
+    assert.equal(output('css/platform-finish.css'), read('css/platform-finish.css'));
   });
   await t.test('both production portal documents load the packaged workspace borders', () => {
     for (const file of ['portal/index.html', 'portal/health-hope-live.html']) {
@@ -403,7 +417,14 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     assert.match(output('portal/portal-agreements.js'), /prefillFoundations\(intent,agreementBillingInterval\)/);
     assert.match(output('portal/portal-client-lifecycle.js'), /Plan:planName,Market:/);
     assert.match(output('portal/portal-client-foundation.js'), /summary\(membership\)/);
-    assert.match(output('enroll.html'), /holistic_foundations_3_month">\$267 for 3 months paid up front/);
+    assert.match(output('enroll.html'), /holistic_foundations_3_month">\$267 for the first 3 months/);
+    for (const page of ['enroll.html','plans.html']) {
+      assert.match(output(page), /js\/foundations-pricing\.js\?v=20261226[\s\S]*js\/program-package\.js\?v=20261226/);
+      assert.match(output(page), /\$99 a month with a 3-month minimum\. Or pay \$267 for the first three months up front\./);
+    }
+    for (const file of ['js/program-package.js','member/onboarding/onboarding.js','portal/portal-client-lifecycle.js','portal/portal-programs.js']) {
+      assert.match(output(file), /catalogCopy/);
+    }
     assert.doesNotMatch(output('enroll.html'), /\$89|\$79|\$69/);
   });
   assert.match(output('portal/portal-programs.js'), /function saveCourseLesson/);

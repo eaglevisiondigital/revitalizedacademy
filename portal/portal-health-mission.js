@@ -86,7 +86,12 @@
     const group = node('fieldset');
     const target = field('Target', row?.target, 2000);
     group.append(node('legend', day === 40 ? 'Day 40 end goal' : `Day ${day}`), target.caption);
-    if (row?.can_edit === false && data.can_manage === true) group.append(node('small', 'This milestone is locked.'));
+    const active = row?.status === 'active';
+    const editable = data.can_manage === true && (row
+      ? (active && data.revision ? row.can_revise === true : row.can_edit === true)
+      : data.milestones.length === 0);
+    if (!editable && data.can_manage === true) group.append(node('small', 'This milestone is locked.'));
+    if (editable && active) group.append(node('small', 'Current milestone. Editing a habit keeps its check-ins.'));
     const habits = Array.from({ length: 4 }, (_, index) => {
       const existing = row?.habits?.[index];
       const habit = field(`Non-negotiable habit ${index + 1}`, existing?.title, 1000);
@@ -96,9 +101,17 @@
       group.append(habit.caption);
       return habit.input;
     });
-    const editable = data.can_manage === true && (row ? row.can_edit === true : data.milestones.length === 0);
+    const guidance = {};
+    if (row && data.revision && (data.state === 'active' || row.focus_areas || row.recommendations)) {
+      for (const [key, label] of [['focus_areas', 'Focus areas'], ['recommendations', 'Recommendations']]) {
+        const extra = field(label, row[key], 2000);
+        extra.input.required = false;
+        group.append(extra.caption);
+        guidance[key] = extra.input;
+      }
+    }
     group.disabled = !editable;
-    return { day, group, target: target.input, habits, editable };
+    return { day, group, target: target.input, habits, editable, guidance };
   }
 
   function display(current, data) {
@@ -138,8 +151,10 @@
     event.preventDefault();
     const current = scope;
     if (!current?.data?.can_manage || current.saving || save.hidden || !form.reportValidity()) return;
-    const milestones = current.stages.map(({ day, target, habits }) => ({
+    const milestones = current.stages.map(({ day, target, habits, guidance }) => ({
       day, target: target.value.trim(), habits: habits.map(habit => habit.value.trim()),
+      ...(guidance.focus_areas ? { revision: current.data.revision,
+        focus_areas: guidance.focus_areas.value.trim(), recommendations: guidance.recommendations.value.trim() } : {}),
     }));
     const invalid = milestones.find(stage => !stage.target || stage.habits.some(habit => !habit) ||
       new Set(stage.habits.map(habit => habit.replace(/\s+/g, ' ').toLowerCase())).size !== 4);
@@ -157,8 +172,10 @@
       if (!data?.starts_on) throw Error('No health mission returned');
       display(current, data);
       message.textContent = 'Health Mission saved.';
-    } catch {
-      if (scope === current) message.textContent = 'The mission couldn’t save. Reopen the client to refresh milestone access, then try again.';
+    } catch (error) {
+      if (scope === current) message.textContent = error?.code === 'PT409'
+        ? 'The mission changed. Reopen the client and review the latest version.'
+        : 'The mission couldn’t save. Reopen the client to refresh milestone access, then try again.';
     } finally {
       if (scope === current) setBusy(current, false);
     }

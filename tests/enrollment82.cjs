@@ -7,14 +7,14 @@ const thankYou = fs.readFileSync('enrollment-thank-you.html', 'utf8');
 const css = fs.readFileSync('css/enrollment82.css', 'utf8');
 const js = fs.readFileSync('js/enrollment82.js', 'utf8');
 const programPicker = fs.readFileSync('js/enrollment88-family.js', 'utf8');
-const foundationsSummary = '$99/month with a 3-month minimum. $267 for 3 months paid up front, $474 for 6 months or $828 for 12 months.';
+const foundationsSummary = '$99 a month with a 3-month minimum. Or pay $267 for the first three months up front. Longer plans cost $474 for 6 months or $828 for 12 months.';
 
 const approvedPrograms = [
   {
     code: 'holistic-foundations',
     label: 'Holistic Foundations',
     value: 'Holistic Foundations',
-    terms: ['<strong>$99</strong><span>/month with a 3-month minimum</span>', foundationsSummary]
+    terms: ['<strong>$99</strong><span> a month with a 3-month minimum</span>', foundationsSummary]
   },
   {
     code: 'vitality-accelerator',

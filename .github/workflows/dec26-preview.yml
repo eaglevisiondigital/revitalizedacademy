@@ -1,0 +1,98 @@
+name: December 26 hosted TEST checks
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  routes:
+    if: >-
+      github.repository == 'eaglevisiondigital/revitalizedacademy' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.number == 459 && github.event.pull_request.draft &&
+      github.head_ref == 'codex/rva-dec26-20261226'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
+      REVIEW_ID: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install the browser driver
+        run: |
+          npm ci --ignore-scripts
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-package-lock --no-save playwright@1.56.1 jose@6.1.3
+          echo "NODE_PATH=$RUNNER_TEMP/browser/node_modules" >> "$GITHUB_ENV"
+          echo "RVA_CHROMIUM_EXECUTABLE=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Verify the signed-out gates and public preview sections
+        env:
+          REVIEW_ID: ${{ github.event.pull_request.number }}
+          EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: NODE_PATH="$RUNNER_TEMP/browser/node_modules" RVA_CHROMIUM_EXECUTABLE="$(command -v google-chrome)" node tests/dec26-hosted.cjs
+      - name: Save the public Matrix sections for visual review
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-matrix
+          path: public-checks/*.png
+          retention-days: 7
+      - name: Check out the reviewed Round B checks only
+        uses: actions/checkout@v4
+        with:
+          ref: 06228565c6e281f58b6ed34b69a325ad4a7db967
+          path: round-b-source
+          sparse-checkout: tests
+          persist-credentials: false
+      - name: Check for an operator request for draft 426
+        id: review426
+        env:
+          WALK: '426'
+        run: node tests/dec26/review.cjs
+      - uses: actions/upload-artifact@v4
+        if: steps.review426.outputs.requested == 'true'
+        with:
+          name: request-426-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/review-request.json
+          retention-days: 1
+          if-no-files-found: error
+      - name: Run signed-in acceptance on TEST draft 426
+        if: steps.review426.outputs.requested == 'true'
+        env:
+          WALK: '426'
+        run: node tests/dec26/signed.cjs
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.review426.outputs.requested == 'true'
+        with:
+          name: evidence-426-${{ github.run_attempt }}
+          path: walk-426/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Check for an operator request for draft 459
+        id: review459
+        env:
+          WALK: '459'
+        run: node tests/dec26/review.cjs
+      - uses: actions/upload-artifact@v4
+        if: steps.review459.outputs.requested == 'true'
+        with:
+          name: request-459-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/review-request.json
+          retention-days: 1
+          if-no-files-found: error
+      - name: Run signed-in acceptance on TEST draft 459
+        if: steps.review459.outputs.requested == 'true'
+        env:
+          WALK: '459'
+        run: node tests/dec26/signed.cjs
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.review459.outputs.requested == 'true'
+        with:
+          name: evidence-459-${{ github.run_attempt }}
+          path: walk-459/
+          retention-days: 7
+          if-no-files-found: error

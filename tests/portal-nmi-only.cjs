@@ -152,6 +152,26 @@ test('Membership and Manage Billing show their own saved terms and preserve plan
   assert.deepEqual(writes, []);
 });
 
+test('legacy names and charges do not reintroduce old advertising into staff billing cards', async t => {
+  const plan = {...billingPlans[0], amount_cents:8900, name:'Holistic Foundations CAD 89 per month'};
+  const rows = {
+    client_access:{membership_id:'member'}, client_memberships:{id:'member',program_code:plan.program_code},
+    billing_plans:[plan], membership_subscriptions:{billing_plan_id:plan.id,status:'active'},
+    admin_billing_overview:[{...plan, program_name:plan.name, billing_plan_name:plan.name}],program_catalog:[]
+  };
+  const {window,el,open,writes} = fixture(t,'portal-billing.js',rows);
+  window.eval(read('portal-client-billing.js'));
+  await open('ra:dashboard-loaded');
+  await open('ra:contact-opened',contact);
+  el('client-billing-manage').click();
+  for(const id of ['billing-operations-list','client-billing-section','client-billing-plan']) {
+    assert.doesNotMatch(el(id).textContent,/89/);
+    assert.match(el(id).textContent,/Review the saved billing terms.*\$99 a month.*\$267 for the first three months/);
+  }
+  assert.equal(plan.amount_cents,8900);
+  assert.deepEqual(writes,[]);
+});
+
 test('Manage Billing reads and saves plan details without gateway settings or identifiers', async t => {
   const { window, el, reads, writes, open } = fixture(t, 'portal-client-billing.js', {
     client_access: { membership_id: 'membership' },

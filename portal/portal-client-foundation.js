@@ -63,7 +63,8 @@
     section.classList.remove("hidden");
 
     el("client-access-chip").textContent = title(access.status);
-    el("client-program-name").textContent = program?.name || membership.program_code || "ReVitalized Academy";
+    const displayProgram = window.RVAFoundationsPricing?.catalogCopy?.(program) ?? program;
+    el("client-program-name").textContent = displayProgram?.name || membership.program_code || "ReVitalized Academy";
     el("client-membership-status").textContent =
       title(membership.status) +
       (membership.commitment_ends_at ? " · through " + portal.formatDate(membership.commitment_ends_at) : "");

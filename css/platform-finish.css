@@ -1,0 +1,253 @@
+/* Dec 21 website palette. Scope the finish to the existing signed-in workspaces.
+   Gold on pale surfaces uses a darker ink than gold on the forest panels. */
+:is(#client-workspace, #portal-view, #advocate-workspace) {
+  --finish-cream: #faf7ef;
+  --finish-forest: #083d2c;
+  --finish-body: #354e43;
+  --finish-gold: #e5be6e;
+  --finish-ochre: #8b611c;
+  --finish-line: #e6dfd0;
+  --finish-shadow: 0 5px 18px rgb(36 57 36 / 5%);
+  --finish-serif: Georgia, "Times New Roman", serif;
+}
+
+#client-workspace .greeting h1,
+#portal-view .portal-intro h1,
+#advocate-workspace .page-hero h1 {
+  font: 500 clamp(34px, 3.7vw, 54px)/1.06 var(--finish-serif);
+  letter-spacing: -.035em;
+  color: var(--finish-forest);
+  text-wrap: balance;
+}
+
+#client-workspace .dashboard h2,
+#portal-view .portal-content :is(.section-heading, .panel-heading) h2,
+#advocate-workspace .panel h2 {
+  color: var(--finish-forest);
+  font: 500 clamp(23px, 2.15vw, 32px)/1.14 var(--finish-serif);
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+
+#client-workspace .greeting p,
+#portal-view .portal-content :is(.eyebrow, .section-kicker),
+#advocate-workspace .page-hero .eyebrow {
+  color: var(--finish-ochre);
+  font: 750 11px/1.4 "Noto Sans", sans-serif;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+#client-workspace :is(.score, .member-intake, .health-mission, .journey),
+#portal-view .portal-content :is(.panel, .metric-card:not(.priority)),
+#advocate-workspace .panel {
+  background: #fff;
+  border-color: var(--finish-line);
+  border-radius: 18px;
+  box-shadow: var(--finish-shadow);
+}
+
+#client-workspace :is(.photo-add, #journey-progress),
+#portal-view :is(.role-pill, #refresh-button, #work-refresh),
+#advocate-workspace .role-pill {
+  background: var(--finish-gold);
+  border-color: var(--finish-gold);
+  border-radius: 999px;
+  color: #123224;
+  box-shadow: none;
+}
+
+#client-workspace .photo-add:hover,
+#portal-view :is(#refresh-button, #work-refresh):hover {
+  background: #f1cd84;
+  border-color: var(--finish-ochre);
+}
+
+#client-workspace .today-shortcuts a,
+#portal-view .portal-content .primary-button,
+#advocate-workspace .button.primary {
+  color: #fff;
+  background: var(--finish-forest);
+  border-color: var(--finish-forest);
+  border-radius: 999px;
+}
+
+#client-workspace .today-shortcuts a:hover,
+#portal-view .portal-content .primary-button:hover,
+#advocate-workspace .button.primary:hover {
+  background: #146047;
+}
+
+/* Member Home. Keep the score ring, computed progress and shortcut order intact. */
+body:has(> #client-workspace:not([hidden]))::before {
+  background: #faf7ef;
+}
+
+#client-workspace .dashboard {
+  --rva-link: var(--finish-forest);
+  --rva-sub: var(--finish-body);
+  --rva-text: var(--finish-body);
+  --muted: #496053;
+  color: var(--finish-body);
+}
+#client-workspace { border-color: var(--finish-line); }
+
+#client-workspace .masthead {
+  background: var(--finish-cream);
+  border-color: var(--finish-line);
+}
+
+#client-workspace .greeting {
+  gap: .6rem;
+  align-items: center;
+}
+#client-workspace .greeting > div { min-width: 0; }
+#client-workspace .greeting h1 { font-size: clamp(26px, 7.6vw, 41px); }
+#client-workspace #member-name {
+  color: var(--finish-ochre);
+  font-style: italic;
+}
+#client-workspace .greeting-wave { font: .68em/1 sans-serif; }
+#client-workspace .photo-add { padding-inline: .85rem; }
+#client-workspace .dashboard { padding-top: 1.65rem; }
+#client-workspace :is(.member-intake, .health-mission, .journey) { padding: 1rem; }
+#client-workspace .journey { border: 1px solid var(--finish-line); }
+#client-workspace .journey li { border-color: var(--finish-line); }
+#client-workspace #journey-progress { padding: .26rem .6rem; font-size: .74rem; }
+#client-workspace .journey .check { border-color: #627a6b; }
+#client-workspace .journey .complete .check { color: #fff; border-color: var(--finish-forest); }
+#client-workspace .overview { gap: .85rem; }
+#client-workspace :is(.stats, .today-shortcuts) { gap: .65rem; }
+#client-workspace .score { padding-top: 1rem; }
+#client-workspace .score-ring span { color: var(--muted); }
+#client-workspace .stat {
+  background: var(--finish-forest);
+  border-color: var(--finish-forest);
+  box-shadow: none;
+  padding-block: .85rem;
+}
+#client-workspace .stat h2 {
+  font: 750 11px/1.4 "Noto Sans", sans-serif;
+  color: var(--finish-gold);
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+#client-workspace .stat :is(strong, span) { color: #fff; }
+#client-workspace .stat strong { font-size: 1.7rem; }
+#client-workspace .dashboard h2:not(.stat h2) { font-size: clamp(22px, 5vw, 26px); }
+#client-workspace .today-inbox strong { font-size: 1rem; }
+@media (max-width: 365px) {
+  #client-workspace .photo-add { font-size: .75rem; padding-inline: .6rem; }
+  #client-workspace :is(.stats, .today-shortcuts) { gap: .4rem; }
+}
+
+/* Staff Portal. The dashboard and Coaching share this shell. */
+#portal-view, #advocate-workspace .affiliate-live {
+  background: var(--finish-cream);
+  color: var(--finish-body);
+}
+:is(#portal-view, #advocate-workspace) .office-topbar {
+  background: var(--finish-cream);
+  border-color: var(--finish-line);
+}
+:is(#portal-view, #advocate-workspace) .office-heading small { color: var(--finish-body); }
+:is(#portal-view, #advocate-workspace) .office-sidebar { background: var(--finish-forest); }
+:is(#portal-view, #advocate-workspace) .office-sidebar .nav-caption { color: var(--finish-gold); }
+#portal-view .portal-intro > div > p:not(.eyebrow),
+#portal-view .portal-content :is(.panel-note, .empty-state),
+#advocate-workspace .page-hero p,
+#advocate-workspace .affiliate-status {
+  color: var(--finish-body);
+}
+#portal-view .portal-intro h1 { margin-block: 8px; }
+#portal-view .portal-content .panel-heading h2 { margin-top: 6px; }
+#portal-view .portal-content :is(#metrics-title, #work-desk-title) {
+  color: var(--finish-ochre);
+  font-style: italic;
+}
+#portal-view .metric-card:not(.priority) strong { color: var(--finish-forest); }
+#portal-view .portal-content .ra-dashboard-quick-actions.panel {
+  background: var(--finish-forest);
+  border-color: var(--finish-forest);
+}
+#portal-view .ra-dashboard-quick-actions .section-kicker { color: var(--finish-gold); }
+#portal-view .ra-dashboard-quick-actions .panel-heading h2 { color: #fff; }
+#portal-view .ra-quick-action {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#portal-view .ra-quick-action.gold {
+  background: var(--finish-gold);
+  color: #123224;
+}
+#portal-view .ra-quick-action.gold:hover { background: #f1cd84; }
+#portal-view .work-stat:not(.overdue, .today) { background: var(--finish-cream); }
+#portal-view .work-stat:not(.overdue, .today) span { color: var(--finish-body); }
+#portal-view .work-tab.active { --rv-green: var(--finish-forest); }
+/* Match the other gold controls despite portal-polish's fixed 10px radius. */
+#portal-view #work-refresh { border-radius: 999px !important; }
+@media (max-width: 530px) {
+  #portal-view .ra-quick-action { gap: .45rem; padding-inline: .55rem; }
+  #portal-view .ra-quick-action-icon { width: 28px; height: 28px; flex-basis: 28px; }
+  #portal-view .section-heading { gap: .7rem; }
+  #portal-view #refresh-button { flex-shrink: 0; }
+}
+
+/* Advocate Office loads its own stylesheet after sign-in. Keep the portrait,
+   mark, current-page treatment and focus indicator supplied by the Office. */
+#advocate-workspace .page-hero {
+  background: #fff;
+  border-color: var(--finish-line);
+  border-radius: 18px;
+  box-shadow: var(--finish-shadow);
+}
+#advocate-workspace .page-hero p { font-size: 14px; }
+#advocate-workspace .page-hero h1 { margin-block: 10px; }
+#advocate-workspace .panel h2 { font-size: clamp(22px, 1.75vw, 27px); }
+#advocate-workspace .affiliate-panel-icon { color: var(--finish-ochre); }
+#advocate-workspace .affiliate-work-grid > .panel:first-child h2 {
+  font-style: italic;
+  color: var(--finish-ochre);
+}
+#advocate-workspace .affiliate-status:empty { min-height: 0; }
+#advocate-workspace nav.affiliate-action-row .button {
+  border-color: var(--finish-forest);
+  background: var(--finish-forest);
+  color: #fff;
+  border-radius: 999px;
+  font-size: 12px;
+  min-height: 42px;
+  padding-inline: 15px;
+}
+#advocate-workspace nav.affiliate-action-row .button:hover { background: #146047; }
+#advocate-workspace nav.affiliate-action-row .button:first-child {
+  border-color: var(--finish-gold);
+  color: #123224;
+  background: var(--finish-gold);
+}
+#advocate-workspace nav.affiliate-action-row .button:first-child:hover { background: #f1cd84; }
+@media (max-width: 600px) {
+  #advocate-workspace .page-hero h1 { font-size: clamp(26px, 7.4vw, 34px); }
+  #advocate-workspace .page-hero p { font-size: 12px; }
+  #advocate-workspace nav.affiliate-action-row .button { padding-inline: 10px; font-size: 11px; }
+}
+
+/* Contact details, including the coach record and its progress dialog,
+   retain their own input, calendar, chart and status colors. */
+#portal-view :is(.coaching-dialog, .contact-drawer-panel) { background: var(--finish-cream); }
+#portal-view .coaching-dialog > h2,
+#portal-view #contact-title {
+  font-family: var(--finish-serif);
+  color: var(--finish-forest);
+}
+#portal-view :is(.coaching-dialog, .contact-drawer-topbar) .eyebrow,
+#portal-view .coaching-block-head > div > span { color: var(--finish-ochre); }
+
+/* Smallest phones need room for both words beside the Office switcher. */
+@media (max-width: 355px) {
+  #advocate-workspace .office-dashboard-header { padding-inline: 8px; }
+  #advocate-workspace .office-dashboard-header :is(.office-heading, .topbar-actions) { gap: 5px; }
+  #advocate-workspace .office-dashboard-header :is(.dashboard-switcher > summary, .dashboard-sign-out) {
+    padding-inline: 6px;
+  }
+}
