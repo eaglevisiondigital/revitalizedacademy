@@ -6,6 +6,7 @@ const path = require('node:path');
 const { resolve } = require('../../../js/environment.js');
 const { reviewedPaths, verifyInventory } = require('../../prepare-release-338.cjs');
 const { restore } = require('../../restore-public-assets.cjs');
+const { roundDHead, checkPreview } = require('./round-d.cjs');
 const profileReminder = require('../../profile-reminder.cjs');
 
 const root = path.resolve(__dirname, '../../..');
@@ -19,6 +20,7 @@ const suffix = '--revitalizedacademy.netlify.app';
 const sdk = 'node_modules/@supabase/supabase-js';
 
 function receiptFile(env) {
+  if ([env.HEAD, env.BRANCH].some(roundDHead)) return 'round-d.json';
   return receipts.get(env.HEAD) || receipts.get(env.BRANCH);
 }
 
@@ -26,6 +28,7 @@ function previewConfig(env) {
   assert.equal(env.NETLIFY, 'true');
   assert.equal(env.CONTEXT, 'deploy-preview');
   assert.equal(env.SITE_ID, 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06');
+  if (receiptFile(env) === 'round-d.json') checkPreview(env);
   assert(receiptFile(env), 'Unknown member review branch');
   assert.match(env.COMMIT_REF, /^[0-9a-f]{40}$/);
   assert.match(env.REVIEW_ID, /^[1-9]\d*$/);
@@ -99,7 +102,7 @@ async function build(env, output) {
   const rows = require('../../../config/release-338-inventory.json');
   const inventory = verifyInventory(rows.map(([file, size, sha]) => ({ path: '/' + file, size, sha })));
   const files = memberFiles(inventory);
-  if (coachReview) addCoachFiles(files);
+  if (coachReview || receiptFile(env) === 'round-d.json') addCoachFiles(files);
   const missing = new Map();
   for (const file of files) {
     if (fs.existsSync(path.join(root, file))) continue;
@@ -175,3 +178,8 @@ async function build(env, output) {
 }
 
 module.exports = { build, receiptFile, previewConfig };
+
+if (require.main === module) {
+  assert.equal(receiptFile(process.env), 'round-d.json', 'Expected a Round D review');
+  build(process.env, path.join(root, 'dist')).then(console.log);
+}

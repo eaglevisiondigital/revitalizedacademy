@@ -73,7 +73,9 @@ async function main() {
   const databases = [];
   let sequence = Date.now();
 
-  await prepare();
+  // The calendar walkthrough uses only its local schema and test fixtures.
+  const roundD = process.argv.includes('--round-d-browser');
+  if (!roundD) await prepare();
   await admin.connect();
 
   async function createDatabase(name, template) {
@@ -103,6 +105,11 @@ async function main() {
     const productionTemplate = `rva_gate_${process.pid}_${sequence++}`;
     restore(productionFiles, await createDatabase(productionTemplate));
     console.log(`Restored the recovered schema and ${productionFiles.length} production migrations.`);
+
+    if (roundD) {
+      runTest('round-d-browser.cjs', await createDatabase(`rva_gate_${process.pid}_${sequence++}`, productionTemplate));
+      return;
+    }
 
     const tests = readdirSync(path.join(root, 'tests/backend'))
       .filter(file => file.endsWith('.test.cjs') && file !== syncTest).sort();

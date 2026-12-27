@@ -14,6 +14,7 @@
   let openActions = [];
   let journeyLink = "";
   let appointment = null;
+  let appointmentRevision = 0;
   let activation = null;
   let report = null;
   function setStatus(message, type = "") {
@@ -39,8 +40,17 @@
   }
 
   function closeModal() {
+    clearAppointment();
     el("journey-action-modal").classList.add("hidden");
     el("journey-action-modal").setAttribute("aria-hidden", "true");
+  }
+
+  function clearAppointment() {
+    appointmentRevision++;
+    appointment = null;
+    el("appointment-secondary-email").value = "";
+    el("action-center-appointment").classList.add("hidden");
+    el("appointment-save").disabled = false;
   }
 
   function staffName(userId) {
@@ -423,6 +433,7 @@
       el("appointment-time-zone").value = appointment?.time_zone || "";
       el("appointment-format").value = appointment?.format || "";
       el("appointment-location").value = appointment?.location_url || "";
+      el("appointment-secondary-email").value = appointment?.secondary_email || "";
       populateStaffSelect(el("appointment-assignee"), appointment?.assigned_to || summary?.assigned_to || "");
 
       portal.scheduling?.prepare("appointment", contact.id, appointment?.location_url || "", appointment?.id);
@@ -472,7 +483,10 @@
   }
 
   async function saveAppointment() {
-    if (!contact?.id || !summary?.journey_id || !step?.id) return;
+    const button = el("appointment-save");
+    if (button.disabled || el("action-center-appointment").classList.contains("hidden") ||
+        !contact?.id || !summary?.journey_id || !step?.id || summary.contact_id !== contact.id ||
+        step.journey_id !== summary.journey_id) return;
 
     const type = appointmentTypeForStep();
     if (!type) return;
@@ -487,66 +501,68 @@
       return;
     }
 
-    let meeting;
+    let meeting, secondary;
     try {
       meeting = portal.scheduling.location("appointment");
+      secondary = portal.scheduling.secondaryEmail("appointment", contact.email);
     } catch (error) {
       setOperationalStatus("appointment-status-message", error.message, "error");
       return;
     }
     const payload = {
+      ...(appointment?.id ? { id: appointment.id } : {}),
       contact_id: contact.id,
       journey_id: summary.journey_id,
       journey_step_id: appointment?.journey_step_id || step.id,
       appointment_type: type,
       status: statusValue,
-      provider: appointment?.provider || "manual",
-      provider_event_id: appointment?.provider_event_id || null,
       scheduled_start: start,
       scheduled_end: end,
       time_zone: el("appointment-time-zone").value.trim() || null,
       format: el("appointment-format").value || null,
       location_url: meeting,
-      requested_availability: appointment?.requested_availability || [],
-      client_notes: appointment?.client_notes || null,
-      assigned_to: assignedTo,
-      created_by: appointment?.created_by || portal.currentUserId(),
-      updated_at: new Date().toISOString()
+      assigned_to: assignedTo
     };
 
     setOperationalStatus("appointment-status-message", "Saving appointment...");
+    button.disabled = true;
+    const revision = appointmentRevision;
+    const current = () => revision === appointmentRevision && contact?.id === payload.contact_id;
+    try {
+      const { data, error } = await client.rpc("save_contact_appointment", {
+        p_item_type: "journey_appointment", p_booking: payload, p_secondary_email: secondary
+      });
+      if (!current()) return;
+      if (error) {
+        setOperationalStatus("appointment-status-message", error.message, "error");
+        return;
+      }
+      appointment = data;
 
-    let result;
-    if (appointment?.id) {
-      result = await client.from("journey_appointments").update(payload).eq("id", appointment.id).select("*").single();
-    } else {
-      result = await client.from("journey_appointments").insert(payload).select("*").single();
+      if (assignedTo) {
+        await Promise.all([
+          client.from("contact_journeys").update({ assigned_to: assignedTo, updated_at: new Date().toISOString() }).eq("id", payload.journey_id),
+          client.from("contacts").update({ assigned_to: assignedTo, updated_at: new Date().toISOString() }).eq("id", payload.contact_id)
+        ]);
+      }
+      if (!current()) return;
+
+      await portal.logActivity(
+        payload.contact_id,
+        "appointment_updated",
+        statusValue === "scheduled" ? "Appointment confirmed" : "Appointment updated",
+        type === "consultation" ? "ReVitalized consultation" : "Application interview",
+        { appointment_id: data.id, status: statusValue, assigned_to: assignedTo, scheduled_start: start }
+      );
+      if (!current()) return;
+
+      setOperationalStatus("appointment-status-message", "Appointment saved.", "success");
+      await refreshOperationalJourney();
+    } catch {
+      if (current()) setOperationalStatus("appointment-status-message", "Could not confirm the appointment. Reopen the contact to check before trying again.", "error");
+    } finally {
+      if (current()) button.disabled = false;
     }
-
-    if (result.error) {
-      setOperationalStatus("appointment-status-message", result.error.message, "error");
-      return;
-    }
-
-    appointment = result.data;
-
-    if (assignedTo) {
-      await Promise.all([
-        client.from("contact_journeys").update({ assigned_to: assignedTo, updated_at: new Date().toISOString() }).eq("id", summary.journey_id),
-        client.from("contacts").update({ assigned_to: assignedTo, updated_at: new Date().toISOString() }).eq("id", contact.id)
-      ]);
-    }
-
-    await portal.logActivity(
-      contact.id,
-      "appointment_updated",
-      statusValue === "scheduled" ? "Appointment confirmed" : "Appointment updated",
-      type === "consultation" ? "ReVitalized consultation" : "Application interview",
-      { appointment_id: appointment.id, status: statusValue, assigned_to: assignedTo, scheduled_start: start }
-    );
-
-    setOperationalStatus("appointment-status-message", "Appointment saved.", "success");
-    await refreshOperationalJourney();
   }
 
   function openEnrollment() {
@@ -644,6 +660,8 @@
 
   async function loadActionData() {
     if (!contact?.id) return false;
+    clearAppointment();
+    const revision = appointmentRevision;
 
     const { data: journeySummary, error: summaryError } = await client
       .from("admin_contact_journey_summary")
@@ -651,6 +669,7 @@
       .eq("contact_id", contact.id)
       .maybeSingle();
 
+    if (revision !== appointmentRevision) return false;
     if (summaryError || !journeySummary?.journey_id || !journeySummary?.current_step_key) {
       renderNoJourneyActionState(
         summaryError?.message ||
@@ -660,6 +679,13 @@
     }
 
     summary = journeySummary;
+    // The same journey can have a consultation and an application interview.
+    // Only the matching appointment may populate this step's recipient field.
+    const type = summary.current_step_key.replace(/_schedule$/, "");
+    const appointmentStep = ["consultation", "application_interview"].includes(type);
+    const appointmentQuery = client.from(appointmentStep ? "staff_journey_appointments" : "journey_appointments")
+      .select("*").eq("journey_id", summary.journey_id).eq("contact_id", contact.id);
+    if (appointmentStep) appointmentQuery.eq("appointment_type", type);
 
     const [stepResult, templateResult, actionResult, appointmentResult, activationResult, reportResult] = await Promise.all([
       client
@@ -680,10 +706,7 @@
         .eq("journey_id", summary.journey_id)
         .in("status", ["draft","assigned","in_progress"])
         .order("created_at", { ascending: false }),
-      client
-        .from("journey_appointments")
-        .select("*")
-        .eq("journey_id", summary.journey_id)
+      appointmentQuery
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle(),
@@ -703,6 +726,7 @@
         .maybeSingle()
     ]);
 
+    if (revision !== appointmentRevision) return false;
     const loadError = stepResult.error || templateResult.error || actionResult.error || appointmentResult.error || activationResult.error || reportResult.error;
     if (loadError || !stepResult.data) {
       renderNoJourneyActionState(loadError?.message || "The current journey step could not be loaded.");
@@ -734,7 +758,6 @@
   async function openActionCenter() {
     if (!contact?.id) return;
     journeyLink = "";
-    appointment = null;
     activation = null;
     report = null;
     el("action-center-link").value = "";
@@ -895,7 +918,7 @@
     templates = [];
     openActions = [];
     journeyLink = "";
-    appointment = null;
+    clearAppointment();
     activation = null;
     report = null;
 
@@ -931,7 +954,7 @@
       });
   });
 
-  document.addEventListener("ra:contact-closed", () => {
+  for (const event of ["ra:contact-closed", "ra:staff-access-reset"]) document.addEventListener(event, () => {
     contact = null;
     closeModal();
   });
