@@ -74,14 +74,14 @@ async function receive(publishableKey) {
         assert(spec.commit === commit && spec.projectRef === projectRef && spec.origin === target && spec.revision === revision);
         assert(/^web[0-9a-f]{8}$/.test(spec.run));
         if(spec.followUp)assert(!isB&&spec.followUp===true);
-        const verifyRoles = spec.followUp ? ['member','owner',...(spec.repeatAppointment?['coach']:[])] :
+        const verifyRoles = spec.followUp ? [...(spec.skipDiary?[]:['member']),'owner',...(spec.repeatAppointment?['coach']:[])] :
           spec.fixture && !isB ? [...roles,'delegate'] : roles;
         if (spec.fixture) assert(!isB && new Set(verifyRoles.map(k=>spec.users[k].id)).size===verifyRoles.length);
         for (const role of verifyRoles) {
           assert(/^[a-f0-9-]{36}$/.test(spec.users[role].id));
           assert(/^[a-f0-9]{32,128}$/.test(spec.codes[role]));
         }
-        assert.equal(spec.users.member.id, 'd58fdba5-0a06-4aa8-b18d-c5e217f3942c');
+        if(verifyRoles.includes('member'))assert.equal(spec.users.member.id, 'd58fdba5-0a06-4aa8-b18d-c5e217f3942c');
         ticket.resolve(spec);
       } catch { /* Discard unauthenticated or stale inputs without logging their contents. */ }
     }).subscribe(status => {

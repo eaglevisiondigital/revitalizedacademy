@@ -34,6 +34,20 @@ function compose(source, { preview = false } = {}) {
     set(n, parts.join(value));
   }
   if (preview) {
+    // The staff shell can refresh permissions while the reviewer is opening
+    // the queue. Authorization must not supersede a list, read or save.
+    set(6,at(6)+'\n const launchGuard=portal.createAuthenticatedTaskGuard();');
+    replace(13,'function reset(){close();','function reset(){launchGuard.cancel();initTask=null;close();');
+    set(144,`  if(initTask&&launchGuard.current(initTask))return;
+  const task=launchGuard.begin();
+  if(!task)return;
+  initTask=task;
+  try{
+    const r=await api('authorize',null,{},task,launchGuard);
+    if(launchGuard.current(task))launch.hidden=!r?.authorized;
+  }catch{
+    if(launchGuard.current(task))launch.hidden=true;
+  }`);
     set(4, " if(!env || !['staging','local'].includes(env.environment) || env.projectRef!=='ferlxtisjxdvkjkgkqiy' || !env.allowedOrigins.includes(location.origin) || !portal?.authClient || !view)return;");
   } else {
     lines[16] = lines[16].replace('function api(', 'function previousApi(');

@@ -35,10 +35,9 @@ async function portal(t,{fixture,role='owner',authorized=true,held=true,example=
     expires_at:new Date(Date.now()+60000).toISOString(),title:row.label,seat:'Test founder 1',proof:true,approvals:[],history:[],
     document:fixture || {scores,stage:'',q92:'',q123:'',body:'<textarea>Private text</textarea>'.repeat(4),
       plan:Array.from({length:40},(_,i)=>'Day '+(i+1)+': walk').join('\n')}};
-  let active=0;
   w.RA_PORTAL={
     currentStaffRole:()=>role,captureStaffSession:()=>({userId:'test'}),hasPermission:()=>true,
-    createAuthenticatedTaskGuard:()=>({current:i=>active===i,begin:()=>++active,cancel:()=>++active}),
+    createAuthenticatedTaskGuard:()=>{let active=0;return {current:i=>active===i,begin:()=>++active,cancel:()=>++active};},
     authClient:{rpc(name,args){
       assert.equal(name,'roadmap_saved_case');
       calls.push(args);
@@ -77,6 +76,23 @@ test('owner and report grant are both required',async t=>{
   await denied.open();
   assert(!denied.doc.querySelector('.roadmap-dialog'));
 });
+test('a second permissions event cannot cancel the pending Founder list or case read',async t=>{
+  const p=await portal(t);
+  const refresh=()=>p.doc.dispatchEvent(new p.w.Event('ra:permissions-loaded'));
+  p.launch.click();
+  refresh();
+  await settle();
+  const choice=p.doc.querySelector('[data-founder-queue] button');
+  assert.ok(choice,'Authorized queue must finish rendering');
+  choice.click();
+  refresh();
+  await settle();
+  assert.ok(p.doc.querySelector('[data-v4-body]'),'Authorized version must finish rendering');
+  p.doc.dispatchEvent(new p.w.Event('ra:staff-access-reset'));
+  assert.ok(p.launch.hidden);
+  assert.equal(p.doc.querySelector('.roadmap-dialog,[data-founder-queue]'),null);
+});
+
 test('existing queue controls render held data and clear on staff reset',async t=>{
   const p=await portal(t);
   await p.open();

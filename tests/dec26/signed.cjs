@@ -226,7 +226,7 @@ async function main(){
   const browser=await chromium.launch({executablePath:process.env.RVA_CHROMIUM_EXECUTABLE,
     env:{HOME:process.env.HOME,PATH:process.env.PATH,LANG:'en_US.UTF-8'}});
   try{
-    const walkRoles=spec.followUp ? ['member','owner',...(spec.repeatAppointment?['coach']:[])] : roles;
+    const walkRoles=spec.followUp ? [...(spec.skipDiary?[]:['member']),'owner',...(spec.repeatAppointment?['coach']:[])] : roles;
     for(const role of walkRoles)await check('session-'+role,()=>setup(browser,role,spec));
     report.after=await receipt();
     stage='complete';
