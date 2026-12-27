@@ -14,17 +14,18 @@ assert.equal(site,'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06');
 assert.match(commit,/^[0-9a-f]{40}$/);
 assert.match(deploy,/^[0-9a-f]{24}$/);
 const root='scripts/staging/recovery';
-// Phase A runs only offline denial cases. The process-wide network block is
-// installed before loading any test module. PostgreSQL checks run locally.
-const files=['phase-a.test.mjs','webhook.test.mjs','gateway.test.mjs','mail.test.mjs']
+// The process-wide network block precedes all test modules. Synthetic
+// decisions run in memory. No PostgreSQL startup or hosted exercise.
+const files=['phase-a.test.mjs','webhook.test.mjs','gateway.test.mjs','mail.test.mjs',
+  'runtime-policy.test.mjs','runtime-stop.test.mjs']
   .map(name=>resolve(root,name));
-const stream=run({files,testNamePatterns:[/^deny /],isolation:'none',concurrency:1,timeout:60000});
+const stream=run({files,testNamePatterns:[/^(deny|runtime) /],isolation:'none',concurrency:1,timeout:60000});
 let summary;
 for await(const {type,data} of stream) {
   if(type==='test:fail') console.error('Offline check failed',data.testNumber);
   if(type==='test:summary'&&!data.file) summary=data;
 }
-assert(summary?.success&&summary.counts.passed>=10&&summary.counts.tests===summary.counts.passed);
+assert(summary?.success&&summary.counts.passed>=50&&summary.counts.tests===summary.counts.passed);
 const base=resolve('dist');
 fs.mkdirSync(base,{recursive:true});
 assert.equal(fs.realpathSync(base),base);

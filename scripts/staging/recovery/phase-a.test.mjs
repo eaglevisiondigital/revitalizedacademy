@@ -1,3 +1,4 @@
+import {decisionURL,offlineReader,reply} from './check/offline-policy.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {hash, randomUUID} from 'node:crypto';
@@ -43,7 +44,7 @@ function fixture(op, options = {}) {
     RVA_PAYMENT_GATEWAY: 'nmi', RVA_PAYMENTS_MODE: 'sandbox', RVA_PAYMENTS_ENABLED: 'true',
     RVA_PAYMENTS_PREVIEW_ORIGINS: alias, RVA_RECOVERY456_TEST_API_KEY: 'offline-api',
     RVA_RECOVERY456_TEST_WEBHOOK_SIGNING_KEY: 'offline-signer',
-    RVA_RECOVERY456_STOP: 'false', RVA_RECOVERY456_POLICY: JSON.stringify(policy), ...options.values,
+    RVA_RECOVERY456_STOP: 'false', RVA_RECOVERY456_POLICY_READER:offlineReader, decision:policy, ...options.values,
   };
   const reads = [], actions = [], unexpected = [], providers = [];
   const env = {get(name) {reads.push(name); return values[name];}};
@@ -60,6 +61,7 @@ function fixture(op, options = {}) {
     finish:{ok:false}, replace_finish:{ok:false}, resend:{ok:false}, ...options.results,
   };
   async function transport(url, init) {
+    if (url === decisionURL) return reply(init,values.decision);
     if (url === base + '/auth/v1/user') {
       actions.push({p_action:'user'});
       return Response.json({...actor,email_confirmed_at:time(-10000),is_anonymous:false,...options.user});
@@ -107,7 +109,7 @@ function fixture(op, options = {}) {
 test('deny every operational route by default, on missing permission, expiry or emergency stop', async () => {
   for (const op of operations) {
     for (const options of [
-      {values:{RVA_RECOVERY456_POLICY:undefined}}, {omit:op},
+      {values:{decision:undefined}}, {omit:op},
       {policy:{allow:{[op]:time(-1000)}}}, {values:{RVA_RECOVERY456_STOP:'true'}},
       {values:{RVA_RECOVERY456_STOP:undefined}},
     ]) {
@@ -147,17 +149,17 @@ test('deny stale builds, wildcard policy, future windows and missing independent
     {api_digest:digest('unreviewed')}, {signing_digest:digest('other')},
   ]) assert.deepEqual(await fixture('fields',{policy}).deny(403),[]);
   for (const values of [{RVA_RECOVERY456_TEST_API_KEY:undefined},
-    {RVA_RECOVERY456_TEST_WEBHOOK_SIGNING_KEY:undefined},{RVA_RECOVERY456_POLICY:'{' }]) {
+    {RVA_RECOVERY456_TEST_WEBHOOK_SIGNING_KEY:undefined},{decision:'{' }]) {
     assert.deepEqual(await fixture('identity',{values}).deny(403),[]);
   }
   const f=fixture('status');
-  assert.throws(()=>authority(f.env,context,null,'status'));
-  assert.throws(()=>authority(f.env,{...context,deploy:{...context.deploy,id:'1'.repeat(24)}},build,'status'));
+  await assert.rejects(()=>authority(f.env,context,null,'status'));
+  await assert.rejects(()=>authority(f.env,{...context,deploy:{...context.deploy,id:'1'.repeat(24)}},build,'status'));
 });
 
 test('deny policy drift or stop during an in-flight permission check', async () => {
   for (const [name,value] of [
-    ['RVA_RECOVERY456_POLICY','{}'],['RVA_RECOVERY456_STOP','true'],['RVA_PAYMENTS_MODE','live'],
+    ['decision','{}'],['RVA_RECOVERY456_STOP','true'],['RVA_PAYMENTS_MODE','live'],
     ['RVA_RECOVERY456_TEST_API_KEY','rotated'],['RVA_RECOVERY456_TEST_WEBHOOK_SIGNING_KEY','changed'],
   ]) {
     const f=fixture('recover',{interrupt(action,values){if(action==='claim')values[name]=value;}});
@@ -264,9 +266,8 @@ test('deny renewal and retry advancement without positive linkage, a fresh sale 
 test('deny delivery from staff retry, staff resend, recovery and scheduler even with unrelated mail permissions',async()=>{
   for (const op of ['retry','resend','recover','tick']) {
     const f=fixture(op);
-    const policy=JSON.parse(f.values.RVA_RECOVERY456_POLICY);
+    const policy=f.values.decision;
     for (const key of ['deliver','mail_claim','mail_send']) policy.allow[key]=policy.expires_at;
-    f.values.RVA_RECOVERY456_POLICY=JSON.stringify(policy);
     const actions=await f.deny(409);
     assert.equal(actions.at(-1),op==='resend'?'resend':'finish');
     assert(!actions.some(k=>k.startsWith('mail_')));

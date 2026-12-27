@@ -1,3 +1,4 @@
+import {decisionURL,offlineReader,reply} from './check/offline-policy.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {hash,randomUUID} from 'node:crypto';
@@ -25,11 +26,11 @@ function policySettings(email){
     'sale','validate','test_mode_status','profile','transaction','day3','webhook'];
   return {
     RVA_RECOVERY456_TEST_API_KEY:api,RVA_RECOVERY456_TEST_WEBHOOK_SIGNING_KEY:signer,
-    RVA_RECOVERY456_STOP:'false',RVA_RECOVERY456_POLICY:JSON.stringify({
+    RVA_RECOVERY456_STOP:'false',RVA_RECOVERY456_POLICY_READER:offlineReader,decision:{
       ...build,exercise_id:randomUUID(),starts_at:now,expires_at,actors:[{id:actor,email}],
       api_digest:hash('sha256',api),signing_digest:hash('sha256',signer),attested:true,
       allow:Object.fromEntries(permissions.map(key=>[key,expires_at]))
-    })
+    }
   };
 }
 function app(overrides={}){
@@ -40,6 +41,7 @@ function app(overrides={}){
     RVA_BILLING_PREVIEW_SUPABASE_URL:base,RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY:'public-test',RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY:'server-test',
     RVA_BILLING_PREVIEW_RESEND_FROM:inbox,RVA_BILLING_PREVIEW_RECIPIENTS:inbox,RVA_BILLING_PREVIEW_RESEND_API_KEY:'fake',...overrides.env};
   const transport=async(url,options)=>{
+    if(url===decisionURL)return reply(options,env.decision);
     const body=options.body&&JSON.parse(options.body);
     if(url==='https://api.resend.com/emails'){mail.push(body);return Response.json({id:randomUUID()});}
     if(!url.startsWith(base+'/')) throw Error('no network');
@@ -222,6 +224,7 @@ test('the authorized #456 alias uses its own processor, independent of other rev
   const handler=reviewHandler({
     build,
     transport:async (url,options)=>{
+      if(url===decisionURL)return reply(options,settings.decision);
       if(url===base+'/auth/v1/user')return Response.json({id:actor,email:account,email_confirmed_at:now,is_anonymous:false});
       assert.equal(url,base+'/rest/v1/rpc/rva_recovery456');
       const {p_action}=JSON.parse(options.body);

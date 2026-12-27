@@ -1,3 +1,4 @@
+import {decisionURL,offlineReader,reply} from '../check/offline-policy.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -42,7 +43,7 @@ test('Missing, inconsistent and stale authorization never unlocks a paid respons
 });
 
 // Exercise the real preview request dispatcher without a network or credentials.
-// The injected transport models only authentication, status and paid reads.
+// The injected transport models policy, authentication, status and paid reads.
 function review() {
   const context = {site:{id:'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06'},
     deploy:{context:'deploy-preview', published:false, id:'a'.repeat(24)}};
@@ -58,7 +59,7 @@ function review() {
     RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY:'synthetic-anon',
     RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY:'synthetic-service',
     RVA_PAYMENTS_PREVIEW_ORIGINS:alias,RVA_PAYMENTS_MODE:'sandbox',RVA_PAYMENT_GATEWAY:'nmi',
-    RVA_PAYMENTS_ENABLED:'true',RVA_RECOVERY456_STOP:'false',RVA_RECOVERY456_POLICY:policy
+    RVA_PAYMENTS_ENABLED:'true',RVA_RECOVERY456_STOP:'false',RVA_RECOVERY456_POLICY_READER:offlineReader
   })[key]};
   const status = {...member, currency:'CAD', amount_cents:9900, invoice_id:randomUUID(),
     history:[],notices:[]};
@@ -66,6 +67,7 @@ function review() {
   const reads = [];
   const transport = async (url, options) => {
     const base = env.get('RVA_BILLING_PREVIEW_SUPABASE_URL');
+    if(url===decisionURL)return reply(options,JSON.parse(policy));
     if (url === base+'/auth/v1/user') {
       assert.equal(options.method,'GET');
       return Response.json({id:actor,email,

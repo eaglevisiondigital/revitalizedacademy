@@ -1,3 +1,7 @@
+## Draft #456 · Runtime authority and emergency stop · Dec 27, 2026
+
+The recovery preview reads a fresh decision for the exact stamped build and operation. A changed decision holds an in-flight request. The proposed private authority advances the revision on stop and retires scheduler tickets on rotation. The old immutable preview stays unpublished. [Offline tests and release limits](docs/engineering/recovery-test-20261226.md#prerequisite-a--offline-implementation-only) cover the server with synthetic decisions and the SQL source by inspection only. Neither overlay is installed. Reader provisioning, hosted proof, prerequisite B and Phase B remain held.
+
 ## Draft #456 · Backend regression fixture · Dec 27, 2026
 
 Run 52111219174 stopped before database startup when the RepDB raw download returned an HTTP error. Only the backend gate opts into one fallback to GitHub Contents for the same publisher, file and commit. Both SHA-256 checks and the 609-record schema and unique-ID checks remain mandatory. The build still uses its original source. No dataset is committed. The new offline tests run with `npm test`. Phase B and the SQL overlay remain held.

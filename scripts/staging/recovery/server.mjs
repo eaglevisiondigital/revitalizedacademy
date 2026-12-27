@@ -4,7 +4,7 @@ import {isBuildCheck} from './check/scope.mjs';
 import {testGateway,sandboxReadiness} from './gateway.mjs';
 import {alias, mailbox, sendApproved} from './mail.mjs';
 import stamp from './check/build-proof.mjs';
-import {authority,base,site,uuid,account,operations,sandbox} from './authority.mjs';
+import {authority,AuthorityHeld,base,site,uuid,account,operations,sandbox} from './authority.mjs';
 import {verifyWebhook} from './webhook.mjs';
 import {academyOperations,readAcademy} from './academy/guard.mjs';
 
@@ -25,18 +25,19 @@ function shape(obj,...keys){
 function backend(env,transport,gate) {
   const anon=env.get('RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY');
   const service=env.get('RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY');
-  requireThat(anon && service && anon!==service,503,'test_database_unavailable');
+  requireThat(anon && service && anon!==service && service!==env.get('RVA_RECOVERY456_POLICY_READER'),503,'test_database_unavailable');
   async function request(path,auth,body,privileged=false) {
-    gate.requireOpen();
+    await gate.requireOpen();
     const r=await transport(base+path,{method:body?'POST':'GET',redirect:'error',credentials:'omit',
       signal:AbortSignal.timeout(7000),cache:'no-store',headers:{'Content-Type':'application/json',
         apikey:privileged?service:anon,...(auth?{Authorization:auth}:{})},body:body?JSON.stringify(body):undefined});
-    gate.requireOpen();
     if(!r.ok||r.redirected) {
       if(privileged) throw new Closed(r.status===400?409:503,'billing_unavailable');
       throw new Closed(401,'sign_in_required');
     }
-    return r.status===204?null:r.json();
+    const result=r.status===204?null:await r.json();
+    await gate.requireOpen();
+    return result;
   }
   return {
     async login(body) {
@@ -56,12 +57,8 @@ function backend(env,transport,gate) {
       gate.actor(u.email,u.id);
       return u;
     },
-    rpc:async(action,actor,data)=>{
-      const v=await request('/rest/v1/rpc/rva_recovery456','Bearer '+service,
-        {p_scope:gate.scope,p_action:action,p_actor:actor,p_data:data},true);
-      gate.requireOpen();
-      return v;
-    },
+    rpc:(action,actor,data)=>request('/rest/v1/rpc/rva_recovery456','Bearer '+service,
+      {p_scope:gate.scope,p_action:action,p_actor:actor,p_data:data},true),
   };
 }
 // DT approved this selector for the isolated #456 review only. This adapter
@@ -134,17 +131,17 @@ async function collect(rpc,actor,data,provider){
 
 function providerFor(providerFactory,gate,preview,transport,rpc,actor,slot){
   return c=>{
-    const recheck=(step)=>{
+    const recheck=async(step)=>{
       const dependent=step==='sale'?['transaction','webhook']:step==='validate'?['transaction']:[];
       if(['fields','sale','validate'].includes(step))dependent.push('test_mode_status','profile');
-      gate.requireOpen(...[slot,step,...dependent].filter(Boolean));
+      await gate.requireOpen(...[slot,step,...dependent].filter(Boolean));
       requireThat(!c||Date.parse(c.expires_at)>Date.now());
     };
     const authorize=async(step,reference,lookup)=>{
-      recheck(step);
+      await recheck(step);
       requireThat((c?.id??null)===reference);
       const ok=await rpc('authorize',actor,{step,id:reference,lookup:lookup??null});
-      recheck(step);
+      await recheck(step);
       return ok===true;
     };
     return providerFactory(preview,transport,authorize);
@@ -194,7 +191,7 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,build
       if(!machine&&op!=='login')requireThat(session.test(auth),401,'sign_in_required');
       requireThat(!inspect&&sandbox(env),503,'sandbox_unavailable');
       let gate;
-      try{gate=authority(env,context,build,op);}catch{throw new Closed(403,'held');}
+      try{gate=await authority(env,context,build,op,transport);}catch{throw new Closed(403,'held');}
       const api=backend(env,transport,gate),rpc=api.rpc;
       if(op==='webhook'){
         requireThat(!auth,403,'denied');
@@ -206,20 +203,20 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,build
         gate.operator(request);
         shape(body);
         if(op==='identity'){
-          gate.requireOpen('test_mode_status','profile');
+          await gate.requireOpen('test_mode_status','profile');
           requireThat(await rpc('identity',null,{})===true);
           const provider=providerFor(providerFactory,gate,preview,transport,rpc,null)();
           requireThat((await provider.identity())?.verified===true);
           requireThat(await rpc('identity_finish',null,{})===true);
         }else{
-          gate.requireOpen('mail_claim','mail_send');
+          await gate.requireOpen('mail_claim','mail_send');
           const grant=gate.delivery();
           const scope=await rpc('mail_select',null,grant);
           requireThat(Object.keys(grant).every(key=>scope?.[key]===grant[key]));
           const authorized=async(step,chosen)=>{
-            gate.requireOpen('mail_claim','mail_send');
+            await gate.requireOpen('mail_claim','mail_send');
             const ok=await rpc('mail_authorize',null,{step,...chosen});
-            gate.requireOpen('mail_claim','mail_send');
+            await gate.requireOpen('mail_claim','mail_send');
             return ok===true;
           };
           requireThat(await sendApproved(rpc,preview,transport,scope,authorized));
@@ -234,7 +231,7 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,build
         if(due){
           requireThat([0,3,7].includes(due.slot));
           const slot='day'+due.slot;
-          gate.requireOpen(slot,'sale','transaction','webhook','test_mode_status','profile');
+          await gate.requireOpen(slot,'sale','transaction','webhook','test_mode_status','profile');
           await collect(rpc,null,{kind:'auto',invoice_id:due.invoice_id,prior_decline:due.prior_decline},
             providerFor(providerFactory,gate,preview,transport,rpc,null,slot));
         }
@@ -262,12 +259,14 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,build
       const provider=providerFor(providerFactory,gate,preview,transport,rpc,actor);
       if(op==='fields'){
         shape(body);
-        gate.requireOpen('test_mode_status','profile');
+        await gate.requireOpen('test_mode_status','profile');
         requireThat(await rpc('fields',actor,{})===true);
-        return respond(await provider().cardForm());
+        const form=await provider().cardForm();
+        await gate.requireOpen('fields','test_mode_status','profile');
+        return respond(form);
       }
       if(op==='replace'){
-        gate.requireOpen('validate','transaction','test_mode_status','profile');
+        await gate.requireOpen('validate','transaction','test_mode_status','profile');
         await replace(rpc,actor,body,provider);
       }else if(op==='resend'){
         shape(body,'prior_decline');
@@ -277,12 +276,13 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,build
         shape(body,'prior_decline','invoice_id','confirm');
         requireThat(body.confirm===true&&uuid(body.prior_decline)&&s.prior_decline===body.prior_decline&&
           s.invoice_id===body.invoice_id&&(op==='retry'?s.can_retry:s.can_recover));
-        gate.requireOpen('sale','transaction','webhook','test_mode_status','profile');
+        await gate.requireOpen('sale','transaction','webhook','test_mode_status','profile');
         await collect(rpc,actor,{kind:op==='retry'?'manual':'recover',invoice_id:s.invoice_id,
           prior_decline:s.prior_decline},provider);
       }
       return respond({ok:true});
     }catch(e){
+      if(e instanceof AuthorityHeld) return respond({code:'held'},403);
       return e instanceof Closed?respond({code:e.code},e.status):respond({code:'unavailable'},503);
     }
   };

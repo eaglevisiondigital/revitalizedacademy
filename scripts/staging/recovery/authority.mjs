@@ -14,7 +14,10 @@ export const operations=['login','logout','status',...academyOperations,'fields'
 const permissions=new Set([...operations,'day0','day3','day7','test_mode_status','profile','validate',
   'sale','transaction','vault','mail_claim','mail_send']);
 const date=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString()===value;
-function insist(value){if(!value) throw Error('Permission denied');}
+export class AuthorityHeld extends Error {
+  constructor(){super('Permission denied');}
+}
+function insist(value){if(!value) throw new AuthorityHeld();}
 
 export function sandbox(env){
   return env.get('RVA_BILLING_PREVIEW_SUPABASE_URL')===base &&
@@ -23,25 +26,89 @@ export function sandbox(env){
     env.get('RVA_PAYMENTS_ENABLED')==='true';
 }
 
-// Neither issuer nor recipient can grant permission through a browser.
-// A policy change during a request invalidates it, even when less restrictive.
-export function authority(env,context,build,op){
-  const source=env.get('RVA_RECOVERY456_POLICY');
-  insist(typeof source==='string'&&source.length<=8192);
+// Only the build stamp and constants determine the target. Browser input,
+// the mutable alias alone and a frozen environment cannot grant authority.
+export function bindingFor(build) {
+  insist(typeof build?.head==='string' && /^[a-f0-9]{40}$/.test(build.head) &&
+    typeof build.deploy==='string' && /^[a-f0-9]{24}$/.test(build.deploy));
+  return Object.freeze({
+    repository:'eaglevisiondigital/revitalizedacademy', pr:456, branch:'codex/rva-recovery-test-20261226',
+    site, context:'deploy-preview', published:false, origin:alias, project:'nqijwrtgnivvkocwqkmh',
+    mode:'sandbox', currency:'CAD', merchant:'1376550', processor:'ccprocessora', instance:'8548094',
+    head:build.head, deploy:build.deploy,
+  });
+}
+
+const exact = (value, expected) => value && typeof value==='object' && !Array.isArray(value) &&
+  Object.keys(value).length===Object.keys(expected).length &&
+  Object.entries(expected).every(([k,v])=>Object.hasOwn(value,k)&&value[k]===v);
+const policyKeys = new Set(['binding','revision','head','deploy','exercise_id','starts_at','expires_at',
+  'allow','actors','attested','api_digest','signing_digest','identity_digest','deliver_digest','delivery']);
+
+// A purpose-limited PostgREST role may read a decision, never write a policy.
+// Do not use the service role, a caller session or the operational RPC here.
+async function decision(transport, reader, anon, binding, op) {
+  const nonce=randomUUID();
+  const signal=AbortSignal.timeout(3000);
+  const result=await transport(base+'/rest/v1/rpc/rva_recovery456_decision',{
+    method:'POST', redirect:'error', cache:'no-store', credentials:'omit', signal,
+    headers:{'Content-Type':'application/json',apikey:anon,Authorization:'Bearer '+reader},
+    body:JSON.stringify({p_binding:binding,p_op:op,p_nonce:nonce}),
+  });
+  insist(result.status===200 && !result.redirected &&
+    result.headers.get('content-type')?.split(';')[0].trim()==='application/json' &&
+    Number(result.headers.get('content-length'))<=32768);
+  // Bound chunked responses as well as those with a Content-Length.
+  const chunks=[];
+  let bytes=0;
+  for await (const chunk of result.body) {
+    bytes+=chunk.byteLength;
+    insist(!signal.aborted && bytes<=32768);
+    chunks.push(chunk);
+  }
+  insist(!signal.aborted && bytes>0);
+  const value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)));
+  insist(typeof value?.policy==='string' && Buffer.byteLength(value.policy)<=8192 &&
+    Number.isSafeInteger(value.revision) && value.revision>0 &&
+    exact(value,{nonce,op,enabled:true,stopped:false,revision:value.revision,
+      policy:value.policy,policy_digest:hash('sha256',value.policy)}));
+  return value;
+}
+
+export async function authority(env,context,build,op,transport){
+  const binding=bindingFor(build);
+  const checkLocal=()=>{
+    insist(operations.includes(op) && context.site?.id===site && context.deploy?.context==='deploy-preview' &&
+      context.deploy.published===false && context.deploy.id===binding.deploy &&
+      env.get('RVA_RECOVERY456_STOP')==='false' && sandbox(env));
+  };
+  checkLocal();
+  const reader=env.get('RVA_RECOVERY456_POLICY_READER');
+  const anon=env.get('RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY');
+  insist(typeof reader==='string' && /^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/.test(reader) &&
+    typeof anon==='string' && anon.length>0 && reader!==anon);
+  const read=async()=>{
+    checkLocal();
+    insist(reader===env.get('RVA_RECOVERY456_POLICY_READER') && anon===env.get('RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY'));
+    const value=await decision(transport,reader,anon,binding,op);
+    checkLocal();
+    return value;
+  };
+  const {policy:source,revision,policy_digest}=await read();
   const policy=JSON.parse(source);
+  insist(exact(policy?.binding,binding) && policy.revision===revision &&
+    Object.keys(policy).every(key=>policyKeys.has(key)));
   const {head,deploy,exercise_id,starts_at,expires_at,allow,actors}=policy;
   insist(build&&build.head===head&&build.deploy===deploy&&/^[a-f0-9]{40}$/.test(head)&&
     /^[a-f0-9]{24}$/.test(deploy)&&uuid(exercise_id)&&operations.includes(op)&&
     date(starts_at)&&date(expires_at)&&allow&&typeof allow==='object'&&!Array.isArray(allow)&&
     Object.entries(allow).every(([k,v])=>permissions.has(k)&&date(v)&&v>starts_at&&v<=expires_at));
-  insist(Array.isArray(actors)&&actors.length<=3&&actors.every(a=>uuid(a?.id)&&account(a.email))&&
+  insist(Array.isArray(actors)&&actors.length<=3&&actors.every(a=>uuid(a?.id)&&account(a.email)&&Object.keys(a).length===2)&&
     new Set(actors.map(a=>a.id)).size===actors.length&&new Set(actors.map(a=>a.email)).size===actors.length&&
     actors.filter(a=>a.email.startsWith('member-')).length<=2&&actors.filter(a=>a.email.startsWith('financial-')).length<=1);
-  function requireOpen(...steps){
+  function checkWindow(steps){
     const now=Date.now();
-    insist(env.get('RVA_RECOVERY456_STOP')==='false'&&env.get('RVA_RECOVERY456_POLICY')===source&&
-      context.site?.id===site&&context.deploy?.context==='deploy-preview'&&context.deploy.published===false&&
-      context.deploy.id===deploy&&sandbox(env)&&Date.parse(starts_at)<=now&&now<Date.parse(expires_at));
+    insist(Date.parse(starts_at)<=now&&now<Date.parse(expires_at));
     if(['identity','webhook','fields','replace','tick','retry','recover'].includes(op)){
       const api=env.get('RVA_RECOVERY456_TEST_API_KEY');
       const signer=env.get('RVA_RECOVERY456_TEST_WEBHOOK_SIGNING_KEY');
@@ -50,9 +117,26 @@ export function authority(env,context,build,op){
     }
     for(const key of [op,...steps]) insist(Object.hasOwn(allow,key)&&Date.parse(allow[key])>now);
   }
-  requireOpen();
+  checkWindow([]);
+  // The snapshot pins this request. It is never a cached authorization.
+  // A failed read invalidates the entire request, including cleanup after
+  // uncertain transport. Only later reconciliation may resolve that claim.
+  let held=false;
+  async function requireOpen(...steps){
+    insist(!held);
+    checkWindow(steps);
+    try {
+      const current=await read();
+      insist(!held && current.revision===revision && current.policy_digest===policy_digest &&
+        current.policy===source);
+      checkWindow(steps);
+    } catch {
+      held=true;
+      throw new AuthorityHeld();
+    }
+  }
   return {
-    scope:Object.freeze({exercise_id,head,deploy,op,request_id:randomUUID()}),
+    scope:Object.freeze({exercise_id,head,deploy,op,request_id:randomUUID(),revision,policy_digest}),
     requireOpen,
     actor(email,id){
       const entry=actors.find(a=>a.email===email);
