@@ -30,7 +30,9 @@ function setup(t){
     RVA_PAYMENTS_ENABLED:'true',RVA_PAYMENTS_PREVIEW_ORIGINS:alias});
   const unexpected=[],calls=[],nonces=new Set();
   function trip(reason){unexpected.push(reason);throw Error('Unexpected activity');}
-  const env=Object.freeze({get:k=>Object.hasOwn(settings,k)?settings[k]:trip('unapproved setting '+k)});
+  const changes=new Map();
+  const env=Object.freeze({get:k=>changes.has(k)?changes.get(k):
+    Object.hasOwn(settings,k)?settings[k]:trip('unapproved setting '+k)});
   const state={enabled:false,revision:0};
   let policy,commit=null,pending=null,barrier=null;
   function publish(revision,changes={}){
@@ -69,7 +71,7 @@ function setup(t){
     const value={nonce:p_nonce,op:p_op,revision:state.revision,policy_digest:state.policy_digest,
       enabled:state.enabled,stopped:Boolean(commit),
       ...(commit?{stopped_at:commit.stopped_at,committed_at:commit.committed_at,observed_at:utc(++ms)}:{policy})};
-    return Response.json(f.adjust(value,calls.length));
+    return Response.json(f.adjust(value,calls.length),{status:f.status??200});
   }
   const create=()=>reviewHandler({build,transport,providerFactory:()=>trip('provider')});
   const warm=create();
@@ -103,7 +105,7 @@ function setup(t){
       assert.equal(init.method,'POST');
     }
   });
-  const f={request,create,publish,stageStop,commitStop,pauseSecondRead,state,calls,build,context,env,
+  const f={request,create,publish,stageStop,commitStop,pauseSecondRead,state,calls,build,context,env,changes,
     binding,transport,utc,adjust:v=>v,advance:n=>{ms+=n;}};
   return f;
 }
@@ -201,4 +203,159 @@ test('proof no operator or billing gate is acquired from a disposable stamp',asy
   for(const op of ['proof','status','login','identity','tick','fields','deliver','recover'])
     await assert.rejects(authority(f.env,f.context,f.build,op,f.transport));
   assert.equal(f.calls.length,0);
+});
+
+const denied={status:403,body:{code:'held'}};
+
+test('proof missing or mismatched reader inputs on the final response prevent release',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  for(const [key,other] of [['RVA_RECOVERY456_POLICY_READER','different.reader.synthetic'],
+    ['RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY','different-project']]){
+    for(const value of [undefined,other]){
+      const resume=await f.pauseSecondRead();
+      f.changes.set(key,value);
+      assert.deepEqual(await resume(),denied);
+      f.changes.clear();
+    }
+  }
+  assert.equal(f.calls.length,8);
+});
+
+test('proof invalid nonce or policy digest on either read cannot return a grant',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  for(const patch of [{nonce:randomUUID()},{nonce:null},{policy_digest:'f'.repeat(64)},
+    {policy_digest:null},{revision:2},{op:'status'}]){
+    for(const boundary of [1,2]){
+      const start=f.calls.length;
+      f.adjust=(v,n)=>n===start+boundary?{...v,...patch}:v;
+      assert.deepEqual(await f.request(),denied);
+      assert.equal(f.calls.length,start+boundary);
+    }
+  }
+});
+
+test('proof the prior decision cannot be replayed within a request, across requests or across handlers',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  let first;
+  f.adjust=v=>first??=v;
+  assert.deepEqual(await f.request(),denied);
+  assert.deepEqual(await f.request(),denied);
+  assert.deepEqual(await f.request(f.create()),denied);
+  assert.equal(f.calls.length,4);
+});
+
+test('proof an older revision with a fresh nonce cannot replace a newer observed revision',async t=>{
+  const f=setup(t);
+  let original;
+  f.publish(1);f.state.enabled=true;
+  f.adjust=v=>{original=v;return v;};
+  assert.equal((await f.request()).status,200);
+  f.publish(2);
+  f.adjust=v=>v;
+  assert.equal((await f.request()).status,200);
+  f.adjust=v=>({...original,nonce:v.nonce});
+  assert.deepEqual(await f.request(),denied);
+  assert.equal(f.calls.length,5);
+});
+
+test('proof interrupted rotation raises the revision floor even before a new request succeeds',async t=>{
+  const f=setup(t);
+  let previous;
+  f.publish(1);f.state.enabled=true;
+  f.adjust=v=>{previous??=v;return v;};
+  const resume=await f.pauseSecondRead();
+  f.publish(2);
+  assert.deepEqual((await resume()).body.reads.map(r=>r.revision),[1,2]);
+  f.adjust=v=>({...previous,nonce:v.nonce});
+  assert.deepEqual(await f.request(),denied);
+  f.adjust=v=>v;
+  assert.equal((await f.request()).status,200);
+});
+
+test('proof reusing a revision with different self-consistent bytes across requests is held',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  assert.equal((await f.request()).status,200);
+  f.adjust=v=>{
+    const policy=v.policy+' ';
+    return {...v,policy,policy_digest:digest(policy)};
+  };
+  assert.deepEqual(await f.request(),denied);
+});
+
+test('proof terminal stop after revision one rules out a later rotation or an older grant',async t=>{
+  const f=setup(t);
+  let prior;
+  f.publish(1);f.state.enabled=true;
+  f.adjust=v=>{prior??=v;return v;};
+  assert.equal((await f.request()).status,200);
+  f.stageStop();
+  const stop=f.commitStop();
+  assert.equal(stop.revision,2);
+  assert.throws(()=>f.publish(2));
+  assert.equal((await f.request()).body.reads[0].committed_at,stop.committed_at);
+  for(const revision of [2,1]){
+    const policy=JSON.stringify({...JSON.parse(prior.policy),revision});
+    f.adjust=v=>({...prior,nonce:v.nonce,policy,policy_digest:digest(policy),revision});
+    assert.deepEqual(await f.request(),denied);
+  }
+  f.adjust=v=>v;
+  assert.equal((await f.request()).body.reads[0].revision,2);
+});
+
+test('proof a terminal observation holds an older in-flight grant even when commit time is unavailable',async t=>{
+  const f=setup(t);
+  let prior;
+  f.publish(1);f.state.enabled=true;f.publish(2);
+  f.adjust=v=>{prior??=v;return v;};
+  const resume=await f.pauseSecondRead();
+  f.stageStop();f.commitStop();
+  f.adjust=v=>({...v,committed_at:null});
+  assert.equal((await f.request()).body.reads[0].committed_at,null);
+  f.adjust=v=>({...prior,nonce:v.nonce});
+  assert.deepEqual(await resume(),denied);
+  assert.deepEqual(await f.request(),denied);
+});
+
+test('proof contradictory terminal revision, digest or timestamp cannot count as correlated stop evidence',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;f.publish(2);
+  assert.equal((await f.request()).status,200);
+  f.stageStop();f.commitStop();
+  assert.equal((await f.request()).body.reads[0].revision,3);
+  for(const drift of [{revision:2},{policy_digest:'4'.repeat(64)},
+    {stopped_at:f.utc(999)},{committed_at:f.utc(1002)}]){
+    f.adjust=v=>({...v,...drift});
+    assert.deepEqual(await f.request(),denied);
+  }
+});
+
+test('proof a reader rejection suppresses a well-formed response without fallback or retry',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  for(const status of [401,403]){
+    const start=f.calls.length;
+    f.status=status;
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,start+1);
+    f.status=200;
+    const resume=await f.pauseSecondRead();
+    f.status=status;
+    assert.deepEqual(await resume(),denied);
+    assert.equal(f.calls.length,start+3);
+  }
+});
+
+test('proof loss of the reader after a success denies the next request before transport',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const response=await f.request();
+  assert.equal(response.status,200);
+  const key='RVA_RECOVERY456_POLICY_READER';
+  f.changes.set(key,undefined);
+  assert.deepEqual(await f.request(),denied);
+  assert.equal(f.calls.length,2);
 });

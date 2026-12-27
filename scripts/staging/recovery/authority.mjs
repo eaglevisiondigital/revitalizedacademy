@@ -104,12 +104,17 @@ export function decisionReader(env,context,build,op,transport){
   const reader=env.get('RVA_RECOVERY456_POLICY_READER');
   const anon=env.get('RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY');
   insist(typeof reader==='string' && /^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/.test(reader) &&
-    typeof anon==='string' && anon.length>0 && reader!==anon);
-  const read=async()=>{
+    typeof anon==='string' && /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)?$/.test(anon) && reader!==anon);
+  // Syntax and consistency are local checks only. The isolated role and
+  // project are enforced at the decision RPC. Never select a fallback.
+  const checkReader=()=>{
     checkLocal();
     insist(reader===env.get('RVA_RECOVERY456_POLICY_READER') && anon===env.get('RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY'));
+  };
+  const read=async()=>{
+    checkReader();
     const value=await decision(transport,reader,anon,binding,op);
-    checkLocal();
+    checkReader();
     return value;
   };
   return {binding,read};

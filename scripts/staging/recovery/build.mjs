@@ -26,7 +26,7 @@ for await(const {type,data} of stream) {
   if(type==='test:fail') console.error('Offline check failed',data.testNumber);
   if(type==='test:summary'&&!data.file) summary=data;
 }
-assert(summary?.success&&summary.counts.passed>=73&&summary.counts.tests===summary.counts.passed);
+assert(summary?.success&&summary.counts.passed>=91&&summary.counts.tests===summary.counts.passed);
 const base=resolve('dist');
 fs.mkdirSync(base,{recursive:true});
 assert.equal(fs.realpathSync(base),base);

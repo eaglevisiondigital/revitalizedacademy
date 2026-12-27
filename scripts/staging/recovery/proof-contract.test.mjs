@@ -2,7 +2,7 @@ import '../managed-setup/offline.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {randomUUID} from 'node:crypto';
+import {hash,randomUUID} from 'node:crypto';
 import {bindingFor,site} from './authority.mjs';
 import stamp from './check/stamp.cjs';
 
@@ -59,4 +59,25 @@ test('proof terminal source has no stop-time surrogate, approval payload or bill
   const stop=sql.split('create function recovery26.stop_exercise(')[1].split('end $$;')[0];
   assert.match(stop,/if e.proof_only then\s+update recovery26.exercises set stopped_at=clock_timestamp\(\),enabled=false where id=ref;\s+else\s+perform recovery26.stop_billing_exercise/);
   assert.doesNotMatch(stop,/cron\.|recovery26\.(clock|slots|cases|permits)/);
+});
+
+test('proof the previous ordinary preview is excluded and the build cannot supply runtime reader evidence',()=>{
+  const DEPLOY_ID='6b31568fe07c6a56efb02878';
+  const settings={...meta,DEPLOY_ID,RVA_RECOVERY456_POLICY_READER:'offline.reader.synthetic',
+    RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY:'synthetic'};
+  assert.deepEqual(stamp.buildStamp(settings),{head:meta.COMMIT_REF,deploy:DEPLOY_ID});
+  assert.throws(()=>stamp.buildStamp({...settings,RVA_RECOVERY456_DISPOSABLE_RUN:randomUUID()}));
+  const entry=readFileSync(new URL('./functions/recovery.mjs',import.meta.url),'utf8');
+  assert.ok(entry.includes('handler(request,context,Netlify.env)'));
+});
+
+test('proof decision 02 identifies the exact uninstalled overlay bytes in the review record',()=>{
+  const doc=readFileSync(new URL('../../../docs/engineering/recovery-test-20261226.md',import.meta.url),'utf8');
+  const records=doc.split('\n').filter(line=>line.startsWith('| 02a |')||line.startsWith('| 02b |'));
+  assert.equal(records.length,2);
+  for(const [index,file] of ['phase-a.sql','runtime-authority.sql'].entries()){
+    const bytes=readFileSync(new URL(file,import.meta.url));
+    const columns=records[index].split('|').map(s=>s.trim());
+    assert.deepEqual(columns,['',index?'02b':'02a',file,hash('sha256',bytes),'HELD','']);
+  }
 });

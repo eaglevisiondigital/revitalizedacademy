@@ -5,7 +5,7 @@ import {testGateway,sandboxReadiness} from './gateway.mjs';
 import {alias, mailbox, sendApproved} from './mail.mjs';
 import stamp from './check/build-proof.mjs';
 import {authority,AuthorityHeld,base,site,uuid,account,operations,sandbox} from './authority.mjs';
-import {nonbillingProof} from './proof.mjs';
+import {nonbillingProof,proofGuard} from './proof.mjs';
 import {verifyWebhook} from './webhook.mjs';
 import {academyOperations,readAcademy} from './academy/guard.mjs';
 
@@ -150,6 +150,7 @@ function providerFor(providerFactory,gate,preview,transport,rpc,actor,slot){
 }
 
 export function reviewHandler({transport=fetch,providerFactory=testGateway,build=stamp}={}){
+  const observeProof=proofGuard();
   const workerId=randomUUID(); // One per handler instance, never supplied by the caller.
   return async (request,context,env)=>{
     try{
@@ -179,7 +180,7 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,build
         shape(body);
         requireThat(origin===alias && !request.headers.has('cookie'),403,'denied');
         try{
-          const {status,body:result}=await nonbillingProof(request,env,context,build,transport,workerId);
+          const {status,body:result}=await nonbillingProof(request,env,context,build,transport,workerId,observeProof);
           return respond(result,status);
         }catch{throw new Closed(403,'held');}
       }

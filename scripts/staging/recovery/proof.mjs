@@ -19,7 +19,30 @@ function grant(value,binding,pin){
   return {nonce,revision,policy_digest,valid_until:allow.proof};
 }
 
-export async function nonbillingProof(request,env,context,build,transport,worker_id){
+// Each handler serves one frozen build and disposable exercise. Remember
+// only reasons to deny. Fresh handlers still depend on the primary database.
+// No policy, operator material, positive response or decision nonce is cached.
+export function proofGuard(){
+  let latest,terminal,stopped=false;
+  return value=>{
+    const {revision,policy_digest,stopped_at,committed_at}=value;
+    if(value.stopped){
+      // Even an incomplete stop receipt closes this handler to grants.
+      stopped=true;
+      if(latest) check(revision===latest.revision+1 && policy_digest===latest.policy_digest);
+      const record={revision,policy_digest,stopped_at,committed_at};
+      if(terminal) check(exact(terminal,record));
+      terminal=record;
+      return;
+    }
+    check(!stopped);
+    if(latest) check(revision>latest.revision ||
+      (revision===latest.revision && policy_digest===latest.policy_digest));
+    latest={revision,policy_digest};
+  };
+}
+
+export async function nonbillingProof(request,env,context,build,transport,worker_id,observe){
   check(uuid(build?.proofRun));
   const token=request.headers.get('authorization')||'';
   const pin=env.get('RVA_RECOVERY456_PROOF_DIGEST');
@@ -35,11 +58,13 @@ export async function nonbillingProof(request,env,context,build,transport,worker
     const value=await read();
     check(pin===env.get('RVA_RECOVERY456_PROOF_DIGEST'));
     if(value.stopped){
+      observe(value);
       const {nonce,revision,policy_digest,stopped_at,committed_at,observed_at}=value;
       reads.push({nonce,revision,policy_digest,stopped_at,committed_at,observed_at});
       return held();
     }
     reads.push(grant(value,binding,pin));
+    observe(value);
     if(first && (value.policy!==first.policy || value.revision!==first.revision ||
         value.policy_digest!==first.policy_digest)) return held();
     first=value;

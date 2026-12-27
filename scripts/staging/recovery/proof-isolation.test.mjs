@@ -46,7 +46,7 @@ async function local({stamp=build,ctx=context,values={},op='proof',url=alias+'/a
 
 test('proof ordinary stamps and mismatched disposable runs cannot opt in at runtime',async()=>{
   await local({stamp:normal});
-  for(const id of ['6b3109c2b5f99f7342634087','6b312f28a4105f674435abd3','6b31437af0ac577e72b4f60c'])
+  for(const id of ['6b3109c2b5f99f7342634087','6b312f28a4105f674435abd3','6b31437af0ac577e72b4f60c','6b31568fe07c6a56efb02878'])
     await local({stamp:{...build,deploy:id},ctx:{...context,deploy:{...context.deploy,id}}});
   await local({stamp:null});
   await local({stamp:{...build,proofRun:randomUUID()}});

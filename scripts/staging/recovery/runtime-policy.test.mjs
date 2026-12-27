@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {hash,randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {authority,AuthorityHeld,operations,uuid} from './authority.mjs';
-import {offlineReader,reply} from './check/offline-policy.mjs';
+import {decisionURL,offlineReader,reply} from './check/offline-policy.mjs';
 
 const build=Object.freeze({head:'a'.repeat(40),deploy:'b'.repeat(24)});
 const expected=Object.freeze({
@@ -181,4 +181,47 @@ test('runtime uninstalled authority source mirrors the decision, dispatcher, sto
     'grant execute on function public.rva_recovery456_decision(jsonb,text,uuid) to rva456_policy_reader;',
     'grant execute on function public.rva_recovery456(jsonb,text,uuid,jsonb) to service_role;',
   ]);
+});
+
+test('runtime malformed or missing reader pair is held before the decision transport',async()=>{
+  for(const [key,values] of [
+    ['RVA_RECOVERY456_POLICY_READER',[null,42,{},' ', 'reader.part.', 'x.y.z\r', 'offline.reader.synthetic ']],
+    ['RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY',[undefined,null,42,{},'', ' ', '...', 'part.part', ' synthetic','synthetic\r','x y','x\0y', offlineReader]],
+  ]){
+    for(const value of values){
+      const f=fixture();
+      f.values[key]=value;
+      await assert.rejects(f.open(),AuthorityHeld);
+      assert.equal(f.calls.length,0);
+    }
+  }
+});
+
+test('runtime reader or project input changes during a decision disallow even an otherwise valid reply',async()=>{
+  for(const [key,other] of [['RVA_RECOVERY456_POLICY_READER','another.reader.synthetic'],
+    ['RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY','other-project']]){
+    for(const value of [undefined,other]){
+      const f=fixture();
+      f.respond=options=>{
+        const response=reply(options,f.policy);
+        f.values[key]=value;
+        return response;
+      };
+      await assert.rejects(f.open(),AuthorityHeld);
+      assert.equal(f.calls.length,1);
+    }
+  }
+});
+
+test('runtime role or project denials cannot fall back to an operational source or retry another reader',async()=>{
+  for(const status of [401,403]){
+    const f=fixture();
+    f.values.RVA_RECOVERY456_POLICY_READER='other.project.synthetic';
+    f.respond=async options=>new Response((await reply(options,f.policy)).body,
+      {status,headers:{'content-type':'application/json'}});
+    await assert.rejects(f.open(),AuthorityHeld);
+    assert.equal(f.calls.length,1);
+    assert.equal(f.calls[0].url,decisionURL);
+    assert.ok(!f.reads.some(k=>/SERVICE_ROLE|TEST_API_KEY|^RVA_RECOVERY456_POLICY$/.test(k)));
+  }
 });

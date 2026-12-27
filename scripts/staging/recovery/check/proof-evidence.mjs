@@ -24,7 +24,7 @@ export function verifyProof(t) {
     seen.add(id);
     return true;
   }
-  let worker;
+  let worker, lastObserved=c.committed_at;
   for (const [name,revisions] of Object.entries(stages)) {
     const response=t[name], allowed=name==='first'||name==='second';
     if (!shape(response,['status','body']) || response.status!==(allowed?200:403)) return false;
@@ -45,7 +45,8 @@ export function verifyProof(t) {
         if (!shape(read,['nonce','revision','policy_digest','stopped_at','committed_at','observed_at']) ||
             read.policy_digest!==c.policy_digest || read.stopped_at!==c.stopped_at ||
             read.committed_at!==c.committed_at || !utc(read.observed_at) ||
-            read.observed_at<c.committed_at || read.observed_at>=grants.get(2).valid_until) return false;
+            read.observed_at<lastObserved || read.observed_at>=grants.get(2).valid_until) return false;
+        lastObserved=read.observed_at;
       } else {
         if (!shape(read,['nonce','revision','policy_digest','valid_until']) || !utc(read.valid_until)) return false;
         const prior=grants.get(revision);

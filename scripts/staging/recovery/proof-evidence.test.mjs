@@ -45,7 +45,7 @@ test('proof rejects a bare 403, wrong status, missing read or additional respons
 });
 
 test('proof rejects mixed builds, worker substitution and replayed request or decision IDs',()=>{
-  for(const id of ['6b3109c2b5f99f7342634087','6b312f28a4105f674435abd3','6b31437af0ac577e72b4f60c']){
+  for(const id of ['6b3109c2b5f99f7342634087','6b312f28a4105f674435abd3','6b31437af0ac577e72b4f60c','6b31568fe07c6a56efb02878']){
     deny(t=>{for(const record of Object.values(t)) (record.body??record).deploy=id;});
   }
   deny(t=>t.commit.deploy='c'.repeat(24), t=>t.warm.body.head='f'.repeat(40),
@@ -68,4 +68,17 @@ test('proof rejects noncanonical time, late denial, clock inversion and stop rea
     t=>t.interrupted.body.reads[1].committed_at=t.commit.stopped_at,
     t=>t.cold.body.reads[0].stopped_at=t.commit.committed_at,
     t=>t.interrupted.body.reads[0].valid_until=t.commit.committed_at);
+});
+
+test('proof earlier observation timestamps cannot be presented as later stop confirmations',()=>{
+  deny(t=>t.warm.body.reads[0].observed_at=new Date(9150).toISOString(),
+    t=>t.cold.body.reads[0].observed_at=new Date(9250).toISOString());
+});
+
+test('proof rejects swapped rotation and stop, stale grants, cross-worker replay and reused commit evidence',()=>{
+  deny(t=>{[t.rotation,t.interrupted]=[t.interrupted,t.rotation];},
+    t=>t.second.body.reads[0].revision=1,
+    t=>t.cold.body.reads[0]=t.warm.body.reads[0],
+    t=>t.commit=transcript().commit,
+    t=>t.interrupted.body.reads.reverse());
 });
