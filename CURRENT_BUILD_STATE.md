@@ -1,3 +1,7 @@
+## Draft #456 · Stop handling and receipt checks · Dec 27, 2026
+
+The disposable nonbilling worker blocks pending and later grants as soon as the configured reader reports a stop for the matching operation and nonce. An incomplete receipt cannot establish stop evidence. The worker rejects inconsistent timestamps and the offline verifier checks the format of server-generated identifiers. The accepted ordinary preview at `c4b8c85` is reserved. The build requires 178 focused and 41 additional offline checks. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) stay blocked. Existing preview reader binding is unproven. Decisions 01–04, prerequisite B and Phase B stay held for David. Both SQL overlays are unchanged and uninstalled.
+
 ## Draft #456 · Offline proof continuity and timing · Dec 27, 2026
 
 The disposable nonbilling worker closes on trusted operator or TEST project interruption. A rejected caller alone cannot close it. The verifier now requires ordered grant observations against both independently reviewed policy windows and the committed stop. The ordinary preview at `fa4e66b` is reserved. The offline build requires 160 focused checks plus 41 recovery and UI checks. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. The existing reader binding is unproven. Both SQL overlays remain unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B stay held for David.

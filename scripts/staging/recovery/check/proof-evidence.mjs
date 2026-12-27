@@ -9,7 +9,10 @@ function shape(value, keys) {
     Object.keys(value).length===keys.length && keys.every(k=>Object.hasOwn(value,k));
 }
 const hex=(s,n)=>typeof s==='string' && s.length===n && /^[a-f0-9]+$/.test(s);
-const uuid=s=>typeof s==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(s) && /[1-9a-f]/.test(s);
+// Worker, request and decision IDs come from randomUUID(). The separately
+// approved exercise ID follows the build stamp's own format.
+const generatedId=s=>typeof s==='string' &&
+  /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(s);
 const utc=s=>typeof s==='string' && s.length===24 && Number.isFinite(Date.parse(s)) && new Date(s).toISOString()===s;
 
 function validReview(review) {
@@ -38,7 +41,7 @@ export function verifyProof(t,review) {
 
   const seen=new Set([c.exercise_id]);
   function fresh(id) {
-    if (!uuid(id) || seen.has(id)) return false;
+    if (!generatedId(id) || seen.has(id)) return false;
     seen.add(id);
     return true;
   }

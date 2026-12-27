@@ -709,3 +709,85 @@ test('proof the worker records both grant checks at their own evaluation times',
   assert.equal(result.status,200);
   assert.deepEqual(result.body.reads.map(read=>read.observed_at),[f.utc(1000),f.utc(1027)]);
 });
+
+// The reader matched this request and reported a stop. A damaged receipt
+// cannot prove the stop, but it must still prevent a competing stale grant.
+for(const [fault,patch] of [
+  ['missing stop time',{stopped_at:undefined}],
+  ['omitted commit field',{committed_at:undefined}],
+  ['invalid observation time',{observed_at:'invalid'}],
+  ['reversed commit time',{committed_at:'1999-12-31T23:59:59.000Z'}],
+  ['missing policy digest',{policy_digest:undefined}],
+  ['missing revision',{revision:undefined}],
+  ['contradictory enable flag',{enabled:true}],
+  ['extra payload',{policy:'unexpected'}],
+]){
+  test('proof a correlated stop with '+fault+' blocks pending and later grants',async t=>{
+    const f=setup(t);
+    let prior;
+    f.publish(1);f.state.enabled=true;f.publish(2);
+    f.adjust=v=>{prior??=v;return v;};
+    const resume=await f.pauseSecondRead();
+    f.stageStop();f.commitStop();
+    f.adjust=v=>({...v,...patch});
+    const damaged=await f.request();
+    f.adjust=v=>({...prior,nonce:v.nonce});
+    const pending=await resume();
+    assert.deepEqual(damaged,denied);
+    assert.deepEqual(pending,denied);
+    assert.deepEqual(await f.request(),denied);
+    // A fresh, complete terminal observation can still report a denial.
+    f.adjust=v=>v;
+    const receipt=await f.request();
+    assert.equal(receipt.status,403);
+    assert.equal(receipt.body.reads[0].revision,3);
+    assert.equal(f.calls.length,5);
+  });
+}
+
+test('proof a stop predating the latest observed grant is denied without evidence',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  assert.equal((await f.request()).status,200);
+  f.stageStop();f.commitStop();
+  f.adjust=v=>({...v,stopped_at:f.utc(999)});
+  assert.deepEqual(await f.request(),denied);
+});
+
+test('proof repeated stop observations cannot move backwards on a warm worker',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  f.stageStop();f.commitStop();
+  const first=await f.request();
+  assert.equal(first.body.reads[0].observed_at,f.utc(1002));
+  f.adjust=v=>({...v,observed_at:f.utc(1001)});
+  assert.deepEqual(await f.request(),denied);
+  f.adjust=v=>v;
+  assert.equal((await f.request()).body.reads[0].observed_at,f.utc(1004));
+});
+
+test('proof terminal times must use the authority four-digit UTC year format',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  f.stageStop();f.commitStop();
+  const time='+010000-01-01T00:00:00.000Z';
+  f.adjust=v=>({...v,stopped_at:time,committed_at:time,observed_at:time});
+  assert.deepEqual(await f.request(),denied);
+});
+
+test('proof a stop from a different operation or nonce denies only the unrelated read',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  for(const other of [{op:'status'},{nonce:randomUUID()}]){
+    const resume=await f.pauseSecondRead();
+    f.adjust=v=>({nonce:v.nonce,op:v.op,enabled:false,stopped:true,revision:2,
+      policy_digest:v.policy_digest,stopped_at:f.utc(1000),committed_at:f.utc(1001),
+      observed_at:f.utc(1002),...other});
+    const unrelated=await f.request();
+    f.adjust=v=>v;
+    const pending=await resume();
+    assert.deepEqual(unrelated,denied);
+    assert.equal(pending.status,200);
+  }
+  assert.equal(f.calls.length,6);
+});

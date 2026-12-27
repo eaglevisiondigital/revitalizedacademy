@@ -103,3 +103,11 @@ test('proof the accepted fa4e66b preview is preserved at build and request time'
   assert.throws(()=>stamp.buildStamp({...cfg,RVA_RECOVERY456_DISPOSABLE_RUN:randomUUID()}));
   assert.throws(()=>bindingFor({...normal,proofRun:randomUUID()}));
 });
+
+test('proof accepted c4b8c85 remains ordinary at build time and at runtime',()=>{
+  const cfg={...meta,COMMIT_REF:'c4b8c858778391233f9937799dc9b44b16dd9b18',
+    DEPLOY_ID:'6b31855643ae95ec752047f9'};
+  const normal=stamp.buildStamp(cfg);
+  assert.throws(()=>stamp.buildStamp({...cfg,RVA_RECOVERY456_DISPOSABLE_RUN:randomUUID()}));
+  assert.throws(()=>bindingFor({...normal,proofRun:randomUUID()}));
+});

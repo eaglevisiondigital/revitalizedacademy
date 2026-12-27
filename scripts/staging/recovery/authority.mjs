@@ -51,7 +51,7 @@ const policyKeys = new Set(['binding','revision','head','deploy','exercise_id','
 
 // A purpose-limited PostgREST role may read a decision, never write a policy.
 // Do not use the service role, a caller session or the operational RPC here.
-async function decision(transport, reader, anon, binding, op) {
+async function decision(transport, reader, anon, binding, op, guard) {
   const nonce=randomUUID();
   const signal=AbortSignal.timeout(3000);
   const endpoint=base+'/rest/v1/rpc/rva_recovery456_decision';
@@ -75,15 +75,18 @@ async function decision(transport, reader, anon, binding, op) {
   if(op==='proof') insist(matchesReaderResponse(result,endpoint,bytes));
   const raw=new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks));
   const value=op==='proof'?uniqueProofObject(raw):JSON.parse(raw);
-  // A terminal read is evidence of denial only. Never return a policy or
-  // handle this response on the operational path.
+  // Correlate before changing worker state. Once this reader reports a stop,
+  // hold grants immediately, even if the receipt cannot be used as evidence.
   if(op==='proof' && value?.stopped===true){
+    insist(value.nonce===nonce && value.op===op);
+    guard.holdGrants();
     const {revision,policy_digest,stopped_at,committed_at,observed_at}=value;
+    const canonical=v=>date(v) && v.length===24;
     insist(exact(value,{nonce,op,enabled:false,stopped:true,revision,policy_digest,
       stopped_at,committed_at,observed_at}) && [2,3].includes(revision) &&
       typeof policy_digest==='string' && /^[a-f0-9]{64}$/.test(policy_digest) &&
-      date(stopped_at) && date(observed_at) && stopped_at<=observed_at &&
-      (committed_at===null || (date(committed_at) && stopped_at<=committed_at && committed_at<=observed_at)));
+      canonical(stopped_at) && canonical(observed_at) && stopped_at<=observed_at &&
+      (committed_at===null || (canonical(committed_at) && stopped_at<=committed_at && committed_at<=observed_at)));
     return value;
   }
   insist(typeof value?.policy==='string' && Buffer.byteLength(value.policy)<=8192 &&
@@ -100,7 +103,7 @@ export function decisionReader(env,context,build,op,transport,guard){
   const proof=op==='proof';
   insist(binding.proof_run ? proof : operations.includes(op));
   if(proof) insist(typeof guard?.bindReader==='function' && typeof guard.interrupt==='function' &&
-    typeof guard.operatorPin==='function');
+    typeof guard.operatorPin==='function' && typeof guard.holdGrants==='function');
 
   // Do not latch client input. Only a trusted local configuration failure
   // interrupts this disposable worker. No fallback reader or alternate role.
@@ -134,7 +137,7 @@ export function decisionReader(env,context,build,op,transport,guard){
     checkReader();
     let value;
     try {
-      value=await decision(transport,reader,anon,binding,op);
+      value=await decision(transport,reader,anon,binding,op,guard);
     } finally {
       // A rejected or incomplete read must not hide a local interruption.
       if(proof) checkReader();

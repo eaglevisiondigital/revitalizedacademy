@@ -30,9 +30,11 @@ function grant(value,binding,pin,p,guard){
 // No policy, operator material, positive response or decision nonce is cached.
 export function proofGuard(){
   const windowFits=proofWindow();
-  let latest,terminal,stopped=false;
+  let latest,terminal,lastTerminalTime,stopped=false;
   let readerTag,operatorTag,interrupted=false,lastTime=-Infinity;
   function interrupt(){interrupted=true;}
+  // Keep reading for fresh terminal evidence, never for a new grant.
+  function holdGrants(){stopped=true;}
   // Bind only the trusted local setting. Caller authentication stays
   // outside this check so a bad bearer cannot interrupt a healthy worker.
   function operatorPin(env){
@@ -54,15 +56,14 @@ export function proofGuard(){
     check(!interrupted && readerTag===tag);
   }
   function observe(value,policy){
-    const {revision,policy_digest,stopped_at,committed_at}=value;
+    const {revision,policy_digest,stopped_at,committed_at,observed_at}=value;
     if(value.stopped){
-      // Even an incomplete stop receipt closes this handler to grants.
-      stopped=true;
-      check(!interrupted);
+      check(stopped && !interrupted && Date.parse(stopped_at)>=lastTime);
       if(latest) check(revision===latest.revision+1 && policy_digest===latest.policy_digest);
       const record={revision,policy_digest,stopped_at,committed_at};
-      if(terminal) check(exact(terminal,record));
+      if(terminal) check(exact(terminal,record) && observed_at>=lastTerminalTime);
       terminal=record;
+      lastTerminalTime=observed_at;
       return;
     }
     check(!stopped && !interrupted);
@@ -75,7 +76,7 @@ export function proofGuard(){
     lastTime=now;
     return now;
   }
-  return {bindReader,interrupt,observe,operatorPin};
+  return {bindReader,interrupt,holdGrants,observe,operatorPin};
 }
 
 export async function nonbillingProof(request,env,context,build,transport,worker_id,guard){

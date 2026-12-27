@@ -2,7 +2,7 @@
 
 **27 December 2026 · Draft #456 · All three BLOCKED · No permission to execute**
 
-Based on DT’s accepted record through [fa4e66b](https://github.com/eaglevisiondigital/revitalizedacademy/commit/fa4e66b8df4ffc1cd6721102b39e1388761a6d2f). No new payment or inbox records were read. Each item needs separate approval. Decisions 01–04 remain held and cover only the nonbilling proof. Reader availability is unproven.
+Based on DT’s accepted record through [c4b8c85](https://github.com/eaglevisiondigital/revitalizedacademy/commit/c4b8c858778391233f9937799dc9b44b16dd9b18). No new payment or inbox records were read. Each item needs separate approval. Decisions 01–04 remain held and cover only the nonbilling proof. Reader availability is unproven.
 
 | Item | Outside evidence still missing | Insufficient evidence |
 |---|---|---|
@@ -38,6 +38,6 @@ Based on DT’s accepted record through [fa4e66b](https://github.com/eaglevision
 
 ### Limits of the current review
 
-The accepted ordinary preview `6b317af1f0ac577e72c7c54f` remains excluded from disposable proof. A Ready build and offline tests cannot establish the runtime reader, inbox delivery, settlement or gift funding. Decisions 01–04 remain separate and held for David. None authorizes H5, H7 or H10. Record only redacted references and timestamps in review evidence.
+The accepted ordinary preview `6b31855643ae95ec752047f9` remains excluded from disposable proof. A Ready build and offline tests cannot establish the runtime reader, inbox delivery, settlement or gift funding. Decisions 01–04 remain separate and held for David. None authorizes H5, H7 or H10. Record only redacted references and timestamps in review evidence.
 
 Standing record retained • Six of eight first payments, CA$2,716.00 TEST • CA$3.00 void, net CA$0.00 • No new transaction or delivery

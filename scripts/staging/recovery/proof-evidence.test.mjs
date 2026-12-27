@@ -207,3 +207,29 @@ test('proof expiry before the rotation completes cannot establish a policy inter
     });
   }
 });
+
+test('proof accepted c4b8c85 cannot be substituted into both the review and the observations',()=>{
+  const review={...plan(),deploy:'6b31855643ae95ec752047f9'};
+  assert.equal(verifyProof(transcript(review),review),false);
+});
+
+// Only the exercise ID is supplied separately. These three identifiers
+// are minted by randomUUID() and must match its version and variant.
+for(const [kind,substitute] of [
+  ['worker',(t,id)=>{t.cold.body.worker_id=id;}],
+  ['request',(t,id)=>{t.interrupted.body.request_id=id;}],
+  ['decision',(t,id)=>{t.warm.body.reads[0].nonce=id;}],
+]){
+  test('proof rejects a unique '+kind+' ID inconsistent with its generator',()=>{
+    for(const id of ['00000000-0000-1000-8000-000000000001','00000000-0000-4000-7000-000000000001'])
+      deny(t=>substitute(t,id));
+  });
+}
+
+test('proof the reviewed exercise is independent of the worker UUID generator',()=>{
+  const review={...plan(),exercise_id:'00000000-0000-1000-8000-000000000001'};
+  assert.equal(verifyProof(transcript(review),review),true);
+  const observed=transcript(review);
+  observed.warm.body.reads[0].nonce=review.exercise_id;
+  assert.equal(verifyProof(observed,review),false);
+});
