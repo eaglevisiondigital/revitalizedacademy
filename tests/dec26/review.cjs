@@ -32,6 +32,7 @@ function guard() {
   assert.equal(git('rev-parse','HEAD'), commit);
   const key = git('log','-1','--format=%(trailers:key=Dec26-Review-Key,valueonly)');
   if (!key) return null;
+  if (isB && git('log','-1','--format=%(trailers:key=Repeat-Round-B,valueonly)') !== 'yes') return null;
   assert(/^[a-zA-Z0-9_-]{43}$/.test(key));
   return {key, file:path.join(env.RUNNER_TEMP,'dec26-key.pem'), audience:'rva459-' + env.WALK + '-' + id + '-' + attempt};
 }

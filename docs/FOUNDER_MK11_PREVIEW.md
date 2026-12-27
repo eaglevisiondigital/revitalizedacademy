@@ -44,3 +44,7 @@ The fixture uses the fictional garden intake and the existing V4 source formatte
 5. Inspect `/matrix/home/`, `/matrix/webinar/` and `/matrix/families/`. Check the order against the table and open all four focus areas on both interactive pages. The same walk captures these three sections after Founder sign-in.
 
 The test never approves, locks or releases a version. It returns a digest and step names without private report text. A local pass or a public screenshot alone does not prove Founder access.
+
+## Visual review of the score chart
+
+A synthetic TEST owner with private health and CRM permissions can open `/portal/?matrix=example` on preview 459. This read-only example renders the V4 chart and styles with fictional scores. It has no queue entry or editable report. It is useful for checking the order, colors and low-to-high scale before a Founder proof case is available. A screenshot of this example cannot prove access to a report, edits or source answers.

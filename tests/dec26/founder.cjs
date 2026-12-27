@@ -55,17 +55,39 @@ module.exports=async function walk({page,origin,fixtureName=garden}={}){
     verify(/^https:\/\/(?:deploy-preview-459|[a-f0-9]{24})--revitalizedacademy\.netlify\.app$/.test(origin));
     verify(new URL(page.url()).origin===origin);
     if(!/^\/portal\/?$/.test(new URL(page.url()).pathname))await page.goto(origin+'/portal/',{waitUntil:'domcontentloaded'});
-    const session=async()=>{
-      verify(new URL(page.url()).origin===origin);
-      await page.locator('#portal-view.ra-shell-ready').waitFor({timeout:18000});
-      return page.evaluate(({project,base,origin})=>{
-        const env=window.RVA_ENV,p=window.RA_PORTAL;
-        return location.origin===origin&&env?.environment==='staging'&&env?.projectRef===project&&
-          env?.supabaseUrl===base&&env?.paymentMode==='synthetic'&&!!p?.captureStaffSession?.()&&
-          p.currentStaffRole?.()==='owner'&&p.hasPermission?.('health.private.view')===true&&p.hasPermission?.('crm.view')===true;
-      },{project,base,origin});
+    // The shell is installed before the permissions query finishes. On a
+    // reload, wait for the current owner session and both actual grants.
+    // Return only a fixed status, never an identity, grant list or RPC body.
+    const readiness=({project,base,origin,diagnose})=>{
+      const env=window.RVA_ENV,p=window.RA_PORTAL;
+      const pending=code=>diagnose?code:false;
+      if(location.origin!==origin||env?.appOrigin!==origin||env?.environment!=='staging'||
+        env?.projectRef!==project||env?.supabaseUrl!==base||env?.paymentMode!=='synthetic')return 'WRONG_TEST_RUNTIME';
+      const current=p?.captureStaffSession?.();
+      if(!current||!p.isStaffSessionCurrent?.(current))return pending('SESSION_NOT_READY');
+      const role=p.currentStaffRole?.();
+      if(!role)return pending('STAFF_DIRECTORY_NOT_READY');
+      if(role!=='owner')return 'OWNER_REQUIRED';
+      if(!Object.keys(p.permissions?.()??{}).length)return pending('PERMISSIONS_NOT_READY');
+      if(p.hasPermission?.('health.private.view')!==true)return pending('PRIVATE_HEALTH_REQUIRED');
+      if(p.hasPermission?.('crm.view')!==true)return pending('CRM_VIEW_REQUIRED');
+      return 'READY';
     };
-    check(await session(),'ROLE_OR_ENVIRONMENT');
+    const session=async()=>{
+      check(new URL(page.url()).origin===origin,'WRONG_ORIGIN');
+      const args={project,base,origin};
+      try{
+        await page.locator('#portal-view.ra-shell-ready').waitFor({timeout:18000});
+      }catch{check(false,'SHELL_NOT_READY');}
+      try{
+        const ready=await page.waitForFunction(readiness,args,{timeout:18000,polling:120});
+        await ready.dispose();
+      }catch(error){if(error.name!=='TimeoutError')throw error;}
+      const state=await page.evaluate(readiness,{...args,diagnose:true});
+      check(state==='READY',state);
+      return true;
+    };
+    await session();
     pass('GRANT');
     await page.route(rpc+'*',fence);
     installed=true;

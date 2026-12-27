@@ -23,7 +23,7 @@ async function check(label,fn){
   try {
     await receipt();
     const details=await fn();
-    report.checks[label]={outcome:'pass',at:now(),details};
+    report.checks[label]={outcome:details?.ok===false?'unproven':'pass',at:now(),details};
   }catch(e){
     const error=(e.stack||'').split('\n').filter(x=>/\.cjs:\d+/.test(x)).slice(0,3)
       .map(x=>x.match(/[-\w]+\.cjs:\d+/)?.[0]).filter(Boolean);
@@ -102,12 +102,41 @@ async function setup(browser,role,spec){
     }
     await check('10-'+role,()=>require('../platform-finish-hosted.cjs')(page,role,dir));
     await page.setViewportSize({width:1440,height:1100});
+    if(role==='owner'||role==='coach'){
+      await check('readiness-'+role,()=>require('./coaching-read.cjs')({page,role,origin}));
+    }
+    if(role==='advocate' && await page.locator('#advocate-unavailable').isVisible()){
+      await shot('10-office-unavailable',page.locator('#advocate-unavailable'));
+    }
     if(role==='owner'){
       await check('founder',async()=>{
         await page.goto(origin+'/portal/');
         return require('./founder.cjs')({page,origin});
       });
+      await check('8-owner-example',()=>require('./chart.cjs')({page,origin,shot}));
+      await page.setViewportSize({width:1440,height:1100});
       await check('13-offer',()=>require('../foundations-pricing-hosted.cjs')({page,origin,proof}));
+      await check('13-catalog',async()=>{
+        await page.setViewportSize({width:1440,height:1100});
+        await page.goto(origin+'/portal/#programs');
+        await page.waitForFunction(()=>window.RA_PORTAL?.currentStaffRole?.()==='owner');
+        const card=page.locator('.program-catalog-card').filter({hasText:'Holistic Foundations'}).first();
+        const verify=async(key,loc)=>{
+          await loc.waitFor();
+          const terms=(await loc.innerText()).replace(/\s+/g,' ');
+          assert.match(terms,/\$99 a month/i);
+          assert.match(terms,/\$267 for the first three months/i);
+          assert.doesNotMatch(terms,/\$\s*89\b/);
+          await shot('pricing-'+key,loc);
+        };
+        await verify('staff-catalog',card);
+        await card.getByRole('button',{name:'Edit Program'}).click();
+        const dialog=page.getByRole('dialog',{name:'Edit Program'});
+        await verify('staff-editor',dialog.locator('.program-content-intro'));
+        await dialog.getByRole('button',{name:'Cancel'}).click();
+        await dialog.waitFor({state:'hidden'});
+        return {staff:'owner',catalog:true,editor:true,cancelled:true};
+      });
     }
     if(role==='coach'){
       await check('1-calendar-read',async()=>{
@@ -121,8 +150,11 @@ async function setup(browser,role,spec){
       await check('7-web',()=>require('../founder-tabs-walk.cjs').matrix({page,origin,proof}));
       await check('4-meals',()=>require('../member-tracking-hosted.cjs').nutrition(page,dir));
       await check('3-markers',()=>require('../member-tracking-hosted.cjs').detox(page,dir));
+      const unavailable=page.locator('[data-marker="status"]').filter({hasText:'Unable to load your entries.'});
+      if(await unavailable.isVisible())await shot('03-unavailable',unavailable.locator('..'));
       await check('12-test-only',async()=>{
         await page.goto(origin+'/member/workouts/');
+        await page.getByRole('tab',{name:'Library',exact:true}).click();
         const target=page.locator('[data-workout-id]:visible').filter({hasText:/Round A TEST 5x15/i}).first();
         await target.click();
         const stage=page.locator('.client-workouts-stage');
@@ -136,7 +168,8 @@ async function setup(browser,role,spec){
           observed[name]=await stage.locator('.client-workouts-targets').innerText();
           await shot('12-test-'+name.toLowerCase().replaceAll(' ','-'),stage);
         }
-        return {fixtureOnly:true,observed};
+        assert(Object.keys(observed).length>0);
+        return {fixtureOnly:true,actionProof:false,observed};
       });
     }
   }finally{await logout()}

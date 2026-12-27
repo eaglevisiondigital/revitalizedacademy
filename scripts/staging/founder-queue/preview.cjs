@@ -21,6 +21,7 @@ module.exports = function preview(adapter) {
   replace("card.append(button('View source answers'", "attachLegacyAnswers(card,key,answers);card.append(button('View source answers'");
   replace("savedParagraphs(card,cards.get(key),'h4')", "driverBody(card,cards.get(key))");
   replace("['Scores','[data-numeric-editor] h2']", "['Edit text','[data-v4-edit] h2'],['Scores','[data-numeric-editor] h2']");
-  replace("root.append(style);", "root.append(style,n('style',"+JSON.stringify(read('preview.css'))+"));");
-  return adapter+'\n'+read('edit.js');
+  replace("root.append(style);", "root.append(style,n('style',matrixPreviewStyles));");
+  return adapter+'\n'+read('edit.js')+'\nconst matrixPreviewStyles='+JSON.stringify(read('preview.css'))+
+    ';\n'+read('chart-example.js');
 };

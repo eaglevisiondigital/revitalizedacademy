@@ -181,6 +181,12 @@ body:has(> #client-workspace:not([hidden]))::before {
   color: #123224;
 }
 #portal-view .ra-quick-action.gold:hover { background: #f1cd84; }
+/* Follow-up names can be full email addresses. Let the single-column grid
+   shrink to the phone and keep the entire contact and status readable. */
+#portal-view .dashboard-grid > .panel { min-width: 0; }
+#portal-view .dashboard-grid .list-main,
+#portal-view .companion-review-item { overflow-wrap: anywhere; }
+#portal-view .dashboard-grid .list-main strong { white-space: normal; }
 #portal-view .work-stat:not(.overdue, .today) { background: var(--finish-cream); }
 #portal-view .work-stat:not(.overdue, .today) span { color: var(--finish-body); }
 #portal-view .work-tab.active { --rv-green: var(--finish-forest); }
@@ -190,6 +196,21 @@ body:has(> #client-workspace:not([hidden]))::before {
   #portal-view .ra-quick-action { gap: .45rem; padding-inline: .55rem; }
   #portal-view .ra-quick-action-icon { width: 28px; height: 28px; flex-basis: 28px; }
   #portal-view .section-heading { gap: .7rem; }
+  /* Override the dashboard's fixed desktop padding on narrow screens. */
+  #portal-view .dashboard-grid > .panel { padding-inline: 16px !important; }
+  #portal-view .dashboard-grid .list-item {
+    padding-inline: 12px !important;
+    flex-direction: column;
+    align-items: stretch;
+    gap: .6rem;
+  }
+  #portal-view .dashboard-grid .list-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    overflow-wrap: anywhere;
+  }
   #portal-view #refresh-button { flex-shrink: 0; }
 }
 
