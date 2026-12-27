@@ -80,7 +80,7 @@ export function proofGuard(){
 }
 
 export async function nonbillingProof(request,env,context,build,transport,worker_id,guard){
-  check(uuid(build?.proofRun));
+  check(uuid(Object.getOwnPropertyDescriptor(build??{},'proofRun')?.value));
   const token=request.headers.get('authorization')||'';
   const pin=guard.operatorPin(env);
   check(/^Bearer [a-f0-9]{64}$/.test(token) &&

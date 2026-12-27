@@ -2,7 +2,7 @@
 
 **27 December 2026 · Draft #456 · All three BLOCKED · No permission to execute**
 
-Based on DT’s accepted record through [ef2ab93](https://github.com/eaglevisiondigital/revitalizedacademy/commit/ef2ab93ffea29add3c2efac0adbe735eede7b812). No new payment or inbox records were read. Each item needs separate approval. Decisions 01–04 remain held and cover only the nonbilling proof. Reader availability is unproven.
+Based on DT’s accepted record through [0480983](https://github.com/eaglevisiondigital/revitalizedacademy/commit/0480983207c6b6010cebcf68eb3f864939edd531). The review used archived observations only. Each item needs separate approval. Decisions 01–04 remain held and cover only the nonbilling proof. Reader availability is unproven.
 
 | Item | Outside evidence still missing | Insufficient evidence |
 |---|---|---|
@@ -12,7 +12,7 @@ Based on DT’s accepted record through [ef2ab93](https://github.com/eaglevision
 
 ## H5 · Inbox delivery
 
-**Missing fact.** No verified #456 inbox copies of the branded decline notices, terminal notice, staff resend or renewal and recovery receipts. The archived rehearsal had three cancelled failure notices, a cancelled resend, a cancelled past-due notice and one queued recovery receipt. It had zero message IDs and no case A renewal receipt. Earlier first-payment receipts cover different events. Leave all earlier jobs untouched.
+**Missing fact.** No verified #456 inbox copies of the branded decline notices, terminal notice, staff resend or renewal and recovery receipts. The archived rehearsal had three cancelled failure notices, a cancelled resend, a cancelled past-due notice and one queued recovery receipt. It had zero message IDs and no case A renewal receipt. Earlier first-payment receipts cover different events. The recipient on record is a personal mailbox. Sending remains prohibited, and changing the pinned destination would need separate approval. Leave all earlier jobs untouched.
 
 **Decisions needed.** Confirm the sole TEST inbox. The #350 recipient does not carry over automatically. [G1 and G2](recovery-test-20261226.md#L87-L88) are separate holds. G1 limits delivery to one job at a time, pinned to invoice, attempt, job and kind. Its ceiling is one A renewal receipt and six B jobs covering day 0, 3 and 7 declines, a terminal notice, one resend and a recovery receipt. No expiry mail, resubmission, copies or forwards.
 
@@ -20,7 +20,7 @@ Based on DT’s accepted record through [ef2ab93](https://github.com/eaglevision
 
 ## H7 · Refund
 
-**Missing fact.** No independently verified settlement for a named, unvoided TEST original with a refundable balance. The prior CA$3.00 void closed at net zero and has no remaining refundable balance. The [six protected originals](recovery-test-20261226.md#L21) are outside this exercise.
+**Missing fact.** No independently verified settlement for a named, unvoided TEST original with a positive refundable balance. The prior CA$3.00 void closed at net zero and has no remaining refundable balance. The [six protected originals](recovery-test-20261226.md#L21) are outside this exercise. No eligible original has been established from the archive. Neither a fresh sale nor another reversal is authorized.
 
 **Decision needed.** Obtain separately authorized settlement evidence first. Match the final successful settlement event and its timestamp to the exact TEST sale reference, identity, currency and original amount. Reconcile any prior reversals to establish the remaining refundable balance. Only then could David separately authorize an exact amount against that reference. A pending or ambiguous result stays held.
 
@@ -28,7 +28,7 @@ Based on DT’s accepted record through [ef2ab93](https://github.com/eaglevision
 
 ## H10 · Gift cards
 
-**Missing fact.** No evidence establishes an isolated hosted TEST gift service with a persistently funded order. The proof needs an approved synthetic purchaser and a distinct authorized recipient. The [offline CA$10.01 fixture](gift-live.md#L47) reconciled CA$10.00 and CA$0.01 debits with one cash posting. It cannot establish a hosted purchase.
+**Missing fact.** The archived TEST catalog lacked a gift service. There is no new evidence of an isolated hosted service or a persistently funded order. The proof needs an approved synthetic purchaser and a distinct authorized recipient. The [offline CA$10.01 fixture](gift-live.md#L47) reconciled CA$10.00 and CA$0.01 debits with one cash posting. The archived #456 checks passed 24/24 database and 19/19 UI and workflow tests. Both results are offline only.
 
 **Decision needed.** Review a separate TEST-only path, bounded funding proof and redemption scope. The [buyer receipt and recipient notice](gift-live.md#L7-L9) need two distinct, approved synthetic destinations. H5’s single inbox cannot demonstrate that separation. Keep the redemption code out of evidence. Preserve production guards. Any refund needs separate settlement evidence and authorization.
 
@@ -38,6 +38,6 @@ Based on DT’s accepted record through [ef2ab93](https://github.com/eaglevision
 
 ### Limits of the current review
 
-The accepted ordinary preview `6b31904ad78e30ad93cd3851` remains excluded from disposable proof. A Ready build and offline tests cannot establish the runtime reader, inbox delivery, settlement or gift funding. Decisions 01–04 remain separate and held for David. None authorizes H5, H7 or H10. Record only redacted references and timestamps in review evidence.
+The accepted ordinary preview `6b319740d8de4a1e26d4bb0f` remains excluded from disposable proof. A Ready build and offline tests cannot establish the runtime reader, inbox delivery, settlement or gift funding. Decisions 01–04 remain separate and held for David. None authorizes H5, H7 or H10. Record only redacted references and timestamps in review evidence.
 
 Standing record retained • Six of eight first payments, CA$2,716.00 TEST • CA$3.00 void, net CA$0.00 • No new transaction or delivery

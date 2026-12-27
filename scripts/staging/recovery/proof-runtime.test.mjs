@@ -6,7 +6,7 @@ import {reviewHandler} from './server.mjs';
 import {authority,base,site,uuid} from './authority.mjs';
 import {alias} from './mail.mjs';
 import {decisionURL,offlineReader} from './check/offline-policy.mjs';
-import {verifyProof,verifyProofRecords} from './check/proof-evidence.mjs';
+import {verifyProof,verifyProofRecords,verifyProofUse} from './check/proof-evidence.mjs';
 
 const digest=s=>hash('sha256',s);
 // Synthetic clock and transaction model only. No data files, platform
@@ -156,7 +156,7 @@ async function trace(t,adjust){
   for(const denial of [interrupted,warm,cold]) assert.equal(denial.status,403);
   assert.throws(()=>f.publish(3));
   assert.equal(f.calls.length,14);
-  return {transcript:{first,rotation,second,interrupted,warm,cold,commit},review};
+  return {transcript:{first,rotation,second,interrupted,warm,cold,commit},review,build:f.build};
 }
 
 test('proof same stamp rotates in flight and stops before expiry with a separate synthetic commit readback',async t=>{
@@ -843,4 +843,82 @@ test('proof disconnected handler observations correlate as eight independent byt
   assert.equal(verifyProofRecords(responses,encode(commit),encode(review)),true);
   const damaged=encode({...commit,committed_at:null});
   assert.equal(verifyProofRecords(responses,damaged,encode(review)),false);
+});
+
+// The reader can signal an unambiguous stop in a damaged envelope. Only a
+// complete receipt can be reported. A stale grant cannot outlive that signal.
+for(const [kind,mutate] of [
+  ['leading byte order mark',s=>'\ufeff'+s],
+  ['deeply nested unexpected data',s=>s.slice(0,-1)+',"extra":'+'['.repeat(6000)+'null'+']'.repeat(6000)+'}'],
+]){
+  test('proof a matching stop with '+kind+' blocks outstanding grants without yielding evidence',async t=>{
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;f.publish(2);
+    let previous;
+    f.adjust=v=>{previous??=v;return v;};
+    const resume=await f.pauseSecondRead();
+    f.stageStop();f.commitStop();
+    f.serialize=mutate;
+    const damaged=await f.request();
+    f.serialize=undefined;
+    f.adjust=v=>({...previous,nonce:v.nonce});
+    const pending=await resume();
+    const later=await f.request();
+    assert.deepEqual([damaged,pending,later],[denied,denied,denied]);
+    f.adjust=v=>v;
+    const confirmation=await f.request();
+    assert.equal(confirmation.status,403);
+    assert.equal(confirmation.body.reads[0].revision,3);
+  });
+}
+
+test('proof marked JSON cannot grant on either read even with an otherwise exact decision',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  for(const step of [1,2]){
+    const start=f.calls.length;
+    f.serialize=(s,n)=>n===start+step?'\ufeff'+s:s;
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,start+step);
+  }
+});
+
+test('proof conflicting single decision range metadata denies on both reads',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  for(const change of [{'content-range':'0-0/2'},{'content-range':'0-0/*, bytes 0-1/2'},
+    {'content-range':'1-1/2'},{'content-range':'0-0/*','range-unit':'bytes'}]){
+    for(const step of [1,2]){
+      const start=f.calls.length;
+      f.headers=n=>n===start+step?change:{};
+      assert.deepEqual(await f.request(),denied);
+      assert.equal(f.calls.length,start+step);
+    }
+  }
+});
+
+test('proof a malformed response unrelated to the paused request does not latch a stop',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const resume=await f.pauseSecondRead();
+  f.adjust=v=>({...v,nonce:randomUUID(),stopped:true,revision:0});
+  f.serialize=s=>'\ufeff'+s;
+  const other=await f.request();
+  f.serialize=undefined;
+  f.adjust=v=>v;
+  const pending=await resume();
+  assert.deepEqual(other,denied);
+  assert.equal(pending.status,200);
+});
+
+test('proof a disconnected rotation and stop match their own build exactly once in supplied history',async t=>{
+  const {transcript:{commit,...stages},review,build}=await trace(t);
+  const encode=o=>Buffer.from(JSON.stringify(o));
+  const responses=Object.fromEntries(Object.entries(stages).map(([k,v])=>[k,encode(v)]));
+  const prior=[encode({head:build.head,deploy:'6b319740d8de4a1e26d4bb0f'})];
+  const matches=history=>verifyProofUse(responses,encode(commit),encode(review),encode(build),history);
+  assert.equal(matches(prior),true);
+  assert.equal(matches([...prior,encode(build)]),false);
+  responses.cold=responses.warm;
+  assert.equal(matches(prior),false);
 });

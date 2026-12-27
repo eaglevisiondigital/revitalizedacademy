@@ -6,7 +6,10 @@ import {maxWindowMs,uniqueProofObject} from '../proof-input.mjs';
 const stages = {first:[1,1], rotation:[1,2], second:[2,2], interrupted:[2,3], warm:[3], cold:[3]};
 function shape(value, keys) {
   return value && typeof value==='object' && !Array.isArray(value) &&
-    Object.keys(value).length===keys.length && keys.every(k=>Object.hasOwn(value,k));
+    Reflect.ownKeys(value).length===keys.length && keys.every(k=>{
+      const d=Object.getOwnPropertyDescriptor(value,k);
+      return d?.enumerable && Object.hasOwn(d,'value');
+    });
 }
 const hex=(s,n)=>typeof s==='string' && s.length===n && /^[a-f0-9]+$/.test(s);
 // Worker, request and decision IDs come from randomUUID(). The separately
@@ -40,14 +43,41 @@ function readRecord(bytes) {
   return uniqueProofObject(raw);
 }
 
+function matchesRecords(responses,commitBytes,review) {
+  const names=Object.keys(stages);
+  if (!shape(responses,names)) return false;
+  const transcript={commit:readRecord(commitBytes)};
+  for (const name of names) transcript[name]=readRecord(responses[name]);
+  return verifyProof(transcript,review);
+}
+
 export function verifyProofRecords(responses,commitBytes,reviewBytes) {
   try {
-    const names=Object.keys(stages);
-    if (!shape(responses,names)) return false;
+    return matchesRecords(responses,commitBytes,readRecord(reviewBytes));
+  } catch {
+    return false;
+  }
+}
+
+// Disconnected check against independent build records. A retired exercise
+// stays unavailable even when it never produced a usable transcript.
+// This does not persist a reservation or prove the history is complete.
+export function verifyProofUse(responses,commitBytes,reviewBytes,buildBytes,priorBuilds) {
+  try {
+    if(!Array.isArray(priorBuilds)) return false;
+    const build=stamp.proofStamp(readRecord(buildBytes));
     const review=readRecord(reviewBytes);
-    const transcript={commit:readRecord(commitBytes)};
-    for (const name of names) transcript[name]=readRecord(responses[name]);
-    return verifyProof(transcript,review);
+    if(build.deploy!==review.deploy || build.head!==review.head ||
+       build.proofRun!==review.exercise_id) return false;
+    for(const bytes of priorBuilds){
+      const prior=readRecord(bytes);
+      if(!hex(prior.head,40) || !/[1-9a-f]/.test(prior.head) ||
+         !hex(prior.deploy,24) || !/[1-9a-f]/.test(prior.deploy) ||
+         prior.deploy===build.deploy) return false;
+      if(shape(prior,['head','deploy'])) continue;
+      if(stamp.proofStamp(prior).proofRun===build.proofRun) return false;
+    }
+    return matchesRecords(responses,commitBytes,review);
   } catch {
     return false;
   }

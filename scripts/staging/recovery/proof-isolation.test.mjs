@@ -113,3 +113,29 @@ test('proof zero build identifiers are refused before a reader or provider call'
   await local({stamp:{...build,head:'0'.repeat(40)}});
   await local({stamp:{...build,deploy:id},ctx:{...context,deploy:{...context.deploy,id}}});
 });
+
+for(const [condition,input] of [
+  ['a byte order mark',{body:'\ufeff{}'}],
+  ['a short declared length',{headers:{'content-length':'1'}}],
+  ['a long declared length',{headers:{'content-length':'3'}}],
+  ['a noncanonical declared length',{headers:{'content-length':'2e0'}}],
+  ['conflicting transfer framing',{headers:{'content-length':'2','transfer-encoding':'chunked'}}],
+  ['a partial body',{headers:{'content-range':'bytes 0-1/4'}}],
+  ['an unsupported content coding',{headers:{'content-encoding':'gzip'}}],
+  ['a fragment',{url:alias+'/api/recovery/proof#status'}],
+  ['an empty query',{url:alias+'/api/recovery/proof?'}],
+]){
+  test('proof malformed request with '+condition+' never reaches the reader',async()=>{
+    await local(input);
+  });
+}
+
+test('proof the accepted ordinary preview denies even with a matching context and exercise',async()=>{
+  const id='6b319740d8de4a1e26d4bb0f';
+  await local({stamp:{...build,deploy:id},ctx:{...context,deploy:{...context.deploy,id}}});
+});
+
+test('proof a disposable stamp with an additional or inherited identity denies locally',async()=>{
+  await local({stamp:{...build,review:457}});
+  await local({stamp:Object.assign(Object.create(normal),{proofRun:build.proofRun})});
+});

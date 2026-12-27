@@ -2,7 +2,7 @@ import '../managed-setup/offline.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {verifyProof,verifyProofRecords} from './check/proof-evidence.mjs';
+import {verifyProof,verifyProofRecords,verifyProofUse} from './check/proof-evidence.mjs';
 
 // Purely fictional records on a fixed clock.
 const time=ms=>new Date(ms).toISOString();
@@ -308,4 +308,79 @@ test('proof matching records must still pass all underlying correlation checks',
   assert.equal(verifyProofRecords({...responses,cold:encode(cold)},commit,review),false);
   assert.equal(verifyProofRecords(responses,encode({...JSON.parse(commit),enabled:true}),review),false);
   assert.equal(verifyProofRecords(responses,commit,encode({...JSON.parse(review),head:'f'.repeat(40)})),false);
+});
+
+test('proof agreeing records cannot designate an ordinary preview across the three reviewed PRs',()=>{
+  for(const deploy of ['6b319740d8de4a1e26d4bb0f','6b2fbe8d091ca018ddc808d3','6b2fd57a59d534f6b7b62718']){
+    const review={...plan(),deploy};
+    assert.equal(verifyProof(transcript(review),review),false);
+  }
+});
+
+function sample(){
+  const stamp={head:'a'.repeat(40),deploy:'b'.repeat(24),proofRun:randomUUID()};
+  const review={...plan(),exercise_id:stamp.proofRun};
+  const {commit,...responses}=transcript(review);
+  const originals=Object.fromEntries(Object.entries(responses).map(([name,r])=>[name,encode(r)]));
+  const check=(build,history)=>verifyProofUse(originals,encode(commit),encode(review),build,history);
+  return {stamp,check};
+}
+
+test('proof the independently supplied build must be disposable and match the entire review',()=>{
+  const {stamp,check}=sample();
+  const {head,deploy}=stamp;
+  assert.equal(check(encode(stamp),[]),true);
+  for(const other of [{head,deploy}, {...stamp,head:'d'.repeat(40)},
+    {...stamp,deploy:'e'.repeat(24)}, {...stamp,proofRun:randomUUID()},
+    {...stamp,review:456},{...stamp,proofRun:null}])
+    assert.equal(check(encode(other),[]),false);
+});
+
+test('proof prior ordinary or disposable deployments stay excluded with a different exercise and head',()=>{
+  const {stamp,check}=sample();
+  const prior={head:'c'.repeat(40),deploy:stamp.deploy};
+  for(const entry of [prior,{...prior,proofRun:randomUUID()}])
+    assert.equal(check(encode(stamp),[encode(entry)]),false);
+});
+
+test('proof an exercise cannot be reused on a different deploy even without prior responses',()=>{
+  const {stamp,check}=sample();
+  const previous={...stamp,deploy:'c'.repeat(24)};
+  assert.equal(check(encode(stamp),[encode(previous)]),false);
+});
+
+test('proof the same source can have distinct ordinary and disposable builds',()=>{
+  const {stamp,check}=sample();
+  const earlier=[{head:stamp.head,deploy:'6b319740d8de4a1e26d4bb0f'},
+    {...stamp,deploy:'e'.repeat(24),proofRun:randomUUID()}];
+  assert.equal(check(encode(stamp),earlier.map(encode)),true);
+  assert.equal(check(encode(stamp),[...earlier.map(encode),encode(stamp)]),false);
+});
+
+test('proof missing or malformed build history cannot be treated as an empty history',()=>{
+  const {stamp,check}=sample();
+  const other={head:stamp.head,deploy:'d'.repeat(24)};
+  for(const history of [undefined,null,{},new Array(1),[other],[encode(null)],
+    [encode({...other,head:'0'.repeat(40)})],[encode({...other,deploy:'0'.repeat(24)})],
+    [encode({...other,proofRun:null})],[encode({...other,extra:true})],[Buffer.from('{')]])
+    assert.equal(check(encode(stamp),history),false);
+  assert.equal(check(stamp,[]),false);
+});
+
+test('proof repeated deployment fields cannot conceal reuse in current or past build records',()=>{
+  const {stamp,check}=sample();
+  const prefix=(id,b)=>Buffer.from('{"deploy":"'+id+'",'+JSON.stringify(b).slice(1));
+  const other={head:stamp.head,deploy:'d'.repeat(24)};
+  assert.equal(check(prefix(other.deploy,stamp),[]),false);
+  assert.equal(check(encode(stamp),[prefix(stamp.deploy,other)]),false);
+});
+
+test('proof original stage map must have only six data properties with no computed reads',()=>{
+  const [responses,commit,review]=records();
+  let calls=0;
+  const dynamic={...responses,get first(){calls++;return responses.first;}};
+  const hidden=Object.defineProperty({...responses},'coldBackup',{value:responses.cold});
+  for(const invalid of [dynamic,hidden,{...responses,[Symbol()]:responses.first}])
+    assert.equal(verifyProofRecords(invalid,commit,review),false);
+  assert.equal(calls,0);
 });

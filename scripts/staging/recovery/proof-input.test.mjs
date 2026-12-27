@@ -1,7 +1,7 @@
 import '../managed-setup/offline.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {matchesReaderResponse,uniqueProofObject,proofWindow} from './proof-input.mjs';
+import {emptyProofRequest,matchesReaderResponse,uniqueProofObject,proofWindow} from './proof-input.mjs';
 
 // Synthetic metadata only. No requests or environment access.
 const expected='https://reader.invalid/decision';
@@ -112,4 +112,42 @@ test('proof a stop callback cannot run before structural ambiguity is rejected',
   assert.throws(()=>uniqueProofObject('{"op":"proof","nonce":"a","stopped":true,"revision":0}',note),
     /Invalid proof number/);
   assert.deepEqual(calls,[['proof','a']]);
+});
+
+test('proof one complete decision may carry a single PostgREST row range',()=>{
+  for(const range of ['0-0/*','0-0/1'])
+    assert.equal(accepts({'content-range':range,'range-unit':'items'}),true);
+  for(const range of ['','0-0/0','0-1/2','*/0','0-0/*, 0-0/*','0-0/01'])
+    assert.equal(accepts({'content-range':range}),false);
+});
+
+test('proof only JSON whitespace and an empty object are accepted across chunk boundaries',async()=>{
+  const request=(parts,h={})=>({headers:new Headers(h),body:parts.map(x=>Buffer.from(x))});
+  assert.equal(await emptyProofRequest(request([' \n{','\r','}\t'],{'content-length':'6'})),true);
+  assert.equal(await emptyProofRequest(request(['{','}'],{'transfer-encoding':'chunked'})),true);
+  assert.equal(await emptyProofRequest(request(['{',' '.repeat(2046),'}'])),true);
+  for(const parts of [['{',' '.repeat(2047),'}'],['\v{}'],['{}','{}'],['{','\u00a0','}'],
+      [[0xff], '{}'],['{}','\0'],['{'],['}'],['{','"a":1','}']])
+    assert.equal(await emptyProofRequest(request(parts)),false);
+});
+
+test('proof input stops consuming the stream on excess bytes',async()=>{
+  let reads=0;
+  async function* chunks(){
+    reads++;
+    yield Buffer.alloc(2049,32);
+    reads++;
+    yield Buffer.from('{}');
+  }
+  assert.equal(await emptyProofRequest({headers:new Headers(),body:chunks()}),false);
+  assert.equal(reads,1);
+});
+
+test('proof deeply nested duplicates never signal a stop even in a marked record',()=>{
+  const calls=[];
+  const source='{"op":"proof","nonce":"a","stopped":true,"extra":'+
+    '['.repeat(6000)+'{"key":1,"k\\u0065y":1}'+']'.repeat(6000)+'}';
+  for(const prefix of ['','\ufeff'])
+    assert.throws(()=>uniqueProofObject(prefix+source,(...a)=>calls.push(a)),/Ambiguous/);
+  assert.deepEqual(calls,[]);
 });

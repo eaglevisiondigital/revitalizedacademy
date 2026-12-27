@@ -119,3 +119,41 @@ test('proof the accepted ef2ab93 preview remains excluded from disposable use',(
   assert.throws(()=>stamp.buildStamp({...cfg,RVA_RECOVERY456_DISPOSABLE_RUN:randomUUID()}));
   assert.throws(()=>bindingFor({...normal,proofRun:randomUUID()}));
 });
+
+for(const [pr,DEPLOY_ID] of [
+  [456,'6b319740d8de4a1e26d4bb0f'],
+  [457,'6b2fbe8d091ca018ddc808d3'],
+  [458,'6b2fd57a59d534f6b7b62718'],
+]){
+  test('proof the reviewed ordinary preview for PR '+pr+' cannot be relabelled for a disposable build',()=>{
+    const cfg={...meta,DEPLOY_ID,RVA_RECOVERY456_DISPOSABLE_RUN:randomUUID()};
+    assert.throws(()=>stamp.buildStamp(cfg));
+    assert.throws(()=>bindingFor({head:meta.COMMIT_REF,deploy:DEPLOY_ID,proofRun:randomUUID()}));
+  });
+}
+
+test('proof inherited disposable input cannot turn an ordinary preview into a proof',()=>{
+  const inherited={RVA_RECOVERY456_DISPOSABLE_RUN:randomUUID()};
+  assert.throws(()=>stamp.buildStamp(Object.assign(Object.create(inherited),meta)));
+  assert.throws(()=>stamp.buildStamp(Object.assign(Object.create(meta),inherited)));
+});
+
+test('proof contradictory branch inputs cannot designate a disposable preview',()=>{
+  const cfg={...meta,HEAD:meta.BRANCH,RVA_RECOVERY456_DISPOSABLE_RUN:randomUUID()};
+  assert.throws(()=>stamp.buildStamp({...cfg,BRANCH:'main'}));
+  assert.throws(()=>stamp.buildStamp({...cfg,HEAD:''}));
+  assert.equal(stamp.buildStamp(cfg).proofRun,cfg.RVA_RECOVERY456_DISPOSABLE_RUN);
+});
+
+test('proof immutable disposable identity cannot depend on mutable accessors or hidden keys',()=>{
+  const proofRun=randomUUID();
+  const cfg={...meta,RVA_RECOVERY456_DISPOSABLE_RUN:proofRun};
+  let reads=0;
+  const accessor={get(){reads++;return meta.DEPLOY_ID;},enumerable:true};
+  assert.throws(()=>stamp.buildStamp(Object.defineProperty(cfg,'DEPLOY_ID',accessor)));
+  const clean={head:meta.COMMIT_REF,deploy:meta.DEPLOY_ID,proofRun};
+  for(const stamp of [Object.defineProperty({...clean},'deploy',accessor),
+    Object.defineProperty({...clean},'ordinary',{value:true}),{...clean,[Symbol()]:true}])
+    assert.throws(()=>bindingFor(stamp));
+  assert.equal(reads,0);
+});

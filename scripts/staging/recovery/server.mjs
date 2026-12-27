@@ -6,6 +6,7 @@ import {alias, mailbox, sendApproved} from './mail.mjs';
 import stamp from './check/build-proof.mjs';
 import {authority,AuthorityHeld,base,site,uuid,account,operations,sandbox} from './authority.mjs';
 import {nonbillingProof,proofGuard} from './proof.mjs';
+import {emptyProofRequest} from './proof-input.mjs';
 import {verifyWebhook} from './webhook.mjs';
 import {academyOperations,readAcademy} from './academy/guard.mjs';
 
@@ -173,7 +174,10 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,build
         throw error;
       }
       let body;
-      if(op!=='webhook'){
+      if(op==='proof'){
+        requireThat(request.url===alias+'/api/recovery/proof' && !request.headers.has('cookie'),403,'denied');
+        requireThat(await emptyProofRequest(request),400,'invalid_request');
+      }else if(op!=='webhook'){
         requireThat(Number(request.headers.get('content-length'))<=2048,413,'invalid_request');
         const raw=await request.text();
         requireThat(Buffer.byteLength(raw)<=2048,413,'invalid_request');
@@ -184,8 +188,6 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,build
       // A disposable build has one operator route. No readiness response,
       // billing API, Auth, service role, provider or delivery is reachable.
       if(op==='proof'){
-        shape(body);
-        requireThat(origin===alias && !request.headers.has('cookie'),403,'denied');
         try{
           const {status,body:result}=await nonbillingProof(request,env,context,build,transport,workerId,observeProof);
           return respond(result,status);

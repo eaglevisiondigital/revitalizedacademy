@@ -2,6 +2,29 @@
 // settings, operation grant or external transport is created here.
 export const maxWindowMs=10*60*1000;
 
+// The proof route has no parameters. Read the original bytes with a hard
+// cap, before a text decoder can strip a mark or replace malformed UTF-8.
+export async function emptyProofRequest(request){
+  const h=request.headers;
+  const length=h.get('content-length'), transfer=h.get('transfer-encoding');
+  if(h.has('content-range') || !/^identity$/i.test(h.get('content-encoding')??'identity') ||
+      (transfer!==null && (length!==null || !/^chunked$/i.test(transfer))) ||
+      (length!==null && (!/^[1-9][0-9]{0,3}$/.test(length) || Number(length)>2048))) return false;
+  if(!request.body) return false;
+  let size=0, stage=0;
+  for await(const chunk of request.body){
+    if(!(chunk instanceof Uint8Array)) return false;
+    size+=chunk.byteLength;
+    if(size>2048) return false;
+    for(const byte of chunk){
+      if(byte===32 || byte===9 || byte===10 || byte===13) continue;
+      if(byte!=='{}'.charCodeAt(stage)) return false;
+      stage++;
+    }
+  }
+  return stage===2 && (length===null || size===Number(length));
+}
+
 export function matchesReaderResponse(result,expectedURL,bytes){
   if(result.url!==expectedURL || result.redirected!==false || result.status!==200) return false;
   if(!Number.isSafeInteger(bytes) || bytes<1 || bytes>32768) return false;
@@ -10,8 +33,11 @@ export function matchesReaderResponse(result,expectedURL,bytes){
   if(!/^application\/json(?:\s*;\s*charset\s*=\s*(?:utf-8|"utf-8"))?$/i.test(type)) return false;
   const age=headers.get('age');
   if(age!==null && age!=='0') return false;
-  // A row range reported by PostgREST is distinct from a partial byte body.
-  if(/^bytes\b/i.test(headers.get('content-range')??'')) return false;
+  // PostgREST may report a single row with an unspecified total. Never
+  // accept a partial byte range, multiple ranges or a second decision.
+  const range=headers.get('content-range'),unit=headers.get('range-unit');
+  if((range!==null && range!=='0-0/*' && range!=='0-0/1') ||
+      (unit!==null && unit!=='items')) return false;
   const size=headers.get('content-length');
   const transfer=headers.get('transfer-encoding');
   if(transfer!==null && (size!==null || !/^chunked$/i.test(transfer))) return false;
@@ -29,16 +55,22 @@ export function matchesReaderResponse(result,expectedURL,bytes){
 // object member. Count across nested objects too, including escaped keys.
 export function uniqueProofObject(source,onStop){
   if(typeof source!=='string' || source.length>32768) throw new Error('Invalid proof record');
-  let members=0,invalidNumber=false;
-  const record=JSON.parse(source,(_key,value,context)=>{
-    // Check the original numeric token before JSON conversion loses precision.
-    // Defer rejection so an invalid number cannot suppress a correlated stop.
-    if(typeof value==='number' && (!Number.isSafeInteger(value) || value<=0 ||
-        context?.source!==String(value))) invalidNumber=true;
-    if(value && typeof value==='object' && !Array.isArray(value)) members+=Object.keys(value).length;
-    return value;
-  });
+  // A single leading mark invalidates evidence. Preserve the ability to
+  // recognize a unique stop, just as for a malformed numeric revision.
+  const marked=source.startsWith('\ufeff');
+  const record=JSON.parse(marked?source.slice(1):source);
   if(!record || typeof record!=='object' || Array.isArray(record)) throw new Error('Invalid proof record');
+  // Never recurse on an unvalidated reader envelope. A reviver can exhaust
+  // the call stack before visiting a stop even within the 32 KiB limit.
+  let members=0,tooDeep=false;
+  const stack=[[record,1]];
+  while(stack.length){
+    const [value,depth]=stack.pop();
+    if(depth>8) tooDeep=true; // The deepest valid record is a response read.
+    if(!Array.isArray(value)) members+=Object.keys(value).length;
+    for(const item of Object.values(value))
+      if(item && typeof item==='object') stack.push([item,depth+1]);
+  }
   let quoted=false;
   for(let i=0;i<source.length;i++){
     const c=source[i];
@@ -52,7 +84,13 @@ export function uniqueProofObject(source,onStop){
   if(onStop && Object.hasOwn(record,'stopped') && record.stopped===true &&
       Object.hasOwn(record,'op') && Object.hasOwn(record,'nonce'))
     onStop(record.op,record.nonce);
-  if(invalidNumber) throw new Error('Invalid proof number');
+  if(marked || tooDeep) throw new Error('Invalid proof record');
+  // Only bounded, unambiguous records reach numeric token validation.
+  JSON.parse(source,(_key,value,context)=>{
+    if(typeof value==='number' && (!Number.isSafeInteger(value) || value<=0 ||
+        context?.source!==String(value))) throw new Error('Invalid proof number');
+    return value;
+  });
   return record;
 }
 

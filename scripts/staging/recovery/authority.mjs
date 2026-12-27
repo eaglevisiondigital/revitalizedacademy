@@ -31,10 +31,10 @@ export function sandbox(env){
 // Only the build stamp and constants determine the target. Browser input,
 // the mutable alias alone and a frozen environment cannot grant authority.
 export function bindingFor(build) {
+  if(build && Object.hasOwn(build,'proofRun')) build=stamp.proofStamp(build);
   insist(typeof build?.head==='string' && /^[a-f0-9]{40}$/.test(build.head) &&
     typeof build.deploy==='string' && /^[a-f0-9]{24}$/.test(build.deploy));
   const proof=Object.hasOwn(build,'proofRun');
-  if(proof) insist(stamp.disposable(build.proofRun,build.deploy,build.head));
   return Object.freeze({
     repository:'eaglevisiondigital/revitalizedacademy', pr:456, branch:'codex/rva-recovery-test-20261226',
     site, context:'deploy-preview', published:false, origin:alias, project:'nqijwrtgnivvkocwqkmh',
@@ -73,7 +73,7 @@ async function decision(transport, reader, anon, binding, op, guard) {
   }
   insist(!signal.aborted && bytes>0);
   if(op==='proof') insist(matchesReaderResponse(result,endpoint,bytes));
-  const raw=new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks));
+  const raw=new TextDecoder('utf-8',{fatal:true,ignoreBOM:op==='proof'}).decode(Buffer.concat(chunks));
   const value=op==='proof'?uniqueProofObject(raw,(operation,id)=>{
     insist(operation===op && id===nonce);
     guard.holdGrants();
