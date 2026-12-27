@@ -92,8 +92,23 @@ async function build(env, output) {
   assert.equal(process.env.NETLIFY, 'true');
   const temp = fs.mkdtempSync(path.join(root, '.staging-private-338-round-'));
   try {
-    const source = path.join(temp, 'locked');
-    await restore({ source, baseline: missing, paths: [] });
+    let source;
+    // A transient failure while fetching the locked member snapshot should
+    // not strand the complete staff review. Start with an empty directory
+    // on each retry. Keep the same asset list, source and hash checks.
+    for (let attempt = 1; ; attempt++) {
+      source = path.join(temp, 'locked-' + attempt);
+      try {
+        await restore({ source, baseline: missing, paths: [] });
+        break;
+      } catch (error) {
+        const transient = error.name === 'TimeoutError' || error.message === 'fetch failed' ||
+          /^Locked asset unavailable: .* HTTP (429|5\d\d)$/.test(error.message);
+        if (!combined || !transient || attempt >= 3) throw error;
+        console.warn('Retrying the locked TEST preview assets after a network failure.');
+        await new Promise(resolve => setTimeout(resolve, 1500 * attempt));
+      }
+    }
     const dist = path.join(temp, 'dist');
     function read(file) {
       const src = path.join(missing.has(file) ? source : root, file);
