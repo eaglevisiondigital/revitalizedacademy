@@ -31,7 +31,7 @@ async function check(label,fn){
   }
   console.log(label,report.checks[label].outcome);
 }
-async function setup(browser,role,spec){
+async function setup(browser,role,spec,visit){
   const context=await browser.newContext({viewport:{width:1440,height:1100},locale:'en-US',
     timezoneId:'America/Chicago',reducedMotion:'reduce',serviceWorkers:'block'});
   await context.route('**/*',r=>{
@@ -108,9 +108,23 @@ async function setup(browser,role,spec){
   const proof=(name,_page,loc)=>shot(name,loc);
   try{
     assert(await client());
+    if(visit)return await visit(page,shot);
     if(isB){
       await check('11-round-b',()=>require('../../round-b-source/tests/round-b-acceptance.cjs')({page,commit,proof:shot}));
       return;
+    }
+    if(spec.fixture && (role==='owner'||role==='coach')){
+      const fixture=spec.fixture;
+      const coaching=require('./coaching-walk.cjs');
+      assert(['owner','coach','delegate'].every(k=>fixture[k].id===spec.users[k].id));
+      if(role==='coach'){
+        await check('5-active-mission',()=>coaching({page,role,origin,shot,item:5,fixture}));
+        await check('1-appointment',()=>coaching({page,role,origin,shot,item:1,fixture}));
+      }else{
+        await check('2-team',()=>setup(browser,'delegate',spec,(delegatePage,delegateShot)=>
+          coaching({page,role,origin,shot,item:2,fixture,delegatePage,delegateShot})));
+      }
+      await page.goto(origin+route,{waitUntil:'domcontentloaded'});
     }
     await check('10-'+role,()=>require('../platform-finish-hosted.cjs')(page,role,dir));
     await page.setViewportSize({width:1440,height:1100});
