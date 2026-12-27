@@ -17,8 +17,9 @@ test('the pinned TEST queue excludes external transports and fails on drift',()=
 });
 
 const settle = () => new Promise(resolve=>setImmediate(resolve));
-async function portal(t,{fixture,role='owner',authorized=true,held=true}={}) {
-  const {window:w}=new JSDOM('<section id="vitality-assessments-panel"></section>',{runScripts:'outside-only',url:'http://localhost:4455/'});
+async function portal(t,{fixture,role='owner',authorized=true,held=true,example=false}={}) {
+  const url=example?'https://deploy-preview-459--revitalizedacademy.netlify.app/portal/?matrix=example':'http://localhost:4455/';
+  const {window:w}=new JSDOM('<section id="vitality-assessments-panel"></section>',{runScripts:'outside-only',url});
   t.after(()=>w.close());
   w.HTMLElement.prototype.scrollIntoView=()=>{};
   w.AbortSignal=AbortSignal;
@@ -50,6 +51,13 @@ async function portal(t,{fixture,role='owner',authorized=true,held=true}={}) {
       return {abortSignal:async()=>({data})};
     }}
   };
+  if(example){
+    Object.assign(w.RVA_ENV,{environment:'staging',paymentMode:'synthetic'});
+    w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+    w.RA_PORTAL.currentUserId=()=> 'test';
+    w.RA_PORTAL.isStaffSessionCurrent=s=>s.userId==='test';
+    w.RA_PORTAL.authClient.auth={getUser:async()=>({data:{user:{id:'test',email:'fixture@example.invalid'}}})};
+  }
   w.eval(script);
   await settle();
   const doc=w.document,launch=doc.querySelector('[data-roadmap-founder]');
@@ -266,4 +274,21 @@ test('preview attachment requires TEST, carries MK11 art and real website sectio
       assert.equal(doc.querySelector('#matrix-modal').getAttribute('aria-hidden'),'true');
     }
   }
+});
+
+test('the owner chart example shows fictional scores without opening a case or enabling the queue',async t=>{
+  const opts={example:true,authorized:false};
+  const coach=await portal(t,{...opts,role:'coach'});
+  assert(!coach.doc.querySelector('[data-example-chart]'));
+  const p=await portal(t,opts);
+  const chart=p.doc.querySelector('[data-example-chart]');
+  assert(chart && p.launch.hidden);
+  assert.equal(chart.querySelectorAll('[data-v4-segment]').length,12);
+  assert.match(chart.textContent,/Fictional scores/);
+  assert(!p.doc.querySelector('[data-v4-edit],[data-canonical-workflow],[data-founder-queue]'));
+  chart.querySelector('[data-v4-score="wise_budgeting"]').click();
+  assert.match(chart.querySelector('[role=status]').textContent,/Wise Budgeting · 12 out of 100/);
+  assert.deepEqual(p.calls.map(x=>x.p_action),['authorize']);
+  p.doc.dispatchEvent(new p.w.Event('ra:staff-access-reset'));
+  assert(!p.doc.querySelector('[data-example-chart]'));
 });
