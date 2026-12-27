@@ -99,7 +99,8 @@ export function decisionReader(env,context,build,op,transport,guard){
   const binding=bindingFor(build);
   const proof=op==='proof';
   insist(binding.proof_run ? proof : operations.includes(op));
-  if(proof) insist(typeof guard?.bindReader==='function' && typeof guard.interrupt==='function');
+  if(proof) insist(typeof guard?.bindReader==='function' && typeof guard.interrupt==='function' &&
+    typeof guard.operatorPin==='function');
 
   // Do not latch client input. Only a trusted local configuration failure
   // interrupts this disposable worker. No fallback reader or alternate role.
@@ -107,7 +108,10 @@ export function decisionReader(env,context,build,op,transport,guard){
     insist(context.site?.id===site && context.deploy?.context==='deploy-preview' &&
       context.deploy.published===false && context.deploy.id===binding.deploy);
     try {
-      if(proof) insist(env.get('RVA_RECOVERY456_DISPOSABLE_RUN')===binding.proof_run);
+      if(proof){
+        guard.operatorPin(env);
+        insist(env.get('RVA_RECOVERY456_DISPOSABLE_RUN')===binding.proof_run);
+      }
       insist(env.get('RVA_RECOVERY456_STOP')==='false' && sandbox(env));
       const reader=env.get('RVA_RECOVERY456_POLICY_READER');
       const anon=env.get('RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY');

@@ -18,9 +18,11 @@ function validReview(review) {
       !utc(review.starts_at) || !utc(review.expires_at) || review.starts_at>=review.expires_at ||
       Date.parse(review.expires_at)-Date.parse(review.starts_at)>maxWindowMs) return false;
   for (const grant of [review.first,review.second]) {
-    if (!shape(grant,['policy_digest','valid_until']) || !hex(grant.policy_digest,64) ||
-        !utc(grant.valid_until) || grant.valid_until<=review.starts_at ||
-        grant.valid_until>review.expires_at) return false;
+    if (!shape(grant,['policy_digest','starts_at','expires_at','valid_until']) ||
+        !hex(grant.policy_digest,64) || !utc(grant.starts_at) || !utc(grant.expires_at) ||
+        !utc(grant.valid_until) || grant.starts_at<review.starts_at ||
+        grant.starts_at>=grant.valid_until || grant.valid_until>grant.expires_at ||
+        grant.expires_at>review.expires_at) return false;
   }
   return review.first.policy_digest!==review.second.policy_digest;
 }
@@ -31,7 +33,7 @@ export function verifyProof(t,review) {
   if (!shape(c,['head','deploy','exercise_id','enabled','revision','policy_digest','stopped_at','committed_at']) ||
       c.head!==review.head || c.deploy!==review.deploy || c.exercise_id!==review.exercise_id ||
       c.enabled!==false || c.revision!==3 || c.policy_digest!==review.second.policy_digest ||
-      !utc(c.stopped_at) || !utc(c.committed_at) || c.stopped_at<review.starts_at ||
+      !utc(c.stopped_at) || !utc(c.committed_at) || c.stopped_at<review.second.starts_at ||
       c.stopped_at>c.committed_at || c.committed_at>=review.second.valid_until) return false;
 
   const seen=new Set([c.exercise_id]);
@@ -40,7 +42,9 @@ export function verifyProof(t,review) {
     seen.add(id);
     return true;
   }
-  let worker, lastObserved=c.committed_at;
+  // Grants are evaluated on the same worker. The stop and its subsequent
+  // observations use the database clock. Inconsistent timing is inconclusive.
+  let worker, lastGrant=review.starts_at, lastObserved=c.committed_at;
   for (const [name,revisions] of Object.entries(stages)) {
     const response=t[name], allowed=name==='first'||name==='second';
     if (!shape(response,['status','body']) || response.status!==(allowed?200:403)) return false;
@@ -65,8 +69,13 @@ export function verifyProof(t,review) {
         lastObserved=read.observed_at;
       } else {
         const expected=revision===1?review.first:review.second;
-        if (!shape(read,['nonce','revision','policy_digest','valid_until']) ||
-            read.policy_digest!==expected.policy_digest || read.valid_until!==expected.valid_until) return false;
+        if (!shape(read,['nonce','revision','policy_digest','valid_until','observed_at']) ||
+            read.policy_digest!==expected.policy_digest || read.valid_until!==expected.valid_until ||
+            !utc(read.observed_at) || read.observed_at<lastGrant || read.observed_at>c.stopped_at ||
+            read.observed_at<expected.starts_at || read.observed_at>=expected.valid_until) return false;
+        // Expiry must not explain the interrupted revision-one request.
+        if (name==='rotation' && read.observed_at>=review.first.valid_until) return false;
+        lastGrant=read.observed_at;
       }
     }
   }

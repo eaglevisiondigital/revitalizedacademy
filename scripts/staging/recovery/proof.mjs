@@ -22,7 +22,7 @@ function grant(value,binding,pin,p,guard){
   // the older permission. Neither observation alone permits a grant.
   const now=guard.observe(value,p);
   check(Date.parse(starts_at)<=now && now<Date.parse(allow.proof));
-  return {nonce,revision,policy_digest,valid_until:allow.proof};
+  return {nonce,revision,policy_digest,valid_until:allow.proof,observed_at:new Date(now).toISOString()};
 }
 
 // Each handler serves one frozen build and disposable exercise. Remember
@@ -31,8 +31,24 @@ function grant(value,binding,pin,p,guard){
 export function proofGuard(){
   const windowFits=proofWindow();
   let latest,terminal,stopped=false;
-  let readerTag,interrupted=false,lastTime=-Infinity;
+  let readerTag,operatorTag,interrupted=false,lastTime=-Infinity;
   function interrupt(){interrupted=true;}
+  // Bind only the trusted local setting. Caller authentication stays
+  // outside this check so a bad bearer cannot interrupt a healthy worker.
+  function operatorPin(env){
+    check(!interrupted);
+    try {
+      const pin=env.get('RVA_RECOVERY456_PROOF_DIGEST');
+      check(typeof pin==='string' && /^[a-f0-9]{64}$/.test(pin));
+      const tag=hash('sha256',pin);
+      operatorTag??=tag;
+      check(operatorTag===tag);
+      return pin;
+    } catch {
+      interrupt();
+      throw new AuthorityHeld();
+    }
+  }
   function bindReader(tag){
     readerTag??=tag;
     check(!interrupted && readerTag===tag);
@@ -59,14 +75,14 @@ export function proofGuard(){
     lastTime=now;
     return now;
   }
-  return {bindReader,interrupt,observe};
+  return {bindReader,interrupt,observe,operatorPin};
 }
 
 export async function nonbillingProof(request,env,context,build,transport,worker_id,guard){
   check(uuid(build?.proofRun));
   const token=request.headers.get('authorization')||'';
-  const pin=env.get('RVA_RECOVERY456_PROOF_DIGEST');
-  check(/^Bearer [a-f0-9]{64}$/.test(token) && typeof pin==='string' && /^[a-f0-9]{64}$/.test(pin) &&
+  const pin=guard.operatorPin(env);
+  check(/^Bearer [a-f0-9]{64}$/.test(token) &&
     timingSafeEqual(hash('sha256',token.slice(7),'buffer'),Buffer.from(pin,'hex')));
   const {binding,read}=decisionReader(env,context,build,'proof',transport,guard);
   const reads=[];
@@ -76,7 +92,7 @@ export async function nonbillingProof(request,env,context,build,transport,worker
   let first;
   for(let i=0;i<2;i++){
     const value=await read();
-    check(pin===env.get('RVA_RECOVERY456_PROOF_DIGEST'));
+    check(pin===guard.operatorPin(env));
     if(value.stopped){
       guard.observe(value);
       const {nonce,revision,policy_digest,stopped_at,committed_at,observed_at}=value;

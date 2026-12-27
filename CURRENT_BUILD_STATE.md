@@ -1,3 +1,7 @@
+## Draft #456 · Offline proof continuity and timing · Dec 27, 2026
+
+The disposable nonbilling worker closes on trusted operator or TEST project interruption. A rejected caller alone cannot close it. The verifier now requires ordered grant observations against both independently reviewed policy windows and the committed stop. The ordinary preview at `fa4e66b` is reserved. The offline build requires 160 focused checks plus 41 recovery and UI checks. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. The existing reader binding is unproven. Both SQL overlays remain unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B stay held for David.
+
 ## Draft #456 · Offline interruption and evidence checks · Dec 27, 2026
 
 The nonbilling worker now holds pending and future proofs after it observes a local stop or reader interruption, including on rejected reads. The offline verifier compares the observations against a separate build, exercise, window and two policy records. The ordinary preview at `383c4f9` is reserved. Eighteen denial cases raise the offline build minimum to 140. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Existing preview reader binding is unproven. Neither SQL overlay changed. Decisions 01–04, prerequisite B and Phase B remain held.

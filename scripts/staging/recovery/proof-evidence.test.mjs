@@ -9,14 +9,16 @@ const time=ms=>new Date(ms).toISOString();
 function plan(){
   return {head:'a'.repeat(40),deploy:'b'.repeat(24),exercise_id:randomUUID(),
     starts_at:time(0),expires_at:time(600000),
-    first:{policy_digest:'1'.repeat(64),valid_until:time(15000)},
-    second:{policy_digest:'2'.repeat(64),valid_until:time(15000)}};
+    first:{policy_digest:'1'.repeat(64),starts_at:time(500),expires_at:time(20000),valid_until:time(15000)},
+    second:{policy_digest:'2'.repeat(64),starts_at:time(3500),expires_at:time(18000),valid_until:time(15000)}};
 }
 function transcript({head,deploy,exercise_id}=plan()) {
   const build={head,deploy,exercise_id};
   const worker=randomUUID();
   const stop={revision:3,policy_digest:'2'.repeat(64),stopped_at:time(9000),committed_at:time(9100)};
-  const grant=revision=>({nonce:randomUUID(),revision,policy_digest:String(revision).repeat(64),valid_until:time(15000)});
+  let tick=0;
+  const grant=revision=>({nonce:randomUUID(),revision,policy_digest:String(revision).repeat(64),
+    observed_at:time(++tick*1000),valid_until:time(15000)});
   const terminal=ms=>({nonce:randomUUID(),...stop,observed_at:time(ms)});
   function response(status,reads,worker_id=worker) {
     return {status,body:{...build,worker_id,request_id:randomUUID(),code:status===200?'proof_allowed':'held',reads}};
@@ -155,5 +157,53 @@ test('proof internally matching deadlines outside one disposable exercise cannot
 test('proof internally consistent placeholder build identifiers cannot establish a stop',()=>{
   for(const [key,value] of [['head','0'.repeat(40)],['deploy','0'.repeat(24)]]){
     deny(t=>{for(const item of Object.values(t)) (item.body??item)[key]=value;});
+  }
+});
+
+test('proof accepted fa4e66b cannot double as the reviewed disposable preview',()=>{
+  const review={...plan(),deploy:'6b317af1f0ac577e72c7c54f'};
+  assert.equal(verifyProof(transcript(review),review),false);
+});
+
+test('proof every grant observation needs its own canonical time',()=>{
+  for(const stage of ['first','rotation','second','interrupted']){
+    for(let i=0;i<(stage==='interrupted'?1:2);i++){
+      deny(t=>delete t[stage].body.reads[i].observed_at,
+        t=>t[stage].body.reads[i].observed_at='1970-01-01T00:00:04Z');
+    }
+  }
+});
+
+test('proof grant observations cannot reverse across or within requests',()=>{
+  deny(t=>t.first.body.reads[1].observed_at=time(999),
+    t=>t.rotation.body.reads[0].observed_at=time(1999),
+    t=>t.second.body.reads[0].observed_at=time(3999),
+    t=>t.interrupted.body.reads[0].observed_at=time(5999));
+});
+
+test('proof a grant after the recorded stop cannot establish interruption',()=>{
+  deny(t=>t.interrupted.body.reads[0].observed_at=time(9001),
+    t=>t.interrupted.body.reads[0].observed_at=t.commit.committed_at);
+});
+
+test('proof both review intervals must fit the exercise and cover their own permission',()=>{
+  for(const stage of ['first','second']){
+    deny((t,p)=>delete p[stage].starts_at,(t,p)=>delete p[stage].expires_at,
+      (t,p)=>p[stage].starts_at=time(-1),(t,p)=>p[stage].expires_at=time(600001),
+      (t,p)=>p[stage].expires_at=time(14999),(t,p)=>p[stage].starts_at=p[stage].valid_until);
+  }
+});
+
+test('proof each read must fall within the independently reviewed revision',()=>{
+  deny((t,p)=>p.first.starts_at=time(1001),(t,p)=>p.second.starts_at=time(4001),
+    (t,p)=>p.second.starts_at=time(9001));
+});
+
+test('proof expiry before the rotation completes cannot establish a policy interruption',()=>{
+  for(const end of [3000,3999,4000]){
+    deny((t,p)=>{
+      p.first.valid_until=time(end);
+      for(const read of [...t.first.body.reads,t.rotation.body.reads[0]]) read.valid_until=time(end);
+    });
   }
 });

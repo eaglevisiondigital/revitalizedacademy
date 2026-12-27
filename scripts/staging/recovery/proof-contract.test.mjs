@@ -95,3 +95,11 @@ test('proof the accepted 383c4f9 preview cannot acquire a disposable stamp',()=>
   assert.throws(()=>stamp.buildStamp({...cfg,RVA_RECOVERY456_DISPOSABLE_RUN:randomUUID()}));
   assert.throws(()=>bindingFor({head:cfg.COMMIT_REF,deploy:cfg.DEPLOY_ID,proofRun:randomUUID()}));
 });
+
+test('proof the accepted fa4e66b preview is preserved at build and request time',()=>{
+  const cfg={...meta,COMMIT_REF:'fa4e66b8df4ffc1cd6721102b39e1388761a6d2f',
+    DEPLOY_ID:'6b317af1f0ac577e72c7c54f'};
+  const normal=stamp.buildStamp(cfg);
+  assert.throws(()=>stamp.buildStamp({...cfg,RVA_RECOVERY456_DISPOSABLE_RUN:randomUUID()}));
+  assert.throws(()=>bindingFor({...normal,proofRun:randomUUID()}));
+});

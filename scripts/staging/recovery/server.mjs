@@ -164,7 +164,14 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,build
       const machine=['identity','webhook','tick','deliver','proof'].includes(op);
       requireThat((machine?!request.headers.has('origin'):request.headers.get('origin')===origin)&&
         /^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get('content-type')||''),403,'denied');
-      requireThat(env.get('RVA_BILLING_PREVIEW_SUPABASE_URL')===base,503,'test_database_unavailable');
+      try {
+        requireThat(env.get('RVA_BILLING_PREVIEW_SUPABASE_URL')===base,503,'test_database_unavailable');
+      } catch(error) {
+        // This trusted check precedes the reader. Its failure must also
+        // interrupt a concurrent proof, even if the setting is restored.
+        if(op==='proof') observeProof.interrupt();
+        throw error;
+      }
       let body;
       if(op!=='webhook'){
         requireThat(Number(request.headers.get('content-length'))<=2048,413,'invalid_request');

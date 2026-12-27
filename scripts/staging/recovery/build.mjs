@@ -18,15 +18,20 @@ const root='scripts/staging/recovery';
 // decisions run in memory. No PostgreSQL startup or hosted exercise.
 const files=['phase-a.test.mjs','webhook.test.mjs','gateway.test.mjs','mail.test.mjs',
   'runtime-policy.test.mjs','runtime-stop.test.mjs','proof-runtime.test.mjs',
-  'proof-isolation.test.mjs','proof-evidence.test.mjs','proof-contract.test.mjs','proof-input.test.mjs']
+  'proof-isolation.test.mjs','proof-evidence.test.mjs','proof-contract.test.mjs','proof-input.test.mjs',
+  'server.test.mjs','academy/guard.test.mjs','check/boundary.test.mjs','ui/ui.test.cjs']
   .map(name=>resolve(root,name));
-const stream=run({files,testNamePatterns:[/^(deny|runtime|proof) /],isolation:'none',concurrency:1,timeout:60000});
-let summary;
+// Keep the denial gate independent of the broader recovery and UI count.
+// The explicit file list excludes DB, integration and hosted exercises.
+const stream=run({files,isolation:'none',concurrency:1,timeout:60000});
+let summary,focused=0;
 for await(const {type,data} of stream) {
+  if(type==='test:pass' && /^(deny|runtime|proof) /.test(data.name)) focused++;
   if(type==='test:fail') console.error('Offline check failed',data.testNumber);
   if(type==='test:summary'&&!data.file) summary=data;
 }
-assert(summary?.success&&summary.counts.passed>=140&&summary.counts.tests===summary.counts.passed);
+assert(summary?.success && summary.counts.tests===summary.counts.passed);
+assert(focused>=160 && summary.counts.passed-focused>=41);
 const base=resolve('dist');
 fs.mkdirSync(base,{recursive:true});
 assert.equal(fs.realpathSync(base),base);

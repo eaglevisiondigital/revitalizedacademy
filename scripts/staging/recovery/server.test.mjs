@@ -160,7 +160,7 @@ test('all notices are branded TEST, fixed same-site sign-in, distinct expiry and
   assert.equal(calls,0);
 });
 test('immutable deploy allows only anonymous readiness and denials',async()=>{
-  const handler=reviewHandler({transport:async()=>{throw Error('no network');}});
+  const handler=reviewHandler({build,transport:async()=>{throw Error('no network');}});
   const origin='https://'+context.deploy.id+'--revitalizedacademy.netlify.app';
   const env={RVA_BILLING_PREVIEW_SUPABASE_URL:base,RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY:'fake',
     RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY:'server',RVA_PAYMENTS_PREVIEW_ORIGINS:alias,
@@ -206,7 +206,7 @@ test('immutable preflight needs a current build challenge, never a session or al
   for(const op of ['payment-check','delivery-check']){
     assert.equal((await a.post(op,body)).status,404);
     const origin='https://'+deploy+'--revitalizedacademy.netlify.app';
-    const r=await reviewHandler()(new Request(origin+'/api/recovery/'+op,{method:'POST',
+    const r=await reviewHandler({build})(new Request(origin+'/api/recovery/'+op,{method:'POST',
       headers:{origin,'Content-Type':'application/json'},body:JSON.stringify(body)}),context,
       {get:k=>k==='RVA_BILLING_PREVIEW_SUPABASE_URL'?base:assert.fail('premature setting read')});
     assert.equal(r.status,404);

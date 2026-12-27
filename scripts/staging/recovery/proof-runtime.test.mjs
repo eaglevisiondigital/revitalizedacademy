@@ -87,9 +87,9 @@ function setup(t){
   }
   const create=()=>reviewHandler({build,transport,providerFactory:()=>trip('provider')});
   const warm=create();
-  async function request(handler=warm){
+  async function request(handler=warm,caller=operator){
     const req=new Request(alias+'/api/recovery/proof',{method:'POST',body:'{}',
-      headers:{'Content-Type':'application/json',authorization:'Bearer '+operator}});
+      headers:{'Content-Type':'application/json',authorization:'Bearer '+caller}});
     const res=await handler(req,context,env);
     assert.match(res.headers.get('cache-control'),/no-store/);
     const body=await res.json();
@@ -131,15 +131,16 @@ async function trace(t,adjust){
   // of the decision responses and the later stopped-row readback.
   const review={head:f.build.head,deploy:f.build.deploy,exercise_id:f.build.proofRun,
     starts_at:f.utc(0),expires_at:f.utc(600000),
-    first:{policy_digest:f.state.policy_digest,valid_until:f.utc(590000)}};
+    first:{policy_digest:f.state.policy_digest,starts_at:f.utc(0),expires_at:f.utc(600000),valid_until:f.utc(590000)}};
   assert.deepEqual(await f.request(),denied);
   f.state.enabled=true;
   const first=await f.request();
   assert.equal(first.status,200);
   const afterRotate=await f.pauseSecondRead();
   f.advance(1000);
-  f.publish(2,{allow:{proof:f.utc(550000)}});
-  review.second={policy_digest:f.state.policy_digest,valid_until:f.utc(550000)};
+  f.publish(2,{starts_at:f.utc(1500),expires_at:f.utc(580000),allow:{proof:f.utc(550000)}});
+  review.second={policy_digest:f.state.policy_digest,starts_at:f.utc(1500),expires_at:f.utc(580000),
+    valid_until:f.utc(550000)};
   const rotation=await afterRotate();
   assert.equal(rotation.status,403);
   const second=await f.request();
@@ -486,6 +487,10 @@ test('proof a new reader on a warm worker is denied locally even after an earlie
 // Each configuration fault is observed by a separate disposable worker.
 // Restoring the local setting cannot erase a denial already seen in flight.
 for(const [name,key,value] of [
+  ['missing operator pin','RVA_RECOVERY456_PROOF_DIGEST',undefined],
+  ['malformed operator pin','RVA_RECOVERY456_PROOF_DIGEST','invalid'],
+  ['changed operator pin','RVA_RECOVERY456_PROOF_DIGEST',digest('different synthetic operator')],
+  ['unreadable operator pin','RVA_RECOVERY456_PROOF_DIGEST',new Error('Synthetic unavailable pin')],
   ['missing reader','RVA_RECOVERY456_POLICY_READER',undefined],
   ['malformed reader','RVA_RECOVERY456_POLICY_READER','malformed'],
   ['missing project input','RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY',undefined],
@@ -643,4 +648,64 @@ test('proof an incomplete or ambiguously encoded reader response denies on eithe
       assert.equal(f.calls.length,start+step);
     }
   }
+});
+
+for(const [fault,value] of [
+  ['missing',undefined],['mismatched','https://wrong.invalid'],['unreadable',new Error('Synthetic unavailable target')],
+]){
+  test('proof the project check interrupts a pending read when the TEST target is '+fault,async t=>{
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;
+    const resume=await f.pauseSecondRead();
+    f.changes.set('RVA_BILLING_PREVIEW_SUPABASE_URL',value);
+    const other=await f.request();
+    f.changes.clear();
+    const pending=await resume();
+    assert.equal(other.status,503);
+    assert.deepEqual(pending,denied);
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,2);
+  });
+}
+
+for(const outcome of ['success','rejection','exception']){
+  test('proof an operator change at reader '+outcome+' holds the worker after restoration',async t=>{
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;
+    f.adjust=(v,n)=>{
+      if(n===2){
+        f.changes.set('RVA_RECOVERY456_PROOF_DIGEST',digest('different synthetic operator'));
+        if(outcome==='exception') throw Error('Synthetic interrupted read');
+        if(outcome==='rejection') f.status=403;
+      }
+      return v;
+    };
+    assert.deepEqual(await f.request(),denied);
+    f.changes.clear();
+    f.status=200;
+    f.adjust=v=>v;
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,2);
+  });
+}
+
+test('proof a rejected caller cannot interrupt another request or trigger its own read',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const resume=await f.pauseSecondRead();
+  const other=await f.request(undefined,randomBytes(32).toString('hex'));
+  const result=await resume();
+  assert.deepEqual(other,denied);
+  assert.equal(result.status,200);
+  assert.equal(f.calls.length,2);
+});
+
+test('proof the worker records both grant checks at their own evaluation times',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const resume=await f.pauseSecondRead();
+  f.advance(27);
+  const result=await resume();
+  assert.equal(result.status,200);
+  assert.deepEqual(result.body.reads.map(read=>read.observed_at),[f.utc(1000),f.utc(1027)]);
 });
