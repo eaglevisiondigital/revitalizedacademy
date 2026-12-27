@@ -73,7 +73,7 @@ async function main() {
   const databases = [];
   let sequence = Date.now();
 
-  await prepare();
+  await prepare({ allowContentsFallback: true });
   await admin.connect();
 
   async function createDatabase(name, template) {

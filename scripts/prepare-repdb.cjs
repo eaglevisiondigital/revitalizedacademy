@@ -2,13 +2,42 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const pin=require('../config/repdb-source.json'),root=path.resolve(__dirname,'..');
-async function prepare(){
+// The backend gate can try a second GitHub endpoint for the same publisher
+// commit. Content verification happens outside the transport retry loop.
+async function download(file, allowContentsFallback) {
+  const sources = [
+    { name: 'raw', url: `https://raw.githubusercontent.com/RepDB/exercise-dataset/${pin.commit}/${file}` },
+  ];
+  if (allowContentsFallback) {
+    sources.push({
+      name: 'contents',
+      url: `https://api.github.com/repos/RepDB/exercise-dataset/contents/${file}?ref=${pin.commit}`,
+      headers: { Accept: 'application/vnd.github.raw+json' },
+    });
+  }
+  const failures = [];
+  for (const { name, url, headers } of sources) {
+    if (failures.length) {
+      console.warn(`RepDB ${file}: ${failures[0]}. Trying GitHub Contents at ${pin.commit}.`);
+    }
+    try {
+      const response = await fetch(url, { headers, signal: AbortSignal.timeout(30_000) });
+      if (response.ok) return Buffer.from(await response.arrayBuffer());
+      failures.push(`${name} HTTP ${response.status}`);
+      await response.body?.cancel().catch(() => {});
+    } catch (error) {
+      failures.push(`${name} ${error?.name === 'TimeoutError' ? 'timeout' : 'transport failure'}`);
+    }
+  }
+  throw new Error(`Pinned RepDB source unavailable for ${file} at ${pin.commit} (${failures.join(', ')})`);
+}
+
+async function prepare({ allowContentsFallback = false } = {}){
  const folder=path.join(root,'netlify/private-repdb');fs.mkdirSync(folder,{recursive:true});
  for(const [file,expected] of [['exercises.json',pin.dataset_sha256],['LICENSE-DATA.md',pin.license_sha256]]){
   const dest=path.join(folder,file);let bytes=fs.existsSync(dest)?fs.readFileSync(dest):null;
   if(!bytes||crypto.createHash('sha256').update(bytes).digest('hex')!==expected){
-   const r=await fetch(`https://raw.githubusercontent.com/RepDB/exercise-dataset/${pin.commit}/${file}`,{signal:AbortSignal.timeout(30000)});
-   if(!r.ok)throw Error('Pinned RepDB source unavailable');bytes=Buffer.from(await r.arrayBuffer());
+   bytes=await download(file, allowContentsFallback);
   }
   if(crypto.createHash('sha256').update(bytes).digest('hex')!==expected)throw Error('RepDB source/license changed: review before build');
   fs.writeFileSync(dest,bytes);

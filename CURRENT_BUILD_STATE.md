@@ -1,3 +1,7 @@
+## Draft #456 · Backend regression fixture · Dec 27, 2026
+
+Run 52111219174 stopped before database startup when the RepDB raw download returned an HTTP error. Only the backend gate opts into one fallback to GitHub Contents for the same publisher, file and commit. Both SHA-256 checks and the 609-record schema and unique-ID checks remain mandatory. The build still uses its original source. No dataset is committed. The new offline tests run with `npm test`. Phase B and the SQL overlay remain held.
+
 ## Draft #456 · Phase A · TEST recovery controls
 
 The isolated #456 review now builds offline. There is no automatic hosted rehearsal. The server requires an exact build, independent expiring permissions and an exercise with single-use database reservations. Signed callbacks and transaction readbacks must agree before posting. Delivery has its own route and job approval. The [review notes](docs/engineering/recovery-test-20261226.md#phase-a-review) describe the boundaries, offline checks and remaining holds. The SQL overlay is a review artifact only. Nothing is installed or enabled by this change.
