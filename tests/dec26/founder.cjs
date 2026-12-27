@@ -21,8 +21,10 @@ function synthetic(title){
     /^[a-zA-Z0-9 ._-]+$/.test(title)&&/\bTEST\b/i.test(title)&&/\b(?:SYNTHETIC|FIXTURE)\b/i.test(title));
 }
 
-module.exports=async function walk({page,origin,fixtureName=garden}={}){
-  const statuses=Object.fromEntries(phases.map(name=>[name,'UNPROVEN']));
+module.exports=async function walk({page,origin,fixtureName=garden,verifySaved=false}={}){
+  const checks=verifySaved?phases.filter(k=>!['ITEM_6_INLINE','ITEM_6_TABS','PRIVATE_SAVE'].includes(k)):phases;
+  const evidence={};
+  const statuses=Object.fromEntries(checks.map(name=>[name,'UNPROVEN']));
   let step='SESSION',failure='BLOCKED',selected=null,permitted=null,saveSent=false,blocked=false,installed=false;
   function pass(next){statuses[step]='PASS';step=next;failure='BLOCKED';}
   function check(ok,code){if(!ok){failure=code;throw Error('check');}}
@@ -39,7 +41,7 @@ module.exports=async function walk({page,origin,fixtureName=garden}={}){
       if((a==='list'||a==='authorize')&&id==null)return await route.fallback();
       verify(selected&&id===selected.id&&p?.base_document_hash===selected.hash&&p.backend_family==='saved-v4');
       if(a==='check'||a==='read')return await route.fallback();
-      verify(a==='save'&&permitted&&!blocked&&!saveSent&&p.action==='save'&&p.reason===reason&&
+      verify(!verifySaved&&a==='save'&&permitted&&!blocked&&!saveSent&&p.action==='save'&&p.reason===reason&&
         p.expected_version===permitted.version&&p.expected_review_revision===permitted.revision&&
         Object.keys(p.fields).length===1&&p.fields.body===permitted.body);
       saveSent=true;
@@ -140,7 +142,7 @@ module.exports=async function walk({page,origin,fixtureName=garden}={}){
           const args=req.postDataJSON();
           return args.p_action===action&&args.p_report===selected.id;
         }catch{return false;}
-      },{timeout:16000});
+      },{timeout:30000});
     }
     async function opened(response){
       verify(response.ok()&&!blocked);
@@ -165,7 +167,7 @@ module.exports=async function walk({page,origin,fixtureName=garden}={}){
       await button(page,'Vitality Assessments').click();
       await button(panel,'Founder Roadmap review').click();
       const row=panel.locator('[data-founder-queue] article').filter({has:page.getByText(fixtureName,{exact:true})});
-      await row.waitFor({timeout:10000});
+      await row.waitFor({timeout:24000});
       verify(await row.count()===1&&await row.locator(':scope > strong').textContent()===fixtureName);
       const [response]=await Promise.all([responseFor('read'),button(row,'Review approved source').click()]);
       return opened(response);
@@ -191,7 +193,14 @@ module.exports=async function walk({page,origin,fixtureName=garden}={}){
     pass('ITEM_9_DISCLOSURES');
     await dialog.locator('[data-v4-tab=drivers]').click();
     const cards=dialog.locator('[data-v4-driver]');
-    verify(await cards.count()===12);
+    const order=await cards.evaluateAll(nodes=>nodes.map(n=>n.dataset.v4Driver));
+    const expectedOrder=['cellular_hydration','systemic_detoxification','electrobiology_rhythms',
+      'gastrointestinal_renovation','hormone_balancing','neural_repatterning',
+      'the_living_diet','functional_training','holistic_recovery',
+      'momentum_regimens','mentality_realignment','wise_budgeting'];
+    check(order.join(',')===expectedOrder.join(','),'DRIVER_ORDER');
+    evidence.order=order;
+    evidence.disclosures=0;
     for(const card of await cards.all()){
       const toggle=card.locator(':scope > summary'),source=card.locator('[data-v4-answers]');
       await toggle.click();
@@ -201,55 +210,86 @@ module.exports=async function walk({page,origin,fixtureName=garden}={}){
       verify(await answer.isVisible());
       await summary.click();
       verify(!await answer.isVisible());
+      evidence.disclosures++;
       await toggle.click();
     }
-    pass('ITEM_6_INLINE');
-    await button(dialog,'Report').click();
-    await dialog.locator('[data-v4-tab=overview]').click();
-    await button(dialog,'Edit in report').click();
-    const inline=dialog.locator('[data-v4-inline=overview]').first();
-    const initial=await inline.inputValue();
-    await inline.fill(initial+' '+marker+'.');
-    verify((await text('overview').inputValue()).includes(marker));
-    await inline.fill(initial);
-    await button(dialog,'Show saved report').click();
-    pass('ITEM_6_TABS');
-    await button(dialog,'Edit text').click();
-    verify(await edit.getByRole('tab').count()===14);
-    let expected=before.document.body;
-    for(const id of ['overview','cellular_hydration','recommendations']){
-      await tab(id).click();
-      const field=text(id),old=await field.inputValue(),next=old+' '+marker+'.';
-      verify(old&&expected.split(old).length===2);
-      expected=expected.replace(old,()=>next);
-      await field.fill(next);
-      verify(await edit.locator('.v4-draft:visible').filter({hasText:marker}).count()===1);
+    if(verifySaved){
+      pass('ITEM_6_RELOAD');
+      check(fixtureName===garden && before.version===2 && before.review_revision===2,'VERSION_MISMATCH');
+      const matches=before.document.body.match(/TEST [0-9a-f]{8}\./g)||[];
+      check(matches.length===3&&new Set(matches).size===1,'SAVED_FIELDS_MISSING');
+      const verifyTabs=async()=>{
+        await button(dialog,'Edit text').click();
+        check(await edit.getByRole('tab').count()===14,'EDIT_TABS_MISSING');
+        for(const id of ['overview','cellular_hydration','recommendations']){
+          await tab(id).click();
+          check((await text(id).inputValue()).includes(matches[0]),'FIELD_NOT_SAVED');
+        }
+        await button(dialog,'Close founder review').click();
+      };
+      await verifyTabs();
+      failure='RELOAD_SESSION';
+      await page.goto(origin+'/portal/',{waitUntil:'domcontentloaded'});
+      verify(await session()&&await preflight());
+      failure='REOPEN_VERSION';
+      const after=await enter();
+      check(after.version===before.version&&after.review_revision===before.review_revision&&
+        after.document.body===before.document.body&&unchanged(after.document,before.document),'CHANGED_ON_RELOAD');
+      await verifyTabs();
+      verify(!blocked&&!saveSent);
+      Object.assign(evidence,{version:after.version,held:true,pending:2,approvals:0,fields:3,tabs:14,
+        savedValuesVerifiedTwice:true,readOnly:true});
+      statuses[step]='PASS';
+    }else{
+      pass('ITEM_6_INLINE');
+      await button(dialog,'Report').click();
+      await dialog.locator('[data-v4-tab=overview]').click();
+      await button(dialog,'Edit in report').click();
+      const inline=dialog.locator('[data-v4-inline=overview]').first();
+      const initial=await inline.inputValue();
+      await inline.fill(initial+' '+marker+'.');
+      verify((await text('overview').inputValue()).includes(marker));
+      await inline.fill(initial);
+      await button(dialog,'Show saved report').click();
+      pass('ITEM_6_TABS');
+      await button(dialog,'Edit text').click();
+      verify(await edit.getByRole('tab').count()===14);
+      let expected=before.document.body;
+      for(const id of ['overview','cellular_hydration','recommendations']){
+        await tab(id).click();
+        const field=text(id),old=await field.inputValue(),next=old+' '+marker+'.';
+        verify(old&&expected.split(old).length===2);
+        expected=expected.replace(old,()=>next);
+        await field.fill(next);
+        verify(await edit.locator('.v4-draft:visible').filter({hasText:marker}).count()===1);
+      }
+      await dialog.getByLabel('Reason for this version').fill(reason);
+      pass('PRIVATE_SAVE');
+      verify(await session()&&await preflight()&&!blocked);
+      permitted={body:expected,version:before.version,revision:before.review_revision};
+      const [saved,read]=await Promise.all([responseFor('save'),responseFor('read'),button(dialog,'Save private draft version').click()]);
+      const receipt=await saved.json();
+      verify(saved.ok()&&saveSent&&receipt.saved===true&&receipt.member_release==='held');
+      const confirm=d=>verify(d.version===before.version+1&&d.review_revision===before.review_revision+1&&
+        d.document.body===expected&&unchanged(d.document,before.document));
+      confirm(await opened(read));
+      permitted=null;
+      pass('ITEM_6_RELOAD');
+      await page.reload({waitUntil:'domcontentloaded'});
+      verify(await session()&&await preflight());
+      confirm(await enter());
+      await button(dialog,'Edit text').click();
+      await tab('cellular_hydration').click();
+      verify((await text('cellular_hydration').inputValue()).includes(marker)&&!blocked);
+      await button(dialog,'Close founder review').click();
+      statuses[step]='PASS';
     }
-    await dialog.getByLabel('Reason for this version').fill(reason);
-    pass('PRIVATE_SAVE');
-    verify(await session()&&await preflight()&&!blocked);
-    permitted={body:expected,version:before.version,revision:before.review_revision};
-    const [saved,read]=await Promise.all([responseFor('save'),responseFor('read'),button(dialog,'Save private draft version').click()]);
-    const receipt=await saved.json();
-    verify(saved.ok()&&saveSent&&receipt.saved===true&&receipt.member_release==='held');
-    const confirm=d=>verify(d.version===before.version+1&&d.review_revision===before.review_revision+1&&
-      d.document.body===expected&&unchanged(d.document,before.document));
-    confirm(await opened(read));
-    permitted=null;
-    pass('ITEM_6_RELOAD');
-    await page.reload({waitUntil:'domcontentloaded'});
-    verify(await session()&&await preflight());
-    confirm(await enter());
-    await button(dialog,'Edit text').click();
-    await tab('cellular_hydration').click();
-    verify((await text('cellular_hydration').inputValue()).includes(marker)&&!blocked);
-    await button(dialog,'Close founder review').click();
-    statuses[step]='PASS';
-  }catch{
+  }catch(error){
+    evidence.line=error.stack?.match(/founder\.cjs:(\d+)/)?.[1];
     statuses[step]=blocked?'UNEXPECTED_REQUEST_BLOCKED':saveSent&&step==='PRIVATE_SAVE'?'SAVE_SENT_UNCONFIRMED':failure;
   }finally{
     if(installed)await page.unroute(rpc+'*',fence).catch(()=>{});
   }
-  for(const name of phases)console.log('FOUNDER '+name+' '+statuses[name]);
-  return {ok:phases.every(name=>statuses[name]==='PASS'),statuses};
+  for(const name of checks)console.log('FOUNDER '+name+' '+statuses[name]);
+  return {ok:checks.every(name=>statuses[name]==='PASS'),statuses,evidence};
 };

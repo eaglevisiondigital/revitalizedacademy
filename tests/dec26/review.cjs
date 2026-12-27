@@ -73,7 +73,9 @@ async function receive(publishableKey) {
         });
         assert(spec.commit === commit && spec.projectRef === projectRef && spec.origin === target && spec.revision === revision);
         assert(/^web[0-9a-f]{8}$/.test(spec.run));
-        const verifyRoles = spec.fixture && !isB ? [...roles,'delegate'] : roles;
+        if(spec.followUp)assert(!isB&&spec.followUp===true);
+        const verifyRoles = spec.followUp ? ['member','owner',...(spec.repeatAppointment?['coach']:[])] :
+          spec.fixture && !isB ? [...roles,'delegate'] : roles;
         if (spec.fixture) assert(!isB && new Set(verifyRoles.map(k=>spec.users[k].id)).size===verifyRoles.length);
         for (const role of verifyRoles) {
           assert(/^[a-f0-9-]{36}$/.test(spec.users[role].id));

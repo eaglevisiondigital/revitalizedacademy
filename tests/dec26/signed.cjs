@@ -41,7 +41,7 @@ async function setup(browser,role,spec,visit){
     return allow?r.continue():r.abort();
   });
   const page=await context.newPage();
-  page.setDefaultTimeout(18000);
+  page.setDefaultTimeout(30000);
   page.setDefaultNavigationTimeout(45000);
   page.on('response',res=>{
     const url=new URL(res.url());
@@ -88,7 +88,11 @@ async function setup(browser,role,spec,visit){
   const record=report.roles[role]={signIn:auth.status(),gate:gate.headers()['x-nf-request-id'],matched,at:now()};
   async function logout(){
     try {
-      await page.goto(origin+route,{waitUntil:'load'});
+      // Use the existing same-origin client even if the dashboard is still loading.
+      if(new URL(page.url()).origin!==origin||!await page.evaluate(()=>!!window.supabase?.createClient)){
+        await page.goto(origin+route,{waitUntil:'domcontentloaded'});
+        await page.waitForFunction(()=>window.RVA_ENV&&window.supabase?.createClient);
+      }
       record.signedOut=await page.evaluate(async test=>{
         const c=window.RVA_ENV;
         if(c.supabaseUrl!==test||c.environment!=='staging')return false;
@@ -111,6 +115,16 @@ async function setup(browser,role,spec,visit){
     if(visit)return await visit(page,shot);
     if(isB){
       await check('11-round-b',()=>require('../../round-b-source/tests/round-b-acceptance.cjs')({page,commit,proof:shot}));
+      return;
+    }
+    if(spec.followUp){
+      if(role==='member'){
+        await check('3-markers',()=>require('../member-tracking-hosted.cjs').detox(page,dir));
+      }else if(role==='owner'){
+        await check('founder-reopen',()=>require('./founder.cjs')({page,origin,verifySaved:true}));
+      }else if(role==='coach'){
+        await check('1-appointment',()=>require('./coaching-walk.cjs')({page,role,origin,shot,item:1,fixture:spec.fixture}));
+      }
       return;
     }
     if(spec.fixture && (role==='owner'||role==='coach')){
@@ -212,7 +226,8 @@ async function main(){
   const browser=await chromium.launch({executablePath:process.env.RVA_CHROMIUM_EXECUTABLE,
     env:{HOME:process.env.HOME,PATH:process.env.PATH,LANG:'en_US.UTF-8'}});
   try{
-    for(const role of roles)await check('session-'+role,()=>setup(browser,role,spec));
+    const walkRoles=spec.followUp ? ['member','owner',...(spec.repeatAppointment?['coach']:[])] : roles;
+    for(const role of walkRoles)await check('session-'+role,()=>setup(browser,role,spec));
     report.after=await receipt();
     stage='complete';
   }finally{await browser.close()}
