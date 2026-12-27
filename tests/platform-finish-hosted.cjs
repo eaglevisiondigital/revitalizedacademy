@@ -30,6 +30,14 @@ module.exports = async function finish(page, role, proof) {
   if (role === 'coach' || role === 'owner') {
     assert.equal((await page.locator('#staff-role').textContent()).trim().toLowerCase(), role);
   }
+  if (role === 'member') {
+    // The dashboard renders the mission independently from the member
+    // summary. A visible mission alone does not mean the greeting is ready.
+    await page.waitForFunction(() => ['streak-unit','level-status'].every(id=>{
+      const el = document.getElementById(id);
+      return el && (el.hidden || !el.textContent.includes('Loading'));
+    }));
+  }
   if (role === 'coach') {
     // Both headings are part of the initial HTML. The counters only appear
     // after the signed-in reads have rendered, including for an empty queue.

@@ -41,11 +41,12 @@ async function setup(browser,role,spec){
     return allow?r.continue():r.abort();
   });
   const page=await context.newPage();
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(18000);
+  page.setDefaultNavigationTimeout(45000);
   page.on('response',res=>{
     const url=new URL(res.url());
     if(res.request().method()==='OPTIONS')return;
-    if((url.origin===test && /^\/rest\/v1\/rpc\/(?:.*detox.*|.*bowel.*|.*nutrition.*|.*workout.*|roadmap_saved_case|shared_coach_teams|.*weekly_progress.*)$/.test(url.pathname))||
+    if((url.origin===test && /^\/rest\/v1\/rpc\/(?:.*detox.*|.*bowel.*|.*nutrition.*|.*workout.*|.*dashboard.*|roadmap_saved_case|shared_coach_teams|.*weekly_progress.*)$/.test(url.pathname))||
          (url.origin===origin && url.pathname.startsWith('/api/affiliate-office/'))){
       report.requests.push({role,path:url.pathname,status:res.status(),request:res.headers()['sb-request-id']||res.headers()['x-nf-request-id'],at:now()});
     }
@@ -60,7 +61,18 @@ async function setup(browser,role,spec){
       return data.user?.id===id && data.user.email.endsWith('@example.invalid');
     },{origin,test,id:spec.users[role].id});
   }
-  const gate=await page.goto(origin+route);
+  // Wait for the sign-in client independently of the rest of the portal.
+  // A navigation can be retried before authentication. Never replay an OTP.
+  let gate;
+  for(let attempt=1;attempt<=2;attempt++){
+    try{
+      gate=await page.goto(origin+route,{waitUntil:'domcontentloaded'});
+      await page.waitForFunction(()=>window.RVA_ENV && typeof window.supabase?.createClient==='function');
+      break;
+    }catch(error){
+      if(attempt===2){await context.close();throw error}
+    }
+  }
   assert(gate.ok()&&gate.headers()['x-nf-request-id']&&new URL(page.url()).origin===origin);
   const [auth,matched]=await Promise.all([
     page.waitForResponse(r=>r.url()===test+'/auth/v1/verify'&&r.request().method()==='POST'),

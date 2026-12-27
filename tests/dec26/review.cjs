@@ -16,7 +16,7 @@ const origin = 'https://deploy-preview-459--revitalizedacademy.netlify.app';
 const {EXPECTED_COMMIT: commit, GITHUB_RUN_ID: id, GITHUB_RUN_ATTEMPT: attempt} = process.env;
 
 const isB = process.env.WALK === '426';
-const roles = isB ? ['member'] : ['member','coach','owner','advocate'];
+const roles = isB ? ['member'] : ['owner','coach','member','advocate'];
 const target = isB ? 'https://deploy-preview-426--revitalizedacademy.netlify.app' : origin;
 const revision = isB ? '06228565c6e281f58b6ed34b69a325ad4a7db967' : commit;
 function guard() {
