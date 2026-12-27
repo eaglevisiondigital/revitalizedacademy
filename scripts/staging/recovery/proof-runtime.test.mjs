@@ -71,7 +71,15 @@ function setup(t){
     const value={nonce:p_nonce,op:p_op,revision:state.revision,policy_digest:state.policy_digest,
       enabled:state.enabled,stopped:Boolean(commit),
       ...(commit?{stopped_at:commit.stopped_at,committed_at:commit.committed_at,observed_at:utc(++ms)}:{policy})};
-    return Response.json(f.adjust(value,calls.length),{status:f.status??200});
+    const n=calls.length;
+    const json=JSON.stringify(f.adjust(value,n));
+    const response=new Response(f.serialize?f.serialize(json,n):json,{
+      status:f.status??200,headers:{'content-type':'application/json',...f.headers?.(n)},
+    });
+    // Node's synthetic Response has no URL. Model the actual fetch response
+    // explicitly so production requires the exact final decision endpoint.
+    Object.defineProperty(response,'url',{value:f.replyURL?f.replyURL(url,n):url});
+    return response;
   }
   const create=()=>reviewHandler({build,transport,providerFactory:()=>trip('provider')});
   const warm=create();
@@ -358,4 +366,97 @@ test('proof loss of the reader after a success denies the next request before tr
   f.changes.set(key,undefined);
   assert.deepEqual(await f.request(),denied);
   assert.equal(f.calls.length,2);
+});
+
+test('proof reader endpoint drift on either decision is held without retry',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  for(const bad of ['',decisionURL+'?cached=1','https://reader.invalid/decision']){
+    for(const step of [1,2]){
+      const start=f.calls.length;
+      f.replyURL=(url,n)=>n===start+step?bad:url;
+      assert.deepEqual(await f.request(),denied);
+      assert.equal(f.calls.length,start+step);
+    }
+  }
+});
+
+test('proof final reply cannot come from cache or include contradictory framing',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  for(const patch of [{age:'1'},{'content-length':'-1'},{'content-length':'2'},
+    {'content-type':'application/json; charset=iso-8859-1'}]){
+    const start=f.calls.length;
+    f.headers=n=>n===start+2?patch:{};
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,start+2);
+  }
+});
+
+test('proof a duplicate flag in the raw reply denies even if the last flag grants',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  for(const step of [1,2]){
+    const start=f.calls.length;
+    f.serialize=(source,n)=>n===start+step?'{"enabled":false,'+source.slice(1):source;
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,start+step);
+  }
+});
+
+test('proof a matching digest cannot make repeated policy or binding keys acceptable',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  for(const [from,into] of [
+    ['"revision":1','"revision":2,"revision":1'],
+    ['"allow":{','"allow":{"proof":"expired",'],
+    ['"binding":{','"binding":{"pr":457,'],
+  ]){
+    const start=f.calls.length;
+    f.adjust=v=>{
+      const policy=v.policy.replace(from,into);
+      return {...v,policy,policy_digest:digest(policy)};
+    };
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,start+1);
+  }
+});
+
+test('proof rotation cannot extend the one exercise by moving both policy bounds',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const resume=await f.pauseSecondRead();
+  f.publish(2,{starts_at:f.utc(1),expires_at:f.utc(600001)});
+  assert.deepEqual(await resume(),denied);
+  assert.deepEqual(await f.request(),denied);
+  assert.equal(f.calls.length,3);
+});
+
+test('proof reader, local stop and binding disagreement at completion deny without fallback',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  for(const [name,value] of [
+    ['RVA_RECOVERY456_POLICY_READER',offlineReader+'x'],
+    ['RVA_RECOVERY456_DISPOSABLE_RUN',randomUUID()],
+    ['RVA_BILLING_PREVIEW_SUPABASE_URL','https://mismatch.invalid'],
+    ['RVA_RECOVERY456_PROOF_DIGEST','0'.repeat(64)],
+    ['RVA_RECOVERY456_STOP','true'],
+    ['RVA_PAYMENTS_PREVIEW_ORIGINS',''],
+  ]){
+    const start=f.calls.length;
+    const resume=await f.pauseSecondRead();
+    f.changes.set(name,value);
+    assert.deepEqual(await resume(),denied);
+    assert.equal(f.calls.length,start+2);
+    f.changes.clear();
+  }
+});
+
+test('proof a terminal receipt with duplicate stop fields cannot corroborate a stop',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  f.stageStop();f.commitStop();
+  f.serialize=json=>'{"stopped":false,'+json.slice(1);
+  assert.deepEqual(await f.request(),denied);
+  assert.equal(f.calls.length,1);
 });

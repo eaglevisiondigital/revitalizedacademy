@@ -5,6 +5,7 @@ import {hash, randomUUID, timingSafeEqual} from 'node:crypto';
 import {academyOperations} from './academy/guard.mjs';
 import {alias} from './mail.mjs';
 import stamp from './check/stamp.cjs';
+import {matchesReaderResponse,uniqueProofObject} from './proof-input.mjs';
 
 export const base='https://nqijwrtgnivvkocwqkmh.supabase.co';
 export const site='ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06';
@@ -53,7 +54,8 @@ const policyKeys = new Set(['binding','revision','head','deploy','exercise_id','
 async function decision(transport, reader, anon, binding, op) {
   const nonce=randomUUID();
   const signal=AbortSignal.timeout(3000);
-  const result=await transport(base+'/rest/v1/rpc/rva_recovery456_decision',{
+  const endpoint=base+'/rest/v1/rpc/rva_recovery456_decision';
+  const result=await transport(endpoint,{
     method:'POST', redirect:'error', cache:'no-store', credentials:'omit', signal,
     headers:{'Content-Type':'application/json',apikey:anon,Authorization:'Bearer '+reader},
     body:JSON.stringify({p_binding:binding,p_op:op,p_nonce:nonce}),
@@ -70,7 +72,9 @@ async function decision(transport, reader, anon, binding, op) {
     chunks.push(chunk);
   }
   insist(!signal.aborted && bytes>0);
-  const value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)));
+  if(op==='proof') insist(matchesReaderResponse(result,endpoint,bytes));
+  const raw=new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks));
+  const value=op==='proof'?uniqueProofObject(raw):JSON.parse(raw);
   // A terminal read is evidence of denial only. Never return a policy or
   // handle this response on the operational path.
   if(op==='proof' && value?.stopped===true){

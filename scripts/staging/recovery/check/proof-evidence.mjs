@@ -1,6 +1,7 @@
 // Offline correlation only. The operator supplies a separate committed-row
 // readback. This cannot authenticate the origin of a transcript or grant access.
 import stamp from './stamp.cjs';
+import {maxWindowMs} from '../proof-input.mjs';
 
 const stages = {first:[1,1], rotation:[1,2], second:[2,2], interrupted:[2,3], warm:[3], cold:[3]};
 function shape(value, keys) {
@@ -55,5 +56,9 @@ export function verifyProof(t) {
       }
     }
   }
-  return grants.get(1).policy_digest!==c.policy_digest && grants.get(2).policy_digest===c.policy_digest;
+  // All deadlines and terminal observations must be possible within
+  // one exercise. An ordered set of timestamps alone is insufficient.
+  const times=[grants.get(1).valid_until,grants.get(2).valid_until,c.stopped_at,lastObserved].map(Date.parse);
+  return Math.max(...times)-Math.min(...times)<=maxWindowMs &&
+    grants.get(1).policy_digest!==c.policy_digest && grants.get(2).policy_digest===c.policy_digest;
 }

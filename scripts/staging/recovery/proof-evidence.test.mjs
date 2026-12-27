@@ -45,7 +45,7 @@ test('proof rejects a bare 403, wrong status, missing read or additional respons
 });
 
 test('proof rejects mixed builds, worker substitution and replayed request or decision IDs',()=>{
-  for(const id of ['6b3109c2b5f99f7342634087','6b312f28a4105f674435abd3','6b31437af0ac577e72b4f60c','6b31568fe07c6a56efb02878']){
+  for(const id of ['6b3109c2b5f99f7342634087','6b312f28a4105f674435abd3','6b31437af0ac577e72b4f60c','6b31568fe07c6a56efb02878','6b315ec0501ce6c2482a774b']){
     deny(t=>{for(const record of Object.values(t)) (record.body??record).deploy=id;});
   }
   deny(t=>t.commit.deploy='c'.repeat(24), t=>t.warm.body.head='f'.repeat(40),
@@ -81,4 +81,16 @@ test('proof rejects swapped rotation and stop, stale grants, cross-worker replay
     t=>t.cold.body.reads[0]=t.warm.body.reads[0],
     t=>t.commit=transcript().commit,
     t=>t.interrupted.body.reads.reverse());
+});
+
+test('proof internally matching deadlines outside one disposable exercise cannot verify',()=>{
+  for(const revision of [1,2]){
+    deny(t=>{
+      for(const entry of Object.values(t)){
+        for(const read of entry.body?.reads??[]){
+          if(read.revision===revision) read.valid_until=new Date(609001).toISOString();
+        }
+      }
+    });
+  }
 });

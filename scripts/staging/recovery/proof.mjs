@@ -2,11 +2,11 @@
 // cannot obtain an operational gate, service role or authenticated session.
 import {hash,randomUUID,timingSafeEqual} from 'node:crypto';
 import {AuthorityHeld,date,decisionReader,exact,uuid} from './authority.mjs';
+import {maxWindowMs,proofWindow,uniqueProofObject} from './proof-input.mjs';
 
 function check(ok){if(!ok) throw new AuthorityHeld();}
 
-function grant(value,binding,pin){
-  const p=JSON.parse(value.policy);
+function grant(value,binding,pin,p){
   const {head,deploy,proof_run:exercise_id}=binding;
   const {revision,policy_digest,nonce}=value;
   const {starts_at,expires_at,allow,actors}=p;
@@ -14,8 +14,9 @@ function grant(value,binding,pin){
     allow,actors,proof_digest:pin}) && exact(p.binding,binding) && [1,2].includes(revision) &&
     Array.isArray(actors) && actors.length===0 && exact(allow,{proof:allow?.proof}) &&
     date(starts_at) && date(expires_at) && date(allow.proof) &&
-    Date.parse(expires_at)-Date.parse(starts_at)<=600000 && Date.parse(starts_at)<=Date.now() &&
-    Date.now()<Date.parse(allow.proof) && allow.proof<=expires_at);
+    Date.parse(starts_at)<=Date.now() && Date.now()<Date.parse(allow.proof) &&
+    allow.proof.length===24 && allow.proof<=expires_at &&
+    Date.parse(expires_at)-Date.parse(starts_at)<=maxWindowMs);
   return {nonce,revision,policy_digest,valid_until:allow.proof};
 }
 
@@ -23,8 +24,9 @@ function grant(value,binding,pin){
 // only reasons to deny. Fresh handlers still depend on the primary database.
 // No policy, operator material, positive response or decision nonce is cached.
 export function proofGuard(){
+  const windowFits=proofWindow();
   let latest,terminal,stopped=false;
-  return value=>{
+  return (value,policy)=>{
     const {revision,policy_digest,stopped_at,committed_at}=value;
     if(value.stopped){
       // Even an incomplete stop receipt closes this handler to grants.
@@ -38,6 +40,7 @@ export function proofGuard(){
     check(!stopped);
     if(latest) check(revision>latest.revision ||
       (revision===latest.revision && policy_digest===latest.policy_digest));
+    check(windowFits(policy.starts_at,policy.expires_at));
     latest={revision,policy_digest};
   };
 }
@@ -63,8 +66,9 @@ export async function nonbillingProof(request,env,context,build,transport,worker
       reads.push({nonce,revision,policy_digest,stopped_at,committed_at,observed_at});
       return held();
     }
-    reads.push(grant(value,binding,pin));
-    observe(value);
+    const policy=uniqueProofObject(value.policy);
+    reads.push(grant(value,binding,pin,policy));
+    observe(value,policy);
     if(first && (value.policy!==first.policy || value.revision!==first.revision ||
         value.policy_digest!==first.policy_digest)) return held();
     first=value;

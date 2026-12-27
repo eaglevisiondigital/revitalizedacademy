@@ -1,3 +1,7 @@
+## Draft #456 · Nonbilling reader denials · Dec 27, 2026
+
+Additional offline checks reject mismatched response origins, ambiguous records, contradictory framing and policy windows spanning more than one ten-minute exercise. The [held evidence register](docs/engineering/recovery-held-evidence.md) lists the missing hosted evidence for inbox delivery, refunds and gift cards. Reader binding remains unproven. No overlay, provisioning, hosted exercise, messaging, transaction or release is authorized.
+
 ## Draft #456 · Reader checks and proof ordering · Dec 27, 2026
 
 The [decision 02 review pins](docs/engineering/recovery-test-20261226.md#decision-02--offline-source-review-only) now have an offline byte check for both uninstalled overlays. The original approval PDF is superseded. The decision reader verifies unchanged local inputs on both sides of each read. The nonbilling handler rejects stale revisions, conflicting digests and grants following a stop. Fresh workers still need the primary decision source. The ordinary preview’s reader binding remains unproven. No hosted decision, provisioning, overlay installation or Phase B activity is authorized.
