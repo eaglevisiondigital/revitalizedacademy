@@ -25,6 +25,7 @@ function fixture(t,op='status') {
   };
   const state = {enabled:true,stopped:false};
   const values = Object.freeze({
+    RVA_RECOVERY456_DISPOSABLE_RUN:undefined,
     RVA_BILLING_PREVIEW_SUPABASE_URL:base, RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY:'offline-anon',
     RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY:'offline-service', RVA_PAYMENTS_PREVIEW_ORIGINS:alias,
     RVA_PAYMENT_GATEWAY:'nmi', RVA_PAYMENTS_MODE:'sandbox', RVA_PAYMENTS_ENABLED:'true',

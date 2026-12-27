@@ -17,15 +17,16 @@ const root='scripts/staging/recovery';
 // The process-wide network block precedes all test modules. Synthetic
 // decisions run in memory. No PostgreSQL startup or hosted exercise.
 const files=['phase-a.test.mjs','webhook.test.mjs','gateway.test.mjs','mail.test.mjs',
-  'runtime-policy.test.mjs','runtime-stop.test.mjs']
+  'runtime-policy.test.mjs','runtime-stop.test.mjs','proof-runtime.test.mjs',
+  'proof-isolation.test.mjs','proof-evidence.test.mjs','proof-contract.test.mjs']
   .map(name=>resolve(root,name));
-const stream=run({files,testNamePatterns:[/^(deny|runtime) /],isolation:'none',concurrency:1,timeout:60000});
+const stream=run({files,testNamePatterns:[/^(deny|runtime|proof) /],isolation:'none',concurrency:1,timeout:60000});
 let summary;
 for await(const {type,data} of stream) {
   if(type==='test:fail') console.error('Offline check failed',data.testNumber);
   if(type==='test:summary'&&!data.file) summary=data;
 }
-assert(summary?.success&&summary.counts.passed>=50&&summary.counts.tests===summary.counts.passed);
+assert(summary?.success&&summary.counts.passed>=73&&summary.counts.tests===summary.counts.passed);
 const base=resolve('dist');
 fs.mkdirSync(base,{recursive:true});
 assert.equal(fs.realpathSync(base),base);

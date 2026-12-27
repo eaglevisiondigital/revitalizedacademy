@@ -1,0 +1,21 @@
+'use strict';
+const assert=require('node:assert/strict');
+const preserved=new Set(['6b3109c2b5f99f7342634087','6b312f28a4105f674435abd3','6b31437af0ac577e72b4f60c']);
+function disposable(run,deploy) {
+  return typeof run==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(run) &&
+    /[1-9a-f]/.test(run) && !preserved.has(deploy);
+}
+function buildStamp(e) {
+  assert(e.CONTEXT==='deploy-preview' && e.REVIEW_ID==='456' &&
+    (e.HEAD||e.BRANCH)==='codex/rva-recovery-test-20261226' &&
+    e.SITE_ID==='ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06' &&
+    /^[0-9a-f]{40}$/.test(e.COMMIT_REF) && /^[0-9a-f]{24}$/.test(e.DEPLOY_ID));
+  const stamp={head:e.COMMIT_REF,deploy:e.DEPLOY_ID};
+  const run=e.RVA_RECOVERY456_DISPOSABLE_RUN;
+  if(run!==undefined){
+    assert(disposable(run,stamp.deploy),'Invalid disposable proof stamp');
+    stamp.proofRun=run;
+  }
+  return Object.freeze(stamp);
+}
+module.exports={buildStamp,disposable};

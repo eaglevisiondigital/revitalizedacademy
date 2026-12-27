@@ -1,0 +1,48 @@
+// Operator-only decision evidence for a disposable #456 build. This path
+// cannot obtain an operational gate, service role or authenticated session.
+import {hash,randomUUID,timingSafeEqual} from 'node:crypto';
+import {AuthorityHeld,date,decisionReader,exact,uuid} from './authority.mjs';
+
+function check(ok){if(!ok) throw new AuthorityHeld();}
+
+function grant(value,binding,pin){
+  const p=JSON.parse(value.policy);
+  const {head,deploy,proof_run:exercise_id}=binding;
+  const {revision,policy_digest,nonce}=value;
+  const {starts_at,expires_at,allow,actors}=p;
+  check(exact(p,{binding:p.binding,head,deploy,exercise_id,revision,starts_at,expires_at,
+    allow,actors,proof_digest:pin}) && exact(p.binding,binding) && [1,2].includes(revision) &&
+    Array.isArray(actors) && actors.length===0 && exact(allow,{proof:allow?.proof}) &&
+    date(starts_at) && date(expires_at) && date(allow.proof) &&
+    Date.parse(expires_at)-Date.parse(starts_at)<=600000 && Date.parse(starts_at)<=Date.now() &&
+    Date.now()<Date.parse(allow.proof) && allow.proof<=expires_at);
+  return {nonce,revision,policy_digest,valid_until:allow.proof};
+}
+
+export async function nonbillingProof(request,env,context,build,transport,worker_id){
+  check(uuid(build?.proofRun));
+  const token=request.headers.get('authorization')||'';
+  const pin=env.get('RVA_RECOVERY456_PROOF_DIGEST');
+  check(/^Bearer [a-f0-9]{64}$/.test(token) && typeof pin==='string' && /^[a-f0-9]{64}$/.test(pin) &&
+    timingSafeEqual(hash('sha256',token.slice(7),'buffer'),Buffer.from(pin,'hex')));
+  const {binding,read}=decisionReader(env,context,build,'proof',transport);
+  const reads=[];
+  const trace={head:binding.head,deploy:binding.deploy,exercise_id:binding.proof_run,worker_id,
+    request_id:randomUUID(),reads};
+  const held=()=>({status:403,body:{code:'held',...trace}});
+  let first;
+  for(let i=0;i<2;i++){
+    const value=await read();
+    check(pin===env.get('RVA_RECOVERY456_PROOF_DIGEST'));
+    if(value.stopped){
+      const {nonce,revision,policy_digest,stopped_at,committed_at,observed_at}=value;
+      reads.push({nonce,revision,policy_digest,stopped_at,committed_at,observed_at});
+      return held();
+    }
+    reads.push(grant(value,binding,pin));
+    if(first && (value.policy!==first.policy || value.revision!==first.revision ||
+        value.policy_digest!==first.policy_digest)) return held();
+    first=value;
+  }
+  return {status:200,body:{code:'proof_allowed',...trace}};
+}

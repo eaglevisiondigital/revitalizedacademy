@@ -1,0 +1,204 @@
+import '../managed-setup/offline.cjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes,randomUUID,hash} from 'node:crypto';
+import {reviewHandler} from './server.mjs';
+import {authority,base,site,uuid} from './authority.mjs';
+import {alias} from './mail.mjs';
+import {decisionURL,offlineReader} from './check/offline-policy.mjs';
+import {verifyProof} from './check/proof-evidence.mjs';
+
+const digest=s=>hash('sha256',s);
+// Synthetic clock and transaction model only. No data files, platform
+// environment, SQL, Auth, network or real operator material.
+function setup(t){
+  const start=Date.parse('2000-01-01T00:00:00.000Z');
+  let ms=1000;
+  t.mock.method(Date,'now',()=>start+ms);
+  const utc=offset=>new Date(start+offset).toISOString();
+  const build=Object.freeze({head:'a'.repeat(40),deploy:'b'.repeat(24),proofRun:randomUUID()});
+  const context={site:{id:site},deploy:{id:build.deploy,context:'deploy-preview',published:false}};
+  const binding={repository:'eaglevisiondigital/revitalizedacademy',pr:456,
+    branch:'codex/rva-recovery-test-20261226',site,context:'deploy-preview',published:false,origin:alias,
+    project:'nqijwrtgnivvkocwqkmh',mode:'sandbox',currency:'CAD',merchant:'1376550',
+    processor:'ccprocessora',instance:'8548094',head:build.head,deploy:build.deploy,proof_run:build.proofRun};
+  const operator=randomBytes(32).toString('hex');
+  const settings=Object.freeze({RVA_RECOVERY456_DISPOSABLE_RUN:build.proofRun,
+    RVA_RECOVERY456_PROOF_DIGEST:digest(operator),RVA_RECOVERY456_STOP:'false',
+    RVA_RECOVERY456_POLICY_READER:offlineReader,RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY:'synthetic',
+    RVA_BILLING_PREVIEW_SUPABASE_URL:base,RVA_PAYMENT_GATEWAY:'nmi',RVA_PAYMENTS_MODE:'sandbox',
+    RVA_PAYMENTS_ENABLED:'true',RVA_PAYMENTS_PREVIEW_ORIGINS:alias});
+  const unexpected=[],calls=[],nonces=new Set();
+  function trip(reason){unexpected.push(reason);throw Error('Unexpected activity');}
+  const env=Object.freeze({get:k=>Object.hasOwn(settings,k)?settings[k]:trip('unapproved setting '+k)});
+  const state={enabled:false,revision:0};
+  let policy,commit=null,pending=null,barrier=null;
+  function publish(revision,changes={}){
+    assert.ok(!commit && revision===state.revision+1 && revision<=2);
+    policy=JSON.stringify({head:build.head,deploy:build.deploy,exercise_id:build.proofRun,
+      starts_at:utc(0),expires_at:utc(600000),actors:[],allow:{proof:utc(590000)},
+      revision,binding,proof_digest:digest(operator),...changes});
+    state.revision=revision;
+    state.policy_digest=digest(policy);
+  }
+  function stageStop(){
+    assert.ok(state.enabled && !pending && !commit);
+    pending={...state,enabled:false,revision:state.revision+1,stopped_at:utc(ms)};
+  }
+  function commitStop(){
+    assert.ok(pending && !commit);
+    commit=Object.freeze({head:build.head,deploy:build.deploy,exercise_id:build.proofRun,
+      ...pending,committed_at:utc(++ms)});
+    Object.assign(state,pending);
+    pending=null;
+    return commit;
+  }
+  async function transport(url,o){
+    if(url!==decisionURL) trip('unexpected endpoint');
+    const {p_nonce,p_op,p_binding}=JSON.parse(o.body);
+    if(!uuid(p_nonce) || nonces.has(p_nonce)) trip('nonce reuse');
+    nonces.add(p_nonce);
+    calls.push({p_nonce,p_op,p_binding,init:o});
+    if(barrier && calls.length===barrier.at){
+      const b=barrier;
+      barrier=null;
+      b.entered.resolve();
+      await b.resume.promise;
+    }
+    if(!commit && (!state.enabled || !policy)) return Response.json({message:'policy_held'},{status:400});
+    const value={nonce:p_nonce,op:p_op,revision:state.revision,policy_digest:state.policy_digest,
+      enabled:state.enabled,stopped:Boolean(commit),
+      ...(commit?{stopped_at:commit.stopped_at,committed_at:commit.committed_at,observed_at:utc(++ms)}:{policy})};
+    return Response.json(f.adjust(value,calls.length));
+  }
+  const create=()=>reviewHandler({build,transport,providerFactory:()=>trip('provider')});
+  const warm=create();
+  async function request(handler=warm){
+    const req=new Request(alias+'/api/recovery/proof',{method:'POST',body:'{}',
+      headers:{'Content-Type':'application/json',authorization:'Bearer '+operator}});
+    const res=await handler(req,context,env);
+    assert.match(res.headers.get('cache-control'),/no-store/);
+    const body=await res.json();
+    const encoded=JSON.stringify(body);
+    for(const forbidden of [offlineReader,operator,digest(operator),'actors','allow":','proof_digest','RVA_'])
+      assert.ok(!encoded.includes(forbidden));
+    return {status:res.status,body};
+  }
+  async function pauseSecondRead(){
+    const b=barrier={entered:Promise.withResolvers(),resume:Promise.withResolvers(),at:calls.length+2};
+    const result=request();
+    await Promise.race([b.entered.promise,result.then(()=>assert.fail('request ended before its final read'))]);
+    return ()=>{b.resume.resolve();return result;};
+  }
+  t.after(()=>{
+    assert.deepEqual(unexpected,[]);
+    for(const {p_nonce,p_op,p_binding,init} of calls){
+      assert.deepEqual(p_binding,binding);
+      assert.equal(p_op,'proof');
+      assert.deepEqual(JSON.parse(init.body),{p_nonce,p_op,p_binding});
+      assert.deepEqual(init.headers,{'Content-Type':'application/json',apikey:'synthetic',Authorization:'Bearer '+offlineReader});
+      assert.equal(init.cache,'no-store');
+      assert.equal(init.redirect,'error');
+      assert.equal(init.credentials,'omit');
+      assert.equal(init.method,'POST');
+    }
+  });
+  const f={request,create,publish,stageStop,commitStop,pauseSecondRead,state,calls,build,context,env,
+    binding,transport,utc,adjust:v=>v,advance:n=>{ms+=n;}};
+  return f;
+}
+
+async function trace(t,adjust){
+  const f=setup(t);
+  const denied={status:403,body:{code:'held'}};
+  assert.deepEqual(await f.request(),denied);
+  f.publish(1);
+  assert.deepEqual(await f.request(),denied);
+  f.state.enabled=true;
+  const first=await f.request();
+  assert.equal(first.status,200);
+  const afterRotate=await f.pauseSecondRead();
+  f.advance(1000);
+  f.publish(2,{allow:{proof:f.utc(550000)}});
+  const rotation=await afterRotate();
+  assert.equal(rotation.status,403);
+  const second=await f.request();
+  assert.equal(second.status,200);
+  const afterStop=await f.pauseSecondRead();
+  f.advance(1000);
+  f.stageStop();
+  // Readers see the old revision until the synthetic operator commits.
+  assert.equal((await f.request()).status,200);
+  const commit=f.commitStop();
+  if(adjust) f.adjust=adjust;
+  const interrupted=await afterStop(),warm=await f.request(),cold=await f.request(f.create());
+  for(const denial of [interrupted,warm,cold]) assert.equal(denial.status,403);
+  assert.throws(()=>f.publish(3));
+  assert.equal(f.calls.length,14);
+  return {first,rotation,second,interrupted,warm,cold,commit};
+}
+
+test('proof same stamp rotates in flight and stops before expiry with a separate synthetic commit readback',async t=>{
+  const transcript=await trace(t);
+  assert.equal(verifyProof(transcript),true);
+  // Sanitized synthetic trace can be verified independently of HTTP status.
+  t.diagnostic('SYNTHETIC_PROOF '+JSON.stringify(transcript));
+});
+
+test('proof unavailable commit time still denies but cannot close the stop evidence',async t=>{
+  const result=await trace(t,v=>({...v,committed_at:null}));
+  assert.equal(verifyProof(result),false);
+});
+
+test('proof uncorrelated or malformed stop evidence never escapes as a verified result',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;f.publish(2);
+  f.stageStop();f.commitStop();
+  for(const drift of [{nonce:randomUUID()},{op:'status'},{enabled:true},{revision:1},{policy_digest:'bad'},
+    {observed_at:f.utc(0)},{stopped_at:null},{committed_at:f.utc(9000)},{policy:'unexpected'}]){
+    f.adjust=v=>({...v,...drift});
+    assert.deepEqual(await f.request(),{status:403,body:{code:'held'}});
+  }
+});
+
+test('proof requires an actor-free exact policy with an independent operator and a bounded window',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const until=f.utc(590000);
+  for(const patch of [{actors:[{id:randomUUID()}]},{allow:{proof:until,status:until}},
+    {allow:{proof:until,identity:until}},{allow:{proof:until,sale:until}},{allow:{proof:until,mail_send:until}},
+    {allow:{status:until}},{allow:{proof:f.utc(1000)}},{allow:{proof:f.utc(600001)}},
+    {allow:{proof:'invalid'}},{starts_at:f.utc(1500)},{expires_at:f.utc(600001)},
+    {attested:true},{signing_digest:'a'.repeat(64)},{delivery:{}},{proof_digest:'f'.repeat(64)},
+    {exercise_id:randomUUID()},{deploy:'d'.repeat(24)},{head:'e'.repeat(40)},
+    {binding:{...f.binding,proof_run:randomUUID()}},{binding:{...f.binding,proof_run:undefined}}]){
+    f.adjust=v=>{
+      const policy=JSON.stringify({...JSON.parse(v.policy),...patch});
+      return {...v,policy,policy_digest:digest(policy)};
+    };
+    assert.deepEqual(await f.request(),{status:403,body:{code:'held'}});
+  }
+});
+
+test('proof switched source bytes at the same revision invalidate the operation',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  f.adjust=(v,n)=>n===1?v:{...v,policy:v.policy+' ',policy_digest:digest(v.policy+' ')};
+  assert.equal((await f.request()).status,403);
+});
+
+test('proof expiry on the second decision cannot release the proof result',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const resume=await f.pauseSecondRead();
+  f.advance(589000);
+  const result=await resume();
+  assert.deepEqual(result,{status:403,body:{code:'held'}});
+});
+
+test('proof no operator or billing gate is acquired from a disposable stamp',async t=>{
+  const f=setup(t);
+  for(const op of ['proof','status','login','identity','tick','fields','deliver','recover'])
+    await assert.rejects(authority(f.env,f.context,f.build,op,f.transport));
+  assert.equal(f.calls.length,0);
+});

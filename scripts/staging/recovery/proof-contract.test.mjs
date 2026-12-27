@@ -1,0 +1,62 @@
+import '../managed-setup/offline.cjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
+import {bindingFor,site} from './authority.mjs';
+import stamp from './check/stamp.cjs';
+
+// No platform environment, build hook invocation or SQL execution.
+const meta={CONTEXT:'deploy-preview',REVIEW_ID:'456',BRANCH:'codex/rva-recovery-test-20261226',
+  SITE_ID:site,COMMIT_REF:'a'.repeat(40),DEPLOY_ID:'c'.repeat(24)};
+const sql=readFileSync(new URL('./runtime-authority.sql',import.meta.url),'utf8');
+
+test('proof build stamp is purpose-bound, frozen, opt-in and contains no operational settings',()=>{
+  const normal={head:meta.COMMIT_REF,deploy:meta.DEPLOY_ID};
+  const proofRun=randomUUID();
+  const config={...meta,RVA_RECOVERY456_DISPOSABLE_RUN:proofRun};
+  const build=stamp.buildStamp(new Proxy(config,{get:(e,k)=>{
+    assert.ok(Object.hasOwn(e,k)||k==='HEAD');
+    return e[k];
+  }}));
+  assert.ok(Object.isFrozen(build));
+  assert.deepEqual(stamp.buildStamp(meta),normal);
+  assert.deepEqual(build,{...normal,proofRun});
+  assert.deepEqual(bindingFor(build),{...bindingFor(normal),proof_run:proofRun});
+  assert.throws(()=>{build.proofRun=randomUUID();});
+});
+
+test('proof reserved deploy IDs and invalid preview stamps fail before bundling',()=>{
+  const cfg={...meta,RVA_RECOVERY456_DISPOSABLE_RUN:randomUUID()};
+  for(const DEPLOY_ID of ['6b3109c2b5f99f7342634087','6b312f28a4105f674435abd3','6b31437af0ac577e72b4f60c']){
+    assert.throws(()=>stamp.buildStamp({...cfg,DEPLOY_ID}));
+    assert.ok(sql.includes(DEPLOY_ID));
+  }
+  for(const drift of [{REVIEW_ID:'457'},{BRANCH:'main'},{SITE_ID:randomUUID()},{CONTEXT:'production'},
+    {RVA_RECOVERY456_DISPOSABLE_RUN:''},{RVA_RECOVERY456_DISPOSABLE_RUN:'00000000-0000-0000-0000-000000000000'}])
+    assert.throws(()=>stamp.buildStamp({...cfg,...drift}));
+});
+
+test('proof review source separates proof from identity, service, case and preparation permissions',()=>{
+  for(const part of ["proof_only boolean not null default false","immutable_exercise_purpose",
+    "and not identity_attested and not callback_isolated","billing_case before insert","billing_preparation before insert",
+    "interval '10 minutes'","rev in (1,2) and rev=e.policy_revision+1","doc->'actors'='[]'::jsonb",
+    "op='proof' and steps='{}'::text[]","elsif (e.identity_attested","if e.proof_only or op='proof' then raise",
+    "if not e.proof_only then\n    update recovery26.clock","'proof_run',(e).id"]) assert.ok(sql.includes(part),part);
+  const phase=readFileSync(new URL('./phase-a.sql',import.meta.url),'utf8');
+  assert.match(phase,/e.identity_stage is distinct from 'verified'/);
+  assert.match(phase,/into strict c from recovery26.cases where exercise_id=e.id and enabled for update/);
+});
+
+test('proof terminal source has no stop-time surrogate, approval payload or billing cleanup',()=>{
+  const start=sql.indexOf("if e.proof_only and p_op='proof' and e.stopped_at is not null");
+  assert.ok(start>0);
+  const terminal=sql.slice(start,sql.indexOf('p:=recovery26.current_policy',start));
+  for(const part of ['pg_current_xact_id_if_assigned() is not null','track_commit_timestamp','select xmin',
+    'committed:=pg_xact_commit_timestamp(stopped_xid)',"'committed_at',to_char(committed",
+    "'enabled',false,'stopped',true","revision=e.policy_revision-1"]) assert.ok(terminal.includes(part),part);
+  assert.doesNotMatch(terminal,/coalesce\(|policy_text|committed:=clock_timestamp/i);
+  const stop=sql.split('create function recovery26.stop_exercise(')[1].split('end $$;')[0];
+  assert.match(stop,/if e.proof_only then\s+update recovery26.exercises set stopped_at=clock_timestamp\(\),enabled=false where id=ref;\s+else\s+perform recovery26.stop_billing_exercise/);
+  assert.doesNotMatch(stop,/cron\.|recovery26\.(clock|slots|cases|permits)/);
+});

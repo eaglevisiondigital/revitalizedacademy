@@ -4,6 +4,7 @@
 import {hash, randomUUID, timingSafeEqual} from 'node:crypto';
 import {academyOperations} from './academy/guard.mjs';
 import {alias} from './mail.mjs';
+import stamp from './check/stamp.cjs';
 
 export const base='https://nqijwrtgnivvkocwqkmh.supabase.co';
 export const site='ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06';
@@ -13,7 +14,7 @@ export const operations=['login','logout','status',...academyOperations,'fields'
   'recover','tick','resend','identity','webhook','deliver'];
 const permissions=new Set([...operations,'day0','day3','day7','test_mode_status','profile','validate',
   'sale','transaction','vault','mail_claim','mail_send']);
-const date=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString()===value;
+export const date=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString()===value;
 export class AuthorityHeld extends Error {
   constructor(){super('Permission denied');}
 }
@@ -31,15 +32,17 @@ export function sandbox(env){
 export function bindingFor(build) {
   insist(typeof build?.head==='string' && /^[a-f0-9]{40}$/.test(build.head) &&
     typeof build.deploy==='string' && /^[a-f0-9]{24}$/.test(build.deploy));
+  const proof=Object.hasOwn(build,'proofRun');
+  if(proof) insist(stamp.disposable(build.proofRun,build.deploy));
   return Object.freeze({
     repository:'eaglevisiondigital/revitalizedacademy', pr:456, branch:'codex/rva-recovery-test-20261226',
     site, context:'deploy-preview', published:false, origin:alias, project:'nqijwrtgnivvkocwqkmh',
     mode:'sandbox', currency:'CAD', merchant:'1376550', processor:'ccprocessora', instance:'8548094',
-    head:build.head, deploy:build.deploy,
+    head:build.head, deploy:build.deploy, ...(proof && {proof_run:build.proofRun}),
   });
 }
 
-const exact = (value, expected) => value && typeof value==='object' && !Array.isArray(value) &&
+export const exact = (value, expected) => value && typeof value==='object' && !Array.isArray(value) &&
   Object.keys(value).length===Object.keys(expected).length &&
   Object.entries(expected).every(([k,v])=>Object.hasOwn(value,k)&&value[k]===v);
 const policyKeys = new Set(['binding','revision','head','deploy','exercise_id','starts_at','expires_at',
@@ -68,6 +71,17 @@ async function decision(transport, reader, anon, binding, op) {
   }
   insist(!signal.aborted && bytes>0);
   const value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)));
+  // A terminal read is evidence of denial only. Never return a policy or
+  // handle this response on the operational path.
+  if(op==='proof' && value?.stopped===true){
+    const {revision,policy_digest,stopped_at,committed_at,observed_at}=value;
+    insist(exact(value,{nonce,op,enabled:false,stopped:true,revision,policy_digest,
+      stopped_at,committed_at,observed_at}) && [2,3].includes(revision) &&
+      typeof policy_digest==='string' && /^[a-f0-9]{64}$/.test(policy_digest) &&
+      date(stopped_at) && date(observed_at) && stopped_at<=observed_at &&
+      (committed_at===null || (date(committed_at) && stopped_at<=committed_at && committed_at<=observed_at)));
+    return value;
+  }
   insist(typeof value?.policy==='string' && Buffer.byteLength(value.policy)<=8192 &&
     Number.isSafeInteger(value.revision) && value.revision>0 &&
     exact(value,{nonce,op,enabled:true,stopped:false,revision:value.revision,
@@ -75,10 +89,14 @@ async function decision(transport, reader, anon, binding, op) {
   return value;
 }
 
-export async function authority(env,context,build,op,transport){
+// Both lanes read the same authority. A proof stamp and an operational
+// route are mutually exclusive, even when a caller supplies a valid policy.
+export function decisionReader(env,context,build,op,transport){
   const binding=bindingFor(build);
   const checkLocal=()=>{
-    insist(operations.includes(op) && context.site?.id===site && context.deploy?.context==='deploy-preview' &&
+    if (binding.proof_run) insist(op==='proof' && env.get('RVA_RECOVERY456_DISPOSABLE_RUN')===binding.proof_run);
+    else insist(operations.includes(op));
+    insist(context.site?.id===site && context.deploy?.context==='deploy-preview' &&
       context.deploy.published===false && context.deploy.id===binding.deploy &&
       env.get('RVA_RECOVERY456_STOP')==='false' && sandbox(env));
   };
@@ -94,6 +112,12 @@ export async function authority(env,context,build,op,transport){
     checkLocal();
     return value;
   };
+  return {binding,read};
+}
+
+export async function authority(env,context,build,op,transport){
+  insist(operations.includes(op));
+  const {binding,read}=decisionReader(env,context,build,op,transport);
   const {policy:source,revision,policy_digest}=await read();
   const policy=JSON.parse(source);
   insist(exact(policy?.binding,binding) && policy.revision===revision &&

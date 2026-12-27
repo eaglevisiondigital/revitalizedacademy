@@ -1,3 +1,7 @@
+## Draft #456 · Nonbilling authority proof · Dec 27, 2026
+
+[Offline proof](docs/engineering/recovery-test-20261226.md#disposable-nonbilling-proof) exercises two policy revisions and a terminal stop on one synthetic build. An ordinary build cannot opt in. The proof cannot obtain a billing decision or change a policy. The proposed runtime SQL fingerprint has changed. Neither overlay is installed. Reader availability, committed stop timestamps and platform behavior remain unverified. All four hosted decisions and Phase B remain held.
+
 ## Draft #456 · Runtime authority and emergency stop · Dec 27, 2026
 
 The recovery preview reads a fresh decision for the exact stamped build and operation. A changed decision holds an in-flight request. The proposed private authority advances the revision on stop and retires scheduler tickets on rotation. The old immutable preview stays unpublished. [Offline tests and release limits](docs/engineering/recovery-test-20261226.md#prerequisite-a--offline-implementation-only) cover the server with synthetic decisions and the SQL source by inspection only. Neither overlay is installed. Reader provisioning, hosted proof, prerequisite B and Phase B remain held.

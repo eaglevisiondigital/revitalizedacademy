@@ -5,6 +5,7 @@ import {testGateway,sandboxReadiness} from './gateway.mjs';
 import {alias, mailbox, sendApproved} from './mail.mjs';
 import stamp from './check/build-proof.mjs';
 import {authority,AuthorityHeld,base,site,uuid,account,operations,sandbox} from './authority.mjs';
+import {nonbillingProof} from './proof.mjs';
 import {verifyWebhook} from './webhook.mjs';
 import {academyOperations,readAcademy} from './academy/guard.mjs';
 
@@ -149,6 +150,7 @@ function providerFor(providerFactory,gate,preview,transport,rpc,actor,slot){
 }
 
 export function reviewHandler({transport=fetch,providerFactory=testGateway,build=stamp}={}){
+  const workerId=randomUUID(); // One per handler instance, never supplied by the caller.
   return async (request,context,env)=>{
     try{
       const {origin,pathname,search}=new URL(request.url), deploy=context?.deploy;
@@ -156,9 +158,9 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,build
       const inspect=origin==='https://'+deploy?.id+'--revitalizedacademy.netlify.app'&&
         ['ready','status','retry','resend','fields',...academyOperations,...checks].includes(op)&&!request.headers.has('authorization');
       requireThat(context?.site?.id===site&&deploy?.context==='deploy-preview'&&deploy.published===false&&
-        /^[0-9a-f]{24}$/.test(deploy.id)&&(origin===alias||inspect)&&!search&&[...operations,...checks,'ready'].includes(op)&&
+        /^[0-9a-f]{24}$/.test(deploy.id)&&(origin===alias||inspect)&&!search&&[...operations,...checks,'ready','proof'].includes(op)&&
         pathname==='/api/recovery/'+op&&request.method==='POST',404,'not_found');
-      const machine=['identity','webhook','tick','deliver'].includes(op);
+      const machine=['identity','webhook','tick','deliver','proof'].includes(op);
       requireThat((machine?!request.headers.has('origin'):request.headers.get('origin')===origin)&&
         /^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get('content-type')||''),403,'denied');
       requireThat(env.get('RVA_BILLING_PREVIEW_SUPABASE_URL')===base,503,'test_database_unavailable');
@@ -169,9 +171,21 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,build
         requireThat(Buffer.byteLength(raw)<=2048,413,'invalid_request');
         try{body=JSON.parse(raw);}catch{throw new Closed(400,'invalid_request');}
       }
-      const preview=review456Bindings(env,deploy);
       const buildCheck=checks.includes(op);
       if(buildCheck) requireThat(inspect&&isBuildCheck(body,deploy.id),404,'not_found');
+      // A disposable build has one operator route. No readiness response,
+      // billing API, Auth, service role, provider or delivery is reachable.
+      if(op==='proof'){
+        shape(body);
+        requireThat(origin===alias && !request.headers.has('cookie'),403,'denied');
+        try{
+          const {status,body:result}=await nonbillingProof(request,env,context,build,transport,workerId);
+          return respond(result,status);
+        }catch{throw new Closed(403,'held');}
+      }
+      requireThat(!(build && Object.hasOwn(build,'proofRun')) &&
+        env.get('RVA_RECOVERY456_DISPOSABLE_RUN')===undefined,403,'held');
+      const preview=review456Bindings(env,deploy);
       if(op==='ready'||buildCheck){
         if(!buildCheck) shape(body);
         // This local liveness response confers no operating authority.

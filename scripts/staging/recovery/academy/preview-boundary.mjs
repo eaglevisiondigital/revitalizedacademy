@@ -41,7 +41,7 @@ export function assertPreviewBoundary(path) {
     if (name.endsWith('.png')) continue;
     const text = readFileSync(resolve(path, name), 'utf8');
     assert(!containsLessonText(text), 'Academy exercise found in a public asset');
-    assert(!/\b(?:RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY|RVA_RECOVERY456_[A-Z_]+|rva_recovery456(?:_decision)?|policy_digest|rva_recovery26|readAcademy|academyOperations)\b/.test(text),
+    assert(!/\b(?:RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY|RVA_RECOVERY456_[A-Z_]+|rva_recovery456(?:_decision)?|proof_run|proof_digest|proofRun|proof_allowed|policy_digest|rva_recovery26|readAcademy|academyOperations)\b/.test(text),
       'Server-only code must stay out of the static billing shell');
   }
 }

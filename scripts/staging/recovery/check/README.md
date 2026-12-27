@@ -1,6 +1,6 @@
 # Phase A · offline only
 
-The plugin now stamps only the commit and deploy IDs at build time. The hosted rehearsal below is a historical record from before Phase A. No challenge is issued. No exercise handler is mounted. No hosted check or post-deploy action runs. The old fixture is available only to disconnected tests using an injected transport. Do not run the historical setup.
+The plugin stamps the commit and deploy IDs. Only a separately designated disposable build could also carry a nonbilling exercise UUID. An ordinary preview cannot enable this proof later. The isolated proof reads decisions only and cannot start a billing rehearsal. The hosted rehearsal below is a historical record from before Phase A. No challenge is issued. No exercise handler is mounted. No hosted check or post-deploy action runs. The old fixture is available only to disconnected tests using an injected transport. Do not run the historical setup.
 
 ## Historical hosted billing rehearsal, TEST review 456
 

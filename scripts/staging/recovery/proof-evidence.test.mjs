@@ -1,0 +1,71 @@
+import '../managed-setup/offline.cjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {verifyProof} from './check/proof-evidence.mjs';
+
+// Purely fictional records on a fixed clock.
+function transcript() {
+  const build={head:'a'.repeat(40),deploy:'b'.repeat(24),exercise_id:randomUUID()};
+  const worker=randomUUID(), time=ms=>new Date(ms).toISOString();
+  const stop={revision:3,policy_digest:'2'.repeat(64),stopped_at:time(9000),committed_at:time(9100)};
+  const grant=revision=>({nonce:randomUUID(),revision,policy_digest:String(revision).repeat(64),valid_until:time(15000)});
+  const terminal=ms=>({nonce:randomUUID(),...stop,observed_at:time(ms)});
+  function response(status,reads,worker_id=worker) {
+    return {status,body:{...build,worker_id,request_id:randomUUID(),code:status===200?'proof_allowed':'held',reads}};
+  }
+  return {
+    first:response(200,[grant(1),grant(1)]),
+    rotation:response(403,[grant(1),grant(2)]),
+    second:response(200,[grant(2),grant(2)]),
+    interrupted:response(403,[grant(2),terminal(9200)]),
+    warm:response(403,[terminal(9300)]),
+    cold:response(403,[terminal(9400)],randomUUID()),
+    commit:{...build,...stop,enabled:false},
+  };
+}
+
+function deny(...mutations) {
+  for (const mutate of mutations) {
+    const t=transcript();
+    mutate(t);
+    assert.equal(verifyProof(t),false,String(mutate));
+  }
+}
+
+test('proof correlates two grants, both interruptions, warm and fresh denials and independent commit',()=>{
+  const t=transcript();
+  assert.equal(verifyProof(t),true);
+  for (const key of Object.keys(t)) assert.equal(verifyProof({...t,[key]:null}),false,key);
+});
+
+test('proof rejects a bare 403, wrong status, missing read or additional response field',()=>{
+  deny(t=>t.warm.body={code:'held'}, t=>t.cold.status=503, t=>t.rotation.body.code='proof_allowed',
+    t=>t.interrupted.body.reads.pop(), t=>t.second.body.reads[0].extra=true, t=>t.commit=null);
+});
+
+test('proof rejects mixed builds, worker substitution and replayed request or decision IDs',()=>{
+  for(const id of ['6b3109c2b5f99f7342634087','6b312f28a4105f674435abd3','6b31437af0ac577e72b4f60c']){
+    deny(t=>{for(const record of Object.values(t)) (record.body??record).deploy=id;});
+  }
+  deny(t=>t.commit.deploy='c'.repeat(24), t=>t.warm.body.head='f'.repeat(40),
+    t=>t.cold.body.exercise_id=randomUUID(), t=>t.cold.body.worker_id=t.warm.body.worker_id,
+    t=>t.interrupted.body.worker_id=randomUUID(), t=>t.second.body.request_id=t.first.body.request_id,
+    t=>t.warm.body.reads[0].nonce=t.second.body.reads[1].nonce);
+});
+
+test('proof rejects mismatched policy bytes, unchanged digest, stale or uncommitted stop',()=>{
+  deny(t=>t.rotation.body.reads[1].revision=1, t=>t.second.body.reads[0].policy_digest='3'.repeat(64),
+    t=>{for (const read of [...t.first.body.reads,t.rotation.body.reads[0]]) read.policy_digest=t.commit.policy_digest;},
+    t=>t.commit.enabled=true, t=>t.commit.revision=2, t=>t.commit.committed_at=null,
+    t=>t.cold.body.reads[0].revision=2, t=>t.interrupted.body.reads[1].policy_digest='1'.repeat(64));
+});
+
+test('proof rejects noncanonical time, late denial, clock inversion and stop readback drift',()=>{
+  deny(t=>t.cold.body.reads[0].observed_at='1970-01-01T00:00:10Z',
+    t=>t.warm.body.reads[0].observed_at=t.second.body.reads[1].valid_until,
+    t=>t.warm.body.reads[0].observed_at=t.commit.stopped_at,
+    t=>t.interrupted.body.reads[1].committed_at=t.commit.stopped_at,
+    t=>t.cold.body.reads[0].stopped_at=t.commit.committed_at,
+    t=>t.interrupted.body.reads[0].valid_until=t.commit.committed_at);
+});
