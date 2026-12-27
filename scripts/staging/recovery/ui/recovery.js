@@ -180,7 +180,7 @@
     const body = send ? {prior_decline: data.prior_decline}
       : {prior_decline: data.prior_decline, invoice_id: data.invoice_id, confirm: true};
     const copy = send
-      ? 'Send a billing sign-in link to the assigned TEST inbox. This will not charge the card.'
+      ? 'Queue a sign-in link for the designated TEST inbox. Delivery requires separate approval.'
       : 'Authorize one TEST payment of ' + amount + ' on ' + card + ' for the balance due ' + date(data.due_at) + '.';
     const buttons = element('div', '', 'actions');
     buttons.append(button('cancel', 'Cancel', dismiss, 'secondary'),
@@ -193,8 +193,8 @@
     consent.type = 'checkbox';
     consent.id = 'consent';
     const approval = element('label', '', 'approval');
-    approval.append(consent, element('span', 'I authorize secure storage and use of this card for my existing ' +
-      money(data.amount_cents) + ' monthly membership payments, including scheduled retries.'));
+    approval.append(consent, element('span', 'I authorize secure storage of this card for my existing ' +
+      money(data.amount_cents) + ' monthly membership. This does not authorize a payment or retry.'));
     const fields = element('div');
     const notice = element('p');
     notice.setAttribute('role', 'status');

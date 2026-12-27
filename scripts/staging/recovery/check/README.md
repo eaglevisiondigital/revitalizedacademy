@@ -1,4 +1,8 @@
-# Hosted billing rehearsal, TEST review 456
+# Phase A · offline only
+
+The plugin now stamps only the commit and deploy IDs at build time. The hosted rehearsal below is a historical record from before Phase A. No challenge is issued. No exercise handler is mounted. No hosted check or post-deploy action runs. The old fixture is available only to disconnected tests using an injected transport. Do not run the historical setup.
+
+## Historical hosted billing rehearsal, TEST review 456
 
 Only the unpublished immutable review runs the exercise. The normal member and financial staff sign-ins stay on the approved preview alias. Each build first checks readiness, the exact TEST configuration and anonymous denials. Its ephemeral role challenges are kept in the plugin process. Only the short-lived verifiers enter the function bundle. The command resolves the two fictional actors, spends each role once per deploy and retires the sessions on logout.
 

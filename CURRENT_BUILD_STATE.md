@@ -1,3 +1,7 @@
+## Draft #456 · Phase A · TEST recovery controls
+
+The isolated #456 review now builds offline. There is no automatic hosted rehearsal. The server requires an exact build, independent expiring permissions and an exercise with single-use database reservations. Signed callbacks and transaction readbacks must agree before posting. Delivery has its own route and job approval. The [review notes](docs/engineering/recovery-test-20261226.md#phase-a-review) describe the boundaries, offline checks and remaining holds. The SQL overlay is a review artifact only. Nothing is installed or enabled by this change.
+
 ## V4 Driver source answers | Dec 24, 2026
 
 Every new private V4 completion builds the 12 answer lists and the Whole Person snapshot from a single submitted questionnaire. Each Driver carries its own answers on the card and in Founder Source answers. Cross-references are separate. The private worker rechecks both copies. The local regression suite compares a fictional submission with the SQL question catalog and opens every card in the existing Founder viewer.

@@ -14,16 +14,17 @@ assert.equal(site,'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06');
 assert.match(commit,/^[0-9a-f]{40}$/);
 assert.match(deploy,/^[0-9a-f]{24}$/);
 const root='scripts/staging/recovery';
-const files=['tests/managed-cad.test.mjs','tests/managed-cad-page.test.mjs',
-  'tests/managed-cad-http.test.mjs','tests/managed-cad-setup.test.mjs',
-  root+'/check/boundary.test.mjs',root+'/gateway.test.mjs',root+'/server.test.mjs',root+'/ui/ui.test.cjs',root+'/academy/guard.test.mjs'];
-const stream=run({files:files.map(f=>resolve(f)),isolation:'none',concurrency:1,timeout:60000});
+// Phase A runs only offline denial cases. The process-wide network block is
+// installed before loading any test module. PostgreSQL checks run locally.
+const files=['phase-a.test.mjs','webhook.test.mjs','gateway.test.mjs','mail.test.mjs']
+  .map(name=>resolve(root,name));
+const stream=run({files,testNamePatterns:[/^deny /],isolation:'none',concurrency:1,timeout:60000});
 let summary;
 for await(const {type,data} of stream) {
   if(type==='test:fail') console.error('Offline check failed',data.testNumber);
   if(type==='test:summary'&&!data.file) summary=data;
 }
-assert(summary?.success&&summary.counts.passed>39&&summary.counts.tests===summary.counts.passed);
+assert(summary?.success&&summary.counts.passed>=10&&summary.counts.tests===summary.counts.passed);
 const base=resolve('dist');
 fs.mkdirSync(base,{recursive:true});
 assert.equal(fs.realpathSync(base),base);
@@ -45,10 +46,10 @@ fs.writeFileSync(temp+'/_headers',`/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: same-origin
   X-Robots-Tag: noindex,nofollow
-  Content-Security-Policy: default-src 'none'; script-src 'self' https://secure.nmi.com; frame-src https://secure.nmi.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://secure.nmi.com; img-src 'self'; object-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; frame-src 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self'; object-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'
 `);
 fs.writeFileSync(temp+'/recovery-proof.json',JSON.stringify({commit,deploy,review,synthetic:true,
-  offlinePassed:summary.counts.passed,assets})+'\n');
+  phase:'A',hostedExercise:false,offlinePassed:summary.counts.passed,assets})+'\n');
 assertPreviewBoundary(temp);
 const dest=base+'/recovery456';
 if(fs.existsSync(dest)){

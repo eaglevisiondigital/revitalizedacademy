@@ -44,14 +44,22 @@ test('Missing, inconsistent and stale authorization never unlocks a paid respons
 // Exercise the real preview request dispatcher without a network or credentials.
 // The injected transport models only authentication, status and paid reads.
 function review() {
+  const context = {site:{id:'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06'},
+    deploy:{context:'deploy-preview', published:false, id:'a'.repeat(24)}};
+  const build = {head:'b'.repeat(40), deploy:context.deploy.id};
+  const email = 'member-0000000000000001@recovery456.invalid';
+  const expires_at = new Date(Date.now()+60000).toISOString();
+  // The academy tests need read permissions only, without a payment binding.
+  const policy = JSON.stringify({...build,exercise_id:randomUUID(),actors:[{id:actor,email}],
+    starts_at:new Date(Date.now()-1000).toISOString(),expires_at,
+    allow:Object.fromEntries(['status',...academyOperations].map(op=>[op,expires_at]))});
   const env = {get:key=>({
     RVA_BILLING_PREVIEW_SUPABASE_URL:'https://nqijwrtgnivvkocwqkmh.supabase.co',
     RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY:'synthetic-anon',
     RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY:'synthetic-service',
-    RVA_PAYMENTS_PREVIEW_ORIGINS:alias
+    RVA_PAYMENTS_PREVIEW_ORIGINS:alias,RVA_PAYMENTS_MODE:'sandbox',RVA_PAYMENT_GATEWAY:'nmi',
+    RVA_PAYMENTS_ENABLED:'true',RVA_RECOVERY456_STOP:'false',RVA_RECOVERY456_POLICY:policy
   })[key]};
-  const context = {site:{id:'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06'},
-    deploy:{context:'deploy-preview', published:false, id:'a'.repeat(24)}};
   const status = {...member, currency:'CAD', amount_cents:9900, invoice_id:randomUUID(),
     history:[],notices:[]};
   const access = {paid_access:true};
@@ -60,11 +68,13 @@ function review() {
     const base = env.get('RVA_BILLING_PREVIEW_SUPABASE_URL');
     if (url === base+'/auth/v1/user') {
       assert.equal(options.method,'GET');
-      return Response.json({id:actor,email:'member-0000000000000001@recovery456.invalid',
+      return Response.json({id:actor,email,
         email_confirmed_at:'2026-01-01T00:00:00Z',is_anonymous:false});
     }
-    assert.equal(url,base+'/rest/v1/rpc/rva_recovery26');
-    const {p_action,p_actor,p_data} = JSON.parse(options.body);
+    assert.equal(url,base+'/rest/v1/rpc/rva_recovery456');
+    const {p_action,p_actor,p_data,p_scope} = JSON.parse(options.body);
+    assert.equal(p_scope.deploy,build.deploy);
+    assert.equal(p_scope.head,build.head);
     reads.push(p_action);
     assert.equal(p_actor,actor);
     assert.deepEqual(p_data,{});
@@ -73,7 +83,7 @@ function review() {
     if (access.failed) throw Error('Unavailable');
     return Response.json(access);
   };
-  const handler = reviewHandler({transport, providerFactory:assert.fail});
+  const handler = reviewHandler({transport,build,providerFactory:assert.fail});
   async function request(op, {auth=true, body={}, method='POST', path='/api/recovery/'+op}={}) {
     const headers = {'Content-Type':'application/json',Origin:alias};
     if (auth) headers.Authorization = 'Bearer synthetic.testing.session';

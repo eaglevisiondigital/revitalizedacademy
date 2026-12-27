@@ -22,7 +22,43 @@ On the hosted staging billing branch, the December 26 11:55:03 UTC read found al
 
 Draft #350 at 6e80e2f passed 45 offline checks plus its PostgreSQL claim test, including the inactive scheduled collector and dry runs for run-due, staff-charge-due and staff-retry. Main a102882 passed 39 managed checks and 14 database tests. This preserves the #451 branch-specific renewal switches, merchant pin, currency, consent, due date, single-invoice and exact-decline protections. These are isolated tests of the production guards with no production access.
 
-## How to assess draft 456
+## Phase A review
+
+The only current scope is the draft #456 code and offline denial tests. B, C, D, E, F, G1 and G2 are held. This revision provisions no identities, settings, permissions, clock or hosted schema. The preview publishes a static shell and one function. The build has no post-deploy hook, session challenge or rehearsal route. CSP disallows remote scripts, frames and connections. Keep the widget disabled until the actual field origins and TEST identity can be checked under separate approval.
+
+### Authority and release limits
+
+* The build plugin records only the commit and deploy IDs. The function requires the #456 alias, exact site, unpublished preview context, approved origin and pinned billing TEST project. Immutable URLs cannot exercise operations. Static readiness authorizes no transport. No request can set an amount, role, provider, destination, date or permission.
+* `RVA_RECOVERY456_POLICY` is a server-only JSON object. An absent policy, absent stamp, expired time, different build or any `RVA_RECOVERY456_STOP` value except literal `false` denies operations. The private exercise UUID, full head and deploy ID must agree with the operator record. `starts_at`, `expires_at` and each expiry in `allow` are canonical UTC ISO timestamps with milliseconds. Unlisted operations are closed. Wildcards fail. Each transport rechecks the policy. Up to two synthetic members and one financial actor are pinned by exact ID and synthetic email. The actor's active assignment is checked before login and after authentication.
+* Independent route names are `login`, `logout`, `status`, the six protected resource names, `identity`, `fields`, `replace`, `tick`, `retry`, `recover`, `resend`, `webhook` and `deliver`. Independent step names are `test_mode_status`, `profile`, `validate`, `sale`, `transaction`, `vault`, `day0`, `day3`, `day7`, `mail_claim` and `mail_send`. Identity and delivery require separate operator bearer proofs. No API can create an approval.
+* `phase-a.sql` is an uninstalled forward overlay for the existing isolated schema and clock. It checks both project settings and an empty lane. The overlay withdraws application access to the original commands, enables RLS and exposes only the new restricted dispatcher to the service role. No application role can use the operator helpers. Exercise, preparation and case gates default off. The exercise is locked before the case, account and approval. One case can operate at a time. Each transaction or delivery slot has a separate expiry, exact invoice, version, actor or worker, and prior decline when applicable. Abandoning a reservation leaves it consumed.
+* The emergency stop has two layers. The server stop blocks new transport when observed. The operator-only `stop_exercise` permanently closes the exercise, disables preparations and cases, revokes slots and permits, expires the ticket and stops only the dedicated job. Retain evidence of anything already in flight for reconciliation. A stop cannot retract a request already dispatched. Never repeat a submission to discover its outcome.
+
+| Held phase | Additional conditions and ceilings |
+|---|---|
+| B | Dedicated API and signing bindings for this function only, separate from the field role. No shared API, production or #350 fallback. Require independent merchant and processor attestation, role digests, TEST status and a matching profile. Only one standalone identity pair. Numeric omissions cannot establish binding. |
+| C | One single-use operator preparation per case. The application cannot create Auth users. Separate field-release slots for the initial and replacement versions of each case. A field release grants no validation. |
+| D | At most four zero-value validations. Each requires storage consent, a fresh ordered preflight, one exact readback and a separately permitted supplemental Vault lookup only when necessary. No new selection without a new verified method, initial transaction, brand, masked digits and expiry. |
+| E | Case A has one CA$99 due attempt. Only version 2 is eligible. The current card must come from the verified replacement. Every sale and retry requires stored references matching both the Vault and initial transaction in the exact Query result. |
+| F | Case B requires a confirmed deterministic decline fixture. At most day 0, one early staff retry, days 3 and 7 and one recovery after version 2. Only verified soft declines 202 or 264 without contrary advice allow a retry. A separate consent timestamp and due permit are required. One invoice per case, one arm per case, at most 15 minutes, 30 dispatches and single-use 25-second tickets. No broad worker claim. |
+| G1 | Independent operator route only. One approved job at a time. The policy's `delivery` must pin invoice, attempt, job and kind. Selection, claim and transport recheck the same scope. Only the exact designated sender and single inbox are eligible. At most one A receipt and six B jobs covering three failures, a terminal notice, one resend and recovery receipt. No expiry sends. No repair by resubmission. |
+| G2 | No inbox reader in the application. Actual inbox presence, recipient, branded content, timestamp, unique message ID and absence of duplicates require separate review. Transport acknowledgement alone cannot prove delivery. |
+
+The dedicated callback accepts a strict raw-body signature and an epoch-second nonce no more than five minutes old. Opaque nonces and unknown payloads fail closed. The server checks TEST identity, order, amount, currency, processor, action and outcome. The database associates each event and transaction once with the claimed invoice and compares the two arrivals in either order. One source alone cannot post or advance retries. Conflicts freeze the attempt. No provider compatibility, callback isolation, actual replacement, payment, scheduled execution or delivery is claimed by these tests.
+
+### Offline denial tests
+
+From the repository root with Node 24 and installed dependencies, the build runs only tests whose names start with `deny ` in the phase-a, gateway, webhook and mail suites. The global network block is installed first. The PostgreSQL suite uses a disposable local PostgreSQL 17 instance with TCP disabled and a private Unix socket. It creates no actual scheduled job.
+
+```sh
+env -i PATH="$PATH" node --require ./scripts/staging/managed-setup/offline.cjs --test --test-name-pattern='^deny ' scripts/staging/recovery/{phase-a,gateway,webhook,mail}.test.mjs
+env -i PATH="$PATH" PGBIN=/path/to/postgresql/17/bin node --test scripts/staging/recovery/phase-a-db.test.mjs
+```
+
+## Historical review before Phase A
+
+The following procedure documents the previous version only. Phase A disables its hosted rehearsal and replaces the former operating instructions.
+
 
 The branch publishes only the synthetic review assets to an unpublished deploy preview. The member entry is `/member/billing/` and the assigned staff entry is `/portal/membership-billing/`. The only subscriber resource served here is a reflection exercise fetched after an independent server-side entitlement check. Billing stays reachable during suspension. This does not change any existing member's permissions.
 

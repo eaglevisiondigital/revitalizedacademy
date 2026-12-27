@@ -1,12 +1,9 @@
-// Private, immutable #456 builds only. Fixture sessions cannot enter the
-// member API. This module can reach only one synthetic Supabase RPC.
-// There is no card, sign-in credential, mail transport or source of money.
+// Disconnected rehearsal only. No build proof or default HTTP transport.
+// The caller supplies the disposable local database simulation and spec.
 import {hash,randomBytes} from 'node:crypto';
-import proof from './build-proof.mjs';
 import {academyOperations,readAcademy} from '../academy/guard.mjs';
 import {alias,letter} from '../mail.mjs';
 import {replace,collect,safeSummary,review456Bindings} from '../server.mjs';
-import {sandboxReadiness} from '../gateway.mjs';
 const fixed='https://nqijwrtgnivvkocwqkmh.supabase.co';
 const digest=v=>hash('sha256',v);
 const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
@@ -35,22 +32,41 @@ function fixture(c) {
       const v=c.version+1;
       requireFixture(v>=1&&v<=3&&paymentToken==='fictional-v'+v);
       return {status:'validated',vaultId:'fixture-v'+v,initialTransactionId:'964560'+v,
-        last4:('0'+v).repeat(2),expiryYear:2034,expiryMonth:6};
+        linked:true,queryVerified:true,brand:'Visa',last4:('0'+v).repeat(2),expiryYear:2034,expiryMonth:6};
     },
     async renew({amountCents,vaultId,initialTransactionId}){
       const v=c.kind==='manual'?2:3;
       requireFixture(c.version===v&&amountCents===9900&&vaultId==='fixture-v'+v&&initialTransactionId==='964560'+v);
-      return v===2?{status:'soft',code:'nmi_202'}:{status:'paid',transactionId:'9645621'};
+      return {linked:true,queryVerified:true,...(v===2?{status:'soft',code:'nmi_202',transactionId:'9645620'}:
+        {status:'paid',transactionId:'9645621'})};
     }
   };
 }
-export function exercise({spec=proof,requestDB=fetch,ready=sandboxReadiness}={}){
+// Check the additional evidence before adapting to the legacy fixture SQL.
+function fixtureData(action,data){
+  if(action!=='replace_finish'&&action!=='finish')return data;
+  requireFixture(data.linked===true&&data.query_verified===true);
+  const {id,status,vault_id,initial_transaction,last4,expiry,category,code,amount_cents,currency,transaction_id,query_verified}=data;
+  if(action==='replace_finish'){
+    requireFixture(status==='success'&&data.brand==='Visa');
+    return {id,status,vault_id,initial_transaction,last4,expiry};
+  }
+  requireFixture(amount_cents===9900&&currency==='CAD');
+  if(status==='declined'){
+    requireFixture(transaction_id==='9645620');
+    return {id,status,category,code,amount_cents,currency};
+  }
+  requireFixture(status==='success'&&transaction_id==='9645621');
+  return {id,status,transaction_id,query_verified,amount_cents,currency};
+}
+export function exercise({spec,requestDB,ready=()=>503}={}){
   return async (request,context,env)=>{
     try{
       const {deploy,site}=context;
       const {pathname,origin,search}=new URL(request.url);
       const op=pathname.slice('/api/recovery/exercise-'.length);
-      if(!spec||!/^([a-f0-9]{24})$/.test(deploy?.id)||spec.deploy!==deploy.id||
+      if(!spec||typeof requestDB!=='function'||requestDB===globalThis.fetch||
+        !/^([a-f0-9]{24})$/.test(deploy?.id)||spec.deploy!==deploy.id||
         site?.id!=='ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06'||deploy.context!=='deploy-preview'||deploy.published!==false||
         origin!=='https://'+deploy.id+'--revitalizedacademy.netlify.app'||search||
         !actions.has(op)||pathname!=='/api/recovery/exercise-'+op||request.method!=='POST'||
@@ -70,13 +86,13 @@ export function exercise({spec=proof,requestDB=fetch,ready=sandboxReadiness}={})
         env.get('RVA_PAYMENTS_MODE')!=='sandbox'||env.get('RVA_PAYMENTS_ENABLED')!=='true'||
         env.get('RVA_PAYMENT_GATEWAY')!=='nmi'||ready(review456Bindings(env,deploy))!==200)return reply(503);
       const db=env.get('RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY');
-      requireFixture(db);
+      requireFixture(db==='local-only');
       const rpc=async(action,_actor,p_data)=>{
         const response=await requestDB(fixed+'/rest/v1/rpc/rva_probe456',{
           method:'POST',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(8000),cache:'no-store',
           headers:{'content-type':'application/json',apikey:db,authorization:'Bearer '+db},
           body:JSON.stringify({p_op:action,p_deploy:deploy.id,p_role:action==='login'?role:null,
-            p_digest:digest(deploy.id+'|'+role+'|'+token),p_data})});
+            p_digest:digest(deploy.id+'|'+role+'|'+token),p_data:fixtureData(action,p_data)})});
         if(response.status===400||response.status===403)return null;
         requireFixture(response.status===200&&!response.redirected);
         return response.json();
