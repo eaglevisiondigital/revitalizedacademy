@@ -1,7 +1,7 @@
 // Offline correlation only. The review must be recorded independently of the
 // six responses and stopped-row readback. No record here grants permission.
 import stamp from './stamp.cjs';
-import {maxWindowMs} from '../proof-input.mjs';
+import {maxWindowMs,uniqueProofObject} from '../proof-input.mjs';
 
 const stages = {first:[1,1], rotation:[1,2], second:[2,2], interrupted:[2,3], warm:[3], cold:[3]};
 function shape(value, keys) {
@@ -30,6 +30,31 @@ function validReview(review) {
   return review.first.policy_digest!==review.second.policy_digest;
 }
 
+// Use the original UTF-8 records for review. Ordinary JSON.parse would
+// discard repeated members and round numeric tokens before correlation.
+function readRecord(bytes) {
+  if (!(bytes instanceof Uint8Array) || !bytes.byteLength || bytes.byteLength>32768)
+    throw new Error('Invalid proof input');
+  // Preserve a leading BOM so the strict JSON parser rejects it.
+  const raw=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
+  return uniqueProofObject(raw);
+}
+
+export function verifyProofRecords(responses,commitBytes,reviewBytes) {
+  try {
+    const names=Object.keys(stages);
+    if (!shape(responses,names)) return false;
+    const review=readRecord(reviewBytes);
+    const transcript={commit:readRecord(commitBytes)};
+    for (const name of names) transcript[name]=readRecord(responses[name]);
+    return verifyProof(transcript,review);
+  } catch {
+    return false;
+  }
+}
+
+// Structural comparison for trusted in-memory fixtures. It cannot establish
+// whether original JSON bytes were unambiguous or came from a trusted source.
 export function verifyProof(t,review) {
   if (!validReview(review) || !shape(t,[...Object.keys(stages),'commit'])) return false;
   const c=t.commit;

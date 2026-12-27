@@ -27,14 +27,14 @@ export function matchesReaderResponse(result,expectedURL,bytes){
 // JSON.parse keeps only the last value of repeated members. After syntax
 // validation, every colon outside a string must correspond to one retained
 // object member. Count across nested objects too, including escaped keys.
-export function uniqueProofObject(source){
+export function uniqueProofObject(source,onStop){
   if(typeof source!=='string' || source.length>32768) throw new Error('Invalid proof record');
-  let members=0;
+  let members=0,invalidNumber=false;
   const record=JSON.parse(source,(_key,value,context)=>{
-    // Only PR and revision numbers are numeric. Require the original integer
-    // token so rounding during JSON.parse cannot change either identity.
+    // Check the original numeric token before JSON conversion loses precision.
+    // Defer rejection so an invalid number cannot suppress a correlated stop.
     if(typeof value==='number' && (!Number.isSafeInteger(value) || value<=0 ||
-        context?.source!==String(value))) throw new Error('Invalid proof number');
+        context?.source!==String(value))) invalidNumber=true;
     if(value && typeof value==='object' && !Array.isArray(value)) members+=Object.keys(value).length;
     return value;
   });
@@ -47,6 +47,12 @@ export function uniqueProofObject(source){
     else if(!quoted && c===':') members--;
   }
   if(members!==0) throw new Error('Ambiguous proof record');
+  // Only a unique, explicit top-level stop can signal a denial. The callback
+  // receives just the correlation fields, never the unchecked receipt.
+  if(onStop && Object.hasOwn(record,'stopped') && record.stopped===true &&
+      Object.hasOwn(record,'op') && Object.hasOwn(record,'nonce'))
+    onStop(record.op,record.nonce);
+  if(invalidNumber) throw new Error('Invalid proof number');
   return record;
 }
 

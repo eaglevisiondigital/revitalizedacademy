@@ -111,3 +111,11 @@ test('proof accepted c4b8c85 remains ordinary at build time and at runtime',()=>
   assert.throws(()=>stamp.buildStamp({...cfg,RVA_RECOVERY456_DISPOSABLE_RUN:randomUUID()}));
   assert.throws(()=>bindingFor({...normal,proofRun:randomUUID()}));
 });
+
+test('proof the accepted ef2ab93 preview remains excluded from disposable use',()=>{
+  const cfg={...meta,COMMIT_REF:'ef2ab93ffea29add3c2efac0adbe735eede7b812',
+    DEPLOY_ID:'6b31904ad78e30ad93cd3851'};
+  const normal=stamp.buildStamp(cfg);
+  assert.throws(()=>stamp.buildStamp({...cfg,RVA_RECOVERY456_DISPOSABLE_RUN:randomUUID()}));
+  assert.throws(()=>bindingFor({...normal,proofRun:randomUUID()}));
+});

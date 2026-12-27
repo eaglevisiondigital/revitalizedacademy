@@ -2,7 +2,7 @@ import '../managed-setup/offline.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {verifyProof} from './check/proof-evidence.mjs';
+import {verifyProof,verifyProofRecords} from './check/proof-evidence.mjs';
 
 // Purely fictional records on a fixed clock.
 const time=ms=>new Date(ms).toISOString();
@@ -232,4 +232,80 @@ test('proof the reviewed exercise is independent of the worker UUID generator',(
   const observed=transcript(review);
   observed.warm.body.reads[0].nonce=review.exercise_id;
   assert.equal(verifyProof(observed,review),false);
+});
+
+test('proof the accepted ef2ab93 deploy cannot be substituted in every evidence source',()=>{
+  const review={...plan(),deploy:'6b31904ad78e30ad93cd3851'};
+  assert.equal(verifyProof(transcript(review),review),false);
+});
+
+const encode=value=>Buffer.from(JSON.stringify(value));
+function records(){
+  const review=plan();
+  const {commit,...responses}=transcript(review);
+  return [Object.fromEntries(Object.entries(responses).map(([name,r])=>[name,encode(r)])),
+    encode(commit),encode(review)];
+}
+
+test('proof the six original response records require independent stop and review bytes',()=>{
+  const [responses,commit,review]=records();
+  assert.equal(verifyProofRecords(responses,commit,review),true);
+  assert.equal(verifyProofRecords(responses,review,commit),false);
+  assert.equal(verifyProofRecords({...responses,commit},commit,review),false);
+  assert.equal(verifyProofRecords(responses,commit),false);
+  assert.equal(verifyProofRecords(responses,records()[1],review),false);
+  for(const key of Object.keys(responses)){
+    const subset={...responses};
+    delete subset[key];
+    assert.equal(verifyProofRecords(subset,commit,review),false);
+  }
+});
+
+test('proof raw review denies pre-parsed inputs, extra data and malformed UTF-8',()=>{
+  const [responses,commit,review]=records();
+  for(const change of [
+    b=>JSON.parse(b), b=>b.toString(), ()=>Buffer.alloc(0), b=>Buffer.concat([b,b]),
+    b=>Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),b]),
+    b=>Buffer.concat([Buffer.from([0xff]),b]), b=>b.subarray(0,b.length-1),
+    b=>Buffer.concat([b,Buffer.alloc(32769-b.length,32)]),
+  ]){
+    assert.equal(verifyProofRecords(responses,commit,change(review)),false);
+    assert.equal(verifyProofRecords(responses,change(commit),review),false);
+    for(const name of Object.keys(responses))
+      assert.equal(verifyProofRecords({...responses,[name]:change(responses[name])},commit,review),false);
+  }
+});
+
+// Each of these would be indistinguishable from a clean capture after
+// ordinary JSON.parse. Test the actual bytes before information is lost.
+for(const [name,field,replacement] of [
+  ['first','"status":200','"status":403,"status":200'],
+  ['rotation','"revision":2','"revision":2.0000000000000001'],
+  ['second','"status":200','"status":2e2'],
+  ['interrupted','"committed_at":','"committed_at":null,"committed_at":'],
+  ['warm','"nonce":','"n\\u006fnce":null,"nonce":'],
+  ['cold','"code":"held"','"code":"held","code":"held"'],
+  ['commit','"enabled":false','"enabled":true,"enabled":false'],
+  ['review','"policy_digest":','"policy_digest":null,"policy_digest":'],
+]){
+  test('proof raw evidence rejects ambiguous '+name+' data before correlation',()=>{
+    const [responses,commit,review]=records();
+    const all={...responses,commit,review};
+    const original=all[name];
+    const changed=Buffer.from(original.toString().replace(field,replacement));
+    assert.notDeepEqual(changed,original);
+    assert.deepEqual(JSON.parse(changed),JSON.parse(original));
+    all[name]=changed;
+    const {commit:row,review:plan,...requests}=all;
+    assert.equal(verifyProofRecords(requests,row,plan),false);
+  });
+}
+
+test('proof matching records must still pass all underlying correlation checks',()=>{
+  const [responses,commit,review]=records();
+  const cold=JSON.parse(responses.cold);
+  cold.body.worker_id=JSON.parse(responses.warm).body.worker_id;
+  assert.equal(verifyProofRecords({...responses,cold:encode(cold)},commit,review),false);
+  assert.equal(verifyProofRecords(responses,encode({...JSON.parse(commit),enabled:true}),review),false);
+  assert.equal(verifyProofRecords(responses,commit,encode({...JSON.parse(review),head:'f'.repeat(40)})),false);
 });

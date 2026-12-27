@@ -91,3 +91,25 @@ test('proof revision and PR numbers must be integer tokens before numeric conver
   }
   assert.throws(()=>uniqueProofObject('{"binding":{"pr":456.000000000000001}}'),/Invalid proof number/);
 });
+
+test('proof a stop callback cannot run before structural ambiguity is rejected',()=>{
+  const calls=[];
+  const note=(op,id)=>calls.push([op,id]);
+  for(const source of [
+    '{"op":"proof","nonce":"a","stopped":false,"stopped":true}',
+    '{"op":"proof","nonce":"a","n\\u006fnce":"b","stopped":true,"revision":0}',
+    '{"op":"status","op":"proof","nonce":"a","stopped":true}',
+    '{"op":"proof","nonce":"a","stopped":true,"x":{"a":1,"a":2}}',
+    '{"op":"proof","nonce":"a","stopped":true,',
+  ]) assert.throws(()=>uniqueProofObject(source,note));
+  for(const source of [
+    '{"op":"proof","nonce":"a","stopped":"true"}',
+    '{"op":"proof","nonce":"a","body":{"stopped":true}}',
+    '{"op":"proof","stopped":true}',
+    '{"nonce":"a","stopped":true}',
+  ]) uniqueProofObject(source,note);
+  assert.deepEqual(calls,[]);
+  assert.throws(()=>uniqueProofObject('{"op":"proof","nonce":"a","stopped":true,"revision":0}',note),
+    /Invalid proof number/);
+  assert.deepEqual(calls,[['proof','a']]);
+});

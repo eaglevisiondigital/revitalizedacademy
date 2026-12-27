@@ -1,3 +1,7 @@
+## Draft #456 · Stop handling and original evidence records · Dec 27, 2026
+
+The nonbilling worker holds grants on a matching, unambiguous stop even if a numeric field invalidates its receipt. The offline reviewer now checks six original response records, a separate commit record and the independent review before comparing them. The ordinary preview at `ef2ab93` is reserved. The build requires 201 focused and 41 other checks. Both SQL overlays remain unchanged and uninstalled. Reader binding remains unproven. David’s decisions 01–04, prerequisite B and Phase B remain held. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) are still blocked.
+
 ## Draft #456 · Stop handling and receipt checks · Dec 27, 2026
 
 The disposable nonbilling worker blocks pending and later grants as soon as the configured reader reports a stop for the matching operation and nonce. An incomplete receipt cannot establish stop evidence. The worker rejects inconsistent timestamps and the offline verifier checks the format of server-generated identifiers. The accepted ordinary preview at `c4b8c85` is reserved. The build requires 178 focused and 41 additional offline checks. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) stay blocked. Existing preview reader binding is unproven. Decisions 01–04, prerequisite B and Phase B stay held for David. Both SQL overlays are unchanged and uninstalled.

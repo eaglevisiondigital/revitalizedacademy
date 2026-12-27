@@ -6,7 +6,7 @@ import {reviewHandler} from './server.mjs';
 import {authority,base,site,uuid} from './authority.mjs';
 import {alias} from './mail.mjs';
 import {decisionURL,offlineReader} from './check/offline-policy.mjs';
-import {verifyProof} from './check/proof-evidence.mjs';
+import {verifyProof,verifyProofRecords} from './check/proof-evidence.mjs';
 
 const digest=s=>hash('sha256',s);
 // Synthetic clock and transaction model only. No data files, platform
@@ -790,4 +790,57 @@ test('proof a stop from a different operation or nonce denies only the unrelated
     assert.equal(pending.status,200);
   }
   assert.equal(f.calls.length,6);
+});
+
+// Malformed numbers invalidate the receipt. The explicit stop flag and
+// its operation and nonce can still be unique and match this reader call.
+for(const [kind,token] of [
+  ['zero','0'],['negative','-1'],['fractional','2.5'],['rounded','3.0000000000000001'],
+  ['exponential','3e0'],['unsafe','9007199254740992'],['overflowing','1e999'],
+]){
+  test('proof a matched stop holds pending and later grants when the revision is '+kind,async t=>{
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;f.publish(2);
+    let prior;
+    f.adjust=v=>{prior??=v;return v;};
+    const resume=await f.pauseSecondRead();
+    f.stageStop();f.commitStop();
+    f.serialize=raw=>raw.replace('"revision":3','"revision":'+token);
+    const damaged=await f.request();
+    f.serialize=undefined;
+    f.adjust=v=>({...prior,nonce:v.nonce});
+    const pending=await resume();
+    assert.deepEqual(damaged,denied);
+    assert.deepEqual(pending,denied);
+    assert.deepEqual(await f.request(),denied);
+    f.adjust=v=>v;
+    const later=await f.request();
+    assert.equal(later.status,403);
+    assert.equal(later.body.reads[0].revision,3);
+    assert.equal(f.calls.length,5);
+  });
+}
+
+test('proof a malformed number in a stop from another reader call cannot interrupt a pending grant',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  for(const patch of [{nonce:randomUUID()},{op:'status'}]){
+    const resume=await f.pauseSecondRead();
+    f.adjust=v=>({...v,...patch,stopped:true,enabled:false,revision:0});
+    const other=await f.request();
+    f.adjust=v=>v;
+    const pending=await resume();
+    assert.deepEqual(other,denied);
+    assert.equal(pending.status,200);
+  }
+  assert.equal(f.calls.length,6);
+});
+
+test('proof disconnected handler observations correlate as eight independent byte records',async t=>{
+  const {transcript:{commit,...stages},review}=await trace(t);
+  const encode=value=>Buffer.from(JSON.stringify(value));
+  const responses=Object.fromEntries(Object.entries(stages).map(([name,result])=>[name,encode(result)]));
+  assert.equal(verifyProofRecords(responses,encode(commit),encode(review)),true);
+  const damaged=encode({...commit,committed_at:null});
+  assert.equal(verifyProofRecords(responses,damaged,encode(review)),false);
 });

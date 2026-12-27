@@ -74,12 +74,13 @@ async function decision(transport, reader, anon, binding, op, guard) {
   insist(!signal.aborted && bytes>0);
   if(op==='proof') insist(matchesReaderResponse(result,endpoint,bytes));
   const raw=new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks));
-  const value=op==='proof'?uniqueProofObject(raw):JSON.parse(raw);
-  // Correlate before changing worker state. Once this reader reports a stop,
-  // hold grants immediately, even if the receipt cannot be used as evidence.
-  if(op==='proof' && value?.stopped===true){
-    insist(value.nonce===nonce && value.op===op);
+  const value=op==='proof'?uniqueProofObject(raw,(operation,id)=>{
+    insist(operation===op && id===nonce);
     guard.holdGrants();
+  }):JSON.parse(raw);
+  // A stop can only deny. Reporting it still requires a complete,
+  // well-formed receipt matching this exact operation and nonce.
+  if(op==='proof' && value?.stopped===true){
     const {revision,policy_digest,stopped_at,committed_at,observed_at}=value;
     const canonical=v=>date(v) && v.length===24;
     insist(exact(value,{nonce,op,enabled:false,stopped:true,revision,policy_digest,
