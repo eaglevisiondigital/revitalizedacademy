@@ -46,7 +46,7 @@ async function local({stamp=build,ctx=context,values={},op='proof',url=alias+'/a
 
 test('proof ordinary stamps and mismatched disposable runs cannot opt in at runtime',async()=>{
   await local({stamp:normal});
-  for(const id of ['6b3109c2b5f99f7342634087','6b312f28a4105f674435abd3','6b31437af0ac577e72b4f60c','6b31568fe07c6a56efb02878','6b315ec0501ce6c2482a774b'])
+  for(const id of ['6b3109c2b5f99f7342634087','6b312f28a4105f674435abd3','6b31437af0ac577e72b4f60c','6b31568fe07c6a56efb02878','6b315ec0501ce6c2482a774b','6b316854f3d2796f4f1f31f3'])
     await local({stamp:{...build,deploy:id},ctx:{...context,deploy:{...context.deploy,id}}});
   await local({stamp:null});
   await local({stamp:{...build,proofRun:randomUUID()}});
@@ -106,4 +106,10 @@ test('proof disposable stamps cannot reach billing, identity, member access, wor
 test('proof readiness provides at most liveness and cannot serve as proof',async()=>{
   await local({op:'ready',headers:{origin:alias},auth:null});
   await local({op:'ready',headers:{origin:alias},auth:null,values:{RVA_RECOVERY456_POLICY_READER:undefined}});
+});
+
+test('proof zero build identifiers are refused before a reader or provider call',async()=>{
+  const id='0'.repeat(24);
+  await local({stamp:{...build,head:'0'.repeat(40)}});
+  await local({stamp:{...build,deploy:id},ctx:{...context,deploy:{...context.deploy,id}}});
 });

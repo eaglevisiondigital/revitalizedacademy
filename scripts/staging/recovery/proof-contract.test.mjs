@@ -81,3 +81,10 @@ test('proof decision 02 identifies the exact uninstalled overlay bytes in the re
     assert.deepEqual(columns,['',index?'02b':'02a',file,hash('sha256',bytes),'HELD','']);
   }
 });
+
+test('proof build cannot designate a placeholder or the accepted ordinary preview as disposable',()=>{
+  const cfg={...meta,RVA_RECOVERY456_DISPOSABLE_RUN:randomUUID()};
+  for(const patch of [{COMMIT_REF:'0'.repeat(40)},{DEPLOY_ID:'0'.repeat(24)},
+      {DEPLOY_ID:'6b316854f3d2796f4f1f31f3'}])
+    assert.throws(()=>stamp.buildStamp({...cfg,...patch}));
+});

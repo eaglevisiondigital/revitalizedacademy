@@ -45,7 +45,7 @@ test('proof rejects a bare 403, wrong status, missing read or additional respons
 });
 
 test('proof rejects mixed builds, worker substitution and replayed request or decision IDs',()=>{
-  for(const id of ['6b3109c2b5f99f7342634087','6b312f28a4105f674435abd3','6b31437af0ac577e72b4f60c','6b31568fe07c6a56efb02878','6b315ec0501ce6c2482a774b']){
+  for(const id of ['6b3109c2b5f99f7342634087','6b312f28a4105f674435abd3','6b31437af0ac577e72b4f60c','6b31568fe07c6a56efb02878','6b315ec0501ce6c2482a774b','6b316854f3d2796f4f1f31f3']){
     deny(t=>{for(const record of Object.values(t)) (record.body??record).deploy=id;});
   }
   deny(t=>t.commit.deploy='c'.repeat(24), t=>t.warm.body.head='f'.repeat(40),
@@ -92,5 +92,11 @@ test('proof internally matching deadlines outside one disposable exercise cannot
         }
       }
     });
+  }
+});
+
+test('proof internally consistent placeholder build identifiers cannot establish a stop',()=>{
+  for(const [key,value] of [['head','0'.repeat(40)],['deploy','0'.repeat(24)]]){
+    deny(t=>{for(const item of Object.values(t)) (item.body??item)[key]=value;});
   }
 });

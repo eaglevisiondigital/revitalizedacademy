@@ -68,3 +68,26 @@ test('proof a second revision cannot move the exercise past ten minutes in eithe
     assert.equal(fits(utc(offset),utc(600000+offset)),false);
   }
 });
+
+test('proof unsupported or ambiguous content encoding denies even without a declared size',()=>{
+  for(const encoding of ['', 'unknown', 'gzip, gzip','identity, br']){
+    assert.equal(accepts({'content-encoding':encoding}),false);
+  }
+});
+
+test('proof byte fragments and contradictory transfer lengths cannot be full decisions',()=>{
+  for(const fields of [
+    {'content-range':'bytes 0-79/100'},
+    {'content-range':'BYTES */80'},
+    {'transfer-encoding':'chunked','content-length':'80'},
+    {'transfer-encoding':'chunked, chunked'},
+    {'transfer-encoding':'gzip'},
+  ]) assert.equal(accepts(fields),false);
+});
+
+test('proof revision and PR numbers must be integer tokens before numeric conversion',()=>{
+  for(const n of ['1.00000000000000001','1e0','-0','1e999','9007199254740993']){
+    assert.throws(()=>uniqueProofObject('{"revision":'+n+'}'),/Invalid proof number/);
+  }
+  assert.throws(()=>uniqueProofObject('{"binding":{"pr":456.000000000000001}}'),/Invalid proof number/);
+});

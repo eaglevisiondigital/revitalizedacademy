@@ -10,12 +10,17 @@ export function matchesReaderResponse(result,expectedURL,bytes){
   if(!/^application\/json(?:\s*;\s*charset\s*=\s*(?:utf-8|"utf-8"))?$/i.test(type)) return false;
   const age=headers.get('age');
   if(age!==null && age!=='0') return false;
+  // A row range reported by PostgREST is distinct from a partial byte body.
+  if(/^bytes\b/i.test(headers.get('content-range')??'')) return false;
   const size=headers.get('content-length');
+  const transfer=headers.get('transfer-encoding');
+  if(transfer!==null && (size!==null || !/^chunked$/i.test(transfer))) return false;
+  const encoding=headers.get('content-encoding');
+  if(encoding!==null && !/^(identity|gzip|br|deflate|zstd)$/i.test(encoding)) return false;
   if(size===null) return true;
   if(!/^[1-9][0-9]{0,4}$/.test(size) || Number(size)>32768) return false;
   // Fetch can return a decoded body with a compressed Content-Length.
-  const encoding=headers.get('content-encoding');
-  if(encoding!==null && encoding!=='identity') return /^(gzip|br|deflate|zstd)$/i.test(encoding);
+  if(encoding!==null && !/^identity$/i.test(encoding)) return true;
   return Number(size)===bytes;
 }
 
@@ -25,7 +30,11 @@ export function matchesReaderResponse(result,expectedURL,bytes){
 export function uniqueProofObject(source){
   if(typeof source!=='string' || source.length>32768) throw new Error('Invalid proof record');
   let members=0;
-  const record=JSON.parse(source,(_key,value)=>{
+  const record=JSON.parse(source,(_key,value,context)=>{
+    // Only PR and revision numbers are numeric. Require the original integer
+    // token so rounding during JSON.parse cannot change either identity.
+    if(typeof value==='number' && (!Number.isSafeInteger(value) || value<=0 ||
+        context?.source!==String(value))) throw new Error('Invalid proof number');
     if(value && typeof value==='object' && !Array.isArray(value)) members+=Object.keys(value).length;
     return value;
   });

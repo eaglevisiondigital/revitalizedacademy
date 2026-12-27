@@ -34,7 +34,7 @@ export function bindingFor(build) {
   insist(typeof build?.head==='string' && /^[a-f0-9]{40}$/.test(build.head) &&
     typeof build.deploy==='string' && /^[a-f0-9]{24}$/.test(build.deploy));
   const proof=Object.hasOwn(build,'proofRun');
-  if(proof) insist(stamp.disposable(build.proofRun,build.deploy));
+  if(proof) insist(stamp.disposable(build.proofRun,build.deploy,build.head));
   return Object.freeze({
     repository:'eaglevisiondigital/revitalizedacademy', pr:456, branch:'codex/rva-recovery-test-20261226',
     site, context:'deploy-preview', published:false, origin:alias, project:'nqijwrtgnivvkocwqkmh',
@@ -95,7 +95,7 @@ async function decision(transport, reader, anon, binding, op) {
 
 // Both lanes read the same authority. A proof stamp and an operational
 // route are mutually exclusive, even when a caller supplies a valid policy.
-export function decisionReader(env,context,build,op,transport){
+export function decisionReader(env,context,build,op,transport,bindProofReader){
   const binding=bindingFor(build);
   const checkLocal=()=>{
     if (binding.proof_run) insist(op==='proof' && env.get('RVA_RECOVERY456_DISPOSABLE_RUN')===binding.proof_run);
@@ -111,9 +111,15 @@ export function decisionReader(env,context,build,op,transport){
     typeof anon==='string' && /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)?$/.test(anon) && reader!==anon);
   // Syntax and consistency are local checks only. The isolated role and
   // project are enforced at the decision RPC. Never select a fallback.
+  // The disposable worker can remember a mismatch, never a reusable token.
+  const proofReader=op==='proof'?hash('sha256',JSON.stringify([reader,anon])):null;
   const checkReader=()=>{
     checkLocal();
     insist(reader===env.get('RVA_RECOVERY456_POLICY_READER') && anon===env.get('RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY'));
+    if(op==='proof'){
+      insist(typeof bindProofReader==='function');
+      bindProofReader(proofReader);
+    }
   };
   const read=async()=>{
     checkReader();

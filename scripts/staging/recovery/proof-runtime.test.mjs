@@ -460,3 +460,112 @@ test('proof a terminal receipt with duplicate stop fields cannot corroborate a s
   assert.deepEqual(await f.request(),denied);
   assert.equal(f.calls.length,1);
 });
+
+test('proof a new reader on a warm worker is denied locally even after an earlier success',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  assert.equal((await f.request()).status,200);
+  f.changes.set('RVA_RECOVERY456_POLICY_READER','different.reader.synthetic');
+  assert.deepEqual(await f.request(),denied);
+  assert.equal(f.calls.length,2);
+  f.changes.clear();
+  assert.deepEqual(await f.request(),denied);
+  assert.equal(f.calls.length,2);
+});
+
+test('proof project input drift blocks a concurrent request and its older pending grant',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const resume=await f.pauseSecondRead();
+  f.changes.set('RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY','other-project');
+  const concurrent=await f.request();
+  f.changes.clear();
+  const pending=await resume();
+  assert.deepEqual(concurrent,denied);
+  assert.deepEqual(pending,denied);
+  assert.equal(f.calls.length,2);
+});
+
+test('proof clock rollback between matching reads cannot complete a grant',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const resume=await f.pauseSecondRead();
+  f.advance(-1);
+  assert.deepEqual(await resume(),denied);
+  assert.equal(f.calls.length,2);
+});
+
+test('proof a decision already observed at expiry cannot reopen on a clock rollback',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  f.advance(589000);
+  assert.deepEqual(await f.request(),denied);
+  f.advance(-1);
+  assert.deepEqual(await f.request(),denied);
+});
+
+test('proof expired rotation still prevents a fresh nonce from restoring the earlier grant',async t=>{
+  const f=setup(t);
+  let old;
+  f.publish(1);f.state.enabled=true;
+  f.adjust=v=>{old??=v;return v;};
+  assert.equal((await f.request()).status,200);
+  f.publish(2,{allow:{proof:f.utc(2000)}});
+  f.advance(1000);
+  assert.deepEqual(await f.request(),denied);
+  f.adjust=v=>({...old,nonce:v.nonce});
+  assert.deepEqual(await f.request(),denied);
+  assert.equal(f.calls.length,4);
+});
+
+test('proof in-flight decisions cannot fall back behind a newer expired revision',async t=>{
+  const f=setup(t);
+  let old;
+  f.publish(1);f.state.enabled=true;
+  f.adjust=v=>{old??=v;return v;};
+  const resume=await f.pauseSecondRead();
+  f.publish(2,{allow:{proof:f.utc(2000)}});
+  f.advance(1000);
+  const expired=await f.request();
+  f.adjust=v=>({...old,nonce:v.nonce});
+  const pending=await resume();
+  assert.deepEqual(expired,denied);
+  assert.deepEqual(pending,denied);
+  assert.equal(f.calls.length,3);
+});
+
+test('proof the decision revision cannot be rounded to a valid revision on either read',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  for(const step of [1,2]){
+    const start=f.calls.length;
+    f.serialize=(json,n)=>n===start+step?json.replace('"revision":1','"revision":1.00000000000000001'):json;
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,start+step);
+  }
+});
+
+test('proof a matching digest cannot legitimize a rounded PR number inside a binding',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  f.adjust=v=>{
+    const policy=v.policy.replace('"pr":456','"pr":456.000000000000001');
+    return {...v,policy,policy_digest:digest(policy)};
+  };
+  assert.deepEqual(await f.request(),denied);
+  assert.equal(f.calls.length,1);
+});
+
+test('proof an incomplete or ambiguously encoded reader response denies on either read',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  for(const patch of [{'content-range':'bytes 0-9/500'},{'content-encoding':'unknown'},
+    {'transfer-encoding':'chunked, chunked'}]){
+    for(const step of [1,2]){
+      const start=f.calls.length;
+      f.headers=n=>n===start+step?patch:{};
+      assert.deepEqual(await f.request(),denied);
+      assert.equal(f.calls.length,start+step);
+    }
+  }
+});

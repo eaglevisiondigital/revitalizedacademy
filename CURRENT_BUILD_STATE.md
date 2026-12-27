@@ -1,3 +1,7 @@
+## Draft #456 · Offline reader continuity · Dec 27, 2026
+
+The nonbilling proof now denies changed reader inputs across requests on the same worker, clock rollback, stale permissions following an expired rotation, ambiguous numeric fields and inconsistent response framing. It excludes the ordinary preview from `1faec42` and placeholder build identifiers. Fifteen new denial tests raise the offline build minimum to 122. The [held evidence register](docs/engineering/recovery-held-evidence.md) distinguishes the separate delivery and inbox decisions, refund settlement and isolated gift-card proof. Existing preview reader availability remains unproven. Both SQL overlays are unchanged and uninstalled. All hosted decisions and Phase B remain held.
+
 ## Draft #456 · Nonbilling reader denials · Dec 27, 2026
 
 Additional offline checks reject mismatched response origins, ambiguous records, contradictory framing and policy windows spanning more than one ten-minute exercise. The [held evidence register](docs/engineering/recovery-held-evidence.md) lists the missing hosted evidence for inbox delivery, refunds and gift cards. Reader binding remains unproven. No overlay, provisioning, hosted exercise, messaging, transaction or release is authorized.

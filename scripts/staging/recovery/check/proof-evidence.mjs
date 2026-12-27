@@ -16,7 +16,7 @@ export function verifyProof(t) {
   if (!shape(t,[...Object.keys(stages),'commit'])) return false;
   const c=t.commit;
   if (!shape(c,['head','deploy','exercise_id','enabled','revision','policy_digest','stopped_at','committed_at']) ||
-      !hex(c.head,40) || !hex(c.deploy,24) || !stamp.disposable(c.exercise_id,c.deploy) || c.enabled!==false || c.revision!==3 ||
+      !stamp.disposable(c.exercise_id,c.deploy,c.head) || c.enabled!==false || c.revision!==3 ||
       !hex(c.policy_digest,64) || !utc(c.stopped_at) || !utc(c.committed_at) || c.stopped_at>c.committed_at) return false;
 
   const seen=new Set([c.exercise_id]), grants=new Map();

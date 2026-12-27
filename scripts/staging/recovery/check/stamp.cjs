@@ -1,9 +1,11 @@
 'use strict';
 const assert=require('node:assert/strict');
 const preserved=new Set(['6b3109c2b5f99f7342634087','6b312f28a4105f674435abd3','6b31437af0ac577e72b4f60c','6b31568fe07c6a56efb02878',
-  '6b315ec0501ce6c2482a774b']);
-function disposable(run,deploy) {
-  return typeof run==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(run) &&
+  '6b315ec0501ce6c2482a774b','6b316854f3d2796f4f1f31f3']);
+function disposable(run,deploy,head) {
+  return typeof head==='string' && /^[a-f0-9]{40}$/.test(head) && /[1-9a-f]/.test(head) &&
+    typeof deploy==='string' && /^[a-f0-9]{24}$/.test(deploy) && /[1-9a-f]/.test(deploy) &&
+    typeof run==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(run) &&
     /[1-9a-f]/.test(run) && !preserved.has(deploy);
 }
 function buildStamp(e) {
@@ -14,7 +16,7 @@ function buildStamp(e) {
   const stamp={head:e.COMMIT_REF,deploy:e.DEPLOY_ID};
   const run=e.RVA_RECOVERY456_DISPOSABLE_RUN;
   if(run!==undefined){
-    assert(disposable(run,stamp.deploy),'Invalid disposable proof stamp');
+    assert(disposable(run,stamp.deploy,stamp.head),'Invalid disposable proof stamp');
     stamp.proofRun=run;
   }
   return Object.freeze(stamp);
