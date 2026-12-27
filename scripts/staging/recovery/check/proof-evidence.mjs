@@ -1,5 +1,5 @@
-// Offline correlation only. The operator supplies a separate committed-row
-// readback. This cannot authenticate the origin of a transcript or grant access.
+// Offline correlation only. The review must be recorded independently of the
+// six responses and stopped-row readback. No record here grants permission.
 import stamp from './stamp.cjs';
 import {maxWindowMs} from '../proof-input.mjs';
 
@@ -12,14 +12,29 @@ const hex=(s,n)=>typeof s==='string' && s.length===n && /^[a-f0-9]+$/.test(s);
 const uuid=s=>typeof s==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(s) && /[1-9a-f]/.test(s);
 const utc=s=>typeof s==='string' && s.length===24 && Number.isFinite(Date.parse(s)) && new Date(s).toISOString()===s;
 
-export function verifyProof(t) {
-  if (!shape(t,[...Object.keys(stages),'commit'])) return false;
+function validReview(review) {
+  if (!shape(review,['head','deploy','exercise_id','starts_at','expires_at','first','second']) ||
+      !stamp.disposable(review.exercise_id,review.deploy,review.head) ||
+      !utc(review.starts_at) || !utc(review.expires_at) || review.starts_at>=review.expires_at ||
+      Date.parse(review.expires_at)-Date.parse(review.starts_at)>maxWindowMs) return false;
+  for (const grant of [review.first,review.second]) {
+    if (!shape(grant,['policy_digest','valid_until']) || !hex(grant.policy_digest,64) ||
+        !utc(grant.valid_until) || grant.valid_until<=review.starts_at ||
+        grant.valid_until>review.expires_at) return false;
+  }
+  return review.first.policy_digest!==review.second.policy_digest;
+}
+
+export function verifyProof(t,review) {
+  if (!validReview(review) || !shape(t,[...Object.keys(stages),'commit'])) return false;
   const c=t.commit;
   if (!shape(c,['head','deploy','exercise_id','enabled','revision','policy_digest','stopped_at','committed_at']) ||
-      !stamp.disposable(c.exercise_id,c.deploy,c.head) || c.enabled!==false || c.revision!==3 ||
-      !hex(c.policy_digest,64) || !utc(c.stopped_at) || !utc(c.committed_at) || c.stopped_at>c.committed_at) return false;
+      c.head!==review.head || c.deploy!==review.deploy || c.exercise_id!==review.exercise_id ||
+      c.enabled!==false || c.revision!==3 || c.policy_digest!==review.second.policy_digest ||
+      !utc(c.stopped_at) || !utc(c.committed_at) || c.stopped_at<review.starts_at ||
+      c.stopped_at>c.committed_at || c.committed_at>=review.second.valid_until) return false;
 
-  const seen=new Set([c.exercise_id]), grants=new Map();
+  const seen=new Set([c.exercise_id]);
   function fresh(id) {
     if (!uuid(id) || seen.has(id)) return false;
     seen.add(id);
@@ -46,19 +61,14 @@ export function verifyProof(t) {
         if (!shape(read,['nonce','revision','policy_digest','stopped_at','committed_at','observed_at']) ||
             read.policy_digest!==c.policy_digest || read.stopped_at!==c.stopped_at ||
             read.committed_at!==c.committed_at || !utc(read.observed_at) ||
-            read.observed_at<lastObserved || read.observed_at>=grants.get(2).valid_until) return false;
+            read.observed_at<lastObserved || read.observed_at>=review.second.valid_until) return false;
         lastObserved=read.observed_at;
       } else {
-        if (!shape(read,['nonce','revision','policy_digest','valid_until']) || !utc(read.valid_until)) return false;
-        const prior=grants.get(revision);
-        if (prior && (read.policy_digest!==prior.policy_digest || read.valid_until!==prior.valid_until)) return false;
-        grants.set(revision,read);
+        const expected=revision===1?review.first:review.second;
+        if (!shape(read,['nonce','revision','policy_digest','valid_until']) ||
+            read.policy_digest!==expected.policy_digest || read.valid_until!==expected.valid_until) return false;
       }
     }
   }
-  // All deadlines and terminal observations must be possible within
-  // one exercise. An ordered set of timestamps alone is insufficient.
-  const times=[grants.get(1).valid_until,grants.get(2).valid_until,c.stopped_at,lastObserved].map(Date.parse);
-  return Math.max(...times)-Math.min(...times)<=maxWindowMs &&
-    grants.get(1).policy_digest!==c.policy_digest && grants.get(2).policy_digest===c.policy_digest;
+  return true;
 }

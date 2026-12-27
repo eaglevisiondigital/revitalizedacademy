@@ -88,3 +88,10 @@ test('proof build cannot designate a placeholder or the accepted ordinary previe
       {DEPLOY_ID:'6b316854f3d2796f4f1f31f3'}])
     assert.throws(()=>stamp.buildStamp({...cfg,...patch}));
 });
+
+test('proof the accepted 383c4f9 preview cannot acquire a disposable stamp',()=>{
+  const cfg={...meta,COMMIT_REF:'383c4f9a41a3137634859bb0adef20f6d9d9c76a',
+    DEPLOY_ID:'6b317176e4480a1a3ce8c581'};
+  assert.throws(()=>stamp.buildStamp({...cfg,RVA_RECOVERY456_DISPOSABLE_RUN:randomUUID()}));
+  assert.throws(()=>bindingFor({head:cfg.COMMIT_REF,deploy:cfg.DEPLOY_ID,proofRun:randomUUID()}));
+});

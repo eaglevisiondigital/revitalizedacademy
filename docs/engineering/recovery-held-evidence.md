@@ -2,7 +2,13 @@
 
 **27 December 2026 · Draft #456 · All three BLOCKED · No permission to execute**
 
-Based on DT’s accepted record through [1faec42](https://github.com/eaglevisiondigital/revitalizedacademy/commit/1faec4292a5d98cf2cc91f3cba3cff7bdfec0797). No new payment or inbox records were read. Each item needs separate approval. Decisions 01–04 remain held and cover only the nonbilling proof.
+Based on DT’s accepted record through [383c4f9](https://github.com/eaglevisiondigital/revitalizedacademy/commit/383c4f9a41a3137634859bb0adef20f6d9d9c76a). No new payment or inbox records were read. Each item needs separate approval. Decisions 01–04 remain held and cover only the nonbilling proof. Reader availability is unproven.
+
+| Item | Outside evidence still missing | Insufficient evidence |
+|---|---|---|
+| H5 | Matching branded messages received in the sole designated TEST inbox | Render, queue, transport acknowledgement or an earlier first-payment receipt |
+| H7 | Final settlement of a named eligible TEST sale with a positive refundable balance | A pending sale, authorization or the CA$3.00 void |
+| H10 | An isolated hosted TEST gift service with a funded order, one credit and durable redemption balances | Offline fixture results or DT’s retained H9 grade |
 
 ## H5 · Inbox delivery
 
@@ -18,7 +24,7 @@ Based on DT’s accepted record through [1faec42](https://github.com/eaglevision
 
 **Decision needed.** Obtain separately authorized settlement evidence first. Require TEST identity, transaction reference, final settlement state and time, currency, original amount, prior reversals and remaining balance. Only then could David separately authorize an exact refund amount against that reference. A pending or ambiguous result stays held.
 
-**Close with** one confirmed refund tied to that original, one matching ledger adjustment and a reconciled remaining balance. Settlement alone gives no authority to refund. No substitute transaction or resubmission.
+**Close with** one confirmed refund tied to that original, one matching ledger adjustment and a reconciled remaining balance. Settlement establishes eligibility only. It grants no authority to refund and does not complete H7. No substitute transaction or resubmission.
 
 ## H10 · Gift cards
 

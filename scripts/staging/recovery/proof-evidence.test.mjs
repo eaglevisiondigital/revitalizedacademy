@@ -5,9 +5,16 @@ import {randomUUID} from 'node:crypto';
 import {verifyProof} from './check/proof-evidence.mjs';
 
 // Purely fictional records on a fixed clock.
-function transcript() {
-  const build={head:'a'.repeat(40),deploy:'b'.repeat(24),exercise_id:randomUUID()};
-  const worker=randomUUID(), time=ms=>new Date(ms).toISOString();
+const time=ms=>new Date(ms).toISOString();
+function plan(){
+  return {head:'a'.repeat(40),deploy:'b'.repeat(24),exercise_id:randomUUID(),
+    starts_at:time(0),expires_at:time(600000),
+    first:{policy_digest:'1'.repeat(64),valid_until:time(15000)},
+    second:{policy_digest:'2'.repeat(64),valid_until:time(15000)}};
+}
+function transcript({head,deploy,exercise_id}=plan()) {
+  const build={head,deploy,exercise_id};
+  const worker=randomUUID();
   const stop={revision:3,policy_digest:'2'.repeat(64),stopped_at:time(9000),committed_at:time(9100)};
   const grant=revision=>({nonce:randomUUID(),revision,policy_digest:String(revision).repeat(64),valid_until:time(15000)});
   const terminal=ms=>({nonce:randomUUID(),...stop,observed_at:time(ms)});
@@ -27,16 +34,66 @@ function transcript() {
 
 function deny(...mutations) {
   for (const mutate of mutations) {
-    const t=transcript();
-    mutate(t);
-    assert.equal(verifyProof(t),false,String(mutate));
+    const review=plan(), t=transcript(review);
+    mutate(t,review);
+    assert.equal(verifyProof(t,review),false,String(mutate));
   }
 }
 
 test('proof correlates two grants, both interruptions, warm and fresh denials and independent commit',()=>{
-  const t=transcript();
-  assert.equal(verifyProof(t),true);
-  for (const key of Object.keys(t)) assert.equal(verifyProof({...t,[key]:null}),false,key);
+  const review=plan(), t=transcript(review);
+  assert.equal(verifyProof(t,review),true);
+  for (const key of Object.keys(t)) assert.equal(verifyProof({...t,[key]:null},review),false,key);
+});
+
+test('proof a transcript cannot supply its own review target',()=>{
+  const review=plan(), t=transcript(review);
+  for(const invalid of [undefined,null,{},t.commit,{...review,extra:true},{...review,second:null}])
+    assert.equal(verifyProof(t,invalid),false);
+  for(const key of Object.keys(review)){
+    const incomplete={...review};
+    delete incomplete[key];
+    assert.equal(verifyProof(t,incomplete),false);
+  }
+});
+
+test('proof a different coherent build or exercise cannot satisfy the requested review',()=>{
+  for(const changes of [{head:'c'.repeat(40)},{deploy:'d'.repeat(24)},{exercise_id:randomUUID()}]){
+    const review=plan();
+    assert.equal(verifyProof(transcript({...review,...changes}),review),false);
+  }
+});
+
+test('proof each revision must match its own independently recorded digest and deadline',()=>{
+  for(const stage of ['first','second']){
+    deny((t,p)=>p[stage].policy_digest='9'.repeat(64),
+      (t,p)=>p[stage].valid_until=time(14999),
+      (t,p)=>p[stage].extra=true);
+  }
+  deny((t,p)=>{[p.first,p.second]=[p.second,p.first];});
+});
+
+test('proof internal consistency does not permit rewriting every copy of a policy digest',()=>{
+  for(const rev of [1,2]){
+    deny(t=>{
+      for(const r of Object.values(t)){
+        for(const read of r.body?.reads??[])
+          if(read.revision===rev || (rev===2 && read.revision===3)) read.policy_digest='4'.repeat(64);
+      }
+      if(rev===2) t.commit.policy_digest='4'.repeat(64);
+    });
+  }
+});
+
+test('proof stop and policy bounds must fit the exact reviewed exercise window',()=>{
+  deny((t,p)=>p.starts_at=time(9001), (t,p)=>p.expires_at=time(14999),
+    (t,p)=>p.expires_at=time(600001), (t,p)=>p.starts_at='1970-01-01T00:00:00Z',
+    (t,p)=>p.expires_at=p.starts_at);
+});
+
+test('proof simultaneous substitution of a preserved preview in plan and trace is denied',()=>{
+  const review={...plan(),deploy:'6b317176e4480a1a3ce8c581'};
+  assert.equal(verifyProof(transcript(review),review),false);
 });
 
 test('proof rejects a bare 403, wrong status, missing read or additional response field',()=>{

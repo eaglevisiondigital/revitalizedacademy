@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const preserved=new Set(['6b3109c2b5f99f7342634087','6b312f28a4105f674435abd3','6b31437af0ac577e72b4f60c','6b31568fe07c6a56efb02878',
-  '6b315ec0501ce6c2482a774b','6b316854f3d2796f4f1f31f3']);
+  '6b315ec0501ce6c2482a774b','6b316854f3d2796f4f1f31f3','6b317176e4480a1a3ce8c581']);
 function disposable(run,deploy,head) {
   return typeof head==='string' && /^[a-f0-9]{40}$/.test(head) && /[1-9a-f]/.test(head) &&
     typeof deploy==='string' && /^[a-f0-9]{24}$/.test(deploy) && /[1-9a-f]/.test(deploy) &&

@@ -95,36 +95,47 @@ async function decision(transport, reader, anon, binding, op) {
 
 // Both lanes read the same authority. A proof stamp and an operational
 // route are mutually exclusive, even when a caller supplies a valid policy.
-export function decisionReader(env,context,build,op,transport,bindProofReader){
+export function decisionReader(env,context,build,op,transport,guard){
   const binding=bindingFor(build);
-  const checkLocal=()=>{
-    if (binding.proof_run) insist(op==='proof' && env.get('RVA_RECOVERY456_DISPOSABLE_RUN')===binding.proof_run);
-    else insist(operations.includes(op));
+  const proof=op==='proof';
+  insist(binding.proof_run ? proof : operations.includes(op));
+  if(proof) insist(typeof guard?.bindReader==='function' && typeof guard.interrupt==='function');
+
+  // Do not latch client input. Only a trusted local configuration failure
+  // interrupts this disposable worker. No fallback reader or alternate role.
+  function localPair(){
     insist(context.site?.id===site && context.deploy?.context==='deploy-preview' &&
-      context.deploy.published===false && context.deploy.id===binding.deploy &&
-      env.get('RVA_RECOVERY456_STOP')==='false' && sandbox(env));
-  };
-  checkLocal();
-  const reader=env.get('RVA_RECOVERY456_POLICY_READER');
-  const anon=env.get('RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY');
-  insist(typeof reader==='string' && /^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/.test(reader) &&
-    typeof anon==='string' && /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)?$/.test(anon) && reader!==anon);
-  // Syntax and consistency are local checks only. The isolated role and
-  // project are enforced at the decision RPC. Never select a fallback.
-  // The disposable worker can remember a mismatch, never a reusable token.
-  const proofReader=op==='proof'?hash('sha256',JSON.stringify([reader,anon])):null;
-  const checkReader=()=>{
-    checkLocal();
-    insist(reader===env.get('RVA_RECOVERY456_POLICY_READER') && anon===env.get('RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY'));
-    if(op==='proof'){
-      insist(typeof bindProofReader==='function');
-      bindProofReader(proofReader);
+      context.deploy.published===false && context.deploy.id===binding.deploy);
+    try {
+      if(proof) insist(env.get('RVA_RECOVERY456_DISPOSABLE_RUN')===binding.proof_run);
+      insist(env.get('RVA_RECOVERY456_STOP')==='false' && sandbox(env));
+      const reader=env.get('RVA_RECOVERY456_POLICY_READER');
+      const anon=env.get('RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY');
+      insist(typeof reader==='string' && /^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/.test(reader) &&
+        typeof anon==='string' && /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)?$/.test(anon) && reader!==anon);
+      // Local consistency cannot attest to the hosted role or its privileges.
+      if(proof) guard.bindReader(hash('sha256',JSON.stringify([reader,anon])));
+      return {reader,anon};
+    } catch(error) {
+      if(proof) guard.interrupt();
+      throw error;
     }
-  };
+  }
+  const {reader,anon}=localPair();
+  function checkReader(){
+    const current=localPair();
+    insist(current.reader===reader && current.anon===anon);
+  }
   const read=async()=>{
     checkReader();
-    const value=await decision(transport,reader,anon,binding,op);
-    checkReader();
+    let value;
+    try {
+      value=await decision(transport,reader,anon,binding,op);
+    } finally {
+      // A rejected or incomplete read must not hide a local interruption.
+      if(proof) checkReader();
+    }
+    if(!proof) checkReader();
     return value;
   };
   return {binding,read};

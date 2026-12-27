@@ -31,25 +31,25 @@ function grant(value,binding,pin,p,guard){
 export function proofGuard(){
   const windowFits=proofWindow();
   let latest,terminal,stopped=false;
-  let readerTag,readerChanged=false,lastTime=-Infinity;
+  let readerTag,interrupted=false,lastTime=-Infinity;
+  function interrupt(){interrupted=true;}
   function bindReader(tag){
     readerTag??=tag;
-    if(readerTag!==tag) readerChanged=true;
-    check(!readerChanged);
+    check(!interrupted && readerTag===tag);
   }
   function observe(value,policy){
     const {revision,policy_digest,stopped_at,committed_at}=value;
     if(value.stopped){
       // Even an incomplete stop receipt closes this handler to grants.
       stopped=true;
-      check(!readerChanged);
+      check(!interrupted);
       if(latest) check(revision===latest.revision+1 && policy_digest===latest.policy_digest);
       const record={revision,policy_digest,stopped_at,committed_at};
       if(terminal) check(exact(terminal,record));
       terminal=record;
       return;
     }
-    check(!stopped && !readerChanged);
+    check(!stopped && !interrupted);
     if(latest) check(revision>latest.revision ||
       (revision===latest.revision && policy_digest===latest.policy_digest));
     check(windowFits(policy.starts_at,policy.expires_at));
@@ -59,7 +59,7 @@ export function proofGuard(){
     lastTime=now;
     return now;
   }
-  return {bindReader,observe};
+  return {bindReader,interrupt,observe};
 }
 
 export async function nonbillingProof(request,env,context,build,transport,worker_id,guard){
@@ -68,7 +68,7 @@ export async function nonbillingProof(request,env,context,build,transport,worker
   const pin=env.get('RVA_RECOVERY456_PROOF_DIGEST');
   check(/^Bearer [a-f0-9]{64}$/.test(token) && typeof pin==='string' && /^[a-f0-9]{64}$/.test(pin) &&
     timingSafeEqual(hash('sha256',token.slice(7),'buffer'),Buffer.from(pin,'hex')));
-  const {binding,read}=decisionReader(env,context,build,'proof',transport,guard.bindReader);
+  const {binding,read}=decisionReader(env,context,build,'proof',transport,guard);
   const reads=[];
   const trace={head:binding.head,deploy:binding.deploy,exercise_id:binding.proof_run,worker_id,
     request_id:randomUUID(),reads};

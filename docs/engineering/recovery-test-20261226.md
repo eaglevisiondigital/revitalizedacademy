@@ -63,7 +63,7 @@ The earlier David approval PDF is superseded in full. Its page 3 contains an obs
 
 ### Reader availability and stale decisions
 
-The ordinary preview `6b31568fe07c6a56efb02878` at `2ce7e51` remains unproven for reader availability. Its build stamp omits runtime inputs. The function entry reads `Netlify.env` at invocation. A Ready result, current site settings or a later successful disposable proof cannot establish an older function's actual bindings. The five reserved build IDs are excluded by the build stamp and verifier. The unchanged SQL separately excludes the three IDs known when it was reviewed.
+The ordinary preview `6b31568fe07c6a56efb02878` at `2ce7e51` remains unproven for reader availability. Its build stamp omits runtime inputs. The function entry reads `Netlify.env` at invocation. A Ready result, current site settings or a later successful disposable proof cannot establish an older function's actual bindings. The build stamp and verifier exclude every ID in the preserved set. The unchanged SQL separately excludes the three IDs known when it was reviewed.
 
 Before and after every decision the handler checks the same reader and public project input. Malformed or equal inputs, drift or RPC rejection deny access. Syntax cannot attest to a role. Decision 01 would require redacted, deployment-specific evidence of the server binding, issuer, target, validity and scope. Decision 02 covers only the two uninstalled sources above. Decision 03 would require independent proof of the effective role and denied alternative callers. Decision 04 would require separately approved fresh, correlated reads and committed stop evidence on the designated disposable build. No current approval authorizes any of these actions.
 
@@ -90,6 +90,10 @@ Within one handler, the latest observed proof revision and digest can only deny 
 The dedicated callback accepts a strict raw-body signature and an epoch-second nonce no more than five minutes old. Opaque nonces and unknown payloads fail closed. The server checks TEST identity, order, amount, currency, processor, action and outcome. The database associates each event and transaction once with the claimed invoice and compares the two arrivals in either order. One source alone cannot post or advance retries. Conflicts freeze the attempt. No provider compatibility, callback isolation, actual replacement, payment, scheduled execution or delivery is claimed by these tests.
 
 ### Offline authority and denial tests
+
+The ordinary preview `6b317176e4480a1a3ce8c581` at `383c4f9` is reserved. Its reader binding remains unproven. A disposable worker that observes a local stop, unavailable reader, conflicting project input or changed exercise closes to further proof, including pending decisions. Local checks run even when a read fails. Restoring the setting cannot clear that worker’s denial. This memory is local to the worker. A fresh worker still needs the primary authority and the database stop.
+
+For offline evidence, `verifyProof(transcript, review)` requires separate review values. Record the exact `head`, `deploy`, `exercise_id`, `starts_at` and `expires_at` from the independently reviewed exercise. The `first` and `second` objects each require `policy_digest` and `valid_until` from their respective reviewed policies. The transcript contains the six response records and the separate committed-row readback. Never derive the review from those observations. The verifier checks consistency and timing only. Authenticating the origin of each input remains a separate obligation. No reviewed target, policy or permission is created by these tests.
 
 From the repository root with Node 24 and installed dependencies, the preview runs the original denial cases and the runtime tests under a process-wide network block. No database, hosted sessions or real transports are involved. The separate PostgreSQL tests are outside this round.
 

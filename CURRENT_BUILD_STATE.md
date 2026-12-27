@@ -1,3 +1,7 @@
+## Draft #456 · Offline interruption and evidence checks · Dec 27, 2026
+
+The nonbilling worker now holds pending and future proofs after it observes a local stop or reader interruption, including on rejected reads. The offline verifier compares the observations against a separate build, exercise, window and two policy records. The ordinary preview at `383c4f9` is reserved. Eighteen denial cases raise the offline build minimum to 140. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Existing preview reader binding is unproven. Neither SQL overlay changed. Decisions 01–04, prerequisite B and Phase B remain held.
+
 ## Draft #456 · Offline reader continuity · Dec 27, 2026
 
 The nonbilling proof now denies changed reader inputs across requests on the same worker, clock rollback, stale permissions following an expired rotation, ambiguous numeric fields and inconsistent response framing. It excludes the ordinary preview from `1faec42` and placeholder build identifiers. Fifteen new denial tests raise the offline build minimum to 122. The [held evidence register](docs/engineering/recovery-held-evidence.md) distinguishes the separate delivery and inbox decisions, refund settlement and isolated gift-card proof. Existing preview reader availability remains unproven. Both SQL overlays are unchanged and uninstalled. All hosted decisions and Phase B remain held.

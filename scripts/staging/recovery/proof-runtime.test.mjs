@@ -31,8 +31,12 @@ function setup(t){
   const unexpected=[],calls=[],nonces=new Set();
   function trip(reason){unexpected.push(reason);throw Error('Unexpected activity');}
   const changes=new Map();
-  const env=Object.freeze({get:k=>changes.has(k)?changes.get(k):
-    Object.hasOwn(settings,k)?settings[k]:trip('unapproved setting '+k)});
+  const env=Object.freeze({get(k){
+    const value=changes.has(k)?changes.get(k):
+      Object.hasOwn(settings,k)?settings[k]:trip('unapproved setting '+k);
+    if(value instanceof Error) throw value;
+    return value;
+  }});
   const state={enabled:false,revision:0};
   let policy,commit=null,pending=null,barrier=null;
   function publish(revision,changes={}){
@@ -94,9 +98,9 @@ function setup(t){
       assert.ok(!encoded.includes(forbidden));
     return {status:res.status,body};
   }
-  async function pauseSecondRead(){
+  async function pauseSecondRead(handler=warm){
     const b=barrier={entered:Promise.withResolvers(),resume:Promise.withResolvers(),at:calls.length+2};
-    const result=request();
+    const result=request(handler);
     await Promise.race([b.entered.promise,result.then(()=>assert.fail('request ended before its final read'))]);
     return ()=>{b.resume.resolve();return result;};
   }
@@ -123,6 +127,11 @@ async function trace(t,adjust){
   const denied={status:403,body:{code:'held'}};
   assert.deepEqual(await f.request(),denied);
   f.publish(1);
+  // Record expected values from synthetic policy publication, independently
+  // of the decision responses and the later stopped-row readback.
+  const review={head:f.build.head,deploy:f.build.deploy,exercise_id:f.build.proofRun,
+    starts_at:f.utc(0),expires_at:f.utc(600000),
+    first:{policy_digest:f.state.policy_digest,valid_until:f.utc(590000)}};
   assert.deepEqual(await f.request(),denied);
   f.state.enabled=true;
   const first=await f.request();
@@ -130,6 +139,7 @@ async function trace(t,adjust){
   const afterRotate=await f.pauseSecondRead();
   f.advance(1000);
   f.publish(2,{allow:{proof:f.utc(550000)}});
+  review.second={policy_digest:f.state.policy_digest,valid_until:f.utc(550000)};
   const rotation=await afterRotate();
   assert.equal(rotation.status,403);
   const second=await f.request();
@@ -145,19 +155,19 @@ async function trace(t,adjust){
   for(const denial of [interrupted,warm,cold]) assert.equal(denial.status,403);
   assert.throws(()=>f.publish(3));
   assert.equal(f.calls.length,14);
-  return {first,rotation,second,interrupted,warm,cold,commit};
+  return {transcript:{first,rotation,second,interrupted,warm,cold,commit},review};
 }
 
 test('proof same stamp rotates in flight and stops before expiry with a separate synthetic commit readback',async t=>{
-  const transcript=await trace(t);
-  assert.equal(verifyProof(transcript),true);
+  const {transcript,review}=await trace(t);
+  assert.equal(verifyProof(transcript,review),true);
   // Sanitized synthetic trace can be verified independently of HTTP status.
   t.diagnostic('SYNTHETIC_PROOF '+JSON.stringify(transcript));
 });
 
 test('proof unavailable commit time still denies but cannot close the stop evidence',async t=>{
   const result=await trace(t,v=>({...v,committed_at:null}));
-  assert.equal(verifyProof(result),false);
+  assert.equal(verifyProof(result.transcript,result.review),false);
 });
 
 test('proof uncorrelated or malformed stop evidence never escapes as a verified result',async t=>{
@@ -221,7 +231,7 @@ test('proof missing or mismatched reader inputs on the final response prevent re
   for(const [key,other] of [['RVA_RECOVERY456_POLICY_READER','different.reader.synthetic'],
     ['RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY','different-project']]){
     for(const value of [undefined,other]){
-      const resume=await f.pauseSecondRead();
+      const resume=await f.pauseSecondRead(f.create());
       f.changes.set(key,value);
       assert.deepEqual(await resume(),denied);
       f.changes.clear();
@@ -444,7 +454,7 @@ test('proof reader, local stop and binding disagreement at completion deny witho
     ['RVA_PAYMENTS_PREVIEW_ORIGINS',''],
   ]){
     const start=f.calls.length;
-    const resume=await f.pauseSecondRead();
+    const resume=await f.pauseSecondRead(f.create());
     f.changes.set(name,value);
     assert.deepEqual(await resume(),denied);
     assert.equal(f.calls.length,start+2);
@@ -471,6 +481,71 @@ test('proof a new reader on a warm worker is denied locally even after an earlie
   f.changes.clear();
   assert.deepEqual(await f.request(),denied);
   assert.equal(f.calls.length,2);
+});
+
+// Each configuration fault is observed by a separate disposable worker.
+// Restoring the local setting cannot erase a denial already seen in flight.
+for(const [name,key,value] of [
+  ['missing reader','RVA_RECOVERY456_POLICY_READER',undefined],
+  ['malformed reader','RVA_RECOVERY456_POLICY_READER','malformed'],
+  ['missing project input','RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY',undefined],
+  ['collapsed reader roles','RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY',offlineReader],
+  ['local emergency stop','RVA_RECOVERY456_STOP','true'],
+  ['unavailable stop flag','RVA_RECOVERY456_STOP',undefined],
+  ['unreadable reader','RVA_RECOVERY456_POLICY_READER',new Error('Synthetic unavailable input')],
+  ['changed disposable exercise','RVA_RECOVERY456_DISPOSABLE_RUN',randomUUID()],
+]){
+  test('proof interruption stays held after restoration of '+name,async t=>{
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;
+    const resume=await f.pauseSecondRead();
+    f.changes.set(key,value);
+    const deniedWhilePaused=await f.request();
+    f.changes.clear();
+    const pending=await resume();
+    assert.deepEqual(deniedWhilePaused,denied);
+    assert.deepEqual(pending,denied);
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,2);
+  });
+}
+
+test('proof final reader drift closes the worker even after the original reader returns',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const resume=await f.pauseSecondRead();
+  f.changes.set('RVA_RECOVERY456_POLICY_READER','different.reader.synthetic');
+  assert.deepEqual(await resume(),denied);
+  f.changes.clear();
+  assert.deepEqual(await f.request(),denied);
+  assert.equal(f.calls.length,2);
+});
+
+test('proof a rejected decision cannot hide a simultaneous local stop',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const resume=await f.pauseSecondRead();
+  f.changes.set('RVA_RECOVERY456_STOP','true');
+  f.status=403;
+  assert.deepEqual(await resume(),denied);
+  f.status=200;
+  f.changes.clear();
+  assert.deepEqual(await f.request(),denied);
+  assert.equal(f.calls.length,2);
+});
+
+test('proof a transport error cannot hide a missing public project input',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  f.adjust=v=>{
+    f.changes.set('RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY',undefined);
+    throw Error('Synthetic reader unavailable');
+  };
+  assert.deepEqual(await f.request(),denied);
+  f.adjust=v=>v;
+  f.changes.clear();
+  assert.deepEqual(await f.request(),denied);
+  assert.equal(f.calls.length,1);
 });
 
 test('proof project input drift blocks a concurrent request and its older pending grant',async t=>{
