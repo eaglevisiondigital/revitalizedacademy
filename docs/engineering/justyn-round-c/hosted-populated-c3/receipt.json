@@ -1,0 +1,230 @@
+{
+  "origin": "https://deploy-preview-427--revitalizedacademy.netlify.app",
+  "projectRef": "ferlxtisjxdvkjkgkqiy",
+  "commit": "9b799126884e5d569527703bfd02f46c2d8a81ad",
+  "runner": "3940bf9601599d745f6c822a72b224c5c7dae660",
+  "started": "2026-12-26T23:19:59.457Z",
+  "workflow": "52023965734",
+  "attempt": "1",
+  "sessions": {
+    "a": {
+      "route": "/member/",
+      "gate": "01MATAFPZZ4KDX8QQW72N2CD7W",
+      "verified": 200,
+      "matched": true,
+      "at": "2026-12-26T23:20:30.331Z",
+      "signedOut": true
+    },
+    "migrated": {
+      "route": "/member/",
+      "gate": "01MATAFR12KSVPJRC10M5ZXAEB",
+      "verified": 200,
+      "matched": true,
+      "at": "2026-12-26T23:20:31.100Z",
+      "signedOut": true
+    }
+  },
+  "notes": [
+    {
+      "item": "C3",
+      "message": "Paid member A used the original paid route. Dashboard returned 92 (HTTP 200). Profile returned 403. All 12 segments stayed blank.",
+      "at": "2026-12-26T23:20:35.002Z"
+    },
+    {
+      "item": "C3",
+      "message": "member_health_questions (summary) HTTP 200, get_my_client_dashboard (2026-12-26) HTTP 403.",
+      "at": "2026-12-26T23:20:36.896Z"
+    },
+    {
+      "item": "C3",
+      "message": "The migrated TEST membership was confirmed by justyn_test_member_access. This member has no paid activation.",
+      "at": "2026-12-26T23:20:36.896Z"
+    },
+    {
+      "item": "C3",
+      "message": "Health Score 93 matched member_health_questions.starting_score (93.35714285714286) and its stored source (93.35714285714286). The released Roadmap starting score was 93.35714285714286.",
+      "at": "2026-12-26T23:20:36.904Z"
+    },
+    {
+      "item": "C3",
+      "message": "All 12 visible chart scores and all 12 labeled values matched the member summary and the released chart by driver.",
+      "at": "2026-12-26T23:20:37.391Z"
+    }
+  ],
+  "comparisons": [
+    {
+      "key": "cellular_hydration",
+      "label": "Cellular Hydration",
+      "sourceLabel": "Cellular Hydration",
+      "source": 100,
+      "summary": 100,
+      "svg": "100",
+      "list": "100",
+      "pass": true
+    },
+    {
+      "key": "systemic_detoxification",
+      "label": "Systemic Detoxification",
+      "sourceLabel": "Systemic Detoxification",
+      "source": 100,
+      "summary": 100,
+      "svg": "100",
+      "list": "100",
+      "pass": true
+    },
+    {
+      "key": "electrobiology_rhythms",
+      "label": "Electrobiology Rhythms",
+      "sourceLabel": "Electrobiology Rhythms",
+      "source": 100,
+      "summary": 100,
+      "svg": "100",
+      "list": "100",
+      "pass": true
+    },
+    {
+      "key": "the_living_diet",
+      "label": "The Living Diet",
+      "sourceLabel": "The Living Diet",
+      "source": 75,
+      "summary": 75,
+      "svg": "75",
+      "list": "75",
+      "pass": true
+    },
+    {
+      "key": "functional_training",
+      "label": "Functional Training",
+      "sourceLabel": "Functional Training",
+      "source": 100,
+      "summary": 100,
+      "svg": "100",
+      "list": "100",
+      "pass": true
+    },
+    {
+      "key": "holistic_recovery",
+      "label": "Holistic Recovery",
+      "sourceLabel": "Holistic Recovery",
+      "source": 100,
+      "summary": 100,
+      "svg": "100",
+      "list": "100",
+      "pass": true
+    },
+    {
+      "key": "gastrointestinal_renovation",
+      "label": "G.I. Renovation",
+      "sourceLabel": "Gastrointestinal Renovation",
+      "source": 100,
+      "summary": 100,
+      "svg": "100",
+      "list": "100",
+      "pass": true
+    },
+    {
+      "key": "hormone_balancing",
+      "label": "Hormone Balancing",
+      "sourceLabel": "Hormone Balancing",
+      "source": 100,
+      "summary": 100,
+      "svg": "100",
+      "list": "100",
+      "pass": true
+    },
+    {
+      "key": "neural_repatterning",
+      "label": "Neural Repatterning",
+      "sourceLabel": "Neural Repatterning",
+      "source": 100,
+      "summary": 100,
+      "svg": "100",
+      "list": "100",
+      "pass": true
+    },
+    {
+      "key": "momentum_regimens",
+      "label": "Momentum Regimens",
+      "sourceLabel": "Momentum Regimens",
+      "source": 25,
+      "summary": 25,
+      "svg": "25",
+      "list": "25",
+      "pass": true
+    },
+    {
+      "key": "mentality_realignment",
+      "label": "Mentality Realignment",
+      "sourceLabel": "Mentality Realignment",
+      "source": 100,
+      "summary": 100,
+      "svg": "100",
+      "list": "100",
+      "pass": true
+    },
+    {
+      "key": "wise_budgeting",
+      "label": "Wise Budgeting",
+      "sourceLabel": "Wise Budgeting",
+      "source": 50,
+      "summary": 50,
+      "svg": "50",
+      "list": "50",
+      "pass": true
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "c3-paid-control.png",
+      "role": "a",
+      "at": "2026-12-26T23:20:35.002Z",
+      "url": "https://deploy-preview-427--revitalizedacademy.netlify.app/member/progress/",
+      "sha256": "02db85704ae69ed18fc213e9efa4c63da0fe391e030b08171a180469cde5249a"
+    },
+    {
+      "file": "c3-member-biometrics.png",
+      "role": "migrated",
+      "at": "2026-12-26T23:20:37.082Z",
+      "url": "https://deploy-preview-427--revitalizedacademy.netlify.app/member/progress/",
+      "sha256": "0de083faf4ca65466af08a882e5a00413521640a04ecf7ecc7548550099adeb1"
+    },
+    {
+      "file": "c3-member-drivers.png",
+      "role": "migrated",
+      "at": "2026-12-26T23:20:37.228Z",
+      "url": "https://deploy-preview-427--revitalizedacademy.netlify.app/member/progress/",
+      "sha256": "89835290c0369e5539d3132aaccce4f85fc3951e3d453e735b67c44f83004c3b"
+    },
+    {
+      "file": "c3-mobile-drivers.png",
+      "role": "migrated",
+      "at": "2026-12-26T23:20:37.390Z",
+      "url": "https://deploy-preview-427--revitalizedacademy.netlify.app/member/progress/",
+      "sha256": "9101cf60d9a23f569408e7deda233ac2db03a29bbea340459f9b357665c36f6e"
+    }
+  ],
+  "results": {
+    "C3": "PASS"
+  },
+  "before": "01MATAESV59K2D099XFZXFJSNW",
+  "run": "webf15e77d2",
+  "source": {
+    "synthetic": true,
+    "scoring": "PR 404 synthetic mixed endpoint, TEST only",
+    "version": 2,
+    "state": "released",
+    "scoringVersion": "v4-calibrated",
+    "releasedAt": "2026-12-26 23:20:17.227557+00",
+    "sha256": "8c07ebb7331843ce83aaa5f75a2d89942bdece6ddc214c640cd35755bac511ce",
+    "starting": 93.35714285714286
+  },
+  "chartCodeSha256": "a91c1d8e313748d9639102cb3b53cb67be55c1b9acb9593ae1f528e3c708dbf6",
+  "authorized": "01MATAFFNWZX70M6PWNRP2WT8A",
+  "browser": "159.0.8154.58",
+  "deploymentChecks": {
+    "C3": "01MATAFRPDB01SEVS1D6YZ3RC4"
+  },
+  "after": "01MATAFYTX2FXTSTJEZWM22EBX",
+  "stage": "complete",
+  "ended": "2026-12-26T23:20:37.911Z"
+}

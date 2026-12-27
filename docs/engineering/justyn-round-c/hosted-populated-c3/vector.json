@@ -1,0 +1,68 @@
+{
+  "case": "PR 404 mixed synthetic endpoint",
+  "mode": "endpoint_diagnostic_only",
+  "releaseEligible": false,
+  "score": 93.35714285714286,
+  "chart": [
+    {
+      "key": "cellular_hydration",
+      "label": "Cellular Hydration",
+      "score": 100
+    },
+    {
+      "key": "systemic_detoxification",
+      "label": "Systemic Detoxification",
+      "score": 100
+    },
+    {
+      "key": "electrobiology_rhythms",
+      "label": "Electrobiology Rhythms",
+      "score": 100
+    },
+    {
+      "key": "the_living_diet",
+      "label": "The Living Diet",
+      "score": 75
+    },
+    {
+      "key": "functional_training",
+      "label": "Functional Training",
+      "score": 100
+    },
+    {
+      "key": "holistic_recovery",
+      "label": "Holistic Recovery",
+      "score": 100
+    },
+    {
+      "key": "gastrointestinal_renovation",
+      "label": "Gastrointestinal Renovation",
+      "score": 100
+    },
+    {
+      "key": "hormone_balancing",
+      "label": "Hormone Balancing",
+      "score": 100
+    },
+    {
+      "key": "neural_repatterning",
+      "label": "Neural Repatterning",
+      "score": 100
+    },
+    {
+      "key": "momentum_regimens",
+      "label": "Momentum Regimens",
+      "score": 25
+    },
+    {
+      "key": "mentality_realignment",
+      "label": "Mentality Realignment",
+      "score": 100
+    },
+    {
+      "key": "wise_budgeting",
+      "label": "Wise Budgeting",
+      "score": 50
+    }
+  ]
+}
