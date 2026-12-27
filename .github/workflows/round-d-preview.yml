@@ -1,4 +1,4 @@
-name: Round D TEST preview with simulated calendar and cycle sessions
+name: Round D TEST calendar and cycle checks with simulated sessions
 on:
   pull_request:
     branches: ['codex/rva-round-c-20261222']
@@ -16,6 +16,11 @@ jobs:
        github.head_ref == 'codex/rva-elle-test-followup-20261227')
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    env:
+      EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
+      REVIEW_ID: ${{ github.event.pull_request.number }}
+      RVA_TEST_PGPORT: 5432
+      PGPASSWORD: synthetic-test-only
     services:
       postgres:
         image: pgvector/pgvector:0.8.2-pg17
@@ -38,20 +43,32 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-package-lock --no-save playwright@1.56.1
-      - name: Exercise the deployed PR with synthetic sessions and disposable PostgreSQL
+          echo "NODE_PATH=$RUNNER_TEMP/browser/node_modules" >> "$GITHUB_ENV"
+          echo "RVA_CHROMIUM_EXECUTABLE=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Offline Chromium smoke with local assets and disposable PostgreSQL
         env:
-          EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
-          REVIEW_ID: ${{ github.event.pull_request.number }}
-          RVA_TEST_PGPORT: 5432
-          PGPASSWORD: synthetic-test-only
-          RVA_PROOF_DIR: ${{ runner.temp }}/proof
-        run: |
-          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
-          export RVA_CHROMIUM_EXECUTABLE="$(command -v google-chrome)"
-          node scripts/backend/run-tests.cjs --round-d-browser
+          ROUND_D_CHECK: smoke
+          RVA_PROOF_DIR: ${{ runner.temp }}/smoke
+        run: node scripts/backend/run-tests.cjs --round-d-browser
       - uses: actions/upload-artifact@v4
         with:
           retention-days: 14
-          name: round-d-simulated-${{ github.event.pull_request.head.sha }}
+          name: round-d-offline-smoke-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/smoke
+          if-no-files-found: error
+      - name: Check whether Netlify serves this revision
+        id: preview
+        run: node scripts/staging/round-preview/round-d-check.cjs
+      - name: Verify deployed assets with simulated roles and disposable PostgreSQL
+        if: steps.preview.outputs.available == 'true'
+        env:
+          ROUND_D_CHECK: hosted
+          RVA_PROOF_DIR: ${{ runner.temp }}/proof
+        run: node scripts/backend/run-tests.cjs --round-d-browser
+      - uses: actions/upload-artifact@v4
+        if: steps.preview.outputs.available == 'true'
+        with:
+          retention-days: 14
+          name: round-d-hosted-simulated-${{ github.event.pull_request.head.sha }}
           path: ${{ runner.temp }}/proof
           if-no-files-found: error

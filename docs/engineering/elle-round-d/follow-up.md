@@ -8,7 +8,10 @@ December 27, 2026 · TEST only
 
 The draft must target `codex/rva-round-c-20261222` in this repository. Only the original Round D head and `codex/rva-elle-test-followup-20261227` run the Round D workflow. The successor gets its own numeric PR ID from GitHub. The builder checks the Netlify preview context, pull request flag, linked site, branch, revision, review URL, immutable deploy URL and TEST configuration. The preview uses synthetic payments and no deployed server or edge functions.
 
-The browser checks the deployment receipt and compares the served application files with the reviewed revision. It permits only GET requests to that preview. Browser identities are fixtures. The calendar and Cycle calls run in disposable loopback PostgreSQL under the selected test role. The transaction rolls back and produces no outbound mail. The simulated artifact cannot close a signed-in acceptance item.
+The workflow runs two distinct checks. Both use simulated browser roles and disposable loopback PostgreSQL. Each transaction rolls back without sending mail. Neither can close a signed-in acceptance item.
+
+1. The offline Chromium smoke check loads local application files with the browser disconnected. Its artifact identifies the loopback origin and explicitly records that no sign-in occurred.
+2. The hosted check first verifies the revision and TEST project in this PR’s Netlify receipt. It compares the served application files with the checked-out revision and permits only GET requests to that preview. If the receipt returns HTTP 404 on all ten attempts, the job summary reports the missing preview and the hosted step is skipped. A stale revision, unexpected project or other HTTP failure fails the check. The workflow never substitutes an earlier PR’s URL.
 
 ## Acceptance still needed
 

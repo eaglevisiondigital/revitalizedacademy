@@ -269,3 +269,49 @@ test('Round D browser jobs require a same-repository open draft against Round C 
     }
   }
 });
+
+test('Round D smoke assets stay local and match the reviewed browser sources', t => {
+  const {smokeBuild, localOrigin} = require('../scripts/staging/round-preview/round-d-check.cjs');
+  const files = smokeBuild(config.commit);
+  t.after(files.close);
+  const asset = file => files.asset(new URL(file,localOrigin));
+  const receipt = JSON.parse(fs.readFileSync(asset('/weekly-build.json'),'utf8'));
+  assert.deepEqual(receipt, {commit:config.commit,projectRef});
+  assert.match(fs.readFileSync(asset('/portal/'),'utf8'), /id="calendar-frequency"/);
+  assert.match(fs.readFileSync(asset('/member/progress/?section=program'),'utf8'), /progress\/cycle\.js/);
+  for (const file of ['portal/portal-team-calendar.js','portal/portal-coaching.js',
+    'member/progress/cycle.js','member/progress/page.js','member/progress/progress.js']) {
+    assert(fs.readFileSync(asset('/'+file)).equals(fs.readFileSync(path.join(__dirname,'..',file))));
+  }
+  for (const route of ['/round-d.json','/supabase/functions/notification-delivery/index.ts',
+    '/../../package.json',previewOrigin('428')+'/portal/','https://revitalizedacademy.com/portal/']) {
+    assert.equal(asset(route), null);
+  }
+});
+
+test('Round D labels a missing preview and rejects a stale, redirected or mismatched build', async () => {
+  const {previewAvailable} = require('../scripts/staging/round-preview/round-d-check.cjs');
+  const repo = {full_name:'eaglevisiondigital/revitalizedacademy'};
+  const env = {GITHUB_ACTIONS:'true', GITHUB_EVENT_NAME:'pull_request', GITHUB_REPOSITORY:repo.full_name,
+    REVIEW_ID:'9102', EXPECTED_COMMIT:config.commit};
+  const event = {pull_request:{draft:true,state:'open',number:9102,
+    base:{repo,ref:'codex/rva-round-c-20261222'},head:{repo,ref:successorD,sha:config.commit}}};
+  let calls = 0;
+  async function probe(response) {
+    calls = 0;
+    return previewAvailable(env,event,async (url,options) => {
+      assert.equal(url,previewOrigin(env.REVIEW_ID)+'/round-d.json');
+      assert.equal(options.redirect,'error');
+      calls++;
+      return response(calls);
+    },async()=>{});
+  }
+  const missing = () => new Response(null,{status:404});
+  assert.equal(await probe(missing),false);
+  assert.equal(calls,10);
+  assert.equal(await probe(n => n<3?missing():Response.json({commit:config.commit,projectRef})),true);
+  assert.equal(calls,3);
+  await assert.rejects(probe(()=>Response.json({commit:'0'.repeat(40),projectRef})),/matching deployment/);
+  await assert.rejects(probe(()=>Response.json({commit:config.commit,projectRef:'other'})),/Unexpected Round D/);
+  for(const status of [301,403,500]) await assert.rejects(probe(()=>new Response(null,{status})));
+});

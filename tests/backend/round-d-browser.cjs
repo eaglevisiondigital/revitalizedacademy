@@ -7,19 +7,22 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { setTimeout: pause } = require('node:timers/promises');
-const { checkDraft } = require('../../scripts/staging/round-preview/round-d.cjs');
+const { previewOrigin, localOrigin, smokeBuild } = require('../../scripts/staging/round-preview/round-d-check.cjs');
 const { Client } = require('pg');
 const { chromium } = require('playwright-core');
 const { PGHOST, PGDATABASE, RVA_TEST_DATABASE, REVIEW_ID, EXPECTED_COMMIT, RVA_PROOF_DIR } = process.env;
 if (PGHOST !== '127.0.0.1' || PGDATABASE !== RVA_TEST_DATABASE || !/^rva_gate_\d+_\d+$/.test(PGDATABASE)) {
   throw Error('Disposable loopback database required');
 }
-const hosted = Boolean(REVIEW_ID);
-if (hosted) {
+const smoke = process.env.ROUND_D_CHECK === 'smoke';
+const hosted = !smoke && Boolean(REVIEW_ID);
+let origin = localOrigin, files;
+if (process.env.CI || REVIEW_ID) {
   const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
-  checkDraft(process.env, event.pull_request);
-} else assert(!process.env.CI);
-const origin = hosted ? 'https://deploy-preview-' + REVIEW_ID + '--revitalizedacademy.netlify.app' : 'http://127.0.0.1:4197';
+  const preview = previewOrigin(process.env,event);
+  if (hosted) origin = preview;
+  else assert(smoke, 'CI requires an explicit Round D check');
+}
 const output = path.resolve(RVA_PROOF_DIR);
 const db = new Client();
 const staff = '68141214-0000-4000-8000-000000000001';
@@ -27,6 +30,11 @@ const female = '68141223-0000-4000-8000-000000000001';
 const male = '68141223-0000-4000-8000-000000000002';
 
 async function receipt() {
+  if (smoke) {
+    const local = JSON.parse(fs.readFileSync(files.asset(new URL('/weekly-build.json',origin)), 'utf8'));
+    assert.deepEqual(local, {commit:EXPECTED_COMMIT,projectRef:'ferlxtisjxdvkjkgkqiy'});
+    return;
+  }
   if (!hosted) return;
   const res = await fetch(origin + '/round-d.json', { redirect:'error', cache:'no-store', signal:AbortSignal.timeout(10000) });
   assert.equal(res.status, 200);
@@ -36,11 +44,15 @@ async function receipt() {
 async function waitForPreview() {
   for (let attempt = 0; ; attempt++) {
     try { await receipt(); break; }
-    catch (error) { if (attempt >= 35) throw error; await pause(6000); }
+    catch (error) { if (!hosted || attempt >= 35) throw error; await pause(6000); }
   }
   for (const file of ['portal/portal-team-calendar.js','portal/portal-team-calendar.css','portal/portal-coaching.js',
     'portal/portal-action-center.js','member/progress/page.js','member/progress/progress.js',
     'member/progress/cycle.js','member/progress/weekly-checkin.css']) {
+    if (smoke) {
+      assert(fs.readFileSync(files.asset(new URL('/'+file,origin))).equals(fs.readFileSync(file)),file);
+      continue;
+    }
     const response = await fetch(origin + '/' + file, { redirect:'error' });
     assert.equal(response.status, 200, file);
     assert(Buffer.from(await response.arrayBuffer()).equals(fs.readFileSync(file)), file);
@@ -69,7 +81,7 @@ async function rpc(name, args) {
 }
 
 async function open(browser, user, route, viewport) {
-  const page = await browser.newPage({ viewport, timezoneId:'America/Chicago', locale:'en-US', serviceWorkers:'block' });
+  const page = await browser.newPage({ viewport, offline:smoke, timezoneId:'America/Chicago', locale:'en-US', serviceWorkers:'block' });
   page.setDefaultTimeout(40000);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -88,6 +100,10 @@ async function open(browser, user, route, viewport) {
     if (r.request().resourceType() === 'script' &&
         !/^\/(member\/|portal\/portal-team-calendar\.js|js\/environment\.js|runtime-config\.js)/.test(url.pathname)) {
       return r.abort();
+    }
+    if (smoke) {
+      const file = files.asset(url);
+      return file ? r.fulfill({path:file}) : r.abort();
     }
     return r.continue();
   });
@@ -219,7 +235,11 @@ async function tracker(browser) {
   await partner.close();
 }
 
-test('Round D Calendar and private tracker in Chrome', async () => {
+test('Round D Calendar and private tracker in Chrome', async t => {
+  if (smoke) {
+    files = smokeBuild(EXPECTED_COMMIT);
+    t.after(files.close);
+  }
   fs.mkdirSync(output,{recursive:true});
   await waitForPreview();
   await db.connect();
@@ -233,6 +253,7 @@ test('Round D Calendar and private tracker in Chrome', async () => {
     await tracker(browser);
     await receipt();
     fs.writeFileSync(path.join(output,'proof.json'), JSON.stringify({
+      scope:smoke?'offline smoke':hosted?'hosted assets':'local server', signedIn:false,
       origin, commit:EXPECTED_COMMIT, calls, data:'Synthetic sessions with disposable PostgreSQL. No shared writes.'
     },null,2));
   } finally {
