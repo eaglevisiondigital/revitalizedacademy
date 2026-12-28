@@ -211,7 +211,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       .replace('portal-payment-requests.js?v=nmi-20261214', 'portal-payment-requests.js?v=locked')
       .replace('portal-coaching.css?v=weekly-20261217', 'portal-coaching.css?v=115')
       .replace('portal-coaching.js?v=weekly-20261217', 'portal-coaching.js?v=locked')
-      .replace('src="portal-health-mission.js?v=2', 'src="/portal/portal-health-mission.js?v=1')
+      .replace('src="portal-health-mission.js?v=active-20261227', 'src="/portal/portal-health-mission.js?v=1')
       .replace('portal.js?v=69bbafd9e1dcd7fb', 'portal.js?v=locked'),
     'portal/portal-programs.js': read('portal/portal-programs.js').replace('let courseBuilderModal=null;', 'let courseBuilderModal=null; function saveCourseLesson(){}'),
     'portal/portal-programs.css': '.course-builder-lesson-actions{display:flex}\n',
@@ -420,7 +420,8 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   }
   assert.match(output('portal/portal-programs.js'), /function openCourseModuleEditor/);
   assert.match(output('portal/portal-programs.css'), /course-builder-module-actions/);
-  assert.match(output('portal/index.html'), /portal-health-mission\.js\?v=2/);
+  assert.match(output('portal/index.html'), /portal-health-mission\.js\?v=active-20261227/);
+  assert.match(output('member/app/index.html'), /health-mission\.js\?v=active-20261227/);
   assert.match(output('portal/index.html'), /2,000 characters per target/);
   assert.equal(output('portal/index.html').split('portal-health-mission.js').length, 2);
   assert.ok(all.includes('member/intake/health-guide.js') && all.includes('member/intake/health-questions.js'));

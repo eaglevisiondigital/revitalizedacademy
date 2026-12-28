@@ -1,3 +1,7 @@
+## Active missions and held V4 section editing | December 27, 2026
+
+[TEST review notes](docs/engineering/mission-editor.md) cover the assigned coach's current milestone, member readback and 14 Founder tabs. The mission uses the installed TEST schema. A forward migration stores held edits by section without adding a version or changing approvals. Local browser and database checks cover the edit and failure paths. The [editable preview scope](docs/engineering/mission-editor-preview.md) explains why the reading view stays read-only. DT review is pending. No production changes.
+
 ## V4 Driver source answers | Dec 24, 2026
 
 Every new private V4 completion builds the 12 answer lists and the Whole Person snapshot from a single submitted questionnaire. Each Driver carries its own answers on the card and in Founder Source answers. Cross-references are separate. The private worker rechecks both copies. The local regression suite compares a fictional submission with the SQL question catalog and opens every card in the existing Founder viewer.

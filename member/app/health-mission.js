@@ -204,8 +204,11 @@
       const currentMilestone = selected.status === 'active';
       const count = selected.habits.filter(habit => habit.done_today === true).length;
       target.append(element('h3', selected.day === 40 ? 'Day 40 end goal' : `Day ${selected.day} target`),
-        element('p', selected.target),
-        element('small', currentMilestone ? `Non-negotiable habits · ${count} of 4 done today` : 'Non-negotiable habits'),
+        element('p', selected.target));
+      for (const [label, text] of [['Focus areas', selected.focus_areas], ['Recommendations', selected.recommendations]]) {
+        if (typeof text === 'string' && text) target.append(element('h3', label), element('p', text));
+      }
+      target.append(element('small', currentMilestone ? `Non-negotiable habits · ${count} of 4 done today` : 'Non-negotiable habits'),
         habitList(current, selected));
       content.replaceChildren(position(data), progress, milestoneControls(current, selected), target);
     }
