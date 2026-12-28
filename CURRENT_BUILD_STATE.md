@@ -1,3 +1,7 @@
+## December 28, 2026 | TEST acceptance
+
+Draft #464 runs signed-in browser checks separately from the two reviewed application commits. The earlier booking edit, optional second address, four repeat patterns and private Cycle checks passed. The three Round D migrations are on TEST only. No delivery worker was deployed. Coach cancellation returned 403 during cleanup when the status procedure tried to write contact history. The follow-up harness isolates the Cancel control, the remaining #459 reads and the #426 summary and entry-deletion checks. See [review instructions](tests/elle-acceptance/README.md). A completed job alone cannot establish acceptance.
+
 ## Elle Round D follow-up | December 27, 2026 | TEST only
 
 The [successor review](docs/engineering/elle-round-d/follow-up.md) combines the original second email, repeating appointments and private Cycle calendar with the current Round C Progress and coaching work. The draft workflow checks the PR’s own TEST preview with simulated sessions and a disposable PostgreSQL database. It does not establish signed-in acceptance.

@@ -13,13 +13,13 @@ const {createClient} = require('@supabase/supabase-js');
 const projectRef = 'ferlxtisjxdvkjkgkqiy';
 const test = 'https://' + projectRef + '.supabase.co';
 const walk = process.env.WALK;
-assert(['459','463'].includes(walk));
+assert(['459','463','426'].includes(walk));
 const origin = 'https://deploy-preview-'+walk+'--revitalizedacademy.netlify.app';
 const {EXPECTED_COMMIT: commit, GITHUB_RUN_ID: id, GITHUB_RUN_ATTEMPT: attempt} = process.env;
 
 const target=origin;
 const baseRevision='45b53b6d18472f5a797c3c2c696163ad5f8a4601';
-const revision=walk==='459'?'dc2b6eada6f3732f6ecbb18008d074aeea2dbd91':baseRevision;
+const revision=walk==='426'?'06228565c6e281f58b6ed34b69a325ad4a7db967':walk==='459'?'dc2b6eada6f3732f6ecbb18008d074aeea2dbd91':baseRevision;
 function guard() {
   const env = process.env;
   assert(env.GITHUB_ACTIONS === 'true' && env.GITHUB_EVENT_NAME === 'pull_request');
@@ -33,9 +33,12 @@ function guard() {
   const key = git('log','-1','--format=%(trailers:key=Elle-Review-Key,valueonly)');
   const requested = git('log','-1','--format=%(trailers:key=Review-Walk,valueonly)');
   if (!key || !requested.split(',').includes(walk)) return null;
+  const reviewTest=walk==='459'?(git('log','-1','--format=%(trailers:key=Review-Test,valueonly)')||'booking'):
+    walk==='426'?'roundb':'hosted';
+  if(walk==='459')assert(['remaining','cancel','booking'].includes(reviewTest));
   assert(pr.base.ref==='codex/rva-elle-test-followup-20261227' && pr.number===464 && pr.base.sha===baseRevision && pr.state==='open');
   assert(/^[a-zA-Z0-9_-]{43}$/.test(key));
-  return {key, file:path.join(env.RUNNER_TEMP,'elle-key-'+walk+'.pem'), audience:'rva-elle-'+walk+'-' + id + '-' + attempt};
+  return {key,reviewTest, file:path.join(env.RUNNER_TEMP,'elle-key-'+walk+'.pem'), audience:'rva-elle-'+walk+'-' + id + '-' + attempt};
 }
 
 function prepare() {
@@ -44,9 +47,9 @@ function prepare() {
   const pair = generateKeyPairSync('rsa', {modulusLength:3072});
   fs.writeFileSync(review.file, pair.privateKey.export({type:'pkcs8',format:'pem'}), {mode:0o600,flag:'wx'});
   fs.writeFileSync(path.join(process.env.RUNNER_TEMP,'review-request-'+walk+'.json'), JSON.stringify({
-    commit, id, attempt, origin:target, revision, projectRef, publicKey:pair.publicKey.export({format:'jwk'})
+    commit, id, attempt, reviewTest:review.reviewTest, origin:target, revision, projectRef, publicKey:pair.publicKey.export({format:'jwk'})
   }), {flag:'wx'});
-  fs.appendFileSync(process.env.GITHUB_OUTPUT,'requested=true\n');
+  fs.appendFileSync(process.env.GITHUB_OUTPUT,'requested=true\nprogram='+review.reviewTest+'\n');
 }
 
 async function receive(publishableKey) {
@@ -75,7 +78,12 @@ async function receive(publishableKey) {
         assert(spec.commit === commit && spec.projectRef === projectRef && spec.origin === target && spec.revision === revision);
         assert(/^web[0-9a-f]{8}$/.test(spec.run));
         assert(spec.fixture?.isolatedMail===true);
-        const verifyRoles=walk==='459'||spec.fixture.calendarOnly===true?['coach']:['female','male','coach'];
+        const verifyRoles=walk==='426'?['member']:review.reviewTest==='remaining'?
+          ['owner','member',...(spec.users.pricing?['pricing']:[])]:
+          walk==='459'||spec.fixture.calendarOnly===true?['coach']:['female','male','coach'];
+        if(['remaining','cancel','roundb'].includes(review.reviewTest)){
+          assert(spec.fixture.scope===review.reviewTest);
+        }
         assert(Object.keys(spec.users).length===verifyRoles.length && new Set(verifyRoles.map(k=>spec.users[k].id)).size===verifyRoles.length);
         for (const role of verifyRoles) {
           assert(/^[a-f0-9-]{36}$/.test(spec.users[role].id));

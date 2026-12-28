@@ -32,7 +32,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-package-lock --no-save playwright@1.56.1 jose@6.1.3
           echo "NODE_PATH=$RUNNER_TEMP/browser/node_modules" >> "$GITHUB_ENV"
           echo "RVA_CHROMIUM_EXECUTABLE=$(command -v google-chrome)" >> "$GITHUB_ENV"
-          node --test tests/elle-acceptance/guard.test.cjs
+          node --test tests/elle-acceptance/guard.test.cjs tests/elle-acceptance/remaining-guards.test.cjs
       - name: Prepare TEST review for preview 459
         id: review459
         if: always() && steps.setup.outcome == 'success'
@@ -50,12 +50,38 @@ jobs:
         if: always() && steps.review459.outputs.requested == 'true'
         env:
           WALK: '459'
-        run: node tests/elle-acceptance/booking.cjs
+          WALK_PROGRAM: ${{ steps.review459.outputs.program }}
+        run: node "tests/elle-acceptance/$WALK_PROGRAM.cjs"
       - uses: actions/upload-artifact@v4
         if: always() && steps.review459.outputs.requested == 'true'
         with:
           name: evidence-459-${{ github.run_attempt }}
           path: walk-459/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Prepare TEST review for preview 426
+        id: review426
+        if: always() && steps.setup.outcome == 'success'
+        env:
+          WALK: '426'
+        run: node tests/elle-acceptance/review.cjs
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.review426.outputs.requested == 'true'
+        with:
+          name: request-426-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/review-request-426.json
+          retention-days: 1
+          if-no-files-found: error
+      - name: Run the signed-in TEST walk on preview 426
+        if: always() && steps.review426.outputs.requested == 'true'
+        env:
+          WALK: '426'
+        run: node tests/elle-acceptance/roundb.cjs
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.review426.outputs.requested == 'true'
+        with:
+          name: evidence-426-${{ github.run_attempt }}
+          path: walk-426/
           retention-days: 7
           if-no-files-found: error
       - name: Prepare TEST review for preview 463
