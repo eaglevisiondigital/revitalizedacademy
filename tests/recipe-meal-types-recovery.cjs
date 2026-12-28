@@ -291,7 +291,7 @@ test('historical enrollment overlay preserves locked session guards on its origi
   for (const reference of versions.filter(line => !line.includes('portal.js?'))) {
     assert.ok(portal.includes(reference.match(/src="[^"]+"/)[0]));
   }
-  for (const [asset, version] of [[programs, '182-articles-2'], [directory, 146], [journey, 119], [foundation, 114], ['portal/portal-client-lifecycle.js', 106]]) {
+  for (const [asset, version] of [[programs, '182-articles-2'], [directory, '20261228-record'], [journey, 119], [foundation, 114], ['portal/portal-client-lifecycle.js', 106]]) {
     assert.ok(portal.includes('src="' + path.basename(asset) + '?v=' + version + '"'), asset);
   }
   assert.match(portal, /id="lifecycle-request-payment"/);

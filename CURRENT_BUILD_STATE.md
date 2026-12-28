@@ -1,3 +1,9 @@
+## Team Calendar and client records | December 28, 2026
+
+The draft adds in-place appointment editing, rescheduling, shared booking notices and coach approval of member time requests. People and Team Calendar names route to a full client record by contact ID. Appointment types remain fixed for linked journey and coaching records. The [walk and data model](docs/engineering/appointment-changes/README.md) cover the synthetic signed-in TEST checks and the scope of the enrollment fixture.
+
+Migration `20261228185445_calendar_changes.sql` has run only in disposable PostgreSQL. External notice delivery and hosted rollout remain unverified. No production or hosted database change. The separate Zoom proof for #434 still needs hosted sign-in and a TEST database with the member conversation view.
+
 ## V4 Driver source answers | Dec 24, 2026
 
 Every new private V4 completion builds the 12 answer lists and the Whole Person snapshot from a single submitted questionnaire. Each Driver carries its own answers on the card and in Founder Source answers. Cross-references are separate. The private worker rechecks both copies. The local regression suite compares a fictional submission with the SQL question catalog and opens every card in the existing Founder viewer.

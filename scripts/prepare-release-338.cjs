@@ -74,6 +74,10 @@ function reviewedPaths() {
     if (!paths.includes(file)) throw Error('Missing acceptance correction: ' + file);
   }
   addReviewedFiles(corrections.added, ['member/profile-preferences.js']);
+  addReviewedFiles(release.coaching_links, [
+    'member/coaching/index.html', 'member/coaching/coaching.js', 'member/coaching/coaching.css',
+    'member/messages/links.js',
+  ]);
   addReviewedFiles(release.meal_capture, ['member/client-meal-photo.js']);
   if (release.nutrition_logging) addReviewedFiles(release.nutrition_logging, [
     'member/nutrition/bowel-logging.js',
