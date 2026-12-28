@@ -57,6 +57,12 @@ body .member-home > .masthead .shell-toggle:not(:hover) {
   border: 1px solid #dfc39a;
   color: #154734;
 }
+/* Leave room for the two-line Advocate Office title beside the switcher. */
+@media (max-width: 360px) {
+  #advocate-workspace .affiliate-live .office-topbar :is(.dashboard-switcher > summary, .dashboard-sign-out) {
+    padding-inline: 4px;
+  }
+}
 body .portal-view .office-sidebar,body .affiliate-live .office-sidebar{background:var(--ra-review-ink)}
 body .portal-view .panel,body .portal-view .card,body .affiliate-live .panel,body .portal-view .executive-metric{background-color:var(--ra-review-card);color:var(--ra-review-ink)}
 body .affiliate-live .page-hero,body .affiliate-live .page-hero h1,body .affiliate-live .page-hero p,body .affiliate-live .affiliate-status{color:#FCFBF5}
