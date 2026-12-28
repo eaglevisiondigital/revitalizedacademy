@@ -16,6 +16,20 @@ Remove the frontend entry point first if the feature must be paused. Retain the 
 
 ## Verification
 
-Run `node --test tests/health-mission.cjs tests/founder-queue.cjs tests/v4-driver-cards.cjs tests/release-338-assets.cjs`. The standalone PostgreSQL tests in `tests/backend/held-roadmap-sections.cjs` describe their isolated PGlite setup. The TEST builder in `scripts/staging/mission-editor` packages only the review and member routes plus dependencies. Supply the TEST publishable key through the environment. Keep credentials, private text and account evidence outside the repository.
+Run `node --test tests/health-mission.cjs tests/founder-queue.cjs tests/release-338-assets.cjs`. The standalone PostgreSQL tests in `tests/backend/held-roadmap-sections.cjs` describe their isolated PGlite setup. The TEST builder in `scripts/staging/mission-editor` packages only the review and member routes plus dependencies. Supply the TEST publishable key through the environment. Keep credentials, private text and account evidence outside the repository.
 
 See [editable preview scope](mission-editor-preview.md).
+
+## Verification record, December 28 UTC
+
+[Draft #462](https://github.com/eaglevisiondigital/revitalizedacademy/pull/462) started at main `a102882`. Netlify reported [deploy 6b31bd0880525530a33dc17f](https://app.netlify.com/projects/revitalizedacademy/deploys/6b31bd0880525530a33dc17f) ready for `7d25ce8` with no production publish. The Cloud network policy blocked navigation to the [Staff Portal preview](https://deploy-preview-462--revitalizedacademy.netlify.app/portal/) and [member preview](https://deploy-preview-462--revitalizedacademy.netlify.app/member/). Signed-in verification on that hostname is outstanding.
+
+Supabase TEST recorded the new migration as `20261228023617_held_roadmap_sections`. Authenticated users had no direct access to the private edit table. The anonymous role could not call the RPC. The versioned queue and an existing proof-only report were already present. No production database was changed.
+
+Chromium served the PR build on loopback and signed in to hosted Supabase TEST with three existing synthetic accounts. The assigned coach made three saves on Day 32 in UTC. Eight reads across the two roles and three audit records confirmed the same mission, the same habit IDs and the saved changes. Two previous check-ins remained. An ordinary member request to the staff writer returned 403 with SQL state `42501`. A separate check with Chicago as the browser zone saw Day 31 while the coach saw Day 32. Both fell in the same ten-day milestone. Clock behavior was unchanged.
+
+The Founder walk verified all 14 tabs, 38 editable text fields and 12 submitted answer blocks. One Cellular Hydration insertion changed 61 bytes. A new sign-in verified the same saved text. All other sections and the plan matched their original bytes. The report stayed HELD at version 3 with zero approvals and the same three history entries. Its concurrency revision advanced from 3 to 4. Database checks found no edits on the non-proof report. Nothing was sent. The test sessions signed out.
+
+The main test command passed 328 tests plus pretests, syntax checks covered 247 files, and the native database runner passed 588 tests on PostgreSQL 17.12 with pgvector 0.8.2. The focused UI and packaging run passed 35 tests. All 12 isolated PostgreSQL section tests passed. Counts overlap. The repository contains no SOUL.md. New copy uses direct language, and the added lines contain no em dashes.
+
+Before grading, repeat the two walks in the hosted browser once its hostname is allowed. Use only current synthetic grants and a HELD proof copy. Confirm the preview build receipt before signing in. Do not repeat a write on an ambiguous response. Read back the saved record first.

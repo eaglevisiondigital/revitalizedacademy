@@ -1,6 +1,6 @@
 ## Active missions and held V4 section editing | December 27, 2026
 
-[TEST review notes](docs/engineering/mission-editor.md) cover the assigned coach's current milestone, member readback and 14 Founder tabs. The mission uses the installed TEST schema. A forward migration stores held edits by section without adding a version or changing approvals. Local browser and database checks cover the edit and failure paths. The [editable preview scope](docs/engineering/mission-editor-preview.md) explains why the reading view stays read-only. DT review is pending. No production changes.
+[TEST review notes](docs/engineering/mission-editor.md) cover the assigned coach's current milestone, member readback and 14 Founder tabs. The mission uses the installed TEST schema. TEST migration `20261228023617_held_roadmap_sections` stores held edits by section without adding a version or changing approvals. Signed-in Chromium walks against hosted Supabase TEST passed on a local build. The Cloud allowlist blocked direct walks on the Netlify preview for draft #462. The [editable preview scope](docs/engineering/mission-editor-preview.md) explains why the reading view stays read-only. DT review is pending. No production changes.
 
 ## V4 Driver source answers | Dec 24, 2026
 
