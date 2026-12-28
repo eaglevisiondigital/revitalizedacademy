@@ -1,3 +1,17 @@
+## Elle Round D follow-up | December 27, 2026 | TEST only
+
+The [successor review](docs/engineering/elle-round-d/follow-up.md) combines the original second email, repeating appointments and private Cycle calendar with the current Round C Progress and coaching work. The draft workflow checks the PR’s own TEST preview with simulated sessions and a disposable PostgreSQL database. It does not establish signed-in acceptance.
+
+All three hosted sign-in checks remain open. The draft leaves the three migrations and delivery worker pending review. No shared database change, message delivery, production deployment or payment change.
+
+## Elle Round D · December 26, 2026 · Draft #428
+
+[Round D](https://github.com/eaglevisiondigital/revitalizedacademy/pull/428) follows Round C (#427). Staff can add a second appointment email, book 2 to 52 dates in Team Calendar and reschedule one occurrence. The delivery worker sends a separate copy of each eligible appointment email. Only an eligible female member can see her own Cycle tab in Dashboard → Biometrics or My Program → Progress. No household, staff or coach view receives cycle data.
+
+[Local-draft TEST evidence](docs/engineering/elle-round-d/local-test/README.md) records **PASS** for the second email, all four repeat patterns and the female-only tracker at `2a5de4b`. Supabase TEST authenticated the coach and both members. The new functions ran in disposable local PostgreSQL. Email verification stopped at the local queue.
+
+**Hosted acceptance remains BLOCKED** before sign-in. See the [exact errors](docs/engineering/elle-round-d/local-test/hosted-preview.txt). The [earlier Netlify screenshots](docs/engineering/elle-round-d/README.md) used simulated authentication. The three migrations and notification worker remain pending review. No merge or production change.
+
 ## V4 Driver source answers | Dec 24, 2026
 
 Every new private V4 completion builds the 12 answer lists and the Whole Person snapshot from a single submitted questionnaire. Each Driver carries its own answers on the card and in Founder Source answers. Cross-references are separate. The private worker rechecks both copies. The local regression suite compares a fictional submission with the SQL question catalog and opens every card in the existing Founder viewer.

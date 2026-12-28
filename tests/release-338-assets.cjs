@@ -29,6 +29,8 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
     assert.ok(fs.lstatSync(path.join(root, file)).isFile(), file);
   }
   assert.equal(all.length, new Set(all).size);
+  assert.deepEqual(release.member_cycle, ['member/progress/cycle.js']);
+  assert.ok(all.includes(release.member_cycle[0]));
   assert.deepEqual(release.member_progress, ['member/progress/progress.js', 'member/progress/progress.css']);
   assert.deepEqual(all.slice(-release.member_progress.length), release.member_progress);
   assert.deepEqual(release.local_day, ['member/navigation/local-day.js', 'member/challenges/index.html']);
@@ -60,7 +62,7 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js']);
   assert.deepEqual(release.homepage_hero, ['index.html', 'css/hero54.css', 'css/header-glass.css', 'js/app.js']);
   for (const file of release.homepage_hero) assert.ok(paths.includes(file), file);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 5 + 2 + 1);
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 5 + 2 + 1 + release.member_cycle.length);
   for (const file of release.foundations_pricing) {
     assert.ok(require('../config/public-files.json').includes(file), file);
     assert.ok(paths.includes(file), file);
@@ -210,7 +212,8 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       .replace('REFERRALS &amp; AMBASSADORS', 'REFERRALS &amp; ADVOCATES')
       .replace('portal-payment-requests.js?v=nmi-20261214', 'portal-payment-requests.js?v=locked')
       .replace('portal-coaching.css?v=round-c-20261223', 'portal-coaching.css?v=115')
-      .replace('portal-coaching.js?v=round-c-20261223', 'portal-coaching.js?v=locked')
+      .replace('portal-coaching.js?v=round-d-20261227', 'portal-coaching.js?v=locked')
+      .replace(/^.*id="(?:appointment-secondary-email|coaching-secondary-email|calendar-secondary-email|calendar-frequency|calendar-count|calendar-until)".*$/gm, '')
       .replace('src="portal-health-mission.js?v=2', 'src="/portal/portal-health-mission.js?v=1')
       .replace('portal.js?v=69bbafd9e1dcd7fb', 'portal.js?v=locked'),
     'portal/portal-programs.js': read('portal/portal-programs.js').replace('let courseBuilderModal=null;', 'let courseBuilderModal=null; function saveCourseLesson(){}'),
@@ -294,11 +297,11 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     assert.match(output(page), /src="\/member\/app\/pending-agreement\.js"/);
   }
   assert.equal(output('member/progress/progress.css'), read('member/progress/progress.css'));
-  assert.match(output('member/progress/index.html'), /weekly-checkin\.css\?v=20261221/);
-  assert.match(output('member/progress/index.html'), /bowel-logging\.js\?v=20261221[\s\S]+progress\.js\?v=drivers-20261223"/);
-  assert.match(output('member/progress/index.html'), /page\.js\?v=drivers-20261223/);
+  assert.match(output('member/progress/index.html'), /weekly-checkin\.css\?v=cycle-20261222/);
+  assert.match(output('member/progress/index.html'), /bowel-logging\.js\?v=20261221[\s\S]+cycle\.js\?v=cycle-20261222[\s\S]+progress\.js\?v=round-d-20261227/);
+  assert.match(output('member/progress/index.html'), /page\.js\?v=round-d-20261227/);
   assert.match(output('portal/index.html'), /href="portal-coaching\.css\?v=round-c-20261223"/);
-  assert.match(output('portal/index.html'), /src="portal-coaching\.js\?v=round-c-20261223"/);
+  assert.match(output('portal/index.html'), /src="portal-coaching\.js\?v=round-d-20261227"/);
   assert.match(output('portal/portal-coaching.js'), /async function loadWeeklyCheckins/);
   assert.match(output('portal/portal-coaching.js'), /clearWeeklyCheckins\(\);/);
   assert.match(output('portal/portal-coaching.js'), /portal\.captureStaffSession\(\)/);
@@ -307,7 +310,19 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.match(output('portal/index.html'), /portal-community\.js\?v=wins-2"/);
   assert.match(output('portal/index.html'), /portal-programs\.js\?v=343-articles-2-pricing"/);
   assert.match(output('portal/portal-programs.js'), /\/member\/courses\/\?view=articles/);
-  assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=20261215-event-details"/);
+  assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=appointments-20261222"/);
+  await t.test('all three booking forms keep their second email fields and Calendar keeps repeat controls', () => {
+    const page = output('portal/index.html');
+    for (const id of ['appointment-secondary-email', 'coaching-secondary-email', 'calendar-secondary-email',
+      'calendar-frequency', 'calendar-ends', 'calendar-count', 'calendar-until']) {
+      assert.equal(page.split('id="' + id + '"').length, 2, id);
+    }
+    assert.match(page, /portal-action-center\.js\?v=appointments-20261222-pricing"/);
+    assert.match(page, /portal-team-calendar\.css\?v=appointments-20261222"/);
+    assert.match(output('portal/portal-action-center.js'), /staff_journey_appointments/);
+    assert.match(output('portal/portal-coaching.js'), /staff_coaching_sessions/);
+    assert.match(output('portal/portal-team-calendar.js'), /reschedule_calendar_item/);
+  });
   await t.test('the standalone switcher and both profile pages ship their reviewed scripts together', () => {
     const onboarding = 'member/onboarding/onboarding.js';
     assert.ok(receipt.packaged_files.includes(onboarding));
