@@ -134,7 +134,9 @@ async function open(browser, user, route, viewport) {
     };
     window.supabase = { createClient:() => client };
     if (coach) window.RA_PORTAL = {
-      authClient:client, currentUserId:() => id, hasPermission:() => true, captureStaffSession:() => id,
+      authClient:client, currentUserId:() => id,
+      hasPermission:key => ['coaching.view','coaching.manage','crm.view','crm.manage'].includes(key),
+      captureStaffSession:() => id,
       isStaffSessionCurrent:token => token === id, staffDirectory:() => [{ user_id:id, display_name:'Calendar owner', role:'owner' }],
       createAuthenticatedTaskGuard() { let rev=0; return { begin:() => ++rev, current:n => n === rev, cancel:() => rev++ }; },
       showStatus:(target, text) => { target.textContent=text; }, loadDashboard:async () => {},

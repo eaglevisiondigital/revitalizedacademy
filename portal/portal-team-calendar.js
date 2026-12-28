@@ -20,8 +20,12 @@
   }
 
   const can = key => portal.hasPermission?.(key) === true;
-  const canView = () => can("crm.view") || can("coaching.view");
+  const canCoordinate = () => can("calendar.coordinate");
+  const canViewContacts = () => can("crm.view") || can("coaching.view");
+  const canView = () => canViewContacts() || canCoordinate();
   const canBook = () => can("crm.manage") || can("coaching.manage");
+  const canManage = row => !row.calendarOnly && can(row.item_type==="coaching_session"?"coaching.manage":"crm.manage");
+  const canEdit = row => row ? canCoordinate() || canManage(row) : canBook();
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const pad = number => String(number).padStart(2,"0");
   const dateKey = date => [date.getFullYear(),pad(date.getMonth()+1),pad(date.getDate())].join("-");
@@ -165,7 +169,7 @@
     const task=field.tasks.begin();
     panel.classList.remove("blocked");
     panel.textContent="";
-    if(!task||!canBook()||!coach||!start||!Number.isFinite(Date.parse(start)))return;
+    if(!task||!canEdit(moving)||!coach||!start||!Number.isFinite(Date.parse(start)))return;
     if(key==="appointment" && el("appointment-status").value!=="scheduled")return;
     const contact=key==="calendar"?(moving?.contact_id||el("calendar-contact").value):field.contact;
     panel.textContent="Checking capacity…";
@@ -411,12 +415,11 @@
   function seriesLabel(row){
     return row.frequency?title(row.frequency)+" · "+row.occurrence_number+" of "+row.occurrence_count:"";
   }
-  const managePermission=row=>row.item_type==="coaching_session"?"coaching.manage":"crm.manage";
   const duration=row=>row?.scheduled_end?Date.parse(row.scheduled_end)-Date.parse(row.scheduled_start):3600000;
 
   function openBooking(stamp,row=null){
-    if(!canBook()||bookingPending||booking.open)return;
-    if(row&&(!can(managePermission(row))||row.status!=="scheduled"||!rows.includes(row)))return;
+    if(!canEdit(row)||bookingPending||booking.open)return;
+    if(row&&(row.status!=="scheduled"||!rows.includes(row)))return;
     if(details.open)details.close();
     bookingForm.reset();
     rescheduling=row;
@@ -460,7 +463,7 @@
     event.preventDefault();
     const token=portal.captureStaffSession();
     const moving=rescheduling;
-    if(!token||!canBook()||bookingPending||!booking.open||moving&&!can(managePermission(moving)))return;
+    if(!token||!canEdit(moving)||bookingPending||!booking.open)return;
     const button=el("calendar-book");
     const start=new Date(el("calendar-start").value);
     const end=new Date(el("calendar-end").value);
@@ -535,7 +538,7 @@
       }
       portal.openContact(row.contact_id);
     });
-    actions.append(open);
+    if(!row.calendarOnly)actions.append(open);
 
     if(row.location_url){
       try{
@@ -549,13 +552,13 @@
       }catch{}
     }
 
-    if((row.status==="scheduled"||row.status==="requested")&&can(managePermission(row))){
-      if(row.status==="scheduled"&&row.scheduled_start&&row.staff_user_id){
-        const move=document.createElement("button");
-        move.type="button";move.textContent="Reschedule";
-        move.addEventListener("click",()=>openBooking(new Date(row.scheduled_start),row));
-        actions.append(move);
-      }
+    if(row.status==="scheduled"&&row.scheduled_start&&row.staff_user_id&&canEdit(row)){
+      const move=document.createElement("button");
+      move.type="button";move.textContent="Reschedule";
+      move.addEventListener("click",()=>openBooking(new Date(row.scheduled_start),row));
+      actions.append(move);
+    }
+    if((row.status==="scheduled"||row.status==="requested")&&canManage(row)){
       const complete=document.createElement("button");
       complete.type="button";complete.className="primary";complete.textContent="Complete";
       complete.addEventListener("click",()=>updateStatus(row,"completed"));
@@ -708,65 +711,94 @@
     await Promise.all([load(),portal.loadDashboard()]);
   }
 
+  // The coordinator RPC returns scheduling data only. Page through a busy
+  // range in a stable order so all coaches are included beyond the API cap.
+  async function teamSchedule(task,start,end){
+    const data=[], size=500;
+    while(calendarTasks.current(task)&&canCoordinate()){
+      const page=await client.rpc("coordinator_calendar_items",{p_start:start,p_end:end})
+        .order("scheduled_start").order("item_type").order("item_id").range(data.length,data.length+size-1);
+      if(page.error)return page;
+      data.push(...page.data);
+      if(page.data.length<size)return {data};
+    }
+    return {error:true};
+  }
+
   async function load(){
     const task=calendarTasks.begin();
     if(!task)return;
-    populateStaff();
     settings.classList.toggle("hidden",!canBook());
     el("calendar-create").classList.toggle("hidden",!canBook());
-    if(booking.open&&(!canView()||!canBook()||(rescheduling&&!can(managePermission(rescheduling)))))booking.close();
+    if(booking.open&&(!canView()||!canEdit(rescheduling)))booking.close();
     if(!canView()){
       if(details.open)details.close();
       rows=[];
-      el("team-calendar-list").replaceChildren();
+      for(const id of ["calendar-staff-filter","team-calendar-list","team-calendar-summary","calendar-grid"])el(id).replaceChildren();
       el("team-calendar-panel").classList.add("hidden");
       return;
     }
 
     el("team-calendar-panel").classList.remove("hidden");
     const {start,end}=dayBounds();
-
-    let q=client.from("admin_team_calendar").select("*")
+    const coordinating=canCoordinate(), scoped=canViewContacts();
+    let q=scoped?client.from("admin_team_calendar").select(coordinating?"item_type,item_id":"*")
       .gte("scheduled_start",start.toISOString())
       .lt("scheduled_start",end.toISOString())
-      .order("scheduled_start");
+      .order("scheduled_start"):null;
 
     const staff=el("calendar-staff-filter").value;
-    if(staff)q=q.eq("staff_user_id",staff);
+    if(q&&staff)q=q.eq("staff_user_id",staff);
     const type=el("calendar-type-filter").value;
-    if(type)q=q.eq("appointment_type",type);
+    if(q&&type)q=q.eq("appointment_type",type);
     const status=el("calendar-status-filter").value;
-    if(status)q=q.eq("status",status);
+    if(q&&status)q=q.eq("status",status);
 
-    const [scheduleResult,conflictResult,availabilityResult]=await Promise.all([
+    const [scheduleResult,team,conflictResult,availabilityResult]=await Promise.all([
       q,
-      client.from("admin_schedule_conflicts").select("*"),
-      client.from("admin_schedule_availability_issues").select("*")
+      coordinating?teamSchedule(task,start.toISOString(),end.toISOString()):null,
+      scoped?client.from("admin_schedule_conflicts").select("*"):null,
+      scoped?client.from("admin_schedule_availability_issues").select("*"):null
     ]);
 
     if(!calendarTasks.current(task))return;
-    if(scheduleResult.error){
+    populateStaff(team?.data||[]);
+    el("team-calendar-conflict-chip").classList.toggle("hidden",coordinating);
+    if(team?.error||(!coordinating&&scheduleResult.error)){
       rows=[];
       render();
       el("team-calendar-list").textContent="Team calendar could not be loaded. Refresh to try again.";
       return;
     }
 
-    rows=scheduleResult.data||[];
+    if(coordinating){
+      // A staff member may also have an ordinary, narrower contact scope.
+      // Only that scope can offer contact and status actions on a card.
+      const key=row=>row.item_type+":"+row.item_id;
+      const contacts=new Set((scheduleResult?.data||[]).map(key));
+      rows=team.data.filter(row=>(!staff||row.staff_user_id===staff)&&
+        (!type||row.appointment_type===type)&&(!status||row.status===status))
+        .map(row=>({...row,calendarOnly:!contacts.has(key(row))}));
+    }else rows=scheduleResult.data||[];
     conflicts=new Set();
-    (conflictResult.data||[]).forEach((r)=>{conflicts.add(r.item_a_id);conflicts.add(r.item_b_id);});
-    availabilityIssues=new Map((availabilityResult.data||[]).map((r)=>[r.item_id,r]));
+    (conflictResult?.data||[]).forEach((r)=>{conflicts.add(r.item_a_id);conflicts.add(r.item_b_id);});
+    availabilityIssues=new Map((availabilityResult?.data||[]).map((r)=>[r.item_id,r]));
     const issueCount=new Set([...conflicts,...availabilityIssues.keys()]).size;
     el("team-calendar-conflict-chip").textContent=issueCount+" Scheduling Issue"+(issueCount===1?"":"s");
     el("team-calendar-conflict-chip").classList.toggle("warn",issueCount>0);
     render();
   }
 
-  function populateStaff(){
+  function populateStaff(team=[]){
     const select=el("calendar-staff-filter");
     const previous=select.value;
+    const staff=new Map(staffRows().map(row=>[row.user_id,row.display_name]));
+    for(const row of team){
+      if(row.staff_user_id&&!staff.has(row.staff_user_id))staff.set(row.staff_user_id,row.staff_name||"Coach");
+    }
+    if(previous&&canCoordinate()&&!staff.has(previous))staff.set(previous,select.selectedOptions[0].textContent);
     select.replaceChildren(new Option("All staff",""));
-    for(const row of staffRows())select.add(new Option(row.display_name,row.user_id));
+    for(const [id,name] of staff)select.add(new Option(name,id));
     select.value=previous;
     if(select.selectedIndex<0)select.value="";
   }

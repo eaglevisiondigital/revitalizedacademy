@@ -3,18 +3,20 @@
 const assert = require('node:assert/strict');
 const original = 'codex/rva-elle-round-d-20261222';
 const successor = 'codex/rva-elle-test-followup-20261227';
+const coordinator = 'codex/test-coordinator-calendar-20261228';
 const repository = 'eaglevisiondigital/revitalizedacademy';
 const roundC = 'codex/rva-round-c-20261222';
 
 function roundDHead(ref) {
-  return ref === original || ref === successor;
+  return ref === original || ref === successor || ref === coordinator;
 }
 
 function assertReview(branch, number) {
   assert(roundDHead(branch), 'Unexpected Round D branch');
   assert.match(number, /^[1-9]\d*$/);
-  // Only the original branch is bound to a pre-existing PR. The successor
-  // gets its own number from the deployment or the validated GitHub event.
+  // The coordinator preview shares the calendar assets and must never
+  // supply the deployment receipt for either earlier review.
+  if (branch === coordinator) assert.notEqual(number, '460');
   assert.equal(branch === original, number === '428', 'Mismatched Round D review');
 }
 
@@ -34,7 +36,7 @@ function checkDraft(env, pr) {
   assert.equal(env.GITHUB_REPOSITORY, repository);
   assert.equal(pr.base.repo.full_name, repository);
   assert.equal(pr.head.repo.full_name, repository);
-  assert.equal(pr.base.ref, roundC);
+  assert.equal(pr.base.ref, pr.head.ref === coordinator ? successor : roundC);
   assert.equal(pr.state, 'open');
   assert.equal(pr.draft, true);
   assert.equal(pr.number, Number(env.REVIEW_ID));

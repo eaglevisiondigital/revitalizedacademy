@@ -8,7 +8,7 @@ const read=file=>fs.readFileSync(path.join(__dirname,"../portal",file),"utf8");
 const markup=read("index.html"), source=read("portal-team-calendar.js");
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 
-async function fixture(t,{readOnly=false,appointments=[]}={}){
+async function fixture(t,{readOnly=false,appointments=[],permissions,team=[]}={}){
   const dom=new JSDOM(markup,{runScripts:"outside-only"});
   t.after(()=>dom.window.close());
   const win=dom.window, document=win.document;
@@ -29,14 +29,23 @@ async function fixture(t,{readOnly=false,appointments=[]}={}){
     {id:"other",user_id:"staff-b",label:"Other",scope:"coach",location_url:"https://zoom.us/my/coach"},
     {id:"group",user_id:"staff-a",label:"Class",scope:"group",location_url:"https://zoom.us/j/0000"}
   ];
-  const bookings=[], checks=[];
+  const bookings=[], checks=[], reads=[];
   const authClient={
     from(table){
+      reads.push({table});
       const query={then(done){done({data:table==="staff_zoom_links"?links:table==="admin_team_calendar"?appointments:[]});}};
       for(const method of ["select","eq","order","gte","lt"])query[method]=()=>query;
       return query;
     },
     rpc(name,args){
+      if(name==="coordinator_calendar_items"){
+        const page={name,args,order:[]};
+        reads.push(page);
+        return {
+          order(key){page.order.push(key);return this;},
+          range(start,end){page.start=start;return {data:team.slice(start,end+1)};}
+        };
+      }
       if(name==="check_schedule_capacity")return new Promise(done=>checks.push({args,done}));
       assert.ok(["schedule_calendar_appointment","reschedule_calendar_item"].includes(name));
       return new Promise(done=>bookings.push({name,args,done}));
@@ -44,7 +53,7 @@ async function fixture(t,{readOnly=false,appointments=[]}={}){
   };
   win.RA_PORTAL={
     authClient,currentUserId:()=>actor,staffDirectory:()=>directory,loadDashboard:()=>{},
-    hasPermission:key=>!readOnly||key.endsWith(".view"),
+    hasPermission:key=>permissions?permissions.includes(key):key!=="calendar.coordinate"&&(!readOnly||key.endsWith(".view")),
     captureStaffSession:()=>actor?{userId:actor}:null,
     isStaffSessionCurrent:token=>token?.userId===actor,
     createAuthenticatedTaskGuard(){
@@ -57,12 +66,124 @@ async function fixture(t,{readOnly=false,appointments=[]}={}){
   win.eval(source);
   document.dispatchEvent(new win.Event("ra:permissions-loaded"));
   await settle();
-  return {el,change,win,bookings,checks,
+  return {el,change,win,bookings,checks,reads,
     async click(id){el(id).click();await settle();},
     signOut(){actor=null;document.dispatchEvent(new win.Event("ra:staff-access-reset"));},
     submit(){el("calendar-booking-form").dispatchEvent(new win.Event("submit",{cancelable:true}));}
   };
 }
+
+const coordinatorSlot={
+  item_type:"coaching_session",item_id:"session-1",contact_id:"client-1",staff_user_id:"outside-directory",
+  person_name:"Synthetic client",staff_name:"Synthetic coach",status:"scheduled",appointment_type:"coaching_session",
+  email:"client@example.invalid",secondary_email:null,
+  scheduled_start:"2028-06-10T14:00:00Z",scheduled_end:"2028-06-10T14:30:00Z"
+};
+
+test("coordinator can move another coach's appointment without access to contacts, status or new bookings",async t=>{
+  const second={...coordinatorSlot,item_type:"journey_appointment",appointment_type:"consultation",staff_user_id:"staff-b",
+    staff_name:"Coach B",item_id:"consultation-1"};
+  const team=[{...coordinatorSlot},second];
+  const {el,change,win,checks,submit,bookings,reads,click}=await fixture(t,{team,permissions:["calendar.coordinate"]});
+  const list=el("team-calendar-list"), cards=()=>list.querySelectorAll(".team-calendar-item");
+  assert.equal(el("team-calendar-panel").classList.contains("hidden"),false);
+  assert.equal(cards().length,2);
+  assert.equal(reads.length,1);
+  assert.equal(reads[0].name,"coordinator_calendar_items");
+  assert.deepEqual(reads[0].order,["scheduled_start","item_type","item_id"]);
+  assert.equal(el("calendar-create").classList.contains("hidden"),true);
+  assert.equal(el("calendar-zoom-settings").classList.contains("hidden"),true);
+  await click("calendar-create");
+  assert.equal(el("calendar-booking").open,false);
+  for(const card of cards())assert.equal(card.querySelector(".team-calendar-actions").textContent,"Reschedule");
+  change("calendar-staff-filter",coordinatorSlot.staff_user_id);
+  await settle();
+  assert.equal(cards().length,1);
+  assert.match(cards()[0].textContent,/Synthetic coach/);
+  cards()[0].querySelector(".team-calendar-person button").click();
+  const detail=win.document.querySelector("dialog[open]");
+  assert.equal(detail.querySelector(".team-calendar-actions").textContent,"Reschedule");
+  detail.querySelector(".team-calendar-actions button").click();
+  assert.equal(el("calendar-booking").open,true);
+  assert.equal(checks[0].args.p_staff_id,coordinatorSlot.staff_user_id);
+  assert.equal(checks[0].args.p_exclude_id,coordinatorSlot.item_id);
+  change("calendar-start","2028-06-11T09:00");
+  submit();
+  assert.equal(bookings.length,1);
+  const {name,args,done}=bookings[0];
+  assert.equal(name,"reschedule_calendar_item");
+  assert.equal(args.p_item_id,coordinatorSlot.item_id);
+  assert.equal(args.p_expected_start,coordinatorSlot.scheduled_start);
+  assert.equal(args.p_start,new Date("2028-06-11T09:00").toISOString());
+  assert.equal(args.p_end,new Date("2028-06-11T09:30").toISOString());
+  assert.equal(args.p_secondary_email,null);
+  team[0].scheduled_start=args.p_start;
+  team[0].scheduled_end=args.p_end;
+  done({data:null});
+  await settle();
+  assert.equal(el("calendar-booking").open,false);
+  assert.match(el("calendar-result").textContent,/Appointment updated/);
+  assert.equal(cards()[0].querySelector(".team-calendar-time strong").textContent,args.p_start);
+  assert.ok(reads.every(r=>r.name==="coordinator_calendar_items"));
+});
+
+test("an existing scoped manager keeps status actions only on appointments within the original scope",async t=>{
+  const consultation={...coordinatorSlot,item_type:"journey_appointment",appointment_type:"consultation"};
+  const team=[coordinatorSlot,consultation];
+  const {el}=await fixture(t,{team,appointments:[consultation],permissions:[
+    "crm.view","crm.manage","coaching.view","coaching.manage","calendar.coordinate"
+  ]});
+  const actions=el("team-calendar-list").querySelectorAll(".team-calendar-actions");
+  assert.equal(actions[0].textContent,"Reschedule");
+  assert.match(actions[1].textContent,/Open ContactRescheduleCompleteNo ShowCancel/);
+});
+
+test("staff filtering includes later pages and a rejected refresh clears prior appointments",async t=>{
+  const team=[];
+  const {el,win,change,click,reads}=await fixture(t,{team,permissions:["calendar.coordinate"]});
+  for(let i=0;i<500;i++)team.push({...coordinatorSlot,item_id:"appointment-"+i});
+  team.push({...coordinatorSlot,item_id:"last",staff_user_id:"staff-b",staff_name:"Coach B"});
+  change("calendar-staff-filter","staff-b");
+  await settle();
+  assert.deepEqual(reads.map(r=>r.start),[0,0,500]);
+  const list=el("team-calendar-list");
+  assert.equal(list.childElementCount,1);
+  assert.match(list.textContent,/Coach B/);
+  list.querySelector(".team-calendar-person button").click();
+  assert.ok(win.document.querySelector("dialog[open]"));
+  win.RA_PORTAL.authClient.rpc=()=>({
+    order(){return this;},range(){return {data:null,error:{code:"42501"}};}
+  });
+  await click("calendar-refresh");
+  assert.equal(win.document.querySelector("dialog[open]"),null);
+  assert.match(list.textContent,/could not be loaded/);
+  assert.doesNotMatch(list.textContent,/Synthetic client/);
+});
+
+test("calendar permission loss closes open edits and leaves no team data or staff choices",async t=>{
+  const permissions=["calendar.coordinate"];
+  const {el,win,submit,bookings,reads}=await fixture(t,{team:[coordinatorSlot],permissions});
+  el("team-calendar-list").querySelector(".team-calendar-actions button").click();
+  assert.equal(el("calendar-booking").open,true);
+  permissions.pop();
+  win.document.dispatchEvent(new win.Event("ra:permissions-loaded"));
+  submit();
+  await settle();
+  assert.equal(bookings.length,0);
+  assert.equal(reads.length,1);
+  assert.equal(el("calendar-booking").open,false);
+  assert.equal(el("team-calendar-panel").classList.contains("hidden"),true);
+  assert.doesNotMatch(el("team-calendar-panel").textContent,/Synthetic/);
+});
+
+test("an account without staff permissions cannot load team records even through Calendar navigation",async t=>{
+  const {el,win,reads,click}=await fixture(t,{team:[coordinatorSlot],permissions:[]});
+  win.document.dispatchEvent(new win.CustomEvent("ra:workspace-changed",{detail:{workspace:"calendar"}}));
+  await click("calendar-refresh");
+  assert.deepEqual(reads,[]);
+  assert.equal(el("team-calendar-panel").classList.contains("hidden"),true);
+  assert.equal(el("team-calendar-list").childElementCount,0);
+});
 
 test("calendar card and name open the exact appointment without booking or intercepting actions",async t=>{
   const first={item_type:"journey_appointment",item_id:"first",contact_id:"person",person_name:"Sam Example",status:"scheduled",

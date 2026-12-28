@@ -36,6 +36,17 @@
 [context."codex/rva-elle-test-followup-20261227".functions]
   directory = "scripts/staging/library-preview/empty"
 
+[context."codex/test-coordinator-calendar-20261228"]
+  command = "node scripts/staging/round-preview/build.cjs"
+  publish = "dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/test-coordinator-calendar-20261228".environment]
+  NODE_VERSION = "24"
+
+[context."codex/test-coordinator-calendar-20261228".functions]
+  directory = "scripts/staging/library-preview/empty"
+
 [context."codex/rva-habit-tracking-20261202"]
   command = "npm run build"
   publish = "dist"

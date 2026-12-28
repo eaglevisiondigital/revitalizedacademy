@@ -207,10 +207,11 @@ test('Round B keeps the member review on its own TEST hosts and out of productio
 
 const originalD = 'codex/rva-elle-round-d-20261222';
 const successorD = 'codex/rva-elle-test-followup-20261227';
-const rounds = [[originalD, '428'], [successorD, '9102'], [successorD, '9103']];
+const coordinator = 'codex/test-coordinator-calendar-20261228';
+const rounds = [[originalD, '428'], [successorD, '9102'], [successorD, '9103'], [coordinator, '9104']];
 const previewOrigin = number => 'https://deploy-preview-' + number + '--revitalizedacademy.netlify.app';
 
-test('Round D previews accept only the original and follow-up PRs in isolated TEST', async t => {
+test('Calendar previews accept only the reviewed draft branches in isolated TEST', async t => {
   const { build: site } = require('../scripts/build-site.cjs');
   const { previewConfig, receiptFile } = require('../scripts/staging/round-preview/build.cjs');
   const out = output(t);
@@ -245,13 +246,15 @@ test('Round D previews accept only the original and follow-up PRs in isolated TE
     }
   }
   assert.equal(receiptFile({HEAD:successorD + '-other'}), undefined);
+  assert.equal(receiptFile({HEAD:coordinator + '-other'}), undefined);
 });
 
-test('Round D browser jobs require a same-repository open draft against Round C at the event SHA', () => {
+test('Calendar browser jobs require a same-repository open draft against its approved base at the event SHA', () => {
   const { checkDraft } = require('../scripts/staging/round-preview/round-d.cjs');
   const repo = {full_name:'eaglevisiondigital/revitalizedacademy'};
-  const base = {repo,ref:'codex/rva-round-c-20261222'};
+  const roundC = 'codex/rva-round-c-20261222';
   for (const [branch, review] of rounds) {
+    const base = {repo,ref:branch === coordinator ? successorD : roundC};
     const env = {
       GITHUB_ACTIONS:'true', GITHUB_EVENT_NAME:'pull_request', GITHUB_REPOSITORY:repo.full_name,
       REVIEW_ID:review, EXPECTED_COMMIT:config.commit
@@ -259,6 +262,10 @@ test('Round D browser jobs require a same-repository open draft against Round C 
     const head = {repo,ref:branch,sha:config.commit};
     const pr = {draft:true,state:'open',number:Number(review),base,head};
     checkDraft(env,pr);
+    if (branch === coordinator) {
+      assert.throws(() => checkDraft(env,{...pr,base:{repo,ref:roundC}}));
+      assert.throws(() => checkDraft({...env,REVIEW_ID:'460'},{...pr,number:460}));
+    }
     for (const patch of [
       {draft:false}, {state:'closed'}, {base:{...base,ref:'main'}}, {head:{...head,repo:{full_name:'fork'}}},
       {head:{...head,sha:'a'.repeat(40)}}, {head:{...head,ref:'main'}}, {number:9000},
