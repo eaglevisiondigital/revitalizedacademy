@@ -1,10 +1,10 @@
 # Draft #456 · Nonbilling checks · 28 December 2026
 
-Offline review of the changes based on `9321d30`. The [held evidence](recovery-held-evidence.md) records the three outstanding hosted items. No hosted proof, SQL installation or permission change is included.
+Offline review of the changes based on `9701d1b`. The [held evidence](recovery-held-evidence.md) records the three outstanding hosted items. No hosted proof, SQL installation or permission change is included.
 
 ## Preview history
 
-The [minimum](../../scripts/staging/recovery/check/preserved-456.json) covers 37 earlier ordinary previews, including `6b3245659b64d58048d30053`. The earlier inventory contained 36. Two read-only metadata captures agreed on 111 Netlify checks, 74 statuses and all 37 commit and deployment pairs. The SHA-256 of the reviewed projection is `09cf561349591fd13f4ab0d4af00c91a71279f493ea153564ce21456c86e9fb6`. The [offline comparison](../../scripts/staging/recovery/check/preview-review.mjs) also verifies that all earlier commits, checks, statuses and deployment rows match the saved archive plus the separately retained parent observation. Its strict comparison requires the same row order and exact projection at both reads. Any discrepancy leaves continuity unproven.
+The [minimum](../../scripts/staging/recovery/check/preserved-456.json) covers 38 earlier ordinary previews, including `6b324e2d83dfaa209053a9a1`. The earlier inventory contained 37. Two read-only metadata captures agreed on 114 Netlify checks, 76 statuses and all 38 commit and deployment pairs. The SHA-256 of the reviewed projection is `937f4acdf27ef15e8700f3d84839baf0f3289120f8b8cd1b44b4c1cbb73391e6`. The [offline comparison](../../scripts/staging/recovery/check/preview-review.mjs) also verifies that all earlier commits, checks, statuses and deployment rows match the saved archive plus the separately retained parent observation. Its strict comparison requires the same row order and exact projection at both reads. The review fixes the fingerprints of the prior archive, its separate tip, and both new captures in the comparison code. This prevents a newly computed fingerprint from replacing historical evidence. Matching files still cannot rule out omissions by the source services.
 
 A disposable deployment is bound to one authenticated exercise in the loaded module before the first decision read. An abandoned attempt or stop cannot free its deployment for reassignment. Caller rejection alone cannot reserve a deployment. An empty or incomplete response confers no grant.
 
@@ -16,16 +16,18 @@ After trusted input and deadline checks, a response identifier is retained befor
 
 The request checks both transport observations against known identities again before returning a nonbilling success. Earlier observations can become ineligible during an overlapping read. The final handoff belongs to one handler and one original receipt. A copy or a second consumption fails. A valid stop or later revision still counts even when transport evidence is inconsistent.
 
+Each response freezes its envelope, trace, read list and individual observations. At final consumption the handler rechecks the local reader, operator, site, exercise and preview plus the stop setting. A change invalidates the outstanding response. A failed delivery check consumes that handoff. The check makes no additional remote request.
+
 ## Local process comparison
 
 The [process tests](../../scripts/staging/recovery/proof-process.test.mjs) use synthetic digests and independent Node processes with empty environments and network access disabled. All three processes considered the same transport ID fresh in memory. The [local journal](../../scripts/staging/recovery/check/transport-journal.mjs) recorded it just once. Restart and exit before acknowledgment left the recorded ID spent. A receipt pins the reader, generation, capacity, slot count and ordered prefix for later comparisons. Swapping, truncating or replacing a retained slot fails that comparison.
 
-Each observation has an exclusive reservation before the entry is written. A missing half, incomplete write or different generation blocks the next comparison. The header binds the local directory identity and path. Replacing the directory with a copy cannot carry a receipt forward. If both files for a slot disappear, detecting the loss of the tail depends on an independently retained checkpoint that included that slot.
+The test fixture writes a reservation in a separate sibling directory before creating either of the two primary files. During a restart, it reconciles the count, order, generation and content of both directories. A preserved reservation detects loss of both primary files even before the worker acknowledges an append. An interrupted append blocks further acceptance. No worker repairs or frees a slot.
 
-The journal is a test fixture only. It uses one private local directory and exclusive slot creation. It assumes a trusted coordinator retaining the latest receipt and a filesystem with exclusive creation semantics. Losing the directory and the receipt together, or omitting an observation from every source, defeats historical verification. It has no role in a hosted request and cannot issue a grant.
+Both directories share a local filesystem. If all three files disappear, a receipt saved after the append can detect the loss. Without that receipt, the remaining empty history is indistinguishable from a genuinely empty generation. No hosted request uses this local fixture. It cannot issue a grant.
 
 ## Evidence limits
 
-The offline build requires at least 1,349 focused checks and 41 other recovery and UI checks. The tests use synthetic decisions with networking disabled. The deployed code still has only process-local memory. Cross-process prevention on hosted workers is unproven. An offline comparison cannot establish the source of a digest or detect a reservation missing from every record. Complete deployment history and hosted reader binding remain unproven.
+The offline build requires at least 1,402 focused checks and 41 other recovery and UI checks. The tests use synthetic decisions with networking disabled. The deployed code still has only process-local memory. Cross-process prevention on hosted workers is unproven. An offline comparison cannot establish the source of a digest or detect a reservation missing from every record. Complete deployment history and hosted reader binding remain unproven.
 
 H5 still requires a separate day 7 failure email. The terminal past-due notice cannot satisfy it. H7 still lacks verified settlement and a reconciled refund. H10 still lacks a funded isolated TEST gift service. Both SQL overlays remain unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B remain held for David.

@@ -130,14 +130,17 @@ function setup(t,deploy=randomBytes(12).toString('hex')){
   const trace=n=>({'sb-request-id':'synthetic-request-'+build.proofRun+'-'+n});
   // Isolate the last handoff between an authenticated proof and delivery.
   // Only the in-memory fixture can produce this synthetic request.
-  async function pendingReceipt(guard){
+  async function pendingDecision(guard,worker=randomUUID()){
     const {nonbillingProof}=await import('./proof.mjs');
     const input={headers:new Headers({authorization:'Bearer '+operator})};
-    const result=await nonbillingProof(input,env,context,build,transport,randomUUID(),guard);
+    return nonbillingProof(input,env,context,build,transport,worker,guard);
+  }
+  async function pendingReceipt(guard){
+    const result=await pendingDecision(guard);
     assert.equal(result.status,200);
     return result.body.reads.at(-1);
   }
-  const f={trace,warm,clock,request,create,publish,stageStop,commitStop,pauseSecondRead,state,calls,build,context,env,changes,pendingReceipt,
+  const f={trace,warm,clock,request,create,publish,stageStop,commitStop,pauseSecondRead,state,calls,build,context,env,changes,pendingDecision,pendingReceipt,
     binding,transport,utc,adjust:v=>v,advance:n=>{ms+=n;}};
   return f;
 }
@@ -2610,3 +2613,72 @@ test('proof delivery is bound to the issuing handler for the same reader',async 
   first.checkFinalGrant(a);
   second.checkFinalGrant(b);
 });
+
+
+// Keep the full pair intact between the synthetic reader and the
+// synchronous final check. Changing either read would sever correlation.
+for(const [name,change] of [
+  ['status',r=>{r.status=403;}],
+  ['body',r=>{r.body={...r.body};}],
+  ['worker',r=>{r.body.worker_id=randomUUID();}],
+  ['request',r=>{r.body.request_id=randomUUID();}],
+  ['exercise',r=>{r.body.exercise_id=randomUUID();}],
+  ['deployment',r=>{r.body.deploy='a'.repeat(24);}],
+  ['head',r=>{r.body.head='c'.repeat(40);}],
+  ['pair order',r=>r.body.reads.reverse()],
+  ['pair length',r=>r.body.reads.pop()],
+  ['first nonce',r=>{r.body.reads[0].nonce=randomUUID();}],
+  ['second nonce',r=>{r.body.reads[1].nonce=randomUUID();}],
+  ['policy digest',r=>{r.body.reads[0].policy_digest='d'.repeat(64);}],
+  ['expiry',r=>{r.body.reads[1].valid_until='2099-01-01T00:00:00.000Z';}],
+  ['serialization',r=>Object.defineProperty(r.body,'toJSON',{value:()=>({})})],
+]){
+  test('proof handoff preserves the original '+name+' through delivery',async t=>{
+    const {proofGuard}=await import('./proof.mjs');
+    const f=taggedWorker(t),guard=proofGuard(),result=await f.pendingDecision(guard);
+    const expected=JSON.stringify(result);
+    assert.throws(()=>change(result),TypeError);
+    assert.equal(JSON.stringify(result),expected);
+    guard.checkFinalGrant(result.body.reads[1]);
+    assert.throws(()=>guard.checkFinalGrant(result.body.reads[1]));
+    assert.equal(f.calls.length,2);
+  });
+}
+
+for(const [name,change] of [
+  ['reader',f=>f.changes.set('RVA_RECOVERY456_POLICY_READER','other.synthetic.reader')],
+  ['public binding',f=>f.changes.set('RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY','other-public')],
+  ['operator pin',f=>f.changes.set('RVA_RECOVERY456_PROOF_DIGEST',digest('different'))],
+  ['local stop',f=>f.changes.set('RVA_RECOVERY456_STOP','true')],
+  ['exercise binding',f=>f.changes.set('RVA_RECOVERY456_DISPOSABLE_RUN',randomUUID())],
+  ['deployment',f=>{f.context.deploy.id=randomBytes(12).toString('hex');}],
+  ['published flag',f=>{f.context.deploy.published=true;}],
+  ['site',f=>{f.context.site.id=randomUUID();}],
+]){
+  test('proof handoff holds an outstanding pair when the '+name+' changes',async t=>{
+    const {proofGuard}=await import('./proof.mjs');
+    const f=taggedWorker(t),guard=proofGuard(),saved=structuredClone(f.context);
+    const a=await f.pendingReceipt(guard),b=await f.pendingReceipt(guard);
+    change(f);
+    assert.throws(()=>guard.checkFinalGrant(a));
+    f.changes.clear();
+    Object.assign(f.context,saved);
+    assert.throws(()=>guard.checkFinalGrant(a));
+    assert.throws(()=>guard.checkFinalGrant(b));
+    assert.equal(f.calls.length,4);
+  });
+}
+
+for(const [label,worker] of [
+  ['malformed',()=> 'invalid-worker'],
+  ['empty',()=> '00000000-0000-0000-0000-000000000000'],
+  ['exercise',f=>f.build.proofRun],
+]){
+  test('proof handoff holds a '+label+' worker identity before the first read',async t=>{
+    const {proofGuard}=await import('./proof.mjs');
+    const f=taggedWorker(t),guard=proofGuard();
+    await assert.rejects(f.pendingDecision(guard,worker(f)));
+    assert.equal(f.calls.length,0);
+    guard.checkFinalGrant(await f.pendingReceipt(guard));
+  });
+}

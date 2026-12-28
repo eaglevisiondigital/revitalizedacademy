@@ -2,7 +2,7 @@
 // cannot obtain an operational gate, service role or authenticated session.
 import {hash,randomUUID,timingSafeEqual} from 'node:crypto';
 import stamp from './check/stamp.cjs';
-import {AuthorityHeld,date,decisionReader,exact,uuid} from './authority.mjs';
+import {AuthorityHeld,date,decisionReader,exact,recheckProofInputs,uuid} from './authority.mjs';
 import {maxWindowMs,proofWindow,uniqueProofObject} from './proof-input.mjs';
 
 function check(ok){if(!ok) throw new AuthorityHeld();}
@@ -120,10 +120,13 @@ export function proofGuard(){
     }
   }
   function checkFinalGrant(receipt){
-    const {stopped,latest}=history;
     const pair=pendingPairs.get(receipt);
     check(pair?.owner===checkFinalGrant);
     pendingPairs.delete(receipt);
+    // Consume first, even when trusted local inputs changed after the
+    // second read. This check performs no new decision or network read.
+    pair.recheck();
+    const {stopped,latest}=history;
     check(independent(pair.tags));
     check(!interrupted && !history.localStop && !stopped && latest?.revision===receipt.revision &&
       latest.policy_digest===receipt.policy_digest && grantTime()<Date.parse(receipt.valid_until));
@@ -179,13 +182,21 @@ export async function nonbillingProof(request,env,context,build,transport,worker
   check(/^Bearer [a-f0-9]{64}$/.test(token) &&
     timingSafeEqual(hash('sha256',token.slice(7),'buffer'),Buffer.from(pin,'hex')));
   const {binding,read}=decisionReader(env,context,build,'proof',transport,guard);
+  check(uuid(worker_id) && worker_id!==binding.proof_run);
   const reads=[],tags=[];
   const trace={head:binding.head,deploy:binding.deploy,exercise_id:binding.proof_run,worker_id,
     request_id:randomUUID(),reads};
   guard.reserveIdentity(binding.head);
   guard.reserveIdentity(worker_id);
   guard.reserveIdentity(trace.request_id);
-  const held=()=>({status:403,body:{code:'held',...trace}});
+  // All trace and observation fields are scalar except the read array.
+  // Seal each level before exposing either a held or successful handoff.
+  function finish(status,code){
+    for(const observation of reads) Object.freeze(observation);
+    Object.freeze(reads);
+    return Object.freeze({status,body:Object.freeze({code,...trace})});
+  }
+  const held=()=>finish(403,'held');
   // Scope belongs to one pair of observations. Check it after observing
   // valid authority so an inconsistent pair cannot erase a rotation or
   // a stop, and never return scope metadata in a receipt.
@@ -214,6 +225,8 @@ export async function nonbillingProof(request,env,context,build,transport,worker
         value.policy_digest!==first.policy_digest)) return held();
     first=value;
   }
-  pendingPairs.set(reads.at(-1),{owner:guard.checkFinalGrant,tags});
-  return {status:200,body:{code:'proof_allowed',...trace}};
+  const result=finish(200,'proof_allowed');
+  pendingPairs.set(reads.at(-1),{owner:guard.checkFinalGrant,tags,
+    recheck:()=>recheckProofInputs(env,context,build,guard)});
+  return result;
 }

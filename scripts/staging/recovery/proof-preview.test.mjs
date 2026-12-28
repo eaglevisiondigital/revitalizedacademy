@@ -3,13 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {hash} from 'node:crypto';
 import stamp from './check/stamp.cjs';
-import {matchesPreviewExtension,matchesPreviewMinimum,matchesPreviewRecord} from './check/preview-review.mjs';
+import {matchesReviewedHistory,matchesPreviewExtension,matchesPreviewMinimum,matchesPreviewRecord} from './check/preview-review.mjs';
 
 // Synthetic projection. The real metadata review is a separate local
 // comparison. These strings never become requests.
 const branch='codex/rva-recovery-test-20261226';
 const context='netlify/revitalizedacademy/deploy-preview';
-const expected='9321d30d5c8e5f71b62919693e7717763b73acfa';
+const expected='9701d1b4f145296afddcb131178e188826cfa103';
 function sample(){
   const deploys=[],byHead=new Map();
   let checkId=0,statusId=0;
@@ -310,3 +310,18 @@ test('proof preview extension cannot substitute a single buffer for a second cap
   inputs[3]=inputs[2].subarray();
   assert.equal(matchesPreviewExtension(...inputs,pins,expected),false);
 });
+
+test('proof archive review cannot accept a self-consistent synthetic history as recorded evidence',()=>{
+  const inputs=captureSet().map(encode);
+  assert.ok(matchesPreviewExtension(...inputs,inputs.map(seal),expected));
+  assert.equal(matchesReviewedHistory(...inputs),false);
+  assert.equal(matchesReviewedHistory(...inputs,inputs.map(seal),expected),false);
+});
+for(const field of ['checks','statuses']){
+  test('proof archive review holds coordinated replacement of historical '+field,()=>{
+    const rows=captureSet();
+    for(const i of [0,2,3]) rows[i].commits[0][field][0].id+=1000000;
+    assert.ok(checkCaptures(rows));
+    assert.equal(matchesReviewedHistory(...rows.map(encode)),false);
+  });
+}

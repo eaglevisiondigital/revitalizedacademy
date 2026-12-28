@@ -5,13 +5,14 @@ import {fork} from 'node:child_process';
 import {hash,randomUUID} from 'node:crypto';
 import {chmodSync,cpSync,linkSync,mkdtempSync,rmSync,writeFileSync,renameSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {join,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createJournal,retain,checkpoint} from './check/transport-journal.mjs';
 
 const digest=value=>hash('sha256',value);
 const reader=digest('synthetic-reader'), tag=digest('synthetic-transport');
 const preload=fileURLToPath(new URL('../managed-setup/offline.cjs',import.meta.url));
+const reservedDir=j=>join(dirname(j.dir),'reserved-'+j.epoch);
 function fixture(t,capacity=4){
   const dir=mkdtempSync(join(tmpdir(),'offline-456-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
@@ -262,8 +263,86 @@ test('proof journal distinguishes loss of all record evidence from verified cont
   assert.ok(retain(initial,reader,tag));
   const retained=checkpoint(initial,reader);
   for(const name of ['0','claim-0']) renameSync(join(initial.dir,name),initial.dir+'-'+name);
+  assert.equal(checkpoint(initial,reader),null);
+  renameSync(join(reservedDir(initial),'0'),initial.dir+'-lost-reservation');
   // Without an independently retained cutoff, no evidence of this append
   // remains. This is a limit of the test model, never a coverage claim.
   assert.equal(checkpoint(initial,reader).through,0);
   assert.equal(checkpoint(retained,reader),null);
+});
+
+// The coordinator may still hold an older receipt after the worker
+// exits. Losing both files must not let a new worker consume that slot.
+for(const saved of [0,1]) for(const interrupted of [true,false]){
+  for(const repeated of [true,false]){
+    test('proof reservation retains a missing pair after '+saved+' saved rows, worker exit '+interrupted+
+        ', same identifier '+repeated,async t=>{
+      const initial=fixture(t);
+      if(saved) assert.ok(retain(initial,reader,digest('original')));
+      const before=checkpoint(initial,reader);
+      const [result]=await race(before,[{abandon:interrupted}]);
+      assert.equal(interrupted?result==='abandoned':result.fresh,true);
+      for(const name of [String(saved),'claim-'+saved]) renameSync(join(initial.dir,name),initial.dir+'-'+name);
+      const [restart]=await race(before,[{tag:repeated?tag:digest('fresh')}]);
+      assert.equal(restart.fresh,false);
+      assert.equal(checkpoint(before,reader),null);
+    });
+  }
+}
+for(const n of [1,2,3]){
+  test('proof reservation detects complete rollback of '+n+' unacknowledged slots',t=>{
+    const initial=fixture(t);
+    for(let i=0;i<n;i++) assert.ok(retain(initial,reader,digest('observation-'+i)));
+    for(let i=0;i<n;i++) for(const name of [String(i),'claim-'+i])
+      renameSync(join(initial.dir,name),initial.dir+'-'+name);
+    assert.equal(checkpoint(initial,reader),null);
+    assert.equal(retain(initial,reader,tag),false);
+  });
+}
+
+for(const kind of ['missing','partial','one extra','swapped','copied','changed binding','lost directory','aliased file']){
+  test('proof witness refuses '+kind+' reservation evidence on restart',async t=>{
+    const journal=fixture(t),dir=reservedDir(journal);
+    assert.ok(retain(journal,reader,tag));
+    assert.ok(retain(journal,reader,digest('other')));
+    const file=n=>join(dir,String(n));
+    if(kind==='missing') renameSync(file(1),dir+'-lost');
+    if(kind==='partial') writeFileSync(file(0),'incomplete');
+    if(kind==='one extra') writeFileSync(file(2),digest('extra'),{mode:0o600});
+    if(kind==='swapped'){
+      renameSync(file(0),dir+'-a');
+      renameSync(file(1),file(0));
+      renameSync(dir+'-a',file(1));
+    }
+    if(kind==='copied'){
+      const other=fixture(t);
+      assert.ok(retain(other,reader,tag));
+      cpSync(join(reservedDir(other),'0'),file(0));
+    }
+    if(kind==='changed binding') writeFileSync(file('binding'),digest('another reader'));
+    if(kind==='lost directory') renameSync(dir,dir+'-old');
+    if(kind==='aliased file') linkSync(file(0),dir+'-alias');
+    const [child]=await race(journal,[{tag:digest('third')}]);
+    assert.equal(child.fresh,false);
+    assert.equal(checkpoint(journal,reader),null);
+  });
+}
+test('proof witness persists a reservation even when the primary slot was never written',async t=>{
+  const initial=fixture(t),dir=reservedDir(initial);
+  const reserved=digest('rva456-reserved-v1:'+digest(initial.prefix+tag));
+  writeFileSync(join(dir,'0'),reserved,{mode:0o600,flag:'wx'});
+  assert.equal(checkpoint(initial,reader),null);
+  const results=await race(initial,[{},{tag:digest('unrelated')}]);
+  assert.ok(results.every(r=>r.local && !r.fresh));
+});
+test('proof witness binds both directories to the same generation without sharing a slot',t=>{
+  const a=fixture(t),b=fixture(t);
+  assert.ok(retain(a,reader,tag));
+  assert.ok(retain(b,reader,tag));
+  assert.equal(checkpoint(a,reader).through,1);
+  assert.notEqual(checkpoint(a,reader).prefix,checkpoint(b,reader).prefix);
+  renameSync(reservedDir(a),reservedDir(a)+'-saved');
+  cpSync(reservedDir(b),reservedDir(a),{recursive:true});
+  assert.equal(checkpoint(a,reader),null);
+  assert.equal(checkpoint(b,reader).through,1);
 });
