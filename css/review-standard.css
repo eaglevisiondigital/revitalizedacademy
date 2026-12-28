@@ -27,7 +27,36 @@ body{min-height:100vh;background:var(--ra-review-field) fixed;--paper:#F7F3E9;--
 }
 /* The transparent member home lets the emerald field and gold rings show through. */
 body .portal-view,body .affiliate-live{background:var(--ra-review-field) fixed}
-body .portal-view .office-topbar,body .affiliate-live .office-topbar,body .member-home .masthead{background:var(--ra-review-paper);color:var(--ra-review-ink)}
+/* The website's translucent header sits on cream. Keep the emerald page
+   from showing through it here, including behind the logo in the drawer. */
+:is(.portal-view, #advocate-workspace) :is(.office-brand, .office-topbar),
+body .member-home > .masthead {
+  background: linear-gradient(120deg, rgba(252,245,238,.86), rgba(248,241,231,.72)) #f8f1e7;
+}
+:is(.portal-view, #advocate-workspace) .office-topbar,
+body .member-home > .masthead {
+  border-bottom-color: rgba(177,136,69,.24);
+  box-shadow: 0 10px 30px rgba(21,71,52,.08), inset 0 1px 0 rgba(255,255,255,.62);
+  color: #183128;
+  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+:is(.portal-view, #advocate-workspace) .office-topbar .mobile-brand {
+  background: transparent;
+}
+:is(.portal-view, #advocate-workspace) .office-topbar .office-heading small {
+  color: inherit;
+}
+:is(.portal-view, #advocate-workspace) .office-topbar button,
+body .member-home > .masthead button {
+  font-family: inherit;
+}
+:is(.portal-view, #advocate-workspace) .office-topbar .dashboard-switcher:not([open]) > summary:not(:hover),
+:is(.portal-view, #advocate-workspace) .office-topbar .menu-toggle,
+body .member-home > .masthead .shell-toggle:not(:hover) {
+  background: #fcf9f3;
+  border: 1px solid #dfc39a;
+  color: #154734;
+}
 body .portal-view .office-sidebar,body .affiliate-live .office-sidebar{background:var(--ra-review-ink)}
 body .portal-view .panel,body .portal-view .card,body .affiliate-live .panel,body .portal-view .executive-metric{background-color:var(--ra-review-card);color:var(--ra-review-ink)}
 body .affiliate-live .page-hero,body .affiliate-live .page-hero h1,body .affiliate-live .page-hero p,body .affiliate-live .affiliate-status{color:#FCFBF5}
@@ -40,7 +69,6 @@ body[data-ra-workspace] .portal-view.ra-shell-ready .portal-intro .eyebrow{color
 /* The metrics heading sits directly on the emerald field, outside the cards. */
 body .portal-view [aria-labelledby="metrics-title"] .section-heading :is(.section-kicker,h2){color:var(--ra-review-card)}
 @media (max-width:900px){
-  body .portal-view .office-topbar .office-heading small{color:var(--ra-review-ink)}
   /* The mobile menu inherited white strokes from the former dark header. */
   .office-shell .office-topbar .menu-toggle {
     background: var(--ra-review-ink);
