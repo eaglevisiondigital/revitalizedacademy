@@ -7,9 +7,9 @@ export function syntheticHistory(){
   return Object.entries(reserved).map(([deploy,head])=>Buffer.from(JSON.stringify({head,deploy})));
 }
 
-export function fixturePin(build,review,prior,unbuilt=[]){
+export function fixturePin(build,review,prior,unbuilt,registerPin){
   const sha=bytes=>hash('sha256',bytes);
-  return sha(JSON.stringify(['rva456-history-v2',sha(build),sha(review),prior.length,prior.map(sha),
+  return sha(JSON.stringify(['rva456-history-v3',registerPin,sha(build),sha(review),prior.length,prior.map(sha),
     [...unbuilt].sort()]));
 }
 

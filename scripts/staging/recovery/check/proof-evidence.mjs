@@ -135,7 +135,7 @@ function matchesRegister(register,review,build,deploys,unbuilt){
   return !deploys.size && !retired.size;
 }
 
-function matchesInventory(build,history,source,pin,register,review) {
+function matchesInventory(build,history,source,pin,register,review,registerPin) {
   const required=new Set(Object.keys(stamp.preserved456));
   if(!Array.isArray(history) || Object.getPrototypeOf(history)!==Array.prototype ||
      history.length>=32768 ||
@@ -164,8 +164,11 @@ function matchesInventory(build,history,source,pin,register,review) {
   // Ordered stamps already commit to every deployed exercise. Reservations
   // without a build must survive a second export, even if its total changes.
   const unbuilt=source.exercises.records.filter(row=>row.deploy===null).map(row=>row.proofRun).sort();
-  return pin===sha(JSON.stringify(['rva456-history-v2',source.build_sha256,source.review_sha256,
-    count,digests,unbuilt])) && matchesRegister(register,review,build,deploys,unbuilt);
+  // Link the reviewed inventory to the exact retained register. Comparing
+  // rows alone cannot distinguish two exports with different cutoffs.
+  return pin===sha(JSON.stringify(['rva456-history-v3',registerPin,source.build_sha256,
+    source.review_sha256,count,digests,unbuilt])) &&
+    matchesRegister(register,review,build,deploys,unbuilt);
 }
 
 function pinnedRecord(bytes,pin){
@@ -188,7 +191,7 @@ export function verifyProofUse(responses,commitBytes,reviewBytes,buildBytes,prio
     if(build.deploy!==review.deploy || build.head!==review.head ||
        build.proofRun!==review.exercise_id) return false;
     return scopedSource(source,sha(current),sha(plan),review) &&
-      matchesInventory(build,priorBuilds,source,inventoryPin,register,review) &&
+      matchesInventory(build,priorBuilds,source,inventoryPin,register,review,registerPin) &&
       matchesRecords(responses,commitBytes,review,source.through,
         source.exercises.records.map(row=>row.proofRun));
   } catch {

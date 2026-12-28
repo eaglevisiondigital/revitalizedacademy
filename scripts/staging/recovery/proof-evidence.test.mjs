@@ -324,9 +324,10 @@ function sample(adjust){
   const {commit,...responses}=transcript(review);
   adjust?.(responses);
   const originals=Object.fromEntries(Object.entries(responses).map(([name,r])=>[name,encode(r)]));
-  const pinFor=(history,build=encode(stamp),plan=encode(review),unbuilt=[])=>fixturePin(build,plan,history,unbuilt);
   const sourceFor=(rows=syntheticHistory())=>fixtureSource(stamp,review,rows);
   const priorFor=(rows=syntheticHistory(),unbuilt=[])=>fixtureSeal(fixtureRegister(review,rows,unbuilt));
+  const pinFor=(history,build=encode(stamp),plan=encode(review),unbuilt=[],priorPin=priorFor(history,unbuilt)[1])=>
+    fixturePin(build,plan,history,unbuilt,priorPin);
   const check=(build,history,pin,source=fixtureSeal(sourceFor()),before=priorFor())=>
     verifyProofUse(originals,encode(commit),encode(review),build,history,pin,...source,...before);
   return {stamp,check,pinFor,review,sourceFor,priorFor};
@@ -486,13 +487,14 @@ test('proof inventory requires dense plain data without custom iteration or comp
 });
 
 test('proof an exact pin never excuses duplicate fields or invalid build records',()=>{
-  const {stamp,check,pinFor}=sample();
+  const {stamp,check,pinFor,priorFor}=sample();
+  const before=priorFor();
   const valid={head:stamp.head,deploy:'d'.repeat(24)};
   const duplicate=Buffer.from('{"deploy":"'+stamp.deploy+'",'+JSON.stringify(valid).slice(1));
   for(const extra of [duplicate,encode({...valid,proofRun:null}),encode({...valid,head:'0'.repeat(40)}),
     encode({...valid,extra:0}),encode(null),Buffer.from('{')]){
     const history=[...syntheticHistory(),extra];
-    assert.equal(check(encode(stamp),history,pinFor(history)),false);
+    assert.equal(check(encode(stamp),history,pinFor(history,undefined,undefined,[],before[1])),false);
   }
 });
 
@@ -766,7 +768,7 @@ function lineage(){
     const source=sourceFor(rows);
     for(const proofRun of unused) source.exercises.records.push({deploy:null,proofRun});
     source.exercises.total=source.exercises.records.length;
-    return check(encode(stamp),rows,pinFor(rows,undefined,undefined,unused),fixtureSeal(source),earlier);
+    return check(encode(stamp),rows,pinFor(rows,undefined,undefined,unused,earlier[1]),fixtureSeal(source),earlier);
   }
   return {register,before,stamp,normal,used,prior,retired,compare};
 }
@@ -843,3 +845,46 @@ for(const [name,revise] of [
     assert.equal(f.compare(...revise(f)),false);
   });
 }
+
+// Both exports agree, including a fresh earlier register. A prior sibling
+// deployment must still be excluded independently of those submitted rows.
+for(const deploy of ["6b2fb44c8d378eec311eec11","6b2fb4a5948beb8cc4236d0e","6b2fd39a05b56f40f9c57547"]){
+  for(const lane of ['ordinary','disposable']){
+    test('proof archive refuses a consistent '+lane+' claim on sibling '+deploy,()=>{
+      const {stamp,check,pinFor,sourceFor,priorFor}=sample();
+      const prior={head:stamp.head,deploy};
+      if(lane==='disposable') prior.proofRun=randomUUID();
+      const rows=[...syntheticHistory(),encode(prior)];
+      assert.equal(check(encode(stamp),rows,pinFor(rows),fixtureSeal(sourceFor(rows)),priorFor(rows)),false);
+    });
+  }
+}
+
+// Capture the inventory attestation before a second independently hashed
+// copy of the pre-exercise register is offered for the same exercise.
+for(const [name,replace] of [
+  ['an earlier cutoff',r=>{r.through=time(-50000);return encode(r);}],
+  ['a new row order',r=>{r.records.reverse();return encode(r);}],
+  ['a reformatted record',r=>Buffer.from(JSON.stringify(r,null,2))],
+  ['a trailing line break',r=>Buffer.concat([encode(r),Buffer.from('\n')])],
+]){
+  test('proof sealed inventory cannot be paired with '+name+' under a different prior digest',()=>{
+    const {stamp,check,pinFor,sourceFor,priorFor,review}=sample();
+    const rows=syntheticHistory(),prior=priorFor(rows);
+    const bound=pinFor(rows,undefined,undefined,[],prior[1]);
+    const source=fixtureSeal(sourceFor(rows));
+    assert.equal(check(encode(stamp),rows,bound,source,prior),true);
+    const alternate=fixtureSeal(replace(fixtureRegister(review,rows)));
+    assert.notEqual(alternate[1],prior[1]);
+    assert.equal(check(encode(stamp),rows,bound,source,alternate),false);
+    const fresh=pinFor(rows,undefined,undefined,[],alternate[1]);
+    assert.equal(check(encode(stamp),rows,fresh,source,alternate),true);
+  });
+}
+
+test('proof sealed inventory rejects a legacy v2 digest without the retained register',()=>{
+  const {stamp,review,check}=sample(),rows=syntheticHistory(),sha=bytes=>hash('sha256',bytes);
+  const old=sha(JSON.stringify(['rva456-history-v2',sha(encode(stamp)),sha(encode(review)),
+    rows.length,rows.map(sha),[]]));
+  assert.equal(check(encode(stamp),rows,old),false);
+});

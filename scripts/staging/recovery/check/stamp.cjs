@@ -3,8 +3,13 @@ const assert=require('node:assert/strict');
 // Minimum set of known ordinary #456 builds. Earlier failed, retired or
 // unlisted builds still need independent coverage at evidence review.
 const preserved456=Object.freeze(require('./preserved-456.json'));
-// Independent event and reporting previews on the same site.
-const sibling=deploy=>deploy==='6b2fbe8d091ca018ddc808d3' || deploy==='6b2fd57a59d534f6b7b62718';
+// Verified by deployment ID and PR ownership. Some commits occur on
+// more than one branch, so a shared commit is not itself an exclusion.
+const siblings=new Set([
+  '6b2fb44c8d378eec311eec11','6b2fb4a5948beb8cc4236d0e','6b2fbe8d091ca018ddc808d3', // #457
+  '6b2fd39a05b56f40f9c57547','6b2fd57a59d534f6b7b62718', // #458
+]);
+const sibling=deploy=>siblings.has(deploy);
 const exerciseId=run=>typeof run==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(run) &&
   /[1-9a-f]/.test(run);
 function preview(deploy,head) {

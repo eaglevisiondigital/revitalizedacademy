@@ -53,7 +53,7 @@ const policyKeys = new Set(['binding','revision','head','deploy','exercise_id','
 
 // A purpose-limited PostgREST role may read a decision, never write a policy.
 // Do not use the service role, a caller session or the operational RPC here.
-async function decision(transport, reader, anon, binding, op, guard) {
+async function decision(transport, reader, anon, binding, op, guard, checkReader) {
   const nonce=randomUUID();
   const signal=AbortSignal.timeout(3000);
   const endpoint=base+'/rest/v1/rpc/rva_recovery456_decision';
@@ -62,6 +62,16 @@ async function decision(transport, reader, anon, binding, op, guard) {
     headers:{'Content-Type':'application/json',apikey:anon,Authorization:'Bearer '+reader},
     body:JSON.stringify({p_binding:binding,p_op:op,p_nonce:nonce}),
   });
+  const proof=op==='proof';
+  if(proof){
+    try {
+      checkReader();
+    } catch(error) {
+      // No decision body is needed once the local authority is lost.
+      try { void result.body?.cancel?.().catch(()=>{}); } catch {}
+      throw error;
+    }
+  }
   insist(result.status===200 && !result.redirected &&
     result.headers.get('content-type')?.split(';')[0].trim()==='application/json' &&
     Number(result.headers.get('content-length'))<=32768);
@@ -69,9 +79,16 @@ async function decision(transport, reader, anon, binding, op, guard) {
   const chunks=[];
   let bytes=0;
   for await (const chunk of result.body) {
+    if(proof){
+      // Observe changes after each asynchronous boundary, even if the
+      // setting would be restored by the time the last fragment arrives.
+      checkReader();
+      insist(chunk instanceof Uint8Array);
+    }
     bytes+=chunk.byteLength;
     insist(!signal.aborted && bytes<=32768);
-    chunks.push(chunk);
+    // A proof stream can recycle its buffer on the next iteration.
+    if(!proof || chunk.byteLength) chunks.push(proof ? Buffer.from(chunk) : chunk);
   }
   insist(!signal.aborted && bytes>0);
   if(op==='proof') insist(matchesReaderResponse(result,endpoint,bytes));
@@ -158,7 +175,7 @@ export function decisionReader(env,context,build,op,transport,guard){
     checkReader();
     let value;
     try {
-      value=await decision(transport,reader,anon,binding,op,guard);
+      value=await decision(transport,reader,anon,binding,op,guard,checkReader);
     } finally {
       // A rejected or incomplete read must not hide a local interruption.
       if(proof) checkReader();

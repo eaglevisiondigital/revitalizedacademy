@@ -9,6 +9,7 @@ import {decisionURL,offlineReader} from './check/offline-policy.mjs';
 import {verifyProof,verifyProofRecords,verifyProofUse} from './check/proof-evidence.mjs';
 import {syntheticHistory,fixturePin,fixtureSource,fixtureSeal,fixtureRegister} from './check/history-fixture.mjs';
 
+const clockAtImport=Date.now;
 const digest=s=>hash('sha256',s);
 // Synthetic clock and transaction model only. No data files, platform
 // environment, SQL, Auth, network or real operator material.
@@ -84,6 +85,7 @@ function setup(t){
     // Node's synthetic Response has no URL. Model the actual fetch response
     // explicitly so production requires the exact final decision endpoint.
     Object.defineProperty(response,'url',{value:f.replyURL?f.replyURL(url,n):url});
+    if(f.fragments) Object.defineProperty(response,'body',{value:f.fragments(Buffer.from(json),n)});
     return response;
   }
   const create=()=>reviewHandler({build,transport,providerFactory:()=>trip('provider')});
@@ -917,9 +919,9 @@ test('proof a disconnected rotation and stop match their own build exactly once 
   const encode=o=>Buffer.from(JSON.stringify(o));
   const responses=Object.fromEntries(Object.entries(stages).map(([k,v])=>[k,encode(v)]));
   const prior=syntheticHistory();
-  const pin=fixturePin(encode(build),encode(review),prior);
-  const source=fixtureSeal(fixtureSource(build,review,prior));
   const before=fixtureSeal(fixtureRegister(review,prior));
+  const pin=fixturePin(encode(build),encode(review),prior,[],before[1]);
+  const source=fixtureSeal(fixtureSource(build,review,prior));
   const matches=history=>verifyProofUse(responses,encode(commit),encode(review),encode(build),history,pin,...source,...before);
   assert.equal(matches(prior),true);
   assert.equal(matches([...prior,encode(build)]),false);
@@ -1184,4 +1186,103 @@ test('proof shared worker denies unrelated routes before parsing their bodies',a
   }
   assert.equal(consumed,0);
   assert.equal(f.calls.length,4);
+});
+
+// The transport and clock are synthetic. A setting can be unavailable
+// only while the decision headers or one fragment are being processed.
+// Restoring it before the next fragment must not erase that observation.
+for(const [name,key,value] of [
+  ['local stop','RVA_RECOVERY456_STOP','true'],
+  ['missing reader','RVA_RECOVERY456_POLICY_READER',undefined],
+  ['reader change','RVA_RECOVERY456_POLICY_READER','other.reader.synthetic'],
+  ['unreadable reader','RVA_RECOVERY456_POLICY_READER',new Error('Offline interruption')],
+  ['project change','RVA_BILLING_PREVIEW_SUPABASE_URL','https://other.invalid'],
+  ['public input change','RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY','other-project'],
+  ['exercise change','RVA_RECOVERY456_DISPOSABLE_RUN',randomUUID()],
+  ['operator setting change','RVA_RECOVERY456_PROOF_DIGEST','f'.repeat(64)],
+]){
+  for(const phase of ['headers','body']){
+    for(const step of [1,2]){
+      test('proof streamed decision holds '+name+' during '+phase+' on read '+step,async t=>{
+        const f=setup(t);
+        f.publish(1);f.state.enabled=true;
+        let consumed=false;
+        f.fragments=(bytes,n)=>{
+          if(n!==step) return [bytes];
+          if(phase==='headers') f.changes.set(key,value);
+          return {async *[Symbol.asyncIterator](){
+            try {
+              if(phase==='headers') f.changes.clear();
+              yield bytes.subarray(0,1);
+              if(phase==='body') f.changes.set(key,value);
+              yield bytes.subarray(1,10);
+              f.changes.clear();
+              consumed=true;
+              yield bytes.subarray(10);
+            } finally {f.changes.clear();}
+          }};
+        };
+        const result=await f.request();
+        f.changes.clear();
+        f.fragments=undefined;
+        assert.deepEqual(result,denied);
+        assert.equal(consumed,false);
+        assert.deepEqual(await f.request(),denied);
+        assert.equal(f.calls.length,step);
+      });
+    }
+  }
+}
+
+test('proof streamed decision interruption also holds a different pending grant on this worker',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const resume=await f.pauseSecondRead();
+  f.fragments=bytes=>({async *[Symbol.asyncIterator](){
+    try {
+      f.changes.set('RVA_RECOVERY456_STOP','true');
+      yield bytes.subarray(0,1);
+    } finally {f.changes.clear();}
+    yield bytes.subarray(1);
+  }});
+  const other=await f.request();
+  f.fragments=undefined;
+  const first=await resume();
+  assert.deepEqual(first,denied);
+  assert.deepEqual(other,denied);
+  assert.equal(f.calls.length,3);
+});
+
+for(const step of [1,2]){
+  test('proof streamed decision uses bytes as received on read '+step,async t=>{
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;
+    f.fragments=(bytes,n)=>({async *[Symbol.asyncIterator](){
+      const first=Buffer.from(bytes.subarray(0,1));
+      if(n===step) first[0]=33;
+      yield first;
+      first[0]=bytes[0]; // Reuse after consumption cannot repair a bad prefix.
+      yield bytes.subarray(1);
+    }});
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,step);
+  });
+}
+
+test('proof streamed decision preserves a healthy reader across split replies and terminal evidence',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  f.fragments=bytes=>[bytes.subarray(0,1),bytes.subarray(1,27),bytes.subarray(27)];
+  assert.equal((await f.request()).status,200);
+  f.publish(2);
+  assert.equal((await f.request()).status,200);
+  f.stageStop();f.commitStop();
+  const stopped=await f.request();
+  assert.equal(stopped.status,403);
+  assert.equal(stopped.body.reads[0].revision,3);
+  assert.equal(f.calls.length,5);
+});
+
+test('proof streamed decision fixtures restore the original clock for subsequent suites',()=>{
+  assert.equal(Date.now,clockAtImport);
 });

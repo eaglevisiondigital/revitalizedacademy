@@ -166,12 +166,12 @@ test('proof the ordinary d84fb54 preview stays protected in both build and runti
 });
 
 // Independently compared with Netlify metadata and the GitHub check and
-// status histories for all 24 commits through 56f0a87. Never infer that
+// status histories for all 25 commits through e8e1068. Never infer that
 // this subset covers deleted, unlisted or subsequent previews.
 test('proof the protected deployment to commit mapping matches the reviewed minimum',()=>{
   const pairs=Object.entries(stamp.preserved456).sort();
-  assert.equal(hash('sha256',JSON.stringify(pairs)),'e8e752fce59c43a8b987fee12946ef8ba7bba10600209674b32441f13488a30b');
-  assert.equal(pairs.length,24);
+  assert.equal(hash('sha256',JSON.stringify(pairs)),'6b1be26ae9a5d6c1db2b8959293504125d1e17a906299b959c9bd88990ea5ea1');
+  assert.equal(pairs.length,25);
 });
 
 for(const [label,DEPLOY_ID] of [
@@ -265,3 +265,43 @@ test('proof ordinary and disposable stamps allow distinct same-commit rebuilds',
   const proofRun=randomUUID();
   assert.equal(bindingFor({...another,proofRun}).proof_run,proofRun);
 });
+
+// These IDs are verified ordinary builds on this site. A branch name alone
+// does not distinguish an older preview from a disposable build.
+const parentPreview={deploy:'6b31c6121e283917a6238261',head:'e8e10689005a99bdd7f25234f2f1b019bfed9e61'};
+test('proof e8e1068 stays ordinary and remains attached to its reviewed head',()=>{
+  const cfg={...meta,DEPLOY_ID:parentPreview.deploy,COMMIT_REF:parentPreview.head};
+  assert.deepEqual(stamp.buildStamp(cfg),parentPreview);
+  assert.equal(bindingFor(parentPreview).head,parentPreview.head);
+  assert.throws(()=>stamp.buildStamp({...cfg,COMMIT_REF:meta.COMMIT_REF}));
+  assert.throws(()=>bindingFor({...parentPreview,head:meta.COMMIT_REF}));
+});
+
+test('proof e8e1068 cannot become a disposable build or reader',()=>{
+  const proofRun=randomUUID();
+  assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:parentPreview.deploy,
+    COMMIT_REF:parentPreview.head,RVA_RECOVERY456_DISPOSABLE_RUN:proofRun}));
+  assert.throws(()=>bindingFor({...parentPreview,proofRun}));
+});
+
+for(const [pr,deploy,head] of [
+  [457,'6b2fb44c8d378eec311eec11','12337285ca885b7d2222e6f52ed9d913f5f77f7a'],
+  [457,'6b2fb4a5948beb8cc4236d0e','aa92fc1aa74c97d124b83529426291bbe1da609b'],
+  [458,'6b2fd39a05b56f40f9c57547','ede792942c71f744c265362e965a9cf801216b82'],
+]){
+  const label='proof prior sibling #'+pr+' '+head.slice(0,7);
+  test(label+' cannot become an ordinary 456 preview',()=>{
+    for(const commit of [head,meta.COMMIT_REF]){
+      assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:deploy,COMMIT_REF:commit}));
+      assert.throws(()=>bindingFor({head:commit,deploy}));
+    }
+  });
+  test(label+' cannot become a disposable 456 preview',()=>{
+    const proofRun=randomUUID();
+    for(const commit of [head,meta.COMMIT_REF]){
+      assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:deploy,COMMIT_REF:commit,
+        RVA_RECOVERY456_DISPOSABLE_RUN:proofRun}));
+      assert.throws(()=>bindingFor({head:commit,deploy,proofRun}));
+    }
+  });
+}
