@@ -14,8 +14,10 @@ const siblings=new Set([
 // stamp. A partial bundle must not free a previously reserved preview.
 const reviewed=JSON.stringify([Object.entries(preserved456).sort(),[...siblings].sort()]);
 assert.equal(createHash('sha256').update(reviewed).digest('hex'),
-  '1a78c8813f05d6e97006b7c01094e4f1c0a5369bccf351497afc35f4585356d7',
+  'd0406c17c143ea81fb782d0afc778efe4a11bfaf9a2fdb8addd71fb64425044f',
   'Unverified #456 preview inventory');
+// Exclude these public preview identifiers from worker observation evidence.
+const siblingIds=Object.freeze([...siblings]);
 const sibling=deploy=>siblings.has(deploy);
 const exerciseId=run=>typeof run==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(run) &&
   /[1-9a-f]/.test(run);
@@ -65,4 +67,4 @@ function buildStamp(e) {
     'Inconsistent disposable preview branch');
   return proofStamp({head,deploy,proofRun});
 }
-module.exports=Object.freeze({buildStamp,disposable,ordinaryStamp,proofStamp,preserved456,sibling,exerciseId});
+module.exports=Object.freeze({buildStamp,disposable,ordinaryStamp,proofStamp,preserved456,sibling,siblingIds,exerciseId});

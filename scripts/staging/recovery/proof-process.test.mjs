@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fork} from 'node:child_process';
 import {hash,randomUUID} from 'node:crypto';
-import {chmodSync,cpSync,linkSync,mkdtempSync,rmSync,writeFileSync,renameSync} from 'node:fs';
+import {chmodSync,cpSync,linkSync,mkdtempSync,readFileSync,rmSync,writeFileSync,renameSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -345,4 +345,51 @@ test('proof witness binds both directories to the same generation without sharin
   cpSync(reservedDir(b),reservedDir(a),{recursive:true});
   assert.equal(checkpoint(a,reader),null);
   assert.equal(checkpoint(b,reader).through,1);
+});
+
+// Restoring identical bytes is not append-only continuity. Keep the original
+// file alive so its inode cannot be immediately recycled for the new copy.
+function replaceRecord(path){
+  const prior=join(dirname(dirname(path)),randomUUID());
+  renameSync(path,prior);
+  cpSync(prior,path);
+}
+for(const side of ['primary','reservation']) for(const count of [0,2]){
+  test('proof continuity rejects a recreated '+side+' binding after '+count+' records',async t=>{
+    const initial=fixture(t);
+    for(let i=0;i<count;i++) assert.ok(retain(initial,reader,digest('entry '+i)));
+    const saved=checkpoint(initial,reader);
+    replaceRecord(join(side==='primary'?initial.dir:reservedDir(initial),'binding'));
+    const [worker]=await race(saved,[{}]);
+    assert.equal(worker.fresh,false);
+    assert.equal(checkpoint(initial,reader),null);
+    assert.equal(checkpoint(saved,reader),null);
+  });
+}
+for(const kind of ['observation','claim','reservation']){
+  for(const scenario of ['saved tail','saved prefix','unacknowledged prefix']){
+    test('proof continuity detects a recreated '+kind+' in the '+scenario,async t=>{
+      const initial=fixture(t);
+      assert.ok(retain(initial,reader,digest('first')));
+      const saved=scenario==='unacknowledged prefix'?initial:checkpoint(initial,reader);
+      if(scenario!=='saved tail') assert.ok(retain(initial,reader,digest('second')));
+      replaceRecord(kind==='reservation'?join(reservedDir(initial),'0'):
+        join(initial.dir,kind==='claim'?'claim-0':'0'));
+      const [worker]=await race(saved,[{}]);
+      assert.equal(worker.fresh,false);
+      assert.equal(checkpoint(saved,reader),null);
+    });
+  }
+}
+test('proof continuity keeps record digests unavailable as observations across checkpoints',t=>{
+  const initial=fixture(t);
+  assert.ok(retain(initial,reader,tag));
+  const saved=checkpoint(initial,reader);
+  const file=(dir,name)=>readFileSync(join(dir,name),'utf8');
+  for(const value of [initial.prefix,saved.prefix,digest(file(initial.dir,'binding')),
+      file(reservedDir(initial),'binding'),file(initial.dir,'claim-0'),file(reservedDir(initial),'0')]){
+    assert.equal(retain(saved,reader,value),false);
+    assert.deepEqual(checkpoint(saved,reader),saved);
+  }
+  assert.ok(retain(saved,reader,digest('independent')));
 });

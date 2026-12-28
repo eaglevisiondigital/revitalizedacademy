@@ -48,11 +48,26 @@ function header(dir,epoch,reader,capacity){
   return JSON.stringify([epoch,reader,capacity,directoryIdentity(dir),
     directoryIdentity(reservations(dir,epoch))]);
 }
+function recordIdentity(path,size){
+  const info=lstatSync(path,{bigint:true});
+  if(!info.isFile() || info.size!==BigInt(size) || info.nlink!==1n ||
+      info.uid!==BigInt(process.getuid()) || (info.mode & 0o077n)!==0n) throw Error('Invalid journal record');
+  return [info.dev,info.ino,info.birthtimeNs,info.ctimeNs].join(':');
+}
 function readPrivate(path,size){
-  const info=lstatSync(path);
-  if(!info.isFile() || info.size!==size || info.nlink!==1 ||
-      info.uid!==process.getuid() || (info.mode & 0o077)!==0) throw Error('Invalid journal record');
-  return readFileSync(path,'utf8');
+  const identity=recordIdentity(path,size);
+  const value=readFileSync(path,'utf8');
+  if(recordIdentity(path,size)!==identity) throw Error('Journal record changed during read');
+  return {identity,value};
+}
+// Link both binding files and each ordered triplet of local records to
+// the following claim and any retained checkpoint. Content alone cannot
+// distinguish an original file from an identical copy restored later.
+function generation(dir,other,binding){
+  const primary=readPrivate(join(dir,'binding'),binding.length);
+  const reservation=readPrivate(join(other,'binding'),64);
+  if(primary.value!==binding || reservation.value!==witness(digest(binding))) throw Error('Invalid binding');
+  return digest(JSON.stringify([binding,primary.identity,reservation.identity]));
 }
 export function createJournal(dir,reader,capacity){
   if(!validTag(reader) || !bounded(capacity)) throw Error('Invalid synthetic journal');
@@ -63,7 +78,7 @@ export function createJournal(dir,reader,capacity){
   const binding=header(dir,epoch,reader,capacity);
   writeFileSync(join(reservations(dir,epoch),'binding'),witness(digest(binding)),exclusive);
   writeFileSync(join(dir,'binding'),binding,exclusive);
-  return Object.freeze({dir,epoch,capacity,through:0,prefix:digest(binding)});
+  return Object.freeze({dir,epoch,capacity,through:0,prefix:generation(dir,reservations(dir,epoch),binding)});
 }
 
 // Reconcile the two local histories before recognizing any observation.
@@ -73,29 +88,32 @@ function scan(input,reader){
   if(!journal || !validTag(reader)) return null;
   const {dir,epoch,capacity,through,prefix}=journal;
   const binding=header(dir,epoch,reader,capacity);
-  if(readPrivate(join(dir,'binding'),binding.length)!==binding) return null;
   const other=reservations(dir,epoch);
-  if(readPrivate(join(other,'binding'),64)!==witness(digest(binding))) return null;
+  const start=generation(dir,other,binding);
   const files=new Set(readdirSync(dir)),slots=new Set(readdirSync(other));
   if(!files.delete('binding') || files.size%2!==0) return null;
   const count=files.size/2;
   if(!slots.delete('binding') || slots.size!==count || count>capacity || count<through) return null;
-  const observed=new Set(),reserved=new Set([reader,digest(reader),digest(epoch)]);
-  let root=digest(binding);
+  const observed=new Set(),reserved=new Set([reader,digest(reader),digest(epoch),digest(binding),witness(digest(binding))]);
+  let root=start;
   for(let i=0;i<=count;i++){
     if(i===through && prefix!==root) return null;
     reserved.add(root);
     reserved.add(witness(root));
     if(i===count) break;
-    if(!files.has(String(i)) || !files.has('claim-'+i)) return null;
-    const previous=readPrivate(join(dir,String(i)),64);
+    if(!files.has(String(i)) || !files.has('claim-'+i) || !slots.has(String(i))) return null;
+    const entry=readPrivate(join(dir,String(i)),64);
+    const previous=entry.value;
     if(!validTag(previous) || reserved.has(previous) || observed.has(previous)) return null;
     observed.add(previous);
-    root=digest(root+previous);
-    if(readPrivate(join(dir,'claim-'+i),64)!==root || !slots.has(String(i)) ||
-        readPrivate(join(other,String(i)),64)!==witness(root)) return null;
+    const claim=readPrivate(join(dir,'claim-'+i),64);
+    const reservation=readPrivate(join(other,String(i)),64);
+    if(claim.value!==digest(root+previous) || reservation.value!==witness(claim.value)) return null;
+    reserved.add(claim.value);
+    reserved.add(reservation.value);
+    root=digest(JSON.stringify([claim.value,entry.identity,claim.identity,reservation.identity]));
   }
-  if(header(dir,epoch,reader,capacity)!==binding) return null;
+  if(header(dir,epoch,reader,capacity)!==binding || generation(dir,other,binding)!==start) return null;
   return {observed,reserved,receipt:Object.freeze({dir,epoch,capacity,through:count,prefix:root})};
 }
 

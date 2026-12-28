@@ -2,7 +2,7 @@
 
 **28 December 2026 CST · Draft #456 · H5, H7 and H10 BLOCKED**
 
-DT’s accepted baseline is [9701d1b](https://github.com/eaglevisiondigital/revitalizedacademy/commit/9701d1b4f145296afddcb131178e188826cfa103). This review compares archived TEST evidence and preview metadata only. No hosted action or permission is included.
+DT’s accepted baseline is [37b7181](https://github.com/eaglevisiondigital/revitalizedacademy/commit/37b7181d1743768ef19bbf962835f19913063123). This review compares archived TEST evidence, held source files and preview metadata only. All three grades remain unchanged. No hosted action or permission is included.
 
 | Item | Outside fact still missing | What the archive establishes |
 |---|---|---|
@@ -16,13 +16,13 @@ DT’s accepted baseline is [9701d1b](https://github.com/eaglevisiondigital/revi
 
 | Expected inbox event | Archived evidence |
 |---|---|
-| Case A renewal receipt | No corresponding receipt in the archive |
-| Case B initial decline | Cancelled |
-| Case B day 3 decline | Cancelled |
-| Case B day 7 decline | No separate day 7 failure notice |
-| Case B terminal past-due notice | Cancelled |
-| Case B staff resend | Cancelled |
-| Case B recovery receipt | Queued, linked to the invoice |
+| Case A renewal receipt | No day 0 success job in this rehearsal |
+| Case B initial decline | Automatic day 0 failure job cancelled |
+| Case B day 3 decline | Automatic day 3 failure job cancelled |
+| Case B day 7 decline | No separate day 7 failure job |
+| Case B terminal past-due notice | Only day 7 job, cancelled |
+| Case B staff resend | Resend tied to the day 0 decline, cancelled |
+| Case B recovery receipt | Queued, linked to the invoice, no message ID |
 
 The [outbox logic](../../scripts/staging/recovery/schema.sql#L422-L435) queues only `past_due` for a final decline. The held [delivery rules](../../scripts/staging/recovery/phase-a.sql#L508-L516) permit a failure notice in grace on day 0, day 3 or a manual retry. Day 7 has only the terminal slot. The unchanged SQL cannot establish two distinct day 7 arrivals, even with a designated inbox. Both SQL overlays remain uninstalled.
 
@@ -32,7 +32,9 @@ Every job needs a [signed event and independently reconciled CA$99 attempt](../.
 
 The [unpaid notice check](../../scripts/staging/recovery/phase-a.sql#L508-L521) ties every notice to the current version 1 decline and the same UTC queue date. A later decline or version 2 recovery cannot retroactively supply evidence for a missed notice.
 
-One of the five cancelled jobs was a manual failure in slot 3. Slot 7 contained only the terminal notice. Each event needs one distinct inbox Message-ID, receipt time with time zone, sender, sole recipient, amount and matching invoice, attempt where applicable, job and message type. A repeated transport identifier or a duplicated inbox Message-ID cannot establish a second arrival. For declines, the evidence also lacks same-day receipt and the branded sign-in path. A queue record or transport acknowledgement cannot establish delivery.
+Four cancelled jobs and the queued recovery receipt correspond to five of the seven expected events. The fifth cancellation was a manual failure in slot 3, outside the seven. Neither the Case A receipt nor a distinct day 7 failure job appears in the rehearsal. This leaves **zero verified arrivals**. Each event needs one distinct inbox Message-ID, receipt time with time zone, sender, sole recipient, amount and matching invoice, attempt, job and message type. For declines, the evidence also lacks same-day receipt and the branded sign-in path.
+
+**Distinguishing the two receipts.** The [receipt renderer](../../scripts/staging/recovery/mail.mjs#L18-L29) uses the same CA$99 renewal template for both cases and includes the due date. The [posting check](../../scripts/staging/recovery/phase-a.sql#L499-L506) distinguishes Case A’s day 0 payment from Case B’s recovery. The [transport request](../../scripts/staging/recovery/mail.mjs#L89-L109) uses the job ID for duplicate prevention. Matching subject lines, amounts or due dates alone cannot tie each arrival to its own posting. The evidence must connect each invoice and attempt to its own job, transport result and distinct inbox message.
 
 The [sender and sole recipient](../../scripts/staging/recovery/mail.mjs#L56-L67) must match the complete approved settings. A newly named address alone does not establish a match. Under the [held eligibility rules](../../scripts/staging/recovery/phase-a.sql#L500-L521), a decline notice belongs to the current unpaid attempt on its UTC queue date. [Recovery cancels queued notices](../../scripts/staging/recovery/schema.sql#L409-L410). Each success receipt needs a linked CA$99 posting for the correct invoice, attempt and version 2 payment method.
 
@@ -48,7 +50,7 @@ The [recovery adapter](../../scripts/staging/recovery/gateway.mjs#L286-L310) can
 
 The [reversal claim](../../supabase/migrations/20261203010000_nmi_payment_outcomes.sql#L200-L219) requires active `finance.manage` authority for the original contact, uses the full original amount and excludes an earlier reversal unless it failed. The [payment handler](../../netlify/functions/_shared/payments.mjs#L85-L97) uses the claimed amount. A positive partial remainder alone would therefore be insufficient. A [matched reversal event](../../supabase/migrations/20261203010000_nmi_payment_outcomes.sql#L244-L259) and corresponding ledger evidence are separate from settlement.
 
-The [six protected originals](recovery-test-20261226.md#L21) remain excluded. The separate CA$3.00 void left CA$0.00 net. The archive establishes no eligible sale. The original sale, final settlement and available refundable balance must all refer to the same TEST transaction. Settlement alone would establish eligibility only. A void, an authorization or a first-payment callback cannot substitute for the settlement record. There is no settlement reference, timestamp and positive balance tied to one eligible original in this evidence. The separate refund decision remains held, and a confirmed refund, one matching ledger adjustment and reconciled remaining balance are absent.
+The [six protected originals](recovery-test-20261226.md#L21) remain excluded. The separate CA$3.00 void left CA$0.00 net. The [ledger](../../supabase/migrations/20261203010000_nmi_payment_outcomes.sql#L40-L57) records both a successful void and a successful refund as negative amounts. A zero net balance alone cannot establish which action occurred. Refund proof requires a matched refund event, a successful ledger entry with purpose `refund` linked to that reversal attempt, and the reconciled remaining balance. The archive contains neither an eligible settled original nor that refund evidence. The separate refund decision remains held.
 
 ## H10 · Gift cards
 
@@ -58,11 +60,11 @@ The existing [gift service](../../netlify/functions/_shared/gift-workflow.mjs#L2
 
 | Evidence for the same order | What remains unproven |
 |---|---|
-| Delivery | [Buyer receipt and recipient notice](gift-live.md#L7-L9) at two distinct, approved synthetic destinations. A single inbox cannot prove this separation. |
+| Delivery | [Buyer receipt and recipient notice](gift-live.md#L7-L9) at two distinct, approved synthetic destinations. The [notice dispatcher](../../netlify/functions/_shared/gift-live.mjs#L160-L192) tracks acceptance separately by order and notice kind. Those records alone cannot establish either inbox arrival. |
 | Redemption | Durable balance, invoice and ledger records after partial use and at zero. Each debit must fully cover its eligible one-time invoice without a second cash posting. |
 | Controls | Denial of duplicate funding, duplicate redemption, wrong recipient and overspend. [Unspent eligibility and locking](gift-live.md#L25-L27) remain separate from refund approval. |
 
-The [refund rule](../../netlify/functions/_shared/gift-live.mjs#L127-L137) requires a settled, unspent card. The redeemed card cannot also establish unspent refund eligibility.
+The [refund rule](../../netlify/functions/_shared/gift-live.mjs#L124-L137) requires a separate settled order whose full credit remains unspent. A frozen balance only reserves the card. The [refund notice conditions](../../netlify/functions/_shared/gift-live.mjs#L181-L186) also require a reversal linked to the original sale, its full negative amount and a voided card at zero. Reaching zero by redemption cannot establish a refund.
 
 The [buyer and recipient](gift-live.md#L7-L9) must be distinct eligible accounts. A [duplicate event](gift-live.md#L15-L19) can finish an unclaimed notice. It cannot establish another funded order or justify a second credit.
 
@@ -74,6 +76,6 @@ The [CA$10.01 fixture](gift-live.md#L47) reconciled CA$10.00 and CA$0.01 debits 
 
 This offline review checked eight retained file digests. Three archived TEST snapshots matched apart from the read time. The last snapshot was December 26 at 16:36:32 UTC. Six of eight first payments remain proven at CA$2,716.00 TEST. The CA$3.00 void remains net zero.
 
-The minimum inventory includes 38 ordinary #456 deployments through `6b324e2d83dfaa209053a9a1` and excludes five confirmed sibling previews. The [offline metadata comparison](recovery-456-continuity.md#preview-history) matched all 38 commits in parent order. Two metadata captures agreed on the deployment IDs and on 114 Netlify check runs and 76 commit statuses. This evidence covers preview ownership only. It supplies no delivery, settlement or gift funding event. Both captures also matched the previous 37 records and the separately preserved metadata for `9701d1b`.
+The [preview inventory](../../scripts/staging/recovery/check/preserved-456.json) covers 39 ordinary #456 deployments through `6b3257f04d8b1d51ad2cf6dd` and excludes five confirmed sibling previews. The [offline comparison](recovery-456-continuity.md#preview-history) covers the previous 38 pairs plus the separately preserved metadata for `37b7181`, totalling 117 Netlify checks and 78 commit statuses. Preview ownership supplies no delivery, settlement or gift funding event.
 
-The local tests used synthetic reader responses and a separate reservation directory on the same filesystem. A local receipt represents only a nonbilling decision. It cannot count as a delivered renewal receipt. Their reader checks can reject inconsistent evidence. They cannot prove cross-process enforcement on hosted workers. No new inbox arrival, settlement, refund or gift funding event was observed. No independent record covers every unlisted build or abandoned reservation. Complete history and existing preview reader binding remain unproven. Decisions 01–04, prerequisite B and Phase B remain held for David. No new transaction or delivery occurred.
+The local tests use synthetic reader responses. A local receipt represents only a nonbilling decision. It cannot count as a delivered renewal receipt. **Hosted cross-process enforcement, existing preview reader binding and complete deployment and reservation history remain unproven.** An unlisted build or abandoned reservation absent from every retained source cannot be detected by comparing those sources. Decisions 01–04, prerequisite B and Phase B remain held for David. No new transaction or delivery occurred.

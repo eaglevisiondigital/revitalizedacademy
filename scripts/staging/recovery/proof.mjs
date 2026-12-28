@@ -36,7 +36,7 @@ const digest=id=>hash('sha256',id);
 // A failed or pending request also consumes its identity. Never evict it.
 // At most four new digests per read (worker, request, nonce, policy)
 // plus five binding identities per exercise and the independently reviewed minimum.
-const excluded=new Set(Object.entries(stamp.preserved456).flat().map(digest));
+const excluded=new Set([...Object.entries(stamp.preserved456).flat(),...stamp.siblingIds].map(digest));
 const maxExcluded=excluded.size+maxExercises*(5+4*maxTransports);
 function exclude(id){
   const tag=digest(id);
@@ -51,7 +51,7 @@ const pendingPairs=new WeakMap();
 const independent=tags=>tags.every(tag=>tag===null || (seenTransports.has(tag) && !excluded.has(tag)));
 
 export function proofGuard(){
-  let history,operatorTag,interrupted=false;
+  let history,operatorTag,workerTag,interrupted=false;
 
   function bindReader(tag,run,deploy){
     check(!interrupted && operatorTag && typeof tag==='string' &&
@@ -61,7 +61,7 @@ export function proofGuard(){
     if(!existing){
       // A valid caller binds both directions before any asynchronous read.
       // An abandoned or stopped run never frees its deployment.
-      check(!history && exercises.size<maxExercises && !deployments.has(deploy));
+      check(!history && exercises.size<maxExercises && !deployments.has(deploy) && !excluded.has(digest(run)));
       check(exclude(run) && exclude(deploy));
       // Exclude the aggregate reader binding and the operator pin. The
       // operator tag already is the digest of that pin.
@@ -168,10 +168,25 @@ export function proofGuard(){
     history.latest={revision,policy_digest};
     return grantTime();
   }
+  // reviewHandler generates one worker ID per guard. Bind it before
+  // the first asynchronous read, even if that read never completes.
+  // The existing bounded set also keeps retired workers and earlier
+  // exercise, request and nonce identities unavailable for reassignment.
+  function bindWorker(id){
+    check(history && !interrupted);
+    if(workerTag!==undefined){
+      if(uuid(id) && digest(id)===workerTag) return;
+      interrupt();
+      throw new AuthorityHeld();
+    }
+    check(uuid(id) && !excluded.has(digest(id)));
+    reserveIdentity(id);
+    workerTag=digest(id);
+  }
   function reserveIdentity(id){
     check(history && typeof id==='string' && exclude(id));
   }
-  return {reserveIdentity,freshTransport,bindReader,hasReader:()=>history!==undefined,interrupt,holdGrants,observe,operatorPin,
+  return {reserveIdentity,freshTransport,bindReader,bindWorker,hasReader:()=>history!==undefined,interrupt,holdGrants,observe,operatorPin,
     checkLocalStop,checkFinalGrant};
 }
 
@@ -182,12 +197,11 @@ export async function nonbillingProof(request,env,context,build,transport,worker
   check(/^Bearer [a-f0-9]{64}$/.test(token) &&
     timingSafeEqual(hash('sha256',token.slice(7),'buffer'),Buffer.from(pin,'hex')));
   const {binding,read}=decisionReader(env,context,build,'proof',transport,guard);
-  check(uuid(worker_id) && worker_id!==binding.proof_run);
+  guard.bindWorker(worker_id);
   const reads=[],tags=[];
   const trace={head:binding.head,deploy:binding.deploy,exercise_id:binding.proof_run,worker_id,
     request_id:randomUUID(),reads};
   guard.reserveIdentity(binding.head);
-  guard.reserveIdentity(worker_id);
   guard.reserveIdentity(trace.request_id);
   // All trace and observation fields are scalar except the read array.
   // Seal each level before exposing either a held or successful handoff.

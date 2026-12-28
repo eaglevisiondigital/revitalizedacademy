@@ -9,7 +9,7 @@ import {matchesReviewedHistory,matchesPreviewExtension,matchesPreviewMinimum,mat
 // comparison. These strings never become requests.
 const branch='codex/rva-recovery-test-20261226';
 const context='netlify/revitalizedacademy/deploy-preview';
-const expected='9701d1b4f145296afddcb131178e188826cfa103';
+const expected='37b7181d1743768ef19bbf962835f19913063123';
 function sample(){
   const deploys=[],byHead=new Map();
   let checkId=0,statusId=0;

@@ -130,7 +130,13 @@ function setup(t,deploy=randomBytes(12).toString('hex')){
   const trace=n=>({'sb-request-id':'synthetic-request-'+build.proofRun+'-'+n});
   // Isolate the last handoff between an authenticated proof and delivery.
   // Only the in-memory fixture can produce this synthetic request.
-  async function pendingDecision(guard,worker=randomUUID()){
+  // Match reviewHandler's one generated worker identity per guard.
+  const workers=new WeakMap();
+  async function pendingDecision(guard,worker){
+    if(worker===undefined){
+      if(!workers.has(guard)) workers.set(guard,randomUUID());
+      worker=workers.get(guard);
+    }
     const {nonbillingProof}=await import('./proof.mjs');
     const input={headers:new Headers({authorization:'Bearer '+operator})};
     return nonbillingProof(input,env,context,build,transport,worker,guard);
@@ -2680,5 +2686,87 @@ for(const [label,worker] of [
     await assert.rejects(f.pendingDecision(guard,worker(f)));
     assert.equal(f.calls.length,0);
     guard.checkFinalGrant(await f.pendingReceipt(guard));
+  });
+}
+
+// A worker is a handler identity. Retain that assignment across failures,
+// terminal decisions and calls from a different locally loaded handler.
+for(const state of ['pending','consumed','interrupted','incomplete','stopped']){
+  for(const scope of ['same exercise','later exercise']){
+    test('proof worker continuity retains '+state+' owner on '+scope,async t=>{
+      const {proofGuard}=await import('./proof.mjs');
+      const first=taggedWorker(t),owner=proofGuard(),worker=randomUUID();
+      let result;
+      if(state==='incomplete'){
+        first.serialize=()=>'{';
+        await assert.rejects(first.pendingDecision(owner,worker));
+        first.serialize=undefined;
+      }else{
+        if(state==='stopped'){ first.stageStop();first.commitStop(); }
+        result=await first.pendingDecision(owner,worker);
+        assert.equal(result.status,state==='stopped'?403:200);
+        if(state==='consumed') owner.checkFinalGrant(result.body.reads[1]);
+        if(state==='interrupted') owner.interrupt();
+      }
+      const next=scope==='same exercise'?first:taggedWorker(t);
+      const before=next.calls.length;
+      await assert.rejects(next.pendingDecision(proofGuard(),worker));
+      assert.equal(next.calls.length,before);
+      if(state==='pending') owner.checkFinalGrant(result.body.reads[1]);
+      const fresh=proofGuard(),control=await next.pendingDecision(fresh);
+      if(state==='stopped' && next===first){
+        assert.equal(control.status,403);
+        assert.ok(control.body.reads[0].committed_at);
+      }else fresh.checkFinalGrant(control.body.reads[1]);
+    });
+  }
+}
+for(const [name,pick] of [
+  ['exercise',b=>b.exercise_id],['request',b=>b.request_id],
+  ['first nonce',b=>b.reads[0].nonce],['second nonce',b=>b.reads[1].nonce],
+]){
+  test('proof worker continuity keeps an earlier '+name+' distinct from a worker',async t=>{
+    const {proofGuard}=await import('./proof.mjs');
+    const first=taggedWorker(t),owner=proofGuard(),a=await first.pendingDecision(owner);
+    const f=taggedWorker(t);
+    await assert.rejects(f.pendingDecision(proofGuard(),pick(a.body)));
+    assert.equal(f.calls.length,0);
+    owner.checkFinalGrant(a.body.reads[1]);
+  });
+}
+for(const [name,change] of [
+  ['reassigned',()=>randomUUID()],['missing',()=>null],['exercise',f=>f.build.proofRun],
+]){
+  test('proof worker continuity retires outstanding reads on '+name+' identity',async t=>{
+    const {proofGuard}=await import('./proof.mjs');
+    const f=taggedWorker(t),guard=proofGuard(),worker=randomUUID();
+    const a=await f.pendingDecision(guard,worker),b=await f.pendingDecision(guard,worker);
+    await assert.rejects(f.pendingDecision(guard,change(f)));
+    assert.throws(()=>guard.checkFinalGrant(a.body.reads[1]));
+    assert.throws(()=>guard.checkFinalGrant(b.body.reads[1]));
+    await assert.rejects(f.pendingDecision(guard,worker));
+    assert.equal(f.calls.length,4);
+    const fresh=proofGuard();
+    fresh.checkFinalGrant(await f.pendingReceipt(fresh));
+  });
+}
+test('proof worker continuity prevents reassignment of an earlier worker to another exercise',async t=>{
+  const {proofGuard}=await import('./proof.mjs');
+  const f=taggedWorker(t),owner=proofGuard(),a=await f.pendingDecision(owner);
+  const second=proofGuard();
+  second.operatorPin(f.env);
+  assert.throws(()=>second.bindReader(digest('synthetic-reader'),a.body.worker_id,randomBytes(12).toString('hex')));
+  assert.equal(second.hasReader(),false);
+  owner.checkFinalGrant(a.body.reads[1]);
+});
+
+// Deployment metadata is public. It is never an independent read identifier.
+for(const id of ["6b2fb44c8d378eec311eec11","6b2fb4a5948beb8cc4236d0e","6b2fbe8d091ca018ddc808d3","6b2fd39a05b56f40f9c57547","6b2fd57a59d534f6b7b62718","6b3257f04d8b1d51ad2cf6dd"]){
+  test('proof preview transport excludes known deployment '+id,async t=>{
+    const f=taggedWorker(t);
+    f.headers=n=>n===2?{'sb-request-id':id}:f.trace(n);
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,2);
+    assert.equal((await f.request()).status,200);
   });
 }

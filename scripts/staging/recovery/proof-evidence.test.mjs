@@ -1613,7 +1613,7 @@ function auditCase(){
     records:records.filter(r=>r.deploy===added.deploy || r.proofRun===late).map(observed)},
     {...scope,kind:'observed-minimum',total:1,records:[observed(records.find(r=>r.proofRun===retired))]}];
   const sha=b=>hash('sha256',b);
-  const transports=runs.map((run,i)=>{
+  const trace=(run,i)=>{
     const {head,deploy,proofRun:exercise_id}=JSON.parse(run[3]);
     const reads=[];
     for(const name of ['first','rotation','second','interrupted','warm','cold']){
@@ -1622,7 +1622,8 @@ function auditCase(){
         nonce,transport_sha256:sha('synthetic-'+i+'-'+reads.length)});
     }
     return {version:1,head,deploy,exercise_id,reads};
-  });
+  };
+  const transports=runs.map(trace);
   const registers=[register];
   const raw=()=>[files.map(encode),registers.map(encode),transports.map(encode)];
   const pin=([a,b,c])=>sha(JSON.stringify(['rva456-audit-v1',
@@ -1630,7 +1631,12 @@ function auditCase(){
   function verify(input=raw(),seal=pin(input)){
     return audit.verifyObservedAudit(runs,...input,seal);
   }
-  return {runs,files,registers,register,added,late,retired,transports,raw,pin,verify};
+  function append(){
+    const next=bundle(2,{extra:[unlisted,added],unused:[retired,late]});
+    transports.push(trace(next,runs.length));
+    runs.push(next);
+  }
+  return {runs,files,registers,register,added,late,retired,transports,raw,pin,verify,append};
 }
 test('proof audit reconciles full registers with independent partial and transport observations',()=>{
   const a=auditCase();
@@ -1836,3 +1842,92 @@ test('proof continuity refuses a reassigned 9701d1b in the transcript alone',()=
   const review={...plan(),head:'9701d1b4f145296afddcb131178e188826cfa103',deploy:'6b324e2d83dfaa209053a9a1'};
   assert.equal(verifyProof(transcript(review),review),false);
 });
+
+test('proof continuity refuses an omitted 37b7181 even when the register and stamps agree',()=>{
+  const {stamp,check,pinFor,sourceFor,priorFor}=sample();
+  const rows=syntheticHistory().filter(b=>JSON.parse(b).deploy!=='6b3257f04d8b1d51ad2cf6dd');
+  assert.equal(check(encode(stamp),rows,pinFor(rows),fixtureSeal(sourceFor(rows)),priorFor(rows)),false);
+});
+test('proof continuity refuses a reassigned 37b7181 in the transcript alone',()=>{
+  const review={...plan(),head:'37b7181d1743768ef19bbf962835f19913063123',deploy:'6b3257f04d8b1d51ad2cf6dd'};
+  assert.equal(verifyProof(transcript(review),review),false);
+});
+
+for(const id of ["6b2fb44c8d378eec311eec11","6b2fb4a5948beb8cc4236d0e","6b2fbe8d091ca018ddc808d3","6b2fd39a05b56f40f9c57547","6b2fd57a59d534f6b7b62718","6b3257f04d8b1d51ad2cf6dd"]){
+  test('proof audit transport excludes known deployment '+id,()=>{
+    const a=auditCase();
+    a.transports[1].reads.at(-1).transport_sha256=hash('sha256',id);
+    assert.equal(a.verify(),false);
+  });
+}
+
+// Two review periods have independent seals. A self-consistent later
+// submission may still have lost part of the original observation set.
+function continuedAudit(){
+  const a=auditCase();
+  const packet=()=>{
+    const rows=a.raw();
+    return [[a.runs.slice(),...rows],a.pin(rows)];
+  };
+  const prior=packet();
+  a.append();
+  return {a,prior,packet};
+}
+test('proof retained audit accepts a new exercise with intact earlier observations',()=>{
+  const {a,prior,packet}=continuedAudit();
+  assert.ok(audit.verifyObservedExtension(...prior,...packet()));
+  a.registers.push({...a.register,through:time(600005)});
+  a.files.push({...a.files[0],through:time(600004)});
+  assert.ok(audit.verifyObservedExtension(...prior,...packet()));
+});
+for(const [name,change] of [
+  ['changed unlisted deployment observation',a=>{
+    a.files[0].records[0].observed_at=a.files[0].through=time(600002);
+    a.files[1].through=time(600003);
+  }],
+  ['lost unlisted deployment observation',a=>{a.files[0].records.shift();a.files[0].total--;}],
+  ['lost abandoned reservation observation',a=>{a.files[0].records.pop();a.files[0].total--;}],
+  ['substituted earlier reservation',a=>a.files[1].records[0].proofRun=a.late],
+  ['changed full cutoff',a=>a.register.through=time(600003)],
+  ['substituted full export',a=>a.register.records.reverse()],
+  ['changed warm worker observation',a=>a.transports[0].reads[0].transport_sha256=hash('sha256','changed warm')],
+  ['changed cold worker observation',a=>a.transports[1].reads.at(-1).transport_sha256=hash('sha256','changed cold')],
+  ['reused prior transport after relabeling',a=>{
+    const old=a.transports[0].reads[1];
+    a.transports[2].reads[2].transport_sha256=old.transport_sha256;
+    old.transport_sha256=hash('sha256','replacement');
+  }],
+]){
+  test('proof retained audit holds a separately valid later packet with '+name,()=>{
+    const {a,prior,packet}=continuedAudit();
+    change(a);
+    assert.ok(a.verify(),'later packet alone still agrees internally');
+    assert.equal(audit.verifyObservedExtension(...prior,...packet()),false);
+  });
+}
+test('proof retained audit rejects a different review with the same ordinary build list',()=>{
+  const {prior}=continuedAudit(),{packet}=continuedAudit();
+  assert.equal(audit.verifyObservedExtension(...prior,...packet()),false);
+});
+test('proof retained audit requires progress beyond the retained exercise sequence',()=>{
+  const {prior,packet}=continuedAudit();
+  assert.equal(audit.verifyObservedExtension(...prior,...prior),false);
+  assert.equal(audit.verifyObservedExtension(...packet(),...prior),false);
+});
+test('proof retained audit refuses a repeated worker identifier in the new exercise',()=>{
+  const {a,prior,packet}=continuedAudit();
+  a.transports[2].reads[8].transport_sha256=a.transports[0].reads[0].transport_sha256;
+  assert.equal(audit.verifyObservedExtension(...prior,...packet()),false);
+});
+for(const index of [0,1,2,3]){
+  test('proof retained audit requires each packet and independent seal at '+index,()=>{
+    const {prior,packet}=continuedAudit(),args=[...prior,...packet()];
+    const original=args[index];
+    for(const replacement of [null,undefined,args[(index+2)%4],'0'.repeat(64)]){
+      args[index]=replacement;
+      assert.equal(audit.verifyObservedExtension(...args),false);
+    }
+    args[index]=original;
+    assert.equal(audit.verifyObservedExtension(...args,null),false);
+  });
+}

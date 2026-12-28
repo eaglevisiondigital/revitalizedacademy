@@ -12,7 +12,7 @@ const rules=['Header rules','Redirect rules','Pages changed'].map(s=>s+' - revit
 // Independent order of the reviewed single-parent PR commits. Neither
 // check order nor the order of Netlify's deployment export is significant.
 const base='a102882ba44396c73c283e8b9e3448a969986292';
-const orderedHeads='19d994b4b72ba947375ff6e3cafae42e4303c43af1b8bd925a84b8da8ba4cefc';
+const orderedHeads='e017414ac014e92daec8048059357153eff10e476087a905d4c45cf26a059700';
 const netlifyApp=13473;
 function data(row,key){
   const field=Object.getOwnPropertyDescriptor(row,key);
@@ -150,12 +150,12 @@ export function matchesPreviewExtension(prior,tip,first,repeat,pins,expectedHead
 // This offline entry point cannot accept substitute pins from a caller.
 // The lower-level comparison above also accepts synthetic test inputs.
 const reviewedPins=Object.freeze([
-  '09cf561349591fd13f4ab0d4af00c91a71279f493ea153564ce21456c86e9fb6',
-  '4940ec1b796df752628c06e503d1315941c96f5c7375184c86c7317264d9e241',
   '937f4acdf27ef15e8700f3d84839baf0f3289120f8b8cd1b44b4c1cbb73391e6',
-  '937f4acdf27ef15e8700f3d84839baf0f3289120f8b8cd1b44b4c1cbb73391e6',
+  'b1a15536c10ff772a4cb05fc39efe950e99d035543a3da74e5b062a5c708bbbf',
+  'cf5636a810adb48753c879e4a748aa066c90c397b7e88cd8be231909dd585637',
+  'cf5636a810adb48753c879e4a748aa066c90c397b7e88cd8be231909dd585637',
 ]);
-const reviewedHead='9701d1b4f145296afddcb131178e188826cfa103';
+const reviewedHead='37b7181d1743768ef19bbf962835f19913063123';
 export function matchesReviewedHistory(prior,tip,first,repeat){
   return arguments.length===4 &&
     matchesPreviewExtension(prior,tip,first,repeat,reviewedPins,reviewedHead);

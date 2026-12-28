@@ -340,6 +340,9 @@ function matchesTransports(files,series){
   // reservation. The last cumulative snapshot must cover every earlier row.
   const transcripts=series.audit;
   const seen=new Set(Array.from(series.used,sha));
+  // Keep the same public-ID exclusions as the worker. Sibling deploys
+  // cannot appear as #456 inventory rows, even in a complete register.
+  for(const id of stamp.siblingIds) seen.add(sha(id));
   // A copied policy digest (or its hash) is not independent transport
   // evidence, even if it belongs to a later decision in another worker.
   for(const t of transcripts){
@@ -396,7 +399,8 @@ function addRegisters(files,series){
 // Offline only. Each tuple has the same arguments as verifyProofUse.
 // Replay every reviewed observation, even checkpoints shared by several
 // completed exercises. A final export alone can hide a temporary omission.
-function compareReviews(bundles,sequencePin,observationBytes,audit){
+function compareReviews(bundles,sequencePin,observationBytes,audit,retain=false){
+  let retained;
   try {
     if(!hex(sequencePin,64)) return false;
     // A series of partial files is never flattened into its latest member.
@@ -408,8 +412,9 @@ function compareReviews(bundles,sequencePin,observationBytes,audit){
     for(const bundle of dense(bundles,files.length?1:2,16)){
       if(!matchesUse(...dense(bundle,12,12),series)) return false;
     }
-    const domain=multiple?['rva456-observed-history-v1',files.map(sha),series.entries]:
-      files.length?['rva456-observed-v1',sha(files[0]),series.entries]:
+    const fileHashes=files.map(sha);
+    const domain=multiple?['rva456-observed-history-v1',fileHashes,series.entries]:
+      files.length?['rva456-observed-v1',fileHashes[0],series.entries]:
       ['rva456-sequence-v1',series.entries];
     const basePin=sha(JSON.stringify(domain));
     if(audit){
@@ -417,9 +422,14 @@ function compareReviews(bundles,sequencePin,observationBytes,audit){
       const registers=dense(audit.registers,1,16).map(snapshot);
       const count=series.entries.length;
       const traces=dense(audit.traces,count,count).map(snapshot);
-      const full=['rva456-audit-v1',basePin,registers.map(sha),traces.map(sha)];
+      const registerHashes=registers.map(sha),traceHashes=traces.map(sha);
+      const full=['rva456-audit-v1',basePin,registerHashes,traceHashes];
       if(sequencePin!==sha(JSON.stringify(full)) || !matchesTransports(traces,series) ||
           !addRegisters(registers,series)) return false;
+      // Use only digests from the snapshots checked above. Never reread
+      // caller-owned buffers during a second-period comparison.
+      if(retain) retained=[series.entries.map(e=>sha(JSON.stringify(e))),
+        fileHashes,registerHashes,traceHashes];
     }else if(sequencePin!==basePin) return false;
     const ordered=series.observations.sort((a,b)=>a.through<b.through?-1:a.through>b.through?1:0);
     for(let i=1;i<ordered.length;i++){
@@ -437,7 +447,7 @@ function compareReviews(bundles,sequencePin,observationBytes,audit){
       if(!coversMinimum(minimum,ordered) || (previous && previous>=minimum.through)) return false;
       previous=minimum.through;
     }
-    return true;
+    return retain?retained:true;
   } catch {
     return false;
   }
@@ -458,6 +468,27 @@ export function verifyObservedSequence(bundles,observationBytes,reviewPin){
 // when a register, a worker observation or the independent pin is absent.
 export function verifyObservedAudit(bundles,files,registers,traces,reviewPin){
   return arguments.length===5 && compareReviews(bundles,reviewPin,files,{registers,traces});
+}
+
+// Offline append check. Each packet contains exercises, partial observations,
+// full registers and worker traces, in that order. Both seals must have
+// been retained independently. This compares observed records only and
+// cannot identify an event missing from both review periods.
+export function verifyObservedExtension(prior,priorPin,current,currentPin){
+  if(arguments.length!==4) return false;
+  function review(packet,pin){
+    const [runs,files,registers,traces]=dense(packet,4,4);
+    return compareReviews(runs,pin,files,{registers,traces},true);
+  }
+  try {
+    const earlier=review(prior,priorPin);
+    if(!earlier) return false;
+    const later=review(current,currentPin);
+    return !!later && later[0].length>earlier[0].length &&
+      earlier.every((list,i)=>list.every((digest,j)=>digest===later[i][j]));
+  } catch {
+    return false;
+  }
 }
 
 // Structural comparison for trusted in-memory fixtures. It cannot establish
