@@ -46,9 +46,22 @@ export function proofGuard(){
     }
     throw new AuthorityHeld();
   }
+  function grantTime(){
+    try {
+      const now=Date.now();
+      check(Number.isSafeInteger(now) && now>=lastTime);
+      lastTime=now;
+      return now;
+    } catch {
+      // Loss of the trusted clock cannot become a new permission after
+      // recovery. Still permit a fresh, correlated stop observation.
+      holdGrants();
+      throw new AuthorityHeld();
+    }
+  }
   function checkFinalGrant(receipt){
     check(!interrupted && !stopped && latest?.revision===receipt.revision &&
-      latest.policy_digest===receipt.policy_digest);
+      latest.policy_digest===receipt.policy_digest && grantTime()<Date.parse(receipt.valid_until));
   }
   // Keep reading for fresh terminal evidence, never for a new grant.
   function holdGrants(){stopped=true;}
@@ -88,10 +101,7 @@ export function proofGuard(){
       (revision===latest.revision && policy_digest===latest.policy_digest));
     check(windowFits(policy.starts_at,policy.expires_at));
     latest={revision,policy_digest};
-    const now=Date.now();
-    check(Number.isSafeInteger(now) && now>=lastTime);
-    lastTime=now;
-    return now;
+    return grantTime();
   }
   return {bindReader,hasReader:()=>readerTag!==undefined,interrupt,holdGrants,observe,operatorPin,
     checkLocalStop,checkFinalGrant};

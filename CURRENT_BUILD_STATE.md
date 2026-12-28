@@ -1,3 +1,7 @@
+## Draft #456 · Preview ancestry and final reader checks · Dec 27, 2026
+
+The [offline comparison](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) matched 27 ordinary previews through `246c1a1` to the ordered GitHub parent chain. The disposable worker checks trusted inputs on early route failure and verifies expiry again before returning a grant. Complete history and hosted reader binding remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Both SQL overlays are unchanged and uninstalled. All hosted decisions remain held.
+
 ## Draft #456 · Preview inventory and partial requests · Dec 27, 2026
 
 The [offline metadata comparison](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) matched 26 #456 commits and 26 unpublished previews through `2c3ee46`. A fingerprint covers the ordinary pairs and five excluded sibling IDs. The nonbilling worker checks for a local stop and changes to an existing reader as each request fragment arrives. The offline build requires 569 focused and 41 other checks. Complete history and existing preview reader binding remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Both SQL overlays are unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B remain held for David.

@@ -8,7 +8,7 @@ import {matchesPreviewMinimum} from './check/preview-review.mjs';
 // comparison. These strings never become requests.
 const branch='codex/rva-recovery-test-20261226';
 const context='netlify/revitalizedacademy/deploy-preview';
-const expected='2c3ee462ce0c42887d4cfafc316fe781b3bc16c2';
+const expected='246c1a1579715b6c6dceccad682c81a364a2dbe6';
 function sample(){
   const deploys=[],byHead=new Map();
   for(const [id,head] of Object.entries(stamp.preserved456)){
@@ -22,6 +22,8 @@ function sample(){
     statuses.push({context,url,state:'pending'},
       {context,url:'https://deploy-preview-456--revitalizedacademy.netlify.app',state:'success'});
   }
+  let parent='a102882ba44396c73c283e8b9e3448a969986292';
+  for(const row of byHead.values()){row.parent=parent;parent=row.head;}
   return {repository:'eaglevisiondigital/revitalizedacademy',pr:456,branch,head:expected,
     total:byHead.size,commits:[...byHead.values()],deploys};
 }
@@ -78,5 +80,87 @@ for(const [key,value] of Object.entries({site_id:'other',branch:'main',review_id
     const data=sample();
     data.deploys[0][key]=value;
     assert.equal(matchesPreviewMinimum(data,expected),false);
+  });
+}
+
+// Only inert JSON projections count. A non-data property must be rejected
+// without running it, even if another access could supply a valid value.
+for(const [part,get,key] of [
+  ['report',s=>s,'total'],['commit',s=>s.commits.at(-1),'head'],
+  ['check',s=>s.commits[0].checks[0],'url'],['status',s=>s.commits[0].statuses[0],'state'],
+  ['deployment',s=>s.deploys[0],'published_at'],
+  ['commit list',s=>s.commits,'0'],['deployment list',s=>s.deploys,'0'],
+  ['check list',s=>s.commits[0].checks,'0'],['status list',s=>s.commits[0].statuses,'0'],
+]){
+  test('proof preview projection refuses computed '+part+' fields before reading',()=>{
+    const data=sample(),row=get(data),value=row[key];
+    let reads=0;
+    Object.defineProperty(row,key,{get(){reads++;return value;}});
+    assert.equal(matchesPreviewMinimum(data,expected),false);
+    assert.equal(reads,0);
+  });
+  test('proof preview projection refuses hidden pagination on the '+part,()=>{
+    const data=sample();
+    Object.defineProperty(get(data),'next',{value:'unread'});
+    assert.equal(matchesPreviewMinimum(data,expected),false);
+  });
+}
+
+for(const [label,change] of [
+  ['reordered interior commits',s=>[s.commits[1],s.commits[2]]=[s.commits[2],s.commits[1]]],
+  ['an inherited continuation',s=>Object.setPrototypeOf(s,{next:'unread'})],
+  ['a nonstandard list',s=>Object.setPrototypeOf(s.commits,Object.create(Array.prototype))],
+  ['symbol metadata',s=>s.deploys[0][Symbol('incomplete')]=true],
+  ['a list with an omitted page',s=>s.commits[0].checks.next='unread'],
+  ['a hidden status row',s=>Object.defineProperty(s.commits[0].statuses,0,{enumerable:false})],
+  ['an unreported extra check',s=>{
+    const rows=s.commits[0].checks,copy=rows.slice();
+    rows.push({...rows[0]});
+    rows[Symbol.iterator]=()=>copy.values();
+  }],
+  ['a sparse deployment list',s=>{
+    const rows=s.deploys,copy=rows.slice();
+    delete rows[1];
+    rows[Symbol.iterator]=()=>copy.values();
+  }],
+]){
+  test('proof preview projection refuses '+label,()=>{
+    const data=sample();
+    change(data);
+    assert.equal(matchesPreviewMinimum(data,expected),false);
+  });
+}
+
+for(const [label,change] of [
+  ['missing link',rows=>delete rows[1].parent],
+  ['unexpected base',rows=>rows[0].parent='a'.repeat(40)],
+  ['self link',rows=>rows[2].parent=rows[2].head],
+  ['skipped parent',rows=>rows[3].parent=rows[1].head],
+  ['multiple parents',rows=>rows[3].parent=[rows[2].head,rows[1].head]],
+  ['rewritten interior with matching links',rows=>{
+    [rows[1],rows[2]]=[rows[2],rows[1]];
+    for(let i=1;i<rows.length;i++) rows[i].parent=rows[i-1].head;
+  }],
+  ['a shorter claimed head with adjusted links',rows=>{
+    [rows[1],rows[rows.length-1]]=[rows.at(-1),rows[1]];
+    for(let i=1;i<rows.length;i++) rows[i].parent=rows[i-1].head;
+  }],
+]){
+  test('proof preview ancestry rejects '+label,()=>{
+    const data=sample();
+    change(data.commits);
+    data.head=data.commits.at(-1).head;
+    assert.equal(matchesPreviewMinimum(data,data.head),false);
+  });
+}
+
+for(const [label,replace] of [
+  ['row',s=>s.commits[0]=new Proxy(s.commits[0],{})],
+  ['list',s=>s.deploys=new Proxy(s.deploys,{})],
+]){
+  test('proof preview projection refuses a proxy '+label,()=>{
+    const s=sample();
+    replace(s);
+    assert.equal(matchesPreviewMinimum(s,expected),false);
   });
 }

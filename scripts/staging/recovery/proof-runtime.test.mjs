@@ -16,7 +16,8 @@ const digest=s=>hash('sha256',s);
 function setup(t){
   const start=Date.parse('2000-01-01T00:00:00.000Z');
   let ms=1000;
-  t.mock.method(Date,'now',()=>start+ms);
+  const clock={read:()=>start+ms};
+  t.mock.method(Date,'now',()=>clock.read());
   const utc=offset=>new Date(start+offset).toISOString();
   const build=Object.freeze({head:'a'.repeat(40),deploy:'b'.repeat(24),proofRun:randomUUID()});
   const context={site:{id:site},deploy:{id:build.deploy,context:'deploy-preview',published:false}};
@@ -120,7 +121,7 @@ function setup(t){
       assert.equal(init.method,'POST');
     }
   });
-  const f={request,create,publish,stageStop,commitStop,pauseSecondRead,state,calls,build,context,env,changes,
+  const f={warm,clock,request,create,publish,stageStop,commitStop,pauseSecondRead,state,calls,build,context,env,changes,
     binding,transport,utc,adjust:v=>v,advance:n=>{ms+=n;}};
   return f;
 }
@@ -1384,3 +1385,101 @@ test('proof split request preserves pending authority when only client input is 
   assert.equal(f.calls.length,2);
   assert.equal((await f.request(undefined,undefined,body('}'))).status,200);
 });
+
+// The handler can receive a rejected request before a route is known.
+// Only trusted context or binding drift can interrupt another caller.
+for(const [label,key,changed] of [
+  ['reader loss','RVA_RECOVERY456_POLICY_READER',undefined],
+  ['reader rotation','RVA_RECOVERY456_POLICY_READER','synthetic.changed.reader'],
+  ['public input loss','RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY',undefined],
+  ['operator loss','RVA_RECOVERY456_PROOF_DIGEST',undefined],
+  ['a local stop','RVA_RECOVERY456_STOP','true'],
+  ['exercise drift','RVA_RECOVERY456_DISPOSABLE_RUN',randomUUID()],
+  ['project drift','RVA_BILLING_PREVIEW_SUPABASE_URL','https://wrong.invalid'],
+  ['an unavailable setting','RVA_PAYMENTS_MODE',new Error('unavailable')],
+]){
+  test('proof reader entry retains '+label+' before route parsing',async t=>{
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;
+    const resume=await f.pauseSecondRead();
+    f.changes.set(key,changed);
+    const rejected=await f.warm({url:'invalid'},f.context,f.env);
+    f.changes.clear();
+    assert.deepEqual(await resume(),denied);
+    assert.ok(rejected.status>=400);
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,2);
+  });
+}
+
+for(const route of ['proof','ready']){
+  test('proof reader entry retains unavailable deployment metadata on '+route,async t=>{
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;
+    const resume=await f.pauseSecondRead();
+    const req=new Request(alias+'/api/recovery/'+route,{method:'POST'});
+    const failed=await f.warm(req,{site:f.context.site,get deploy(){throw Error('unavailable');}},f.env);
+    assert.deepEqual(await resume(),denied);
+    assert.ok(failed.status>=400);
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,2);
+  });
+}
+
+test('proof reader entry rejects an invalid route alone without poisoning the reader',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const resume=await f.pauseSecondRead();
+  assert.ok((await f.warm({url:'invalid'},f.context,f.env)).status>=400);
+  assert.equal((await resume()).status,200);
+  assert.equal(f.calls.length,2);
+});
+
+for(const [label,delta] of [['exact expiry',589000],['late delivery',589001],
+  ['clock rollback',-1],['fractional clock',0.25],['unavailable clock',NaN]]){
+  test('proof final reader grant denies '+label+' after the second observation',async t=>{
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;
+    const initial=f.clock.read();
+    let ticks=0;
+    f.clock.read=()=>initial+(++ticks<=2?0:delta);
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,2);
+    f.clock.read=()=>initial;
+    assert.deepEqual(await f.request(),denied);
+  });
+}
+
+test('proof final reader grant retains the latest delivery time as a clock floor',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const initial=f.clock.read();
+  let ticks=0;
+  f.clock.read=()=>initial+(++ticks<=2?0:1);
+  assert.equal((await f.request()).status,200);
+  f.clock.read=()=>initial;
+  assert.deepEqual(await f.request(),denied);
+});
+
+for(const [key,value] of [['id','c'.repeat(24)],['context','branch-deploy'],['published',true],['id',Error('unavailable')]]){
+  const label=value instanceof Error?'unavailable ID':key;
+  test('proof reader entry remembers transient deployment '+label+' loss',async t=>{
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;
+    const resume=await f.pauseSecondRead();
+    const deploy={...f.context.deploy};
+    let first=true;
+    Object.defineProperty(deploy,key,{get(){
+      if(!first) return f.context.deploy[key];
+      first=false;
+      if(value instanceof Error) throw value;
+      return value;
+    }});
+    const req=new Request(alias+'/api/recovery/proof',{method:'POST'});
+    const result=await f.warm(req,{...f.context,deploy},f.env);
+    assert.ok(result.status>=400);
+    assert.deepEqual(await resume(),denied);
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,2);
+  });
+}

@@ -150,34 +150,49 @@ function providerFor(providerFactory,gate,preview,transport,rpc,actor,slot){
   };
 }
 
+// Validate the trusted route context once. A later successful read must
+// never erase an earlier interruption on an already bound proof worker.
+function routeDeploy(context,build,guard){
+  try{
+    const deploy=context?.deploy,id=deploy?.id;
+    requireThat(context?.site?.id===site && deploy?.context==='deploy-preview' &&
+      deploy.published===false && typeof id==='string' && /^[0-9a-f]{24}$/.test(id) &&
+      (!guard.hasReader() || id===build.deploy),404,'not_found');
+    return {deploy,id};
+  }catch(error){
+    if(guard.hasReader()) guard.interrupt();
+    throw error;
+  }
+}
+
 export function reviewHandler({transport=fetch,providerFactory=testGateway,build=stamp}={}){
   const observeProof=proofGuard();
   const workerId=randomUUID(); // One per handler instance, never supplied by the caller.
   return async (request,context,env)=>{
     try{
-      const {origin,pathname,search}=new URL(request.url), deploy=context?.deploy;
-      const op=pathname.split('/').at(-1);
-      // All recovery paths share this worker. A disposable build has no
-      // other route. Observe trusted drift before rejecting without reading
-      // the body. An unrelated request cannot establish a reader binding.
-      if(op!=='proof' && (observeProof.hasReader() || (build && Object.hasOwn(build,'proofRun')))){
-        if(observeProof.hasReader()) recheckProofInputs(env,context,build,observeProof);
-        throw new AuthorityHeld();
-      }
-      const machine=['identity','webhook','tick','deliver','proof'].includes(op);
-      const inspect=origin==='https://'+deploy?.id+'--revitalizedacademy.netlify.app'&&
-        ['ready','status','retry','resend','fields',...academyOperations,...checks].includes(op)&&!request.headers.has('authorization');
+      let deploy,op,machine,inspect;
       try{
-        requireThat(context?.site?.id===site&&deploy?.context==='deploy-preview'&&deploy.published===false&&
-          /^[0-9a-f]{24}$/.test(deploy.id)&&(origin===alias||inspect)&&!search&&[...operations,...checks,'ready','proof'].includes(op)&&
+        const {origin,pathname,search}=new URL(request.url);
+        op=pathname.split('/').at(-1);
+        // All recovery paths share this worker. A disposable build has no
+        // other route. Reject before consuming an unrelated request body.
+        if(op!=='proof' && (observeProof.hasReader() || (build && Object.hasOwn(build,'proofRun')))){
+          throw new AuthorityHeld();
+        }
+        const route=routeDeploy(context,build,observeProof);
+        deploy=route.deploy;
+        machine=['identity','webhook','tick','deliver','proof'].includes(op);
+        inspect=origin==='https://'+route.id+'--revitalizedacademy.netlify.app'&&
+          ['ready','status','retry','resend','fields',...academyOperations,...checks].includes(op)&&!request.headers.has('authorization');
+        requireThat((origin===alias||inspect)&&!search&&[...operations,...checks,'ready','proof'].includes(op)&&
           pathname==='/api/recovery/'+op&&request.method==='POST',404,'not_found');
         if(op==='proof') observeProof.checkLocalStop(env);
         requireThat((machine?!request.headers.has('origin'):request.headers.get('origin')===origin)&&
           /^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get('content-type')||''),403,'denied');
       }catch(error){
-        // A rejected request cannot bind the reader. On a bound worker,
-        // check for trusted drift even when no body will be consumed.
-        if(op==='proof' && observeProof.hasReader()) recheckProofInputs(env,context,build,observeProof);
+        // Recheck trusted inputs even when routing failed before an
+        // operation could be determined. Never bind on this path.
+        if(observeProof.hasReader()) recheckProofInputs(env,context,build,observeProof);
         throw error;
       }
       try {
@@ -210,11 +225,14 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,build
       // billing API, Auth, service role, provider or delivery is reachable.
       if(op==='proof'){
         try{
-          const {status,body:result}=await nonbillingProof(request,env,context,build,transport,workerId,observeProof);
+          let decision;
+          try{
+            decision=await nonbillingProof(request,env,context,build,transport,workerId,observeProof);
+          }finally{recheckProofInputs(env,context,build,observeProof);}
+          const {status,body:result}=decision;
           if(status===200) observeProof.checkFinalGrant(result.reads.at(-1));
           return respond(result,status);
         }catch{throw new Closed(403,'held');}
-        finally{recheckProofInputs(env,context,build,observeProof);}
       }
       requireThat(!(build && Object.hasOwn(build,'proofRun')) &&
         env.get('RVA_RECOVERY456_DISPOSABLE_RUN')===undefined,403,'held');

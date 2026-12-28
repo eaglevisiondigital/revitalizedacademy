@@ -1,21 +1,39 @@
 // Offline cross-check of the ordinary preview minimum. Input is a plain JSON
 // projection of independently collected GitHub and Netlify metadata. No URL
 // is opened. Agreement here says nothing about unlisted builds or readers.
+import {hash} from 'node:crypto';
+import {types} from 'node:util';
 import stamp from './stamp.cjs';
 
 const branch='codex/rva-recovery-test-20261226';
 const alias='https://deploy-preview-456--revitalizedacademy.netlify.app';
 const target=/^https:\/\/app\.netlify\.com\/projects\/revitalizedacademy\/deploys\/([0-9a-f]{24})$/;
 const rules=['Header rules','Redirect rules','Pages changed'].map(s=>s+' - revitalizedacademy');
-const fields=(row,names)=>row && typeof row==='object' && !Array.isArray(row) &&
-  Object.keys(row).length===names.length && names.every(name=>Object.hasOwn(row,name));
+// Independent order of the reviewed single-parent PR commits. Neither
+// check order nor the order of Netlify's deployment export is significant.
+const base='a102882ba44396c73c283e8b9e3448a969986292';
+const orderedHeads='96fd76cc2c0c4da93a8c51a6347d207516747f38337767bf06ae0cf957413883';
+function data(row,key){
+  const field=Object.getOwnPropertyDescriptor(row,key);
+  return field?.enumerable && Object.hasOwn(field,'value');
+}
+function fields(row,names){
+  return row && typeof row==='object' && !types.isProxy(row) &&
+    Object.getPrototypeOf(row)===Object.prototype && Reflect.ownKeys(row).length===names.length &&
+    names.every(name=>data(row,name));
+}
+function list(rows,max){
+  if(!Array.isArray(rows) || types.isProxy(rows) || Object.getPrototypeOf(rows)!==Array.prototype ||
+     !rows.length || rows.length>max || Reflect.ownKeys(rows).length!==rows.length+1) return false;
+  for(let i=0;i<rows.length;i++) if(!data(rows,i)) return false;
+  return true;
+}
 
 // Group by immutable deploy ID. A commit may have multiple deployments.
 // The moving alias can confirm the PR context but never identifies a build.
 function matchesCommit(commit,remaining){
-  if(!fields(commit,['head','checks','statuses'])) return false;
   const {head,checks,statuses}=commit;
-  if(!Array.isArray(checks) || !Array.isArray(statuses)) return false;
+  if(!list(checks,rules.length*remaining.size) || !list(statuses,2*remaining.size)) return false;
   const byId=new Map();
   for(const check of checks){
     if(!fields(check,['name','head','url'])) return false;
@@ -43,10 +61,10 @@ export function matchesPreviewMinimum(report,expectedHead){
     if(!fields(report,['repository','pr','branch','head','total','commits','deploys'])) return false;
     const {repository,pr,head,total,commits,deploys}=report;
     if(repository!=='eaglevisiondigital/revitalizedacademy' || pr!==456 || report.branch!==branch ||
-       head!==expectedHead || !Array.isArray(commits) || commits.at(-1)?.head!==head ||
-       commits.length!==total || !Array.isArray(deploys)) return false;
+       head!==expectedHead) return false;
     const remaining=new Map(Object.entries(stamp.preserved456));
-    if(deploys.length!==remaining.size) return false;
+    if(!list(deploys,remaining.size) || deploys.length!==remaining.size ||
+       !list(commits,remaining.size) || commits.length!==total) return false;
     const seen=new Set();
     for(const d of deploys){
       if(!fields(d,['id','review_id','branch','site_id','context','state','published_at','commit_ref'])) return false;
@@ -57,11 +75,15 @@ export function matchesPreviewMinimum(report,expectedHead){
       seen.add(d.id);
     }
     const heads=new Set();
+    let parent=base;
     for(const commit of commits){
-      if(heads.has(commit.head) || !matchesCommit(commit,remaining)) return false;
+      if(!fields(commit,['head','parent','checks','statuses']) || commit.parent!==parent ||
+         heads.has(commit.head) || !matchesCommit(commit,remaining)) return false;
       heads.add(commit.head);
+      parent=commit.head;
     }
-    return remaining.size===0;
+    return remaining.size===0 && parent===head &&
+      hash('sha256',JSON.stringify([...heads]))===orderedHeads;
   } catch {
     return false;
   }

@@ -166,12 +166,12 @@ test('proof the ordinary d84fb54 preview stays protected in both build and runti
 });
 
 // Independently compared with Netlify metadata and the GitHub check and
-// status histories for all 26 commits through 2c3ee46. Never infer that
+// status histories for all 27 commits through 246c1a1. Never infer that
 // this subset covers deleted, unlisted or subsequent previews.
 test('proof the protected deployment to commit mapping matches the reviewed minimum',()=>{
   const pairs=Object.entries(stamp.preserved456).sort();
-  assert.equal(hash('sha256',JSON.stringify(pairs)),'245acb38252a9539c47be45cb65f275b4fd50e6a867fb5b84942cf86726b79b8');
-  assert.equal(pairs.length,26);
+  assert.equal(hash('sha256',JSON.stringify(pairs)),'ff0638819a5057a9bdae7917c962ec9527af37ba8f462a4257bc2795d5406114');
+  assert.equal(pairs.length,27);
 });
 
 for(const [label,DEPLOY_ID] of [
@@ -319,4 +319,19 @@ test('proof 2c3ee46 cannot become a disposable exercise even on the recorded hea
   assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:reviewed.deploy,
     COMMIT_REF:reviewed.head,RVA_RECOVERY456_DISPOSABLE_RUN:proofRun}));
   assert.throws(()=>bindingFor({...reviewed,proofRun}));
+});
+
+// The ordinary #456 preview built for 246c1a1 is now part of the minimum.
+const previousBuild={deploy:'6b31d8e6a71a75f353ac4db8',head:'246c1a1579715b6c6dceccad682c81a364a2dbe6'};
+test('proof 246c1a1 rejects reassignment to another ordinary head',()=>{
+  assert.equal(bindingFor(previousBuild).head,previousBuild.head);
+  assert.throws(()=>bindingFor({...previousBuild,head:meta.COMMIT_REF}));
+  assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:previousBuild.deploy}));
+});
+
+test('proof 246c1a1 cannot become a disposable exercise even on the recorded head',()=>{
+  const proofRun=randomUUID();
+  assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:previousBuild.deploy,
+    COMMIT_REF:previousBuild.head,RVA_RECOVERY456_DISPOSABLE_RUN:proofRun}));
+  assert.throws(()=>bindingFor({...previousBuild,proofRun}));
 });

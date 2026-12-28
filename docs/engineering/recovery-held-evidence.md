@@ -2,7 +2,13 @@
 
 **27 December 2026 CST · Draft #456 · H5, H7 and H10 BLOCKED**
 
-DT’s accepted baseline is [2c3ee46](https://github.com/eaglevisiondigital/revitalizedacademy/commit/2c3ee462ce0c42887d4cfafc316fe781b3bc16c2). This review compares archived TEST evidence and preview metadata only. No hosted action or permission is included.
+DT’s accepted baseline is [246c1a1](https://github.com/eaglevisiondigital/revitalizedacademy/commit/246c1a1579715b6c6dceccad682c81a364a2dbe6). This review compares archived TEST evidence and preview metadata only. No hosted action or permission is included.
+
+| Item | Outside fact still missing | What the archive establishes |
+|---|---|---|
+| H5 | Seven distinct arrivals at the sole approved TEST destination, including a day 7 failure notice separate from the terminal notice | No inbox Message-ID for these events |
+| H7 | Final settlement and remaining refundable CAD amount on one eligible unvoided TEST sale outside the protected six | No qualifying settlement evidence. The void has no balance |
+| H10 | A funded order and a durable, single credit on an isolated hosted TEST gift service | The archived catalog lacked the service. The fixture used offline balances |
 
 ## H5 · Designated inbox
 
@@ -42,6 +48,6 @@ The [CA$10.01 fixture](gift-live.md#L47) reconciled CA$10.00 and CA$0.01 debits 
 
 ## Evidence limits
 
-The last archived comparison was December 26 at 16:36:32 UTC. Six of eight first payments remain proven at CA$2,716.00 TEST. The CA$3.00 void remains net zero.
+The last hosted snapshot used for the comparison was December 26 at 16:36:32 UTC. Six of eight first payments remain proven at CA$2,716.00 TEST. The CA$3.00 void remains net zero.
 
-The minimum inventory includes 26 ordinary #456 deployments through `6b31d027d78e30ad93e0a9a9` and excludes five confirmed sibling previews. The [offline metadata comparison](recovery-test-20261226.md#ordinary-preview-inventory) matched the 26 commits. Request fragments and reader decisions in tests were synthetic. Complete deployment history and existing preview reader binding remain unproven. Decisions 01–04, prerequisite B and Phase B remain held for David. No new transaction or delivery occurred.
+The minimum inventory includes 27 ordinary #456 deployments through `6b31d8e6a71a75f353ac4db8` and excludes five confirmed sibling previews. The [offline metadata comparison](recovery-test-20261226.md#ordinary-preview-inventory) matched all 27 commits in parent order. Records for deleted builds and abandoned reservations are outside this comparison. Reader decisions and clocks were synthetic. Complete deployment history and existing preview reader binding remain unproven. Decisions 01–04, prerequisite B and Phase B remain held for David. No new transaction or delivery occurred.
