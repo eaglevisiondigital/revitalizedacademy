@@ -1,3 +1,7 @@
+## Draft #456 · Reader continuity across handlers · Dec 28, 2026
+
+Two [metadata captures](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) matched 34 ordinary previews through `aad9939`. Handlers in one module now share denial history per disposable exercise. An offline audit checks independent full inventories and transport observations across workers. Separate runtimes still have separate memory. Hosted reader binding and complete history remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Day 7 requires a separate failure email. Neither overlay changed or was installed. Decisions 01–04, prerequisite B and Phase B remain held.
+
 ## Draft #456 · Retained observations across requests and captures · Dec 28, 2026
 
 Two [metadata captures](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) matched 33 ordinary previews through `00e7213`. Offline review compares each retained partial file against the full snapshots. A disposable worker rejects repeated reader IDs across requests and changes to the resource location within a response. Hosted reader binding and complete history remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. A separate day 7 failure email is still missing. Both SQL overlays remain unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B remain held.

@@ -2,7 +2,7 @@
 
 **28 December 2026 CST · Draft #456 · H5, H7 and H10 BLOCKED**
 
-DT’s accepted baseline is [00e7213](https://github.com/eaglevisiondigital/revitalizedacademy/commit/00e7213a41333ec6d491aab61b68b74497f4b641). This review compares archived TEST evidence and preview metadata only. No hosted action or permission is included.
+DT’s accepted baseline is [aad9939](https://github.com/eaglevisiondigital/revitalizedacademy/commit/aad9939ad920dbc9f2ba0f702c06afeb45beb53f). This review compares archived TEST evidence and preview metadata only. No hosted action or permission is included.
 
 | Item | Outside fact still missing | What the archive establishes |
 |---|---|---|
@@ -12,7 +12,7 @@ DT’s accepted baseline is [00e7213](https://github.com/eaglevisiondigital/revi
 
 ## H5 · Designated inbox
 
-**Missing fact.** All seven branded #456 messages must be present in one designated TEST inbox. The archive supplies neither current authorization for a destination nor evidence of actual arrival. The December 26 archive at 16:32:19 UTC contained five cancelled jobs, one queued receipt and no message IDs. The original checkout receipts belong to different events.
+**0 of 7 arrivals verified.** All seven branded #456 messages must be present in one designated TEST inbox. The archive supplies neither current authorization for a destination nor evidence of actual arrival. The December 26 archive at 16:32:19 UTC contained five cancelled jobs, one queued receipt and no message IDs. The original checkout receipts belong to different events.
 
 | Expected inbox event | Archived evidence |
 |---|---|
@@ -28,6 +28,8 @@ The [outbox logic](../../scripts/staging/recovery/schema.sql#L422-L435) queues o
 
 **Day 7 requires a separate failure email. The terminal past-due notice does not satisfy it.** The [message template](../../scripts/staging/recovery/mail.mjs#L36-L41) mentions the failed charge and the access pause in one terminal message. The [uniqueness rule](../../scripts/staging/recovery/schema.sql#L169-L173) distinguishes message kinds, but the queue creates no second failure event and the [available permissions](../../scripts/staging/recovery/phase-a.sql#L96-L101) include only `mail_terminal` for day 7. There is no `mail_day7` permission. A second copy, a staff resend or a manual decline cannot count as that event. This is a separate gap from authorization and delivery. Neither SQL overlay changed.
 
+Every job needs a [signed event and independently reconciled CA$99 attempt](../../scripts/staging/recovery/phase-a.sql#L479-L494). The [staff resend](../../scripts/staging/recovery/phase-a.sql#L516-L520) also needs a completed staff action on that same earlier decline. Both [message permissions](../../scripts/staging/recovery/mail.mjs#L76-L99) must identify the same exercise, invoice, attempt, job and message kind.
+
 The fifth cancellation was a manual failure in slot 3. Slot 7 contained only the terminal notice. Each event needs one distinct inbox Message-ID, receipt time with time zone, sender, sole recipient, amount and matching invoice, attempt where applicable, job and message type. A repeated transport identifier or a duplicated inbox Message-ID cannot establish a second arrival. For declines, the evidence also lacks same-day receipt and the branded sign-in path. A queue record or transport acknowledgement cannot establish delivery.
 
 The [sender and sole recipient](../../scripts/staging/recovery/mail.mjs#L56-L67) must match the complete approved settings. A newly named address alone does not establish a match. Under the [held eligibility rules](../../scripts/staging/recovery/phase-a.sql#L500-L521), a decline notice belongs to the current unpaid attempt on its UTC queue date. [Recovery cancels queued notices](../../scripts/staging/recovery/schema.sql#L409-L410). Each success receipt needs a linked CA$99 posting for the correct invoice, attempt and version 2 payment method.
@@ -42,11 +44,15 @@ The earlier #350 destination is personal and carries no current #456 authorizati
 
 The [recovery adapter](../../scripts/staging/recovery/gateway.mjs#L286-L310) can report `paid` while settlement is pending. That result alone cannot establish refund eligibility.
 
+The [reversal claim](../../supabase/migrations/20261203010000_nmi_payment_outcomes.sql#L200-L219) uses the full original amount and excludes an earlier reversal unless it failed. The [payment handler](../../netlify/functions/_shared/payments.mjs#L85-L97) uses the claimed amount. A positive partial remainder alone would therefore be insufficient. A [matched reversal event](../../supabase/migrations/20261203010000_nmi_payment_outcomes.sql#L244-L259) and corresponding ledger evidence are separate from settlement.
+
 The [six protected originals](recovery-test-20261226.md#L21) remain excluded. The separate CA$3.00 void left CA$0.00 net. The archive establishes no eligible sale. The original sale, final settlement and available refundable balance must all refer to the same TEST transaction. Settlement alone would establish eligibility only. A void, an authorization or a first-payment callback cannot substitute for the settlement record. There is no settlement reference, timestamp and positive balance tied to one eligible original in this evidence. The separate refund decision remains held, and a confirmed refund, one matching ledger adjustment and reconciled remaining balance are absent.
 
 ## H10 · Gift cards
 
 **Missing fact.** One funded hosted TEST gift order on an isolated gift service with a matching sale, signed funding event and exactly one stored-value credit. The [funding rules](gift-live.md#L15-L19) also require independent transaction confirmation and a single cash posting. No service was present in the archived TEST catalog. The [current issuance logic](../../netlify/functions/_shared/gift-live.mjs#L65-L76) can accept an independently confirmed pending sale. Issuance alone cannot prove final funding. Confirmation of a [completed sale](../../netlify/functions/_shared/gift-query.mjs#L130-L149) requires a matching successful settlement action. An order ID, generic transaction acknowledgement or an offline balance cannot establish that event. The [documented release](gift-live.md#L31-L33) is live-only and has no TEST fallback.
+
+The existing [gift service](../../netlify/functions/_shared/gift-workflow.mjs#L23-L42) requires published production. The [gift event handler](../../netlify/functions/_shared/nmi-webhook.mjs#L89-L96) is restricted to live mode. Neither is an isolated TEST path. An [HTTP 202](../../netlify/functions/_shared/gift-workflow.mjs#L155-L167) records a pending review only. A Ready preview cannot establish funding, credit or delivery.
 
 | Evidence for the same order | What remains unproven |
 |---|---|
@@ -64,4 +70,4 @@ The [CA$10.01 fixture](gift-live.md#L47) reconciled CA$10.00 and CA$0.01 debits 
 
 This offline review checked eight retained file digests. Three archived TEST snapshots matched apart from the read time. The last snapshot was December 26 at 16:36:32 UTC. Six of eight first payments remain proven at CA$2,716.00 TEST. The CA$3.00 void remains net zero.
 
-The minimum inventory includes 33 ordinary #456 deployments through `6b32110b9b9c72209f4825d0` and excludes five confirmed sibling previews. The [offline metadata comparison](recovery-test-20261226.md#ordinary-preview-inventory) matched all 33 commits in parent order. Two metadata captures agreed on the deployment IDs and on 99 Netlify check runs and 66 commit statuses. This evidence covers preview ownership only. It supplies no delivery, settlement or gift funding event. Both captures also matched the previous 32 records and the separately preserved metadata for `00e7213`. The observation lists, full checkpoints and decision responses in the offline tests are synthetic. No independent record covers every unlisted build or abandoned reservation. Complete history and existing preview reader binding remain unproven. Decisions 01–04, prerequisite B and Phase B remain held for David. No new transaction or delivery occurred.
+The minimum inventory includes 34 ordinary #456 deployments through `6b321fa61e4b4ba64f7b9192` and excludes five confirmed sibling previews. The [offline metadata comparison](recovery-test-20261226.md#ordinary-preview-inventory) matched all 34 commits in parent order. Two metadata captures agreed on the deployment IDs and on 102 Netlify check runs and 68 commit statuses. This evidence covers preview ownership only. It supplies no delivery, settlement or gift funding event. Both captures also matched the previous 33 records and the separately preserved metadata for `aad9939`. The observation lists, full checkpoints and decision responses in the offline tests are synthetic. No independent record covers every unlisted build or abandoned reservation. Complete history and existing preview reader binding remain unproven. Decisions 01–04, prerequisite B and Phase B remain held for David. No new transaction or delivery occurred.

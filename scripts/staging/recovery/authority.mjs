@@ -87,6 +87,7 @@ function proofScope(result,binding,endpoint){
 // across two reads, but must not change while consuming one body.
 // Do not persist transport IDs, log them or include them in a receipt.
 const replyFields=['age','warning','trailer','cf-cache-status','x-cache','cache-status',
+  'etag','last-modified','date','expires','vary','cache-control','pragma','via','x-request-id',
   'content-location','content-type','content-length','transfer-encoding','content-encoding','content-range','range-unit'];
 function reserveId(id,guard){
   // UUID text is case-insensitive. Other opaque IDs keep their original
@@ -212,7 +213,7 @@ function localPair(env,context,binding,guard){
     insist(typeof reader==='string' && /^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/.test(reader) &&
       typeof anon==='string' && /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)?$/.test(anon) && reader!==anon);
     // Local consistency cannot attest to the hosted role or its privileges.
-    if(proof) guard.bindReader(hash('sha256',JSON.stringify([binding,reader,anon])));
+    if(proof) guard.bindReader(hash('sha256',JSON.stringify([binding,reader,anon])),binding.proof_run);
     return {reader,anon};
   } catch(error) {
     if(proof){guard.interrupt();throw new AuthorityHeld();}

@@ -2,6 +2,7 @@ import '../managed-setup/offline.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {hash,randomUUID} from 'node:crypto';
+import * as audit from './check/proof-evidence.mjs';
 import {verifyProof,verifyProofRecords,verifyProofUse,verifyProofSequence,verifyObservedSequence} from './check/proof-evidence.mjs';
 import {syntheticHistory,fixturePin,fixtureSource,fixtureSeal,fixtureRegister} from './check/history-fixture.mjs';
 
@@ -1585,5 +1586,170 @@ for(const mode of ['hole','accessor','proxy','extra','shared','invalid utf8']){
     const input=mode==='proxy'?new Proxy(files,{get:getter}):files;
     assert.equal(verifyObservedSequence(s.runs,input,pin),false);
     assert.equal(called,false);
+  });
+}
+
+test('proof aad9939 history cannot omit the parent even when both snapshots agree',()=>{
+  const {stamp,check,pinFor,sourceFor,priorFor}=sample();
+  const rows=syntheticHistory().filter(b=>JSON.parse(b).deploy!=='6b321fa61e4b4ba64f7b9192');
+  assert.equal(check(encode(stamp),rows,pinFor(rows),fixtureSeal(sourceFor(rows)),priorFor(rows)),false);
+});
+
+test('proof aad9939 history rejects an otherwise consistent exercise on the preceding preview',()=>{
+  const review={...plan(),head:'aad9939ad920dbc9f2ba0f702c06afeb45beb53f',deploy:'6b321fa61e4b4ba64f7b9192'};
+  assert.equal(verifyProof(transcript(review),review),false);
+});
+
+// Two synthetic exercises with separate full registers and transport
+// observations. No transport identifier is copied into a proof response.
+function auditCase(){
+  const {first,bundle,retired,unlisted}=seriesCase();
+  const added={...unlisted,deploy:'f'.repeat(24)},late=randomUUID();
+  const runs=[first,bundle(1,{extra:[unlisted,added],unused:[retired,late]})];
+  const register={...JSON.parse(runs[1][8]),through:time(600002)};
+  const {complete,next,records,total,...scope}=register;
+  const observed=r=>({...r,observed_at:time(600001)});
+  const files=[{...scope,through:time(600001),kind:'observed-minimum',total:2,
+    records:records.filter(r=>r.deploy===added.deploy || r.proofRun===late).map(observed)},
+    {...scope,kind:'observed-minimum',total:1,records:[observed(records.find(r=>r.proofRun===retired))]}];
+  const sha=b=>hash('sha256',b);
+  const transports=runs.map((run,i)=>{
+    const {head,deploy,proofRun:exercise_id}=JSON.parse(run[3]);
+    const reads=[];
+    for(const name of ['first','rotation','second','interrupted','warm','cold']){
+      const body=JSON.parse(run[0][name]).body;
+      for(const {nonce} of body.reads) reads.push({worker_id:body.worker_id,request_id:body.request_id,
+        nonce,transport_sha256:sha('synthetic-'+i+'-'+reads.length)});
+    }
+    return {version:1,head,deploy,exercise_id,reads};
+  });
+  const registers=[register];
+  const raw=()=>[files.map(encode),registers.map(encode),transports.map(encode)];
+  const pin=([a,b,c])=>sha(JSON.stringify(['rva456-audit-v1',
+    sequenceDigest(runs,a),b.map(sha),c.map(sha)]));
+  function verify(input=raw(),seal=pin(input)){
+    return audit.verifyObservedAudit(runs,...input,seal);
+  }
+  return {runs,files,registers,register,added,late,retired,transports,raw,pin,verify};
+}
+test('proof audit reconciles full registers with independent partial and transport observations',()=>{
+  const a=auditCase();
+  assert.equal(a.verify(),true);
+  a.register.records.reverse();
+  assert.equal(a.verify(),true);
+  assert.equal(a.transports[0].reads.length,10);
+  assert.notEqual(a.transports[0].reads[0].worker_id,a.transports[0].reads[9].worker_id);
+});
+for(const [label,row] of [
+  ['same-head rebuild',(r,a)=>r.deploy===a.added.deploy],
+  ['abandoned reservation',(r,a)=>r.proofRun===a.late],
+]){
+  for(const ms of [600000,600001,600002]){
+    test('proof audit checks '+label+' at first covering cutoff '+ms,()=>{
+      const a=auditCase();
+      const middle={...a.register,through:time(ms),
+        records:a.register.records.filter(r=>!row(r,a)),total:a.register.total-1};
+      if(ms===600000){
+        // Both new observations predate no original register. At the
+        // earlier cutoff neither was required and neither can be added.
+        middle.records=middle.records.filter(r=>r.deploy!==a.added.deploy && r.proofRun!==a.late);
+        middle.total=middle.records.length;
+      }
+      a.registers.unshift(middle);
+      a.register.through=time(600003);
+      assert.ok(verifyObservedSequence(a.runs,a.raw()[0],sequenceDigest(a.runs,a.raw()[0])));
+      assert.equal(a.verify(),ms===600000);
+    });
+  }
+}
+for(const [name,modify] of [
+  ['reassigned head',a=>a.register.records[0].head='f'.repeat(40)],
+  ['reassigned deployment',a=>a.register.records[0].deploy='9'.repeat(24)],
+  ['retired ID attached to a preview',a=>a.register.records[0].proofRun=a.late],
+  ['abandoned ID replaced',a=>a.register.records.find(r=>r.proofRun===a.late).proofRun=randomUUID()],
+  ['ordinary ID reassigned to a disposable run',a=>a.register.records[0].proofRun=randomUUID()],
+  ['duplicate replacing missing row',a=>a.register.records[0]=a.register.records[1]],
+  ['unobserved extra row',a=>{a.register.records.push({...a.register.records[0],deploy:'7'.repeat(24)});a.register.total++;}],
+  ['publication',a=>a.register.records[0].published_at=time(1)],
+  ['truncated register',a=>a.register.complete=false],
+  ['next page',a=>a.register.next='cursor'],
+  ['invalid count',a=>a.register.total++],
+  ['wrong review',a=>a.register.pr=457],
+  ['uncovered register',a=>a.register.through=time(173400001)],
+  ['unknown field at equal cutoff',a=>{a.register.through=JSON.parse(a.runs[1][8]).through;a.register.records[0].extra=true;}],
+  ['duplicate cutoff',a=>a.registers.push(a.register)],
+  ['backwards cutoff',a=>a.registers.push({...a.register,through:time(600001)})],
+  ['empty register list',a=>a.registers.length=0],
+  ['missing partial file',a=>a.files.pop()],
+  ['missing transport file',a=>a.transports.pop()],
+]){
+  test('proof audit refuses '+name+' under a freshly computed digest',()=>{
+    const a=auditCase();
+    modify(a);
+    assert.equal(a.verify(),false);
+  });
+}
+for(const [name,modify] of [
+  ['warm ID reused on cold worker',(r,s)=>s[9].transport_sha256=s[8].transport_sha256],
+  ['first read ID reused by cold worker',(r,s)=>s[9].transport_sha256=s[0].transport_sha256],
+  ['cross-exercise transport reuse',(r,s)=>s[0].transport_sha256=r[9].transport_sha256],
+  ['cross-exercise cold reuse',(r,s)=>s[9].transport_sha256=r[9].transport_sha256],
+  ['request mismatch',(r,s)=>s[8].request_id=s[9].request_id],
+  ['worker mismatch',(r,s)=>s[9].worker_id=s[8].worker_id],
+  ['nonce mismatch',(r,s)=>s[8].nonce=s[0].nonce],
+  ['reordered reads',(r,s)=>s.reverse()],
+  ['missing read',(r,s)=>s.pop()],
+  ['extra read',(r,s)=>s.push({...s[1]})],
+  ['raw ID',(r,s)=>s[0].id='never-accepted'],
+  ['absent digest',(r,s)=>delete s[2].transport_sha256],
+  ['empty digest',(r,s)=>s[0].transport_sha256='0'.repeat(64)],
+  ['uppercase digest',(r,s)=>s[1].transport_sha256='A'.repeat(64)],
+  ['invalid digest',(r,s)=>s[0].transport_sha256='synthetic'],
+]){
+  test('proof audit rejects '+name+' even when the original decision bodies agree',()=>{
+    const a=auditCase();
+    modify(...a.transports.map(f=>f.reads));
+    assert.equal(a.verify(),false);
+  });
+}
+for(const field of ['exercise_id','head','deploy','version']){
+  test('proof audit binds reader observation '+field,()=>{
+    const a=auditCase();
+    a.transports[0][field]=null;
+    assert.equal(a.verify(),false);
+  });
+}
+test('proof audit accepts one reordered full register at a matching source cutoff',()=>{
+  const a=auditCase();
+  a.register.through=JSON.parse(a.runs[1][8]).through;
+  a.register.records.reverse();
+  assert.equal(a.verify(),true);
+});
+test('proof audit requires a distinct pin covering all retained files and every original byte',()=>{
+  const a=auditCase(),input=a.raw(),seal=a.pin(input);
+  for(let i=0;i<input.length;i++){
+    const altered=input.with(i,input[i].with(0,Buffer.concat([input[i][0],Buffer.from(' ')])));
+    assert.equal(a.verify(altered,seal),false);
+    assert.equal(a.verify(altered),true);
+  }
+  assert.equal(a.verify(input,sequenceDigest(a.runs,input[0])),false);
+  assert.equal(verifyObservedSequence(a.runs,input[0],seal),false);
+});
+test('proof audit refuses sparse or indirect observations without evaluating getters',()=>{
+  const a=auditCase(),input=a.raw(),seal=a.pin(input);
+  let called=false;
+  for(let i=0;i<input.length;i++){
+    const indirect=Object.defineProperty([...input[i]],0,{get(){called=true;return input[i][0];}});
+    const sparse=[...input[i]];delete sparse[0];
+    for(const invalid of [indirect,sparse,new Proxy(input[i],{get(){called=true;}})])
+      assert.equal(a.verify(input.with(i,invalid),seal),false);
+  }
+  assert.equal(called,false);
+});
+for(const n of [16,17]){
+  test('proof audit bounds independent register count at '+n,()=>{
+    const a=auditCase();
+    for(let i=1;i<n;i++) a.registers.push({...a.register,through:time(600002+i)});
+    assert.equal(a.verify(),n===16);
   });
 }

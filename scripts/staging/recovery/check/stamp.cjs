@@ -14,7 +14,7 @@ const siblings=new Set([
 // stamp. A partial bundle must not free a previously reserved preview.
 const reviewed=JSON.stringify([Object.entries(preserved456).sort(),[...siblings].sort()]);
 assert.equal(createHash('sha256').update(reviewed).digest('hex'),
-  'c5dbea71d83a46d1e977a66e6e4a23d4f3b23db2b83d2a24755a5a2e6c16e80d',
+  '50392ba2b29491b9f7c0f650a714c2dfe14aab2f927a5b8697cad60ab4e96513',
   'Unverified #456 preview inventory');
 const sibling=deploy=>siblings.has(deploy);
 const exerciseId=run=>typeof run==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(run) &&

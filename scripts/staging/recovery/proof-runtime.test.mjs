@@ -1976,14 +1976,17 @@ test('proof retained reader recognizes alternate case of one UUID',async t=>{
   assert.equal((await f.request()).status,200);
   assert.deepEqual(await f.request(),denied);
 });
-test('proof retained reader has no cross-worker persistence claim',async t=>{
+test('proof retained reader shares observations across handlers in one module',async t=>{
   const f=taggedWorker(t);
   f.headers=n=>readerTrace(n%2);
-  const a=await f.request(),b=await f.request(f.create());
+  const a=await f.request(),other=f.create();
   assert.equal(a.status,200);
+  assert.deepEqual(await f.request(other),denied);
+  assert.deepEqual(await f.request(),denied);
+  f.headers=readerTrace;
+  const b=await f.request(other);
   assert.equal(b.status,200);
   assert.notEqual(a.body.worker_id,b.body.worker_id);
-  assert.deepEqual(await f.request(),denied);
 });
 test('proof retained reader keeps the first identifier from a pair denied for missing metadata',async t=>{
   const f=taggedWorker(t);
@@ -2097,4 +2100,204 @@ test('proof retained reader requires identifier tracking before accessing any se
   assert.throws(()=>decisionReader(env,f.context,f.build,'proof',f.transport,guard));
   assert.equal(consulted,false);
   assert.equal(f.calls.length,0);
+});
+
+// Distinct handler instances here share one module and one exercise.
+// A separate offline audit covers observations from isolated runtimes.
+function copiedWorker(f){
+  return reviewHandler({build:Object.freeze({...f.build}),transport:f.transport,
+    providerFactory:()=>assert.fail('nonbilling proof cannot use a provider')});
+}
+for(const previous of [1,2]) for(const next of [3,4]){
+  for(const kind of ['new handler','copied stamp']){
+    test('proof worker rejects previous ID '+previous+' on read '+next+' of '+kind,async t=>{
+      const f=taggedWorker(t);
+      const other=kind==='copied stamp'?copiedWorker(f):f.create();
+      f.headers=n=>readerTrace(n===next?previous:n);
+      assert.equal((await f.request()).status,200);
+      assert.deepEqual(await f.request(other),denied);
+      assert.equal(f.calls.length,next);
+      assert.equal((await f.request(other)).status,200);
+    });
+  }
+}
+test('proof worker retains a UUID across spelling changes and handler creation',async t=>{
+  const f=taggedWorker(t);
+  const id='ccdd5522-77ee-4567-ae42-aaaaaabbccdd';
+  f.headers=n=>({'sb-request-id':n===1?id:n===4?id.toUpperCase():'other-'+n});
+  assert.equal((await f.request()).status,200);
+  assert.deepEqual(await f.request(copiedWorker(f)),denied);
+});
+test('proof worker reserves a prior rejected body identifier before a different handler starts',async t=>{
+  const f=taggedWorker(t);
+  f.serialize=(s,n)=>n===1?'{}':s;
+  f.headers=n=>readerTrace(n===2?1:n);
+  assert.deepEqual(await f.request(),denied);
+  assert.deepEqual(await f.request(copiedWorker(f)),denied);
+});
+test('proof worker reserves the first ID before a parallel handler observes it',async t=>{
+  const f=taggedWorker(t);
+  f.headers=n=>readerTrace(n===3?1:n);
+  const finish=await f.pauseSecondRead();
+  const other=await f.request(copiedWorker(f));
+  await finish();
+  assert.deepEqual(other,denied);
+});
+for(const [key,value] of [
+  ['RVA_RECOVERY456_POLICY_READER','other.reader.synthetic'],
+  ['RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY','other-public-input'],
+]){
+  test('proof worker rejects changed '+key+' for a previously bound exercise',async t=>{
+    const f=taggedWorker(t);
+    assert.equal((await f.request()).status,200);
+    f.changes.set(key,value);
+    assert.deepEqual(await f.request(copiedWorker(f)),denied);
+    assert.equal(f.calls.length,2);
+    f.changes.clear();
+    assert.equal((await f.request()).status,200);
+  });
+}
+test('proof worker cannot issue a new grant after a different handler observed a terminal stop',async t=>{
+  const f=taggedWorker(t);
+  let original;
+  f.adjust=v=>{original??=v;return v;};
+  assert.equal((await f.request()).status,200);
+  f.stageStop();f.commitStop();
+  const stopped=await f.request(copiedWorker(f));
+  assert.equal(stopped.body.reads[0].revision,2);
+  f.adjust=v=>({...original,nonce:v.nonce});
+  assert.deepEqual(await f.request(),denied);
+  assert.deepEqual(await f.request(copiedWorker(f)),denied);
+  f.adjust=v=>v;
+  assert.equal((await f.request(copiedWorker(f))).body.reads[0].revision,2);
+});
+test('proof worker does not report a stop on an ID from another worker',async t=>{
+  const f=taggedWorker(t);
+  f.headers=n=>readerTrace(n===3?2:n);
+  assert.equal((await f.request()).status,200);
+  f.stageStop();f.commitStop();
+  assert.deepEqual(await f.request(copiedWorker(f)),denied);
+  assert.equal((await f.request()).body.reads[0].revision,2);
+});
+for(const [kind,headers] of [
+  ['fresh',readerTrace],['absent',()=>({})],['earliest',n=>readerTrace(n%2+1)],
+]){
+  test('proof worker joint capacity holds '+kind+' identifiers without eviction',async t=>{
+    const f=taggedWorker(t),other=copiedWorker(f);
+    for(let i=0;i<128;i++) assert.equal((await f.request(i%2?other:f.warm)).status,200);
+    f.headers=headers;
+    assert.deepEqual(await f.request(f.create()),denied);
+    assert.deepEqual(await f.request(other),denied);
+    assert.deepEqual(await f.request(),denied);
+  });
+}
+test('proof worker does not consume capacity on duplicates',async t=>{
+  const f=taggedWorker(t);
+  assert.equal((await f.request()).status,200);
+  f.headers=()=>readerTrace(1);
+  for(let i=0;i<8;i++) assert.deepEqual(await f.request(copiedWorker(f)),denied);
+  f.headers=readerTrace;
+  for(let i=0;i<127;i++) assert.equal((await f.request()).status,200);
+  assert.deepEqual(await f.request(),denied);
+});
+test('proof worker holds a pair that runs out of space between reads',async t=>{
+  const f=taggedWorker(t);
+  for(let i=0;i<127;i++) assert.equal((await f.request()).status,200);
+  f.serialize=(s,n)=>n===255?'{}':s;
+  assert.deepEqual(await f.request(),denied);
+  assert.deepEqual(await f.request(copiedWorker(f)),denied);
+  assert.equal(f.calls.length,257);
+});
+
+for(const field of ['etag','last-modified','date','expires','vary','cache-control','pragma','via','x-request-id']){
+  for(const read of [1,2]){
+    test('proof worker denies a transient '+field+' change during read '+read,async t=>{
+      const f=taggedWorker(t);
+      let headers;
+      f.observeResponse=(r,n)=>{if(n===read) headers=r.headers;};
+      f.fragments=(bytes,n)=>({async *[Symbol.asyncIterator](){
+        yield bytes.subarray(0,1);
+        if(n===read) headers.set(field,'changed');
+        yield bytes.subarray(1,2);
+        if(n===read) headers.delete(field);
+        yield bytes.subarray(2);
+      }});
+      assert.deepEqual(await f.request(),denied);
+      assert.equal(f.calls.length,read);
+    });
+  }
+}
+test('proof worker accepts different stable metadata on distinct replies',async t=>{
+  const f=taggedWorker(t);
+  f.headers=n=>({...readerTrace(n),etag:'"v'+n+'"','x-request-id':'edge-'+n});
+  assert.equal((await f.request()).status,200);
+  assert.equal((await f.request(copiedWorker(f))).status,200);
+});
+
+test('proof worker cannot return to revision one after a different handler observes revision two',async t=>{
+  const f=taggedWorker(t);
+  let prior;
+  f.adjust=v=>{prior??=v;return v;};
+  assert.equal((await f.request()).status,200);
+  f.publish(2);
+  assert.equal((await f.request(copiedWorker(f))).status,200);
+  f.adjust=v=>({...prior,nonce:v.nonce});
+  assert.deepEqual(await f.request(),denied);
+  assert.deepEqual(await f.request(f.create()),denied);
+  f.adjust=v=>v;
+  assert.equal((await f.request()).status,200);
+});
+test('proof worker rejects a conflicting terminal timestamp after another worker observed a stop',async t=>{
+  const f=taggedWorker(t);
+  assert.equal((await f.request()).status,200);
+  f.stageStop();f.commitStop();
+  const held=await f.request();
+  assert.equal(held.body.reads[0].revision,2);
+  f.adjust=v=>({...v,stopped_at:v.committed_at});
+  assert.deepEqual(await f.request(f.create()),denied);
+});
+test('proof worker keeps a terminal hold despite a repeated ID and a new handler',async t=>{
+  const f=taggedWorker(t);
+  let prior;
+  f.adjust=v=>{prior??=v;return v;};
+  f.headers=n=>readerTrace(n===3?1:n);
+  assert.equal((await f.request()).status,200);
+  f.stageStop();f.commitStop();
+  const stopped=await f.request(copiedWorker(f));
+  f.adjust=v=>({...prior,nonce:v.nonce});
+  assert.deepEqual(await f.request(f.create()),denied);
+  assert.deepEqual(stopped,denied);
+});
+
+// Separate module loads model a memory boundary without a remote runtime.
+// Only synthetic digests are supplied to these local guard checks.
+function bindSynthetic(factory,id){
+  const g=factory();
+  g.operatorPin({get:()=>digest('synthetic-operator')});
+  g.bindReader(digest('synthetic-reader'),id);
+  return g;
+}
+test('proof worker bounds exercise history without evicting the oldest observation',async()=>{
+  const {proofGuard:factory}=await import('./proof.mjs?bounded-exercises');
+  const id=randomUUID(),initial=bindSynthetic(factory,id);
+  const tag=digest('first-transport');
+  assert.ok(initial.freshTransport(tag));
+  for(let n=1;n<1024;n++) bindSynthetic(factory,randomUUID());
+  assert.throws(()=>bindSynthetic(factory,randomUUID()));
+  assert.equal(bindSynthetic(factory,id).freshTransport(tag),false);
+  assert.ok(bindSynthetic(factory,id).freshTransport(digest('unused-transport')));
+});
+test('proof worker independent module boundary has no inherited transport memory',async()=>{
+  const a=await import('./proof.mjs?first-isolate'),b=await import('./proof.mjs?second-isolate');
+  const id=randomUUID(),tag=digest('synthetic-transport');
+  assert.ok(bindSynthetic(a.proofGuard,id).freshTransport(tag));
+  assert.ok(bindSynthetic(b.proofGuard,id).freshTransport(tag));
+  assert.equal(bindSynthetic(a.proofGuard,id).freshTransport(tag),false);
+  assert.equal(bindSynthetic(b.proofGuard,id).freshTransport(tag),false);
+});
+test('proof worker rejects a binding attempt before trusted operator input',async()=>{
+  const {proofGuard:factory}=await import('./proof.mjs?unbound');
+  const guard=factory();
+  assert.throws(()=>guard.bindReader(digest('synthetic-reader'),randomUUID()));
+  assert.equal(guard.hasReader(),false);
 });

@@ -60,6 +60,7 @@ function matchesRecords(responses,commitBytes,review,through,reserved=[],series)
       series.used.add(request_id);
       for(const read of reads) series.used.add(read.nonce);
     }
+    if(series.audit) series.audit.push(transcript);
     series.firstAt=transcript.first.body.reads[0].observed_at;
     series.entries.push(originals.map(sha));
   }
@@ -330,10 +331,55 @@ function coversMinimum(minimum,ordered){
   return true;
 }
 
+// Compare independently retained digests against each exact request
+// and nonce, across warm and cold workers and across exercises. Never
+// infer a missing transport ID from the decision nonce or worker ID.
+function matchesTransports(files,transcripts){
+  const seen=new Set();
+  return files.every((bytes,i)=>{
+    const trace=readRecord(bytes),t=transcripts[i];
+    if(!shape(trace,['version','head','deploy','exercise_id','reads']) ||
+        trace.version!==1 || trace.head!==t.commit.head || trace.deploy!==t.commit.deploy ||
+        trace.exercise_id!==t.commit.exercise_id || !Array.isArray(trace.reads)) return false;
+    let next=0;
+    for(const name of Object.keys(stages)){
+      const {worker_id,request_id,reads}=t[name].body;
+      for(const {nonce} of reads){
+        const row=trace.reads[next++];
+        if(!shape(row,['worker_id','request_id','nonce','transport_sha256']) ||
+           worker_id!==row.worker_id || request_id!==row.request_id || nonce!==row.nonce) return false;
+        const id=row.transport_sha256;
+        if(!hex(id,64) || !/[1-9a-f]/.test(id) || seen.has(id)) return false;
+        seen.add(id);
+      }
+    }
+    return next===trace.reads.length;
+  });
+}
+
+// Independent full snapshots fill gaps between the exercises. They do
+// not extend the trusted cutoff. Every row must survive into the latest
+// validated inventory, including reservations with no deployment.
+function addRegisters(files,series){
+  const last=series.observations.at(-1);
+  let previous;
+  for(const bytes of files){
+    const r=readRecord(bytes);
+    if(!scoped(r,['complete','next','total','records']) || r.complete!==true ||
+        r.next!==null || !Array.isArray(r.records) || !r.records.length ||
+        r.records.length!==r.total || r.through>series.last ||
+        (previous && previous>=r.through) ||
+        !retainsRows(r,last)) return false;
+    series.observations.push(r);
+    previous=r.through;
+  }
+  return true;
+}
+
 // Offline only. Each tuple has the same arguments as verifyProofUse.
 // Replay every reviewed observation, even checkpoints shared by several
 // completed exercises. A final export alone can hide a temporary omission.
-function compareReviews(bundles,sequencePin,observationBytes){
+function compareReviews(bundles,sequencePin,observationBytes,audit){
   try {
     if(!hex(sequencePin,64)) return false;
     // A series of partial files is never flattened into its latest member.
@@ -341,14 +387,23 @@ function compareReviews(bundles,sequencePin,observationBytes){
     const multiple=Array.isArray(observationBytes);
     const files=multiple?dense(observationBytes,2,16).map(snapshot):
       observationBytes===undefined?[]:[snapshot(observationBytes)];
-    const series={used:new Set(),observations:[],entries:[]};
+    const series={used:new Set(),observations:[],entries:[],audit:audit?[]:null};
     for(const bundle of dense(bundles,files.length?1:2,16)){
       if(!matchesUse(...dense(bundle,12,12),series)) return false;
     }
     const domain=multiple?['rva456-observed-history-v1',files.map(sha),series.entries]:
       files.length?['rva456-observed-v1',sha(files[0]),series.entries]:
       ['rva456-sequence-v1',series.entries];
-    if(sequencePin!==sha(JSON.stringify(domain))) return false;
+    const basePin=sha(JSON.stringify(domain));
+    if(audit){
+      if(!multiple) return false;
+      const registers=dense(audit.registers,1,16).map(snapshot);
+      const count=series.entries.length;
+      const traces=dense(audit.traces,count,count).map(snapshot);
+      const full=['rva456-audit-v1',basePin,registers.map(sha),traces.map(sha)];
+      if(sequencePin!==sha(JSON.stringify(full)) || !matchesTransports(traces,series.audit) ||
+          !addRegisters(registers,series)) return false;
+    }else if(sequencePin!==basePin) return false;
     const ordered=series.observations.sort((a,b)=>a.through<b.through?-1:a.through>b.through?1:0);
     for(let i=1;i<ordered.length;i++){
       const earlier=ordered[i-1],later=ordered[i];
@@ -380,6 +435,12 @@ export function verifyProofSequence(bundles,sequencePin){
 export function verifyObservedSequence(bundles,observationBytes,reviewPin){
   return arguments.length===3 && observationBytes!==undefined &&
     compareReviews(bundles,reviewPin,observationBytes);
+}
+
+// A separately pinned offline audit. No fallback to partial-only review
+// when a register, a worker observation or the independent pin is absent.
+export function verifyObservedAudit(bundles,files,registers,traces,reviewPin){
+  return arguments.length===5 && compareReviews(bundles,reviewPin,files,{registers,traces});
 }
 
 // Structural comparison for trusted in-memory fixtures. It cannot establish

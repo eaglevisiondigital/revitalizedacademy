@@ -25,24 +25,38 @@ function grant(value,binding,pin,p,guard){
   return {nonce,revision,policy_digest,valid_until:allow.proof,observed_at:new Date(now).toISOString()};
 }
 
-// Each handler serves one frozen build and disposable exercise. Remember
-// only reasons to deny. Fresh handlers still depend on the primary database.
-// No policy, operator material, positive response or decision nonce is cached.
+// One denial history per authenticated disposable exercise within this
+// loaded module. A separately loaded runtime has no shared memory.
+// Never evict a previous observation or cache a grant, token or nonce.
+const exercises=new Map();
+const maxExercises=1024, maxTransports=256;
+
 export function proofGuard(){
-  const windowFits=proofWindow();
-  // Denial memory is scoped to this disposable worker. Reserve each
-  // optional identifier synchronously before awaiting the reply body.
-  // Never evict a previous observation to make another decision possible.
-  const transports=new Set();
+  let history,operatorTag,interrupted=false;
+
+  function bindReader(tag,run){
+    check(!interrupted && operatorTag && uuid(run));
+    let existing=exercises.get(run);
+    if(!existing){
+      check(!history && exercises.size<maxExercises);
+      existing={tag,operatorTag,transports:new Set(),windowFits:proofWindow(),
+        lastTime:-Infinity,stopped:false};
+      exercises.set(run,existing);
+    }
+    check(existing.tag===tag && existing.operatorTag===operatorTag &&
+      (!history || history===existing));
+    history=existing;
+  }
+  // Reserve before the first asynchronous body read. Every worker
+  // observes the same limit, including replies with omitted identifiers.
   function freshTransport(tag){
-    if(transports.size>=256) return false;
+    const ids=history.transports;
+    if(ids.size>=maxTransports) return false;
     if(tag===null) return true;
-    if(transports.has(tag)) return false;
-    transports.add(tag);
+    if(ids.has(tag)) return false;
+    ids.add(tag);
     return true;
   }
-  let latest,terminal,lastTerminalTime,stopped=false;
-  let readerTag,operatorTag,interrupted=false,lastTime=-Infinity;
   function interrupt(){interrupted=true;}
   // The trusted local stop applies even if the current request will never
   // be authorized. Bad client input alone must not interrupt other reads.
@@ -60,8 +74,8 @@ export function proofGuard(){
   function grantTime(){
     try {
       const now=Date.now();
-      check(Number.isSafeInteger(now) && now>=lastTime);
-      lastTime=now;
+      check(Number.isSafeInteger(now) && now>=history.lastTime);
+      history.lastTime=now;
       return now;
     } catch {
       // Loss of the trusted clock cannot become a new permission after
@@ -71,11 +85,12 @@ export function proofGuard(){
     }
   }
   function checkFinalGrant(receipt){
+    const {stopped,latest}=history;
     check(!interrupted && !stopped && latest?.revision===receipt.revision &&
       latest.policy_digest===receipt.policy_digest && grantTime()<Date.parse(receipt.valid_until));
   }
   // Keep reading for fresh terminal evidence, never for a new grant.
-  function holdGrants(){stopped=true;}
+  function holdGrants(){history.stopped=true;}
   // Bind only the trusted local setting. Caller authentication stays
   // outside this check so a bad bearer cannot interrupt a healthy worker.
   function operatorPin(env){
@@ -92,29 +107,26 @@ export function proofGuard(){
       throw new AuthorityHeld();
     }
   }
-  function bindReader(tag){
-    readerTag??=tag;
-    check(!interrupted && readerTag===tag);
-  }
   function observe(value,policy){
     const {revision,policy_digest,stopped_at,committed_at,observed_at}=value;
+    const {latest,terminal,stopped,lastTime,lastTerminalTime}=history;
     if(value.stopped){
       check(stopped && !interrupted && Date.parse(stopped_at)>=lastTime);
       if(latest) check(revision===latest.revision+1 && policy_digest===latest.policy_digest);
       const record={revision,policy_digest,stopped_at,committed_at};
       if(terminal) check(exact(terminal,record) && observed_at>=lastTerminalTime);
-      terminal=record;
-      lastTerminalTime=observed_at;
+      history.terminal=record;
+      history.lastTerminalTime=observed_at;
       return;
     }
     check(!stopped && !interrupted);
     if(latest) check(revision>latest.revision ||
       (revision===latest.revision && policy_digest===latest.policy_digest));
-    check(windowFits(policy.starts_at,policy.expires_at));
-    latest={revision,policy_digest};
+    check(history.windowFits(policy.starts_at,policy.expires_at));
+    history.latest={revision,policy_digest};
     return grantTime();
   }
-  return {freshTransport,bindReader,hasReader:()=>readerTag!==undefined,interrupt,holdGrants,observe,operatorPin,
+  return {freshTransport,bindReader,hasReader:()=>history!==undefined,interrupt,holdGrants,observe,operatorPin,
     checkLocalStop,checkFinalGrant};
 }
 
