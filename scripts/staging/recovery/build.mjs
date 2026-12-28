@@ -18,7 +18,7 @@ const root='scripts/staging/recovery';
 // decisions run in memory. No PostgreSQL startup or hosted exercise.
 const files=['phase-a.test.mjs','webhook.test.mjs','gateway.test.mjs','mail.test.mjs',
   'runtime-policy.test.mjs','runtime-stop.test.mjs','proof-runtime.test.mjs',
-  'proof-preview.test.mjs','proof-isolation.test.mjs','proof-evidence.test.mjs','proof-contract.test.mjs','proof-input.test.mjs',
+  'proof-process.test.mjs','proof-preview.test.mjs','proof-isolation.test.mjs','proof-evidence.test.mjs','proof-contract.test.mjs','proof-input.test.mjs',
   'server.test.mjs','academy/guard.test.mjs','check/boundary.test.mjs','ui/ui.test.cjs']
   .map(name=>resolve(root,name));
 // Keep the denial gate independent of the broader recovery and UI count.
@@ -31,7 +31,7 @@ for await(const {type,data} of stream) {
   if(type==='test:summary'&&!data.file) summary=data;
 }
 assert(summary?.success && summary.counts.tests===summary.counts.passed);
-assert(focused>=1208 && summary.counts.passed-focused>=41);
+assert(focused>=1276 && summary.counts.passed-focused>=41);
 const base=resolve('dist');
 fs.mkdirSync(base,{recursive:true});
 assert.equal(fs.realpathSync(base),base);

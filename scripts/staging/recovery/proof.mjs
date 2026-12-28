@@ -1,6 +1,7 @@
 // Operator-only decision evidence for a disposable #456 build. This path
 // cannot obtain an operational gate, service role or authenticated session.
 import {hash,randomUUID,timingSafeEqual} from 'node:crypto';
+import stamp from './check/stamp.cjs';
 import {AuthorityHeld,date,decisionReader,exact,uuid} from './authority.mjs';
 import {maxWindowMs,proofWindow,uniqueProofObject} from './proof-input.mjs';
 
@@ -30,18 +31,33 @@ function grant(value,binding,pin,p,guard){
 // Never evict a previous observation or cache a grant, token or nonce.
 const exercises=new Map(),deployments=new Set(),seenTransports=new Set();
 const maxExercises=1024, maxTransports=256;
+const digest=id=>hash('sha256',id);
+// Keep identity exclusions separate from the observed transport quota.
+// A failed or pending request also consumes its identity. Never evict it.
+// At most four new digests per read (worker, request, nonce, policy)
+// plus a binding per exercise and the independently reviewed minimum.
+const excluded=new Set(Object.entries(stamp.preserved456).flat().map(digest));
+const maxExcluded=excluded.size+maxExercises*(3+4*maxTransports);
+function exclude(id){
+  const tag=digest(id);
+  check(excluded.size<maxExcluded);
+  excluded.add(tag);
+  return !seenTransports.has(tag);
+}
 
 export function proofGuard(){
   let history,operatorTag,interrupted=false;
 
   function bindReader(tag,run,deploy){
-    check(!interrupted && operatorTag && uuid(run) && typeof deploy==='string' &&
+    check(!interrupted && operatorTag && typeof tag==='string' &&
+      /^[a-f0-9]{64}$/.test(tag) && /[1-9a-f]/.test(tag) && uuid(run) && typeof deploy==='string' &&
       /^[a-f0-9]{24}$/.test(deploy) && /[1-9a-f]/.test(deploy));
     let existing=exercises.get(run);
     if(!existing){
       // A valid caller binds both directions before any asynchronous read.
       // An abandoned or stopped run never frees its deployment.
       check(!history && exercises.size<maxExercises && !deployments.has(deploy));
+      check(exclude(run) && exclude(deploy));
       existing={tag,operatorTag,deploy,count:0,windowFits:proofWindow(),
         lastTime:-Infinity,stopped:false,localStop:false};
       deployments.add(deploy);
@@ -55,9 +71,10 @@ export function proofGuard(){
   // One bounded denial set for this module. Even an ID rejected after
   // the per-exercise limit cannot become fresh on another exercise.
   function freshTransport(tag){
-    if(!history || seenTransports.size>=maxExercises*maxTransports) return false;
+    if(!history || excluded.size>=maxExcluded || seenTransports.size>=maxExercises*maxTransports) return false;
     if(tag!==null){
       if(typeof tag!=='string' || !/^[a-f0-9]{64}$/.test(tag) || seenTransports.has(tag)) return false;
+      if(excluded.has(tag)) return false;
       seenTransports.add(tag);
     }
     if(history.count>=maxTransports) return false;
@@ -134,7 +151,10 @@ export function proofGuard(){
     history.latest={revision,policy_digest};
     return grantTime();
   }
-  return {freshTransport,bindReader,hasReader:()=>history!==undefined,interrupt,holdGrants,observe,operatorPin,
+  function reserveIdentity(id){
+    check(history && typeof id==='string' && exclude(id));
+  }
+  return {reserveIdentity,freshTransport,bindReader,hasReader:()=>history!==undefined,interrupt,holdGrants,observe,operatorPin,
     checkLocalStop,checkFinalGrant};
 }
 
@@ -148,6 +168,9 @@ export async function nonbillingProof(request,env,context,build,transport,worker
   const reads=[];
   const trace={head:binding.head,deploy:binding.deploy,exercise_id:binding.proof_run,worker_id,
     request_id:randomUUID(),reads};
+  guard.reserveIdentity(binding.head);
+  guard.reserveIdentity(worker_id);
+  guard.reserveIdentity(trace.request_id);
   const held=()=>({status:403,body:{code:'held',...trace}});
   // Scope belongs to one pair of observations. Check it after observing
   // valid authority so an inconsistent pair cannot erase a rotation or
@@ -159,6 +182,8 @@ export async function nonbillingProof(request,env,context,build,transport,worker
     // An optional transport ID can contradict two independent reads. It
     // never replaces either nonce or grants permission. Apply this check
     // only after retaining any valid higher revision or terminal stop.
+    // Record a valid rotation or stop even if its metadata cannot be used.
+    exclude(value.policy_digest);
     const paired=consistent && scope===firstScope && tagged===firstTagged;
     check(pin===guard.operatorPin(env));
     if(value.stopped){

@@ -1794,3 +1794,25 @@ for(const field of ['length','byteOffset']) for(const [index,name] of ['partial'
     assert.equal(a.verify(bytes,seal),false);
   });
 }
+
+test('proof continuity refuses an omitted 58391ab even when the register and stamps agree',()=>{
+  const {stamp,check,pinFor,sourceFor,priorFor}=sample();
+  const rows=syntheticHistory().filter(b=>JSON.parse(b).deploy!=='6b323c15251cd76179fd05e8');
+  assert.equal(check(encode(stamp),rows,pinFor(rows),fixtureSeal(sourceFor(rows)),priorFor(rows)),false);
+});
+test('proof continuity refuses a reassigned 58391ab in the transcript alone',()=>{
+  const review={...plan(),head:'58391abf19fcdaff19ad3d50105d75fdd666ab53',deploy:'6b323c15251cd76179fd05e8'};
+  assert.equal(verifyProof(transcript(review),review),false);
+});
+
+
+for(const stage of ['first','second','cold']) for(const source of [0,1]){
+  for(const copy of ['raw','hashed']){
+    test('proof audit reserves '+copy+' policy evidence from '+stage+' in exercise '+source,()=>{
+      const a=auditCase();
+      const digest=JSON.parse(a.runs[source][0][stage]).body.reads[0].policy_digest;
+      a.transports[1-source].reads.at(-1).transport_sha256=copy==='raw'?digest:hash('sha256',digest);
+      assert.equal(a.verify(),false);
+    });
+  }
+}

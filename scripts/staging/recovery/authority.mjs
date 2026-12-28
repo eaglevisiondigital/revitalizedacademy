@@ -111,8 +111,8 @@ function watchReply(headers,guard,identities){
       }
       if(!replyFields.every((k,i)=>current.get(k)===fields[i])) consistent=false;
     },
-    evidence(){
-      return {consistent,tagged:id!==null};
+    evidence(policyDigest){
+      return {consistent:consistent && id!==policyDigest,tagged:id!==null};
     },
   };
 }
@@ -122,7 +122,10 @@ function watchReply(headers,guard,identities){
 async function decision(transport, reader, anon, binding, op, guard, checkReader, identities) {
   const nonce=randomUUID();
   const proof=op==='proof';
-  if(proof) identities.add(nonce);
+  if(proof){
+    guard.reserveIdentity(nonce);
+    identities.add(nonce);
+  }
   const signal=AbortSignal.timeout(readerTimeoutMs);
   const checkTime=proof ? proofDeadline() : null;
   const endpoint=base+'/rest/v1/rpc/rva_recovery456_decision';
@@ -188,13 +191,13 @@ async function decision(transport, reader, anon, binding, op, guard, checkReader
       typeof policy_digest==='string' && /^[a-f0-9]{64}$/.test(policy_digest) &&
       canonical(stopped_at) && canonical(observed_at) && stopped_at<=observed_at &&
       (committed_at===null || (canonical(committed_at) && stopped_at<=committed_at && committed_at<=observed_at)));
-    return {value,scope,...reply.evidence()};
+    return {value,scope,...reply.evidence(value.policy_digest)};
   }
   insist(typeof value?.policy==='string' && Buffer.byteLength(value.policy)<=8192 &&
     Number.isSafeInteger(value.revision) && value.revision>0 &&
     exact(value,{nonce,op,enabled:true,stopped:false,revision:value.revision,
       policy:value.policy,policy_digest:hash('sha256',value.policy)}));
-  return proof?{value,scope,...reply.evidence()}:value;
+  return proof?{value,scope,...reply.evidence(value.policy_digest)}:value;
 }
 
 // Do not latch client input. Only a trusted local configuration failure
@@ -250,7 +253,7 @@ export function decisionReader(env,context,build,op,transport,guard){
   insist(binding.proof_run ? proof : operations.includes(op));
   if(proof) insist(typeof guard?.bindReader==='function' && typeof guard.interrupt==='function' &&
     typeof guard.operatorPin==='function' && typeof guard.holdGrants==='function' &&
-    typeof guard.freshTransport==='function' && typeof guard.checkLocalStop==='function');
+    typeof guard.reserveIdentity==='function' && typeof guard.freshTransport==='function' && typeof guard.checkLocalStop==='function');
 
   // Disallow echoing the proof's own identities as fresh transport IDs.
   // The request-local set contains only the binding and this pair of nonces.

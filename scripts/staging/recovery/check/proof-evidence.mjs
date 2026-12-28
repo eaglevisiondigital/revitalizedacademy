@@ -340,6 +340,16 @@ function matchesTransports(files,series){
   // reservation. The last cumulative snapshot must cover every earlier row.
   const transcripts=series.audit;
   const seen=new Set(Array.from(series.used,sha));
+  // A copied policy digest (or its hash) is not independent transport
+  // evidence, even if it belongs to a later decision in another worker.
+  for(const t of transcripts){
+    for(const name of Object.keys(stages)){
+      for(const {policy_digest} of t[name].body.reads){
+        seen.add(policy_digest);
+        seen.add(sha(policy_digest));
+      }
+    }
+  }
   for(const row of series.observations.at(-1).records){
     for(const id of [row.head,row.deploy,row.proofRun]) if(id!==null) seen.add(sha(id));
   }

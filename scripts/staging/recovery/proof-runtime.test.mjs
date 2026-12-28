@@ -2456,3 +2456,77 @@ test('proof continuity keeps an ID if checking another response header throws',a
   assert.equal(f.calls.length,2);
   assert.equal((await f.request()).status,200);
 });
+
+// A different reader or a fresh handler cannot turn an earlier identity
+// into independent transport evidence. Use only synthetic observations.
+for(const [source,pick] of [
+  ['worker',(_,b)=>b.worker_id],['request',(_,b)=>b.request_id],
+  ['first nonce',f=>f.calls[0].p_nonce],['second nonce',f=>f.calls[1].p_nonce.toUpperCase()],
+  ['exercise',f=>f.build.proofRun],['deploy',f=>f.build.deploy],
+  ['reviewed deploy',(_,b,slot)=>slot===1?'6b323c15251cd76179fd05e8':'6b32347368ac877364dc4000'],
+  ['reviewed commit',(_,b,slot)=>slot===1?'58391abf19fcdaff19ad3d50105d75fdd666ab53':'7fe7059d886f620e067e65609a26bfc700a4ca9c'],
+]){
+  for(const slot of [1,2]) test('proof reader excludes previous '+source+' on independent read '+slot,async t=>{
+    const earlier=taggedWorker(t),first=await earlier.request();
+    assert.equal(first.status,200);
+    const id=pick(earlier,first.body,slot);
+    const f=taggedWorker(t);
+    f.headers=n=>n===slot?{'sb-request-id':id}:f.trace(n);
+    assert.deepEqual(await f.request(),denied);
+    assert.equal((await f.request()).status,200);
+  });
+}
+
+for(const field of ['request_id','worker_id','nonce']){
+  test('proof reader excludes a previous '+field+' after a warm handler change',async t=>{
+    const f=taggedWorker(t),{body}=await f.request();
+    const id=field==='nonce'?body.reads[0].nonce:body[field];
+    f.headers=n=>n===4?{'sb-request-id':id.toUpperCase()}:f.trace(n);
+    assert.deepEqual(await f.request(copiedWorker(f)),denied);
+  });
+}
+for(const kind of ['incomplete','stopped','pending']){
+  test('proof reader excludes an earlier nonce from exercise state '+kind,async t=>{
+    const f=taggedWorker(t);
+    if(kind==='incomplete') f.serialize=()=>'{';
+    if(kind==='stopped'){f.stageStop();f.commitStop();}
+    const resume=kind==='pending'?await f.pauseSecondRead():null;
+    if(!resume) assert.equal((await f.request()).status,403);
+    const later=taggedWorker(t),id=f.calls.at(-1).p_nonce;
+    later.headers=n=>n===1?{'sb-request-id':id}:later.trace(n);
+    try {assert.deepEqual(await later.request(),denied);}
+    finally {if(resume) assert.equal((await resume()).status,200);}
+  });
+}
+test('proof reader refuses to reclassify an earlier transport as a later deployment',async t=>{
+  const earlier=taggedWorker(t),id=randomBytes(12).toString('hex');
+  earlier.headers=n=>n===1?{'sb-request-id':id}:earlier.trace(n);
+  assert.equal((await earlier.request()).status,200);
+  const f=setup(t,id);
+  f.publish(1);f.state.enabled=true;
+  assert.deepEqual(await f.request(),denied);
+  assert.equal(f.calls.length,0);
+});
+for(const tag of [undefined,'',{},'0'.repeat(64),'a'.repeat(63),'A'.repeat(64)]){
+  test('proof reader rejects malformed binding digest '+String(tag).slice(0,14),async()=>{
+    const {proofGuard}=await import('./proof.mjs');
+    const g=proofGuard();
+    g.operatorPin({get:()=>digest('synthetic-operator')});
+    assert.throws(()=>g.bindReader(tag,randomUUID(),randomBytes(12).toString('hex')));
+    assert.equal(g.hasReader(),false);
+  });
+}
+
+for(const kind of ['grant','stop','new exercise']){
+  test('proof reader refuses a policy digest used as transport metadata during '+kind,async t=>{
+    const first=taggedWorker(t);
+    if(kind==='stop'){first.stageStop();first.commitStop();}
+    if(kind==='new exercise') assert.equal((await first.request()).status,200);
+    const f=kind==='new exercise'?taggedWorker(t):first;
+    f.headers=n=>n===1?{'sb-request-id':first.state.policy_digest}:f.trace(n);
+    assert.deepEqual(await f.request(),denied);
+    const retry=await f.request();
+    assert.equal(retry.status,kind==='stop'?403:200);
+    if(kind==='stop') assert.ok(retry.body.reads[0].stopped_at);
+  });
+}
