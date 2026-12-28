@@ -79,7 +79,7 @@ export function verifyProofRecords(responses,commitBytes,reviewBytes) {
 // from a separate review, never from an assertion inside the transcript.
 const sha=bytes=>hash('sha256',bytes);
 function checkBytes(bytes){
-  if(!types.isUint8Array(bytes) || Object.hasOwn(bytes,'buffer') || Object.hasOwn(bytes,'byteLength') ||
+  if(!types.isUint8Array(bytes) || ['buffer','length','byteLength','byteOffset'].some(k=>Object.hasOwn(bytes,k)) ||
      types.isSharedArrayBuffer(bytes.buffer) || !bytes.byteLength || bytes.byteLength>32768)
     throw new Error('Invalid proof input');
 }
@@ -334,8 +334,15 @@ function coversMinimum(minimum,ordered){
 // Compare independently retained digests against each exact request
 // and nonce, across warm and cold workers and across exercises. Never
 // infer a missing transport ID from the decision nonce or worker ID.
-function matchesTransports(files,transcripts){
-  const seen=new Set();
+function matchesTransports(files,series){
+  // The independently recorded IDs must be distinct from values that can
+  // be copied from the complete review, even a later exercise or a retired
+  // reservation. The last cumulative snapshot must cover every earlier row.
+  const transcripts=series.audit;
+  const seen=new Set(Array.from(series.used,sha));
+  for(const row of series.observations.at(-1).records){
+    for(const id of [row.head,row.deploy,row.proofRun]) if(id!==null) seen.add(sha(id));
+  }
   return files.every((bytes,i)=>{
     const trace=readRecord(bytes),t=transcripts[i];
     if(!shape(trace,['version','head','deploy','exercise_id','reads']) ||
@@ -401,7 +408,7 @@ function compareReviews(bundles,sequencePin,observationBytes,audit){
       const count=series.entries.length;
       const traces=dense(audit.traces,count,count).map(snapshot);
       const full=['rva456-audit-v1',basePin,registers.map(sha),traces.map(sha)];
-      if(sequencePin!==sha(JSON.stringify(full)) || !matchesTransports(traces,series.audit) ||
+      if(sequencePin!==sha(JSON.stringify(full)) || !matchesTransports(traces,series) ||
           !addRegisters(registers,series)) return false;
     }else if(sequencePin!==basePin) return false;
     const ordered=series.observations.sort((a,b)=>a.through<b.through?-1:a.through>b.through?1:0);

@@ -1753,3 +1753,44 @@ for(const n of [16,17]){
     assert.equal(a.verify(),n===16);
   });
 }
+
+test('proof continuity refuses an omitted 7fe7059 even when the register and stamps agree',()=>{
+  const {stamp,check,pinFor,sourceFor,priorFor}=sample();
+  const rows=syntheticHistory().filter(b=>JSON.parse(b).deploy!=='6b32347368ac877364dc4000');
+  assert.equal(check(encode(stamp),rows,pinFor(rows),fixtureSeal(sourceFor(rows)),priorFor(rows)),false);
+});
+test('proof continuity refuses a reassigned 7fe7059 in the transcript alone',()=>{
+  const review={...plan(),head:'7fe7059d886f620e067e65609a26bfc700a4ca9c',deploy:'6b32347368ac877364dc4000'};
+  assert.equal(verifyProof(transcript(review),review),false);
+});
+
+// Re-encode and pin each altered record independently. A transport
+// observation cannot be reconstructed from the identities under review.
+for(const [label,pick] of [
+  ['worker',a=>a.transports[1].reads[0].worker_id],
+  ['other cold worker',a=>a.transports[0].reads.at(-1).worker_id],
+  ['request',a=>a.transports[1].reads[0].request_id],
+  ['later request',a=>a.transports[1].reads.at(-1).request_id],
+  ['nonce',a=>a.transports[1].reads[0].nonce],
+  ['earlier nonce',a=>a.transports[0].reads[0].nonce],
+  ['other exercise',a=>a.transports[0].exercise_id],
+  ['unlisted build',a=>a.added.deploy],
+  ['retired reservation',a=>a.retired],
+  ['later abandoned reservation',a=>a.late],
+  ['head',a=>a.transports[0].head],
+  ['ordinary deployment',a=>JSON.parse(a.runs[0][4][0]).deploy],
+]){
+  for(const i of [0,1]) test('proof continuity disallows '+label+' as reader evidence in exercise '+i,()=>{
+    const a=auditCase();
+    a.transports[i].reads[0].transport_sha256=hash('sha256',pick(a));
+    assert.equal(a.verify(),false);
+  });
+}
+for(const field of ['length','byteOffset']) for(const [index,name] of ['partial','register','trace'].entries()){
+  test('proof continuity disallows a shadow '+field+' in a '+name+' capture',()=>{
+    const a=auditCase(),bytes=a.raw(),seal=a.pin(bytes);
+    const b=bytes[index][0];
+    Object.defineProperty(b,field,{value:b[field]});
+    assert.equal(a.verify(bytes,seal),false);
+  });
+}

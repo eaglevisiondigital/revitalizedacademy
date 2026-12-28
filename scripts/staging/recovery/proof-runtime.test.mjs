@@ -13,13 +13,16 @@ const clockAtImport=Date.now;
 const digest=s=>hash('sha256',s);
 // Synthetic clock and transaction model only. No data files, platform
 // environment, SQL, Auth, network or real operator material.
-function setup(t){
+function setup(t,deploy=randomBytes(12).toString('hex')){
   const start=Date.parse('2000-01-01T00:00:00.000Z');
   let ms=1000;
   const clock={read:()=>start+ms};
-  t.mock.method(Date,'now',()=>clock.read());
+  // A test can create consecutive independent exercises. Replace the
+  // mock's clock source without stacking wrappers on the global method.
+  if(Date.now===clockAtImport) t.mock.method(Date,'now',()=>clock.read());
+  else Date.now.mock.mockImplementation(()=>clock.read());
   const utc=offset=>new Date(start+offset).toISOString();
-  const build=Object.freeze({head:'a'.repeat(40),deploy:'b'.repeat(24),proofRun:randomUUID()});
+  const build=Object.freeze({head:'a'.repeat(40),deploy,proofRun:randomUUID()});
   const context={site:{id:site},deploy:{id:build.deploy,context:'deploy-preview',published:false}};
   const binding={repository:'eaglevisiondigital/revitalizedacademy',pr:456,
     branch:'codex/rva-recovery-test-20261226',site,context:'deploy-preview',published:false,origin:alias,
@@ -122,7 +125,10 @@ function setup(t){
       assert.equal(init.method,'POST');
     }
   });
-  const f={warm,clock,request,create,publish,stageStop,commitStop,pauseSecondRead,state,calls,build,context,env,changes,
+  // Give independent synthetic exercises fresh opaque IDs. Repeated numbers
+  // within one exercise still produce exactly the same transport observation.
+  const trace=n=>({'sb-request-id':'synthetic-request-'+build.proofRun+'-'+n});
+  const f={trace,warm,clock,request,create,publish,stageStop,commitStop,pauseSecondRead,state,calls,build,context,env,changes,
     binding,transport,utc,adjust:v=>v,advance:n=>{ms+=n;}};
   return f;
 }
@@ -449,8 +455,8 @@ test('proof rotation cannot extend the one exercise by moving both policy bounds
 });
 
 test('proof reader, local stop and binding disagreement at completion deny without fallback',async t=>{
-  const f=setup(t);
-  f.publish(1);f.state.enabled=true;
+  // Each fault needs an independent exercise. An observed stop now also
+  // closes the other handlers sharing that exercise.
   for(const [name,value] of [
     ['RVA_RECOVERY456_POLICY_READER',offlineReader+'x'],
     ['RVA_RECOVERY456_DISPOSABLE_RUN',randomUUID()],
@@ -459,6 +465,8 @@ test('proof reader, local stop and binding disagreement at completion deny witho
     ['RVA_RECOVERY456_STOP','true'],
     ['RVA_PAYMENTS_PREVIEW_ORIGINS',''],
   ]){
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;
     const start=f.calls.length;
     const resume=await f.pauseSecondRead(f.create());
     f.changes.set(name,value);
@@ -1833,11 +1841,11 @@ test('proof reader omits stop evidence when only one response identifies the res
 
 // A response identifier, when supplied, belongs to one individual read.
 // It is a consistency check only. Never expose it in the proof receipt.
-const readerTrace=n=>({'sb-request-id':'synthetic-request-'+n});
+
 test('proof reply metadata permits distinct IDs without echoing them',async t=>{
   const f=setup(t);
   f.publish(1);f.state.enabled=true;
-  f.headers=readerTrace;
+  f.headers=f.trace;
   const response=await f.request();
   assert.equal(response.status,200);
   assert.ok(!JSON.stringify(response).includes('synthetic-request-'));
@@ -1847,10 +1855,10 @@ test('proof reply metadata permits distinct IDs without echoing them',async t=>{
 test('proof reply metadata denies the same ID on two reads even with separate nonces',async t=>{
   const f=setup(t);
   f.publish(1);f.state.enabled=true;
-  f.headers=()=>readerTrace(1);
+  f.headers=()=>f.trace(1);
   assert.deepEqual(await f.request(),denied);
   assert.equal(f.calls.length,2);
-  f.headers=readerTrace;
+  f.headers=f.trace;
   assert.equal((await f.request()).status,200);
 });
 for(const read of [1,2]){
@@ -1863,7 +1871,7 @@ for(const read of [1,2]){
     test('proof reply metadata denies '+name+' ID on read '+read,async t=>{
       const f=setup(t);
       f.publish(1);f.state.enabled=true;
-      f.headers=n=>n===read?patch:readerTrace(n);
+      f.headers=n=>n===read?patch:f.trace(n);
       assert.deepEqual(await f.request(),denied);
       assert.equal(f.calls.length,read===1 && name!=='omitted'?1:2);
     });
@@ -1877,7 +1885,7 @@ for(const read of [1,2]){
     test('proof reply metadata rejects transient '+field+' change on read '+read,async t=>{
       const f=setup(t);
       f.publish(1);f.state.enabled=true;
-      f.headers=readerTrace;
+      f.headers=f.trace;
       let headers;
       f.observeResponse=(res,n)=>{if(n===read) headers=res.headers;};
       f.fragments=(bytes,n)=>({async *[Symbol.asyncIterator](){
@@ -1898,7 +1906,7 @@ for(const read of [1,2]){
 test('proof reply metadata permits distinct transfer framing across complete reads',async t=>{
   const f=setup(t);
   f.publish(1);f.state.enabled=true;
-  f.headers=n=>({...readerTrace(n),...(n===1?{'transfer-encoding':'chunked'}:{'content-encoding':'identity'})});
+  f.headers=n=>({...f.trace(n),...(n===1?{'transfer-encoding':'chunked'}:{'content-encoding':'identity'})});
   assert.equal((await f.request()).status,200);
 });
 test('proof reply metadata withholds repeated-ID stop receipt while retaining terminal denial',async t=>{
@@ -1906,11 +1914,11 @@ test('proof reply metadata withholds repeated-ID stop receipt while retaining te
   let original;
   f.publish(1);f.state.enabled=true;
   f.adjust=v=>{original??=v;return v;};
-  f.headers=()=>readerTrace(1);
+  f.headers=()=>f.trace(1);
   const resume=await f.pauseSecondRead();
   f.stageStop();f.commitStop();
   assert.deepEqual(await resume(),denied);
-  f.headers=readerTrace;
+  f.headers=f.trace;
   f.adjust=v=>({...original,nonce:v.nonce});
   assert.deepEqual(await f.request(),denied);
   f.adjust=v=>v;
@@ -1924,11 +1932,11 @@ test('proof reply metadata keeps the rotation floor when response IDs agree inco
   let original;
   f.publish(1);f.state.enabled=true;
   f.adjust=v=>{original??=v;return v;};
-  f.headers=()=>readerTrace(2);
+  f.headers=()=>f.trace(2);
   const resume=await f.pauseSecondRead();
   f.publish(2);
   assert.deepEqual(await resume(),denied);
-  f.headers=readerTrace;
+  f.headers=f.trace;
   f.adjust=v=>({...original,nonce:v.nonce});
   assert.deepEqual(await f.request(),denied);
   f.adjust=v=>v;
@@ -1940,7 +1948,7 @@ test('proof reply metadata keeps the rotation floor when response IDs agree inco
 function taggedWorker(t){
   const f=setup(t);
   f.publish(1);f.state.enabled=true;
-  f.headers=readerTrace;
+  f.headers=f.trace;
   return f;
 }
 
@@ -1948,7 +1956,7 @@ for(const earlier of [1,2]){
   for(const later of [3,4,9,10]){
     test('proof retained reader rejects ID '+earlier+' repeated on read '+later,async t=>{
       const f=taggedWorker(t);
-      f.headers=n=>readerTrace(n===later?earlier:n);
+      f.headers=n=>f.trace(n===later?earlier:n);
       for(let i=0;i<Math.floor((later-1)/2);i++) assert.equal((await f.request()).status,200);
       assert.deepEqual(await f.request(),denied);
       assert.equal(f.calls.length,later);
@@ -1959,58 +1967,58 @@ for(const earlier of [1,2]){
 
 test('proof retained reader rejects the previous pair in reverse order',async t=>{
   const f=taggedWorker(t);
-  f.headers=n=>readerTrace(n>2?5-n:n);
+  f.headers=n=>f.trace(n>2?5-n:n);
   assert.equal((await f.request()).status,200);
   assert.deepEqual(await f.request(),denied);
 });
 test('proof retained reader distinguishes opaque case-sensitive transport identifiers',async t=>{
   const f=taggedWorker(t);
-  f.headers=n=>readerTrace(['A','a','b','B'][n-1]);
+  f.headers=n=>f.trace(['A','a','b','B'][n-1]);
   assert.equal((await f.request()).status,200);
   assert.equal((await f.request()).status,200);
 });
 test('proof retained reader recognizes alternate case of one UUID',async t=>{
   const f=taggedWorker(t);
   const id='bbbbbbbb-aaaa-4000-8000-bbbbbbbbbbbb';
-  f.headers=n=>({'sb-request-id':n===1?id:n===3?id.toUpperCase():'other-'+n});
+  f.headers=n=>({'sb-request-id':n===1?id:n===3?id.toUpperCase():f.build.proofRun+'-other-'+n});
   assert.equal((await f.request()).status,200);
   assert.deepEqual(await f.request(),denied);
 });
 test('proof retained reader shares observations across handlers in one module',async t=>{
   const f=taggedWorker(t);
-  f.headers=n=>readerTrace(n%2);
+  f.headers=n=>f.trace(n%2);
   const a=await f.request(),other=f.create();
   assert.equal(a.status,200);
   assert.deepEqual(await f.request(other),denied);
   assert.deepEqual(await f.request(),denied);
-  f.headers=readerTrace;
+  f.headers=f.trace;
   const b=await f.request(other);
   assert.equal(b.status,200);
   assert.notEqual(a.body.worker_id,b.body.worker_id);
 });
 test('proof retained reader keeps the first identifier from a pair denied for missing metadata',async t=>{
   const f=taggedWorker(t);
-  f.headers=n=>n===2?{}:readerTrace(n===3?1:n);
+  f.headers=n=>n===2?{}:f.trace(n===3?1:n);
   assert.deepEqual(await f.request(),denied);
   assert.deepEqual(await f.request(),denied);
 });
 test('proof retained reader keeps the second identifier from a mismatched pair',async t=>{
   const f=taggedWorker(t);
-  f.headers=n=>n===1?{}:readerTrace(n===3?2:n);
+  f.headers=n=>n===1?{}:f.trace(n===3?2:n);
   assert.deepEqual(await f.request(),denied);
   assert.deepEqual(await f.request(),denied);
 });
 test('proof retained reader records the identifier before decoding the body',async t=>{
   const f=taggedWorker(t);
   f.serialize=(s,n)=>n===1?'{}':s;
-  f.headers=n=>readerTrace(n===2?1:n);
+  f.headers=n=>f.trace(n===2?1:n);
   assert.deepEqual(await f.request(),denied);
   assert.deepEqual(await f.request(),denied);
   assert.equal((await f.request()).status,200);
 });
 test('proof retained reader reserves an ID while another request waits for its second read',async t=>{
   const f=taggedWorker(t);
-  f.headers=n=>readerTrace(n===3?1:n);
+  f.headers=n=>f.trace(n===3?1:n);
   const resume=await f.pauseSecondRead();
   const overlap=await f.request();
   await resume();
@@ -2021,7 +2029,7 @@ for(const terminal of [true,false]){
     const f=taggedWorker(t);
     let original;
     f.adjust=v=>{original??=v;return v;};
-    f.headers=n=>readerTrace(n===3?1:n);
+    f.headers=n=>f.trace(n===3?1:n);
     assert.equal((await f.request()).status,200);
     if(terminal){f.stageStop();f.commitStop();}
     else f.publish(2);
@@ -2041,7 +2049,7 @@ test('proof retained reader does not evict prior identifiers at its observation 
   assert.deepEqual(await f.request(),denied);
   f.headers=()=>({});
   assert.deepEqual(await f.request(),denied);
-  f.headers=n=>readerTrace(n%2);
+  f.headers=n=>f.trace(n%2);
   assert.deepEqual(await f.request(),denied);
 });
 
@@ -2050,7 +2058,7 @@ for(const read of [1,2]) for(const form of [0,1]){
   test('proof retained reader rejects resource representation change on read '+read+' form '+form,async t=>{
     const f=taggedWorker(t);
     let headers;
-    f.headers=n=>({...readerTrace(n),'content-location':locations[form]});
+    f.headers=n=>({...f.trace(n),'content-location':locations[form]});
     f.observeResponse=(res,n)=>{if(n===read) headers=res.headers;};
     f.fragments=(bytes,n)=>({async *[Symbol.asyncIterator](){
       yield bytes.subarray(0,1);
@@ -2065,7 +2073,7 @@ for(const read of [1,2]) for(const form of [0,1]){
 }
 test('proof retained reader accepts stable equivalent resource forms across separate reads',async t=>{
   const f=taggedWorker(t);
-  f.headers=n=>({...readerTrace(n),'content-location':locations[n%2]});
+  f.headers=n=>({...f.trace(n),'content-location':locations[n%2]});
   assert.equal((await f.request()).status,200);
 });
 
@@ -2073,12 +2081,12 @@ for(const read of [1,2]) for(const repeated of ['transient-one','transient-two']
   test('proof retained reader reserves '+repeated+' even during an inconsistent read '+read,async t=>{
     const f=taggedWorker(t);
     let headers;
-    f.headers=n=>n===read+1?{'sb-request-id':repeated}:readerTrace(n);
+    f.headers=n=>n===read+1?{'sb-request-id':repeated+'-'+f.build.proofRun}:f.trace(n);
     f.observeResponse=(res,n)=>{if(n===read) headers=res.headers;};
     f.fragments=(bytes,n)=>({async *[Symbol.asyncIterator](){
       if(n!==read){yield bytes;return;}
       const initial=headers.get('sb-request-id');
-      for(const id of ['transient-one','transient-two',initial]){
+      for(const id of ['transient-one-'+f.build.proofRun,'transient-two-'+f.build.proofRun,initial]){
         headers.set('sb-request-id',id);
         yield bytes.subarray(0,0);
       }
@@ -2113,7 +2121,7 @@ for(const previous of [1,2]) for(const next of [3,4]){
     test('proof worker rejects previous ID '+previous+' on read '+next+' of '+kind,async t=>{
       const f=taggedWorker(t);
       const other=kind==='copied stamp'?copiedWorker(f):f.create();
-      f.headers=n=>readerTrace(n===next?previous:n);
+      f.headers=n=>f.trace(n===next?previous:n);
       assert.equal((await f.request()).status,200);
       assert.deepEqual(await f.request(other),denied);
       assert.equal(f.calls.length,next);
@@ -2124,20 +2132,20 @@ for(const previous of [1,2]) for(const next of [3,4]){
 test('proof worker retains a UUID across spelling changes and handler creation',async t=>{
   const f=taggedWorker(t);
   const id='ccdd5522-77ee-4567-ae42-aaaaaabbccdd';
-  f.headers=n=>({'sb-request-id':n===1?id:n===4?id.toUpperCase():'other-'+n});
+  f.headers=n=>({'sb-request-id':n===1?id:n===4?id.toUpperCase():f.build.proofRun+'-other-'+n});
   assert.equal((await f.request()).status,200);
   assert.deepEqual(await f.request(copiedWorker(f)),denied);
 });
 test('proof worker reserves a prior rejected body identifier before a different handler starts',async t=>{
   const f=taggedWorker(t);
   f.serialize=(s,n)=>n===1?'{}':s;
-  f.headers=n=>readerTrace(n===2?1:n);
+  f.headers=n=>f.trace(n===2?1:n);
   assert.deepEqual(await f.request(),denied);
   assert.deepEqual(await f.request(copiedWorker(f)),denied);
 });
 test('proof worker reserves the first ID before a parallel handler observes it',async t=>{
   const f=taggedWorker(t);
-  f.headers=n=>readerTrace(n===3?1:n);
+  f.headers=n=>f.trace(n===3?1:n);
   const finish=await f.pauseSecondRead();
   const other=await f.request(copiedWorker(f));
   await finish();
@@ -2173,19 +2181,19 @@ test('proof worker cannot issue a new grant after a different handler observed a
 });
 test('proof worker does not report a stop on an ID from another worker',async t=>{
   const f=taggedWorker(t);
-  f.headers=n=>readerTrace(n===3?2:n);
+  f.headers=n=>f.trace(n===3?2:n);
   assert.equal((await f.request()).status,200);
   f.stageStop();f.commitStop();
   assert.deepEqual(await f.request(copiedWorker(f)),denied);
   assert.equal((await f.request()).body.reads[0].revision,2);
 });
 for(const [kind,headers] of [
-  ['fresh',readerTrace],['absent',()=>({})],['earliest',n=>readerTrace(n%2+1)],
+  ['fresh',f=>f.trace],['absent',()=>()=>({})],['earliest',f=>n=>f.trace(n%2+1)],
 ]){
   test('proof worker joint capacity holds '+kind+' identifiers without eviction',async t=>{
     const f=taggedWorker(t),other=copiedWorker(f);
     for(let i=0;i<128;i++) assert.equal((await f.request(i%2?other:f.warm)).status,200);
-    f.headers=headers;
+    f.headers=headers(f);
     assert.deepEqual(await f.request(f.create()),denied);
     assert.deepEqual(await f.request(other),denied);
     assert.deepEqual(await f.request(),denied);
@@ -2194,9 +2202,9 @@ for(const [kind,headers] of [
 test('proof worker does not consume capacity on duplicates',async t=>{
   const f=taggedWorker(t);
   assert.equal((await f.request()).status,200);
-  f.headers=()=>readerTrace(1);
+  f.headers=()=>f.trace(1);
   for(let i=0;i<8;i++) assert.deepEqual(await f.request(copiedWorker(f)),denied);
-  f.headers=readerTrace;
+  f.headers=f.trace;
   for(let i=0;i<127;i++) assert.equal((await f.request()).status,200);
   assert.deepEqual(await f.request(),denied);
 });
@@ -2229,7 +2237,7 @@ for(const field of ['etag','last-modified','date','expires','vary','cache-contro
 }
 test('proof worker accepts different stable metadata on distinct replies',async t=>{
   const f=taggedWorker(t);
-  f.headers=n=>({...readerTrace(n),etag:'"v'+n+'"','x-request-id':'edge-'+n});
+  f.headers=n=>({...f.trace(n),etag:'"v'+n+'"','x-request-id':'edge-'+n});
   assert.equal((await f.request()).status,200);
   assert.equal((await f.request(copiedWorker(f))).status,200);
 });
@@ -2260,7 +2268,7 @@ test('proof worker keeps a terminal hold despite a repeated ID and a new handler
   const f=taggedWorker(t);
   let prior;
   f.adjust=v=>{prior??=v;return v;};
-  f.headers=n=>readerTrace(n===3?1:n);
+  f.headers=n=>f.trace(n===3?1:n);
   assert.equal((await f.request()).status,200);
   f.stageStop();f.commitStop();
   const stopped=await f.request(copiedWorker(f));
@@ -2274,7 +2282,7 @@ test('proof worker keeps a terminal hold despite a repeated ID and a new handler
 function bindSynthetic(factory,id){
   const g=factory();
   g.operatorPin({get:()=>digest('synthetic-operator')});
-  g.bindReader(digest('synthetic-reader'),id);
+  g.bindReader(digest('synthetic-reader'),id,digest(id).slice(0,24));
   return g;
 }
 test('proof worker bounds exercise history without evicting the oldest observation',async()=>{
@@ -2300,4 +2308,151 @@ test('proof worker rejects a binding attempt before trusted operator input',asyn
   const guard=factory();
   assert.throws(()=>guard.bindReader(digest('synthetic-reader'),randomUUID()));
   assert.equal(guard.hasReader(),false);
+});
+
+// A disposable deployment has one exercise, even if the first request
+// never reached a complete decision. Use real handlers and fake responses.
+for(const kind of ['grant','incomplete reply','terminal stop']){
+  test('proof continuity retains deployment after '+kind,async t=>{
+    const f=taggedWorker(t);
+    if(kind==='incomplete reply') f.serialize=()=>'{';
+    if(kind==='terminal stop'){f.stageStop();f.commitStop();}
+    const first=await f.request();
+    assert.equal(first.status,kind==='grant'?200:403);
+    const g=setup(t,f.build.deploy);
+    g.publish(1); g.state.enabled=true;
+    assert.notEqual(f.build.proofRun,g.build.proofRun);
+    assert.deepEqual(await g.request(),denied);
+    assert.equal(g.calls.length,0);
+  });
+}
+
+for(const slot of [1,2]) for(const kind of ['same text','UUID case','prior malformed body']){
+  test('proof continuity rejects a cross-exercise transport on read '+slot+' after '+kind,async t=>{
+    const f=taggedWorker(t),id=randomUUID();
+    f.headers=n=>n===1?{'sb-request-id':id}:f.trace(n);
+    if(kind==='prior malformed body') f.serialize=()=>'{';
+    assert.equal((await f.request()).status,kind==='prior malformed body'?403:200);
+    const other=taggedWorker(t);
+    other.headers=n=>n===slot?{'sb-request-id':kind==='UUID case'?id.toUpperCase():id}:other.trace(n);
+    assert.deepEqual(await other.request(),denied);
+    assert.equal(other.calls.length,slot);
+    assert.equal((await other.request()).status,200);
+  });
+}
+test('proof continuity does not reserve a deployment for a bad first caller',async t=>{
+  const f=taggedWorker(t);
+  assert.deepEqual(await f.request(undefined,'bad'),denied);
+  const g=setup(t,f.build.deploy);
+  g.publish(1); g.state.enabled=true;
+  assert.equal((await g.request()).status,200);
+  assert.equal(f.calls.length,0);
+});
+
+for(const [field,bad] of [
+  ['sb-project-ref','wrong'],['content-profile','private'],
+  ['content-location','/wrong'],['location','/elsewhere']
+]) for(const when of ['headers','fragment']) for(const slot of [1,2]){
+  test('proof continuity remembers an ID despite '+field+' at '+when+' on read '+slot,async t=>{
+    const f=taggedWorker(t),id=randomUUID();
+    let h;
+    f.headers=n=>n===slot+1?{'sb-request-id':id}:f.trace(n);
+    const alter=()=>{h.set('sb-request-id',id);h.set(field,bad);};
+    f.observeResponse=(r,n)=>{
+      if(n===slot){h=r.headers;if(when==='headers') alter();}
+    };
+    f.fragments=(bytes,n)=>({async *[Symbol.asyncIterator](){
+      yield bytes.subarray(0,1);
+      if(n===slot && when==='fragment') alter();
+      yield bytes.subarray(1);
+    }});
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,slot);
+    assert.deepEqual(await f.request(copiedWorker(f)),denied);
+    assert.equal(f.calls.length,slot+1);
+    assert.equal((await f.request()).status,200);
+  });
+}
+
+for(const flag of ['true',undefined,'FALSE',new Error('not readable')]){
+  test('proof continuity shares trusted stop '+String(flag)+' across already bound workers',async t=>{
+    const f=taggedWorker(t),other=copiedWorker(f);
+    assert.equal((await f.request(other)).status,200);
+    const finish=await f.pauseSecondRead();
+    f.changes.set('RVA_RECOVERY456_STOP',flag);
+    assert.ok((await f.request(other,'bad')).status>=400);
+    f.changes.clear();
+    assert.deepEqual(await finish(),denied);
+    assert.deepEqual(await f.request(copiedWorker(f)),denied);
+    assert.equal(f.calls.length,4);
+  });
+}
+test('proof continuity a caller rejection with healthy settings leaves other handlers available',async t=>{
+  const f=taggedWorker(t),other=copiedWorker(f);
+  assert.equal((await f.request(other)).status,200);
+  assert.deepEqual(await f.request(other,'bad'),denied);
+  assert.equal((await f.request()).status,200);
+});
+
+test('proof continuity retains an overflow ID against a different exercise',async()=>{
+  const {proofGuard}=await import('./proof.mjs?cross-exercise-overflow');
+  const a=bindSynthetic(proofGuard,randomUUID()),b=bindSynthetic(proofGuard,randomUUID());
+  for(let i=0;i<256;i++) assert.ok(a.freshTransport(digest('row'+i)));
+  assert.equal(a.freshTransport(digest('extra')),false);
+  assert.equal(b.freshTransport(digest('extra')),false);
+  assert.equal(b.freshTransport(digest('row0')),false);
+  assert.equal(b.freshTransport(digest('independent')),true);
+});
+
+for(const field of ['nonce','first nonce','exercise','deployment','head']){
+  for(const terminal of [false,true]){
+    test('proof continuity rejects a transport copied from '+field+' on '+(terminal?'stop':'grant'),async t=>{
+      const f=taggedWorker(t);
+      const slot=field==='first nonce'?2:1;
+      if(terminal && slot===1){f.stageStop();f.commitStop();}
+      f.headers=n=>{
+        if(n!==slot) return f.trace(n);
+        const id={nonce:f.calls.at(-1).p_nonce,'first nonce':f.calls[0].p_nonce,
+          exercise:f.build.proofRun,deployment:f.build.deploy,head:f.build.head}[field];
+        return {'sb-request-id':field.includes('nonce')?id.toUpperCase():id};
+      };
+      if(terminal && slot===2){
+        const finish=await f.pauseSecondRead();
+        f.stageStop();f.commitStop();
+        assert.deepEqual(await finish(),denied);
+      }else assert.deepEqual(await f.request(),denied);
+      assert.equal(f.calls.length,slot);
+      const next=await f.request();
+      if(terminal) assert.equal(next.body.reads[0].revision,2);
+      else assert.equal(next.status,200);
+    });
+  }
+}
+
+test('proof continuity module limit keeps old IDs and holds empty observations on a second exercise',async()=>{
+  const {proofGuard}=await import('./proof.mjs?bounded-transport-history');
+  const a=bindSynthetic(proofGuard,randomUUID()),b=bindSynthetic(proofGuard,randomUUID());
+  const id=i=>i.toString(16).padStart(64,'0');
+  for(let i=1;i<=256*1024;i++) assert.equal(a.freshTransport(id(i)),i<=256);
+  assert.equal(b.freshTransport(id(1)),false);
+  assert.equal(b.freshTransport(id(256*1024+1)),false);
+  assert.equal(b.freshTransport(null),false);
+});
+
+test('proof continuity keeps an ID if checking another response header throws',async t=>{
+  const f=taggedWorker(t);
+  f.headers=n=>f.trace(n===2?1:n);
+  f.observeResponse=(r,n)=>{
+    if(n===1){
+      const get=r.headers.get.bind(r.headers);
+      r.headers.get=field=>{
+        if(field==='age') throw Error('synthetic unavailable metadata');
+        return get(field);
+      };
+    }
+  };
+  assert.deepEqual(await f.request(),denied);
+  assert.deepEqual(await f.request(copiedWorker(f)),denied);
+  assert.equal(f.calls.length,2);
+  assert.equal((await f.request()).status,200);
 });

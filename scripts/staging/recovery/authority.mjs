@@ -89,24 +89,24 @@ function proofScope(result,binding,endpoint){
 const replyFields=['age','warning','trailer','cf-cache-status','x-cache','cache-status',
   'etag','last-modified','date','expires','vary','cache-control','pragma','via','x-request-id',
   'content-location','content-type','content-length','transfer-encoding','content-encoding','content-range','range-unit'];
-function reserveId(id,guard){
+function reserveId(id,guard,identities){
   // UUID text is case-insensitive. Other opaque IDs keep their original
   // case. Only a digest can survive this read, solely to deny duplicates.
   if(id!==null && !/^[a-zA-Z0-9._:-]{1,128}$/.test(id)) return false;
   const key=id!==null && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)?id.toLowerCase():id;
-  return guard.freshTransport(key===null?null:hash('sha256',key));
+  return guard.freshTransport(key===null?null:hash('sha256',key)) && !identities.has(key);
 }
-function watchReply(headers,guard){
+function watchReply(headers,guard,identities){
   const id=headers.get('sb-request-id');
+  let consistent=reserveId(id,guard,identities);
   const fields=replyFields.map(k=>headers.get(k));
-  let consistent=reserveId(id,guard);
   return {
     observe(current){
       const observed=current.get('sb-request-id');
       if(observed!==id){
         // Even a rejected stream may have shown another identifier.
         // Keep observing until the body ends, including after a mismatch.
-        reserveId(observed,guard);
+        reserveId(observed,guard,identities);
         consistent=false;
       }
       if(!replyFields.every((k,i)=>current.get(k)===fields[i])) consistent=false;
@@ -119,9 +119,10 @@ function watchReply(headers,guard){
 
 // A purpose-limited PostgREST role may read a decision, never write a policy.
 // Do not use the service role, a caller session or the operational RPC here.
-async function decision(transport, reader, anon, binding, op, guard, checkReader) {
+async function decision(transport, reader, anon, binding, op, guard, checkReader, identities) {
   const nonce=randomUUID();
   const proof=op==='proof';
+  if(proof) identities.add(nonce);
   const signal=AbortSignal.timeout(readerTimeoutMs);
   const checkTime=proof ? proofDeadline() : null;
   const endpoint=base+'/rest/v1/rpc/rva_recovery456_decision';
@@ -136,8 +137,10 @@ async function decision(transport, reader, anon, binding, op, guard, checkReader
       checkReader();
       checkTime();
       insist(!signal.aborted);
+      // Keep the transport observation even when scope validation fails.
+      // It can only veto reuse, never supply authority or a stop receipt.
+      reply=watchReply(result.headers,guard,identities);
       scope=proofScope(result,binding,endpoint);
-      reply=watchReply(result.headers,guard);
     } catch(error) {
       // No decision body is needed once the local authority is lost.
       try { void result.body?.cancel?.().catch(()=>{}); } catch {}
@@ -156,8 +159,8 @@ async function decision(transport, reader, anon, binding, op, guard, checkReader
       // setting would be restored by the time the last fragment arrives.
       checkReader();
       checkTime();
-      insist(chunk instanceof Uint8Array && proofScope(result,binding,endpoint)===scope);
       reply.observe(result.headers);
+      insist(chunk instanceof Uint8Array && proofScope(result,binding,endpoint)===scope);
     }
     bytes+=chunk.byteLength;
     insist(!signal.aborted && bytes<=32768);
@@ -207,13 +210,16 @@ function localPair(env,context,binding,guard){
       guard.operatorPin(env);
       insist(env.get('RVA_RECOVERY456_DISPOSABLE_RUN')===binding.proof_run);
     }
-    insist(env.get('RVA_RECOVERY456_STOP')==='false' && sandbox(env));
+    if(proof) guard.checkLocalStop(env);
+    else insist(env.get('RVA_RECOVERY456_STOP')==='false');
+    insist(sandbox(env));
     const reader=env.get('RVA_RECOVERY456_POLICY_READER');
     const anon=env.get('RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY');
     insist(typeof reader==='string' && /^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/.test(reader) &&
       typeof anon==='string' && /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)?$/.test(anon) && reader!==anon);
     // Local consistency cannot attest to the hosted role or its privileges.
-    if(proof) guard.bindReader(hash('sha256',JSON.stringify([binding,reader,anon])),binding.proof_run);
+    if(proof) guard.bindReader(hash('sha256',JSON.stringify([binding,reader,anon])),
+      binding.proof_run,binding.deploy);
     return {reader,anon};
   } catch(error) {
     if(proof){guard.interrupt();throw new AuthorityHeld();}
@@ -244,8 +250,11 @@ export function decisionReader(env,context,build,op,transport,guard){
   insist(binding.proof_run ? proof : operations.includes(op));
   if(proof) insist(typeof guard?.bindReader==='function' && typeof guard.interrupt==='function' &&
     typeof guard.operatorPin==='function' && typeof guard.holdGrants==='function' &&
-    typeof guard.freshTransport==='function');
+    typeof guard.freshTransport==='function' && typeof guard.checkLocalStop==='function');
 
+  // Disallow echoing the proof's own identities as fresh transport IDs.
+  // The request-local set contains only the binding and this pair of nonces.
+  const identities=proof?new Set([binding.head,binding.deploy,binding.proof_run]):null;
   const pair=()=>localPair(env,context,binding,guard);
   const {reader,anon}=pair();
   function checkReader(){
@@ -256,7 +265,7 @@ export function decisionReader(env,context,build,op,transport,guard){
     checkReader();
     let value;
     try {
-      value=await decision(transport,reader,anon,binding,op,guard,checkReader);
+      value=await decision(transport,reader,anon,binding,op,guard,checkReader,identities);
     } finally {
       // A rejected or incomplete read must not hide a local interruption.
       if(proof) checkReader();

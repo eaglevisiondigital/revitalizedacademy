@@ -28,45 +28,53 @@ function grant(value,binding,pin,p,guard){
 // One denial history per authenticated disposable exercise within this
 // loaded module. A separately loaded runtime has no shared memory.
 // Never evict a previous observation or cache a grant, token or nonce.
-const exercises=new Map();
+const exercises=new Map(),deployments=new Set(),seenTransports=new Set();
 const maxExercises=1024, maxTransports=256;
 
 export function proofGuard(){
   let history,operatorTag,interrupted=false;
 
-  function bindReader(tag,run){
-    check(!interrupted && operatorTag && uuid(run));
+  function bindReader(tag,run,deploy){
+    check(!interrupted && operatorTag && uuid(run) && typeof deploy==='string' &&
+      /^[a-f0-9]{24}$/.test(deploy) && /[1-9a-f]/.test(deploy));
     let existing=exercises.get(run);
     if(!existing){
-      check(!history && exercises.size<maxExercises);
-      existing={tag,operatorTag,transports:new Set(),windowFits:proofWindow(),
-        lastTime:-Infinity,stopped:false};
+      // A valid caller binds both directions before any asynchronous read.
+      // An abandoned or stopped run never frees its deployment.
+      check(!history && exercises.size<maxExercises && !deployments.has(deploy));
+      existing={tag,operatorTag,deploy,count:0,windowFits:proofWindow(),
+        lastTime:-Infinity,stopped:false,localStop:false};
+      deployments.add(deploy);
       exercises.set(run,existing);
     }
-    check(existing.tag===tag && existing.operatorTag===operatorTag &&
+    check(!existing.localStop && existing.deploy===deploy &&
+      existing.tag===tag && existing.operatorTag===operatorTag &&
       (!history || history===existing));
     history=existing;
   }
-  // Reserve before the first asynchronous body read. Every worker
-  // observes the same limit, including replies with omitted identifiers.
+  // One bounded denial set for this module. Even an ID rejected after
+  // the per-exercise limit cannot become fresh on another exercise.
   function freshTransport(tag){
-    const ids=history.transports;
-    if(ids.size>=maxTransports) return false;
-    if(tag===null) return true;
-    if(ids.has(tag)) return false;
-    ids.add(tag);
+    if(!history || seenTransports.size>=maxExercises*maxTransports) return false;
+    if(tag!==null){
+      if(typeof tag!=='string' || !/^[a-f0-9]{64}$/.test(tag) || seenTransports.has(tag)) return false;
+      seenTransports.add(tag);
+    }
+    if(history.count>=maxTransports) return false;
+    if(tag!==null) history.count++;
     return true;
   }
   function interrupt(){interrupted=true;}
   // The trusted local stop applies even if the current request will never
   // be authorized. Bad client input alone must not interrupt other reads.
   function checkLocalStop(env){
-    if(!interrupted){
+    if(!interrupted && !history?.localStop){
       try {
         if(env.get('RVA_RECOVERY456_STOP')==='false') return;
       } catch {
         // No trusted answer is itself an interruption.
       }
+      if(history) history.localStop=true;
       interrupt();
     }
     throw new AuthorityHeld();
@@ -86,7 +94,7 @@ export function proofGuard(){
   }
   function checkFinalGrant(receipt){
     const {stopped,latest}=history;
-    check(!interrupted && !stopped && latest?.revision===receipt.revision &&
+    check(!interrupted && !history.localStop && !stopped && latest?.revision===receipt.revision &&
       latest.policy_digest===receipt.policy_digest && grantTime()<Date.parse(receipt.valid_until));
   }
   // Keep reading for fresh terminal evidence, never for a new grant.
