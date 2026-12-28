@@ -57,7 +57,13 @@ async function run(commit,executablePath) {
         assert.deepEqual(order,['Cellular Hydration','Cellular Detoxification','Cellular Nourishment','Cellular Regeneration']);
         const pageName=path==='/'?'home':'webinar';
         for(const width of [1440,390]) {
-          await page.setViewportSize({width,height:1200});
+          // Keep the complete section between the sticky header and the preview toolbar.
+          await page.setViewportSize({width,height:width===390?1900:1200});
+          await section.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+          assert(await section.evaluate(el=>{
+            const box=el.getBoundingClientRect();
+            return box.top>=90 && box.bottom<=innerHeight-60 && box.left>=-1 && box.right<=innerWidth+1;
+          }),'Matrix section extends beyond the capture area');
           await section.screenshot({path:'matrix-public-check/'+pageName+'-'+width+'.png',animations:'disabled'});
         }
         await page.setViewportSize({width:1440,height:1080});
