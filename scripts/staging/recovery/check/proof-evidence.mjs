@@ -1,5 +1,6 @@
 // Offline correlation only. The review must be recorded independently of the
 // six responses and stopped-row readback. No record here grants permission.
+import {hash} from 'node:crypto';
 import stamp from './stamp.cjs';
 import {maxWindowMs,uniqueProofObject} from '../proof-input.mjs';
 
@@ -59,25 +60,53 @@ export function verifyProofRecords(responses,commitBytes,reviewBytes) {
   }
 }
 
-// Disconnected check against independent build records. A retired exercise
-// stays unavailable even when it never produced a usable transcript.
-// This does not persist a reservation or prove the history is complete.
-export function verifyProofUse(responses,commitBytes,reviewBytes,buildBytes,priorBuilds) {
+// Hash exactly the snapshot that is parsed. The inventory digest must come
+// from a separate review, never from an assertion inside the transcript.
+const sha=bytes=>hash('sha256',bytes);
+function snapshot(bytes) {
+  if(!(bytes instanceof Uint8Array) || bytes.byteLength>32768) throw new Error('Invalid stamp');
+  return Buffer.from(bytes);
+}
+
+function matchesInventory(build,history,buildHash,reviewHash,pin) {
+  const required=new Set(Object.keys(stamp.preserved456));
+  if(!Array.isArray(history) || Object.getPrototypeOf(history)!==Array.prototype ||
+     history.length<required.size || Reflect.ownKeys(history).length!==history.length+1) return false;
+  const deploys=new Set([build.deploy]),exercises=new Set([build.proofRun]),digests=[];
+  const count=history.length;
+  for(let i=0;i<count;i++){
+    const d=Object.getOwnPropertyDescriptor(history,i);
+    if(!d?.enumerable || !Object.hasOwn(d,'value')) return false;
+    const bytes=snapshot(d.value);
+    const prior=readRecord(bytes);
+    const {head,deploy}=prior;
+    if(!hex(head,40) || !/[1-9a-f]/.test(head) || !hex(deploy,24) || !/[1-9a-f]/.test(deploy) ||
+       stamp.sibling(deploy) || deploys.has(deploy)) return false;
+    deploys.add(deploy);
+    if(required.delete(deploy) && stamp.preserved456[deploy]!==head) return false;
+    if(!shape(prior,['head','deploy'])){
+      const {proofRun}=stamp.proofStamp(prior);
+      if(exercises.has(proofRun)) return false;
+      exercises.add(proofRun);
+    }
+    digests.push(sha(bytes));
+  }
+  return required.size===0 &&
+    pin===sha(JSON.stringify(['rva456-history-v1',buildHash,reviewHash,count,digests]));
+}
+
+// Disconnected comparison only. This does not reserve an exercise, prove
+// that the source archive was complete or authorize a hosted operation.
+export function verifyProofUse(responses,commitBytes,reviewBytes,buildBytes,priorBuilds,inventoryPin) {
   try {
-    if(!Array.isArray(priorBuilds)) return false;
-    const build=stamp.proofStamp(readRecord(buildBytes));
-    const review=readRecord(reviewBytes);
+    if(!hex(inventoryPin,64)) return false;
+    const current=snapshot(buildBytes),plan=snapshot(reviewBytes);
+    const build=stamp.proofStamp(readRecord(current));
+    const review=readRecord(plan);
     if(build.deploy!==review.deploy || build.head!==review.head ||
        build.proofRun!==review.exercise_id) return false;
-    for(const bytes of priorBuilds){
-      const prior=readRecord(bytes);
-      if(!hex(prior.head,40) || !/[1-9a-f]/.test(prior.head) ||
-         !hex(prior.deploy,24) || !/[1-9a-f]/.test(prior.deploy) ||
-         prior.deploy===build.deploy) return false;
-      if(shape(prior,['head','deploy'])) continue;
-      if(stamp.proofStamp(prior).proofRun===build.proofRun) return false;
-    }
-    return matchesRecords(responses,commitBytes,review);
+    return matchesInventory(build,priorBuilds,sha(current),sha(plan),inventoryPin) &&
+      matchesRecords(responses,commitBytes,review);
   } catch {
     return false;
   }

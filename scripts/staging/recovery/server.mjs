@@ -162,6 +162,7 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,build
       requireThat(context?.site?.id===site&&deploy?.context==='deploy-preview'&&deploy.published===false&&
         /^[0-9a-f]{24}$/.test(deploy.id)&&(origin===alias||inspect)&&!search&&[...operations,...checks,'ready','proof'].includes(op)&&
         pathname==='/api/recovery/'+op&&request.method==='POST',404,'not_found');
+      if(op==='proof') observeProof.checkLocalStop(env);
       const machine=['identity','webhook','tick','deliver','proof'].includes(op);
       requireThat((machine?!request.headers.has('origin'):request.headers.get('origin')===origin)&&
         /^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get('content-type')||''),403,'denied');
@@ -176,7 +177,11 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,build
       let body;
       if(op==='proof'){
         requireThat(request.url===alias+'/api/recovery/proof' && !request.headers.has('cookie'),403,'denied');
-        requireThat(await emptyProofRequest(request),400,'invalid_request');
+        try{
+          requireThat(await emptyProofRequest(request),400,'invalid_request');
+        }finally{
+          observeProof.checkLocalStop(env);
+        }
       }else if(op!=='webhook'){
         requireThat(Number(request.headers.get('content-length'))<=2048,413,'invalid_request');
         const raw=await request.text();
@@ -190,8 +195,10 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,build
       if(op==='proof'){
         try{
           const {status,body:result}=await nonbillingProof(request,env,context,build,transport,workerId,observeProof);
+          if(status===200) observeProof.checkFinalGrant(result.reads.at(-1));
           return respond(result,status);
         }catch{throw new Closed(403,'held');}
+        finally{observeProof.checkLocalStop(env);}
       }
       requireThat(!(build && Object.hasOwn(build,'proofRun')) &&
         env.get('RVA_RECOVERY456_DISPOSABLE_RUN')===undefined,403,'held');

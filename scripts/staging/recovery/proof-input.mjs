@@ -1,11 +1,15 @@
 // Additional denial checks for the inert operation only. No request,
 // settings, operation grant or external transport is created here.
 export const maxWindowMs=10*60*1000;
+const ambiguousRequest=['range','if-range','if-none-match','if-match','if-modified-since',
+  'if-unmodified-since','trailer','x-http-method-override','x-method-override'];
 
 // The proof route has no parameters. Read the original bytes with a hard
 // cap, before a text decoder can strip a mark or replace malformed UTF-8.
 export async function emptyProofRequest(request){
   const h=request.headers;
+  if(ambiguousRequest.some(name=>h.has(name)) ||
+      /[^\t\x20-\x7e]/.test(h.get('content-type')??'')) return false;
   const length=h.get('content-length'), transfer=h.get('transfer-encoding');
   if(h.has('content-range') || !/^identity$/i.test(h.get('content-encoding')??'identity') ||
       (transfer!==null && (length!==null || !/^chunked$/i.test(transfer))) ||
@@ -25,12 +29,23 @@ export async function emptyProofRequest(request){
   return stage===2 && (length===null || size===Number(length));
 }
 
+// A zero Age does not exclude a cache hit. Only support explicit, single
+// forward/miss outcomes. No cache header can establish freshness by itself.
+function directReply(headers){
+  if(headers.get('warning')!==null || headers.get('trailer')!==null) return false;
+  const cf=headers.get('cf-cache-status'),cache=headers.get('x-cache'),status=headers.get('cache-status');
+  return (cf===null || /^(?:dynamic|miss|bypass)$/i.test(cf)) &&
+    (cache===null || /^(?:miss|bypass)$/i.test(cache)) &&
+    (status===null || /^[a-z0-9._-]+;[ \t]*fwd=(?:uri-miss|miss|bypass)$/i.test(status));
+}
+
 export function matchesReaderResponse(result,expectedURL,bytes){
   if(result.url!==expectedURL || result.redirected!==false || result.status!==200) return false;
   if(!Number.isSafeInteger(bytes) || bytes<1 || bytes>32768) return false;
   const headers=result.headers;
   const type=headers.get('content-type');
-  if(!/^application\/json(?:\s*;\s*charset\s*=\s*(?:utf-8|"utf-8"))?$/i.test(type)) return false;
+  if(!directReply(headers) ||
+     !/^application\/json(?:[ \t]*;[ \t]*charset[ \t]*=[ \t]*(?:utf-8|"utf-8"))?$/i.test(type)) return false;
   const age=headers.get('age');
   if(age!==null && age!=='0') return false;
   // PostgREST may report a single row with an unspecified total. Never

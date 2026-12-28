@@ -139,3 +139,19 @@ test('proof a disposable stamp with an additional or inherited identity denies l
   await local({stamp:{...build,review:457}});
   await local({stamp:Object.assign(Object.create(normal),{proofRun:build.proofRun})});
 });
+
+test('proof ordinary d84fb54 never reaches a reader',async()=>{
+  const id='6b31a13b4dac0443f0d2913b';
+  await local({stamp:{...build,deploy:id},ctx:{...context,deploy:{...context.deploy,id}}});
+});
+
+for(const [name,value] of [
+  ['range','bytes=0-1'],['if-range','"prior"'],['if-none-match','*'],['if-match','"old"'],
+  ['if-modified-since','Mon, 01 Jan 2001 00:00:00 GMT'],['if-unmodified-since','invalid'],
+  ['trailer','Content-Length'],['x-http-method-override','GET'],['x-method-override','PATCH'],
+  ['content-type','application/json;\u00a0charset=utf-8'],
+]){
+  test('proof a parameter-free request rejects ambiguous '+name+' before transport',async()=>{
+    await local({headers:{[name]:value}});
+  });
+}

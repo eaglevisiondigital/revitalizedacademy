@@ -7,6 +7,7 @@ import {authority,base,site,uuid} from './authority.mjs';
 import {alias} from './mail.mjs';
 import {decisionURL,offlineReader} from './check/offline-policy.mjs';
 import {verifyProof,verifyProofRecords,verifyProofUse} from './check/proof-evidence.mjs';
+import {syntheticHistory,fixturePin} from './check/history-fixture.mjs';
 
 const digest=s=>hash('sha256',s);
 // Synthetic clock and transaction model only. No data files, platform
@@ -87,8 +88,8 @@ function setup(t){
   }
   const create=()=>reviewHandler({build,transport,providerFactory:()=>trip('provider')});
   const warm=create();
-  async function request(handler=warm,caller=operator){
-    const req=new Request(alias+'/api/recovery/proof',{method:'POST',body:'{}',
+  async function request(handler=warm,caller=operator,input='{}'){
+    const req=new Request(alias+'/api/recovery/proof',{method:'POST',body:input,duplex:'half',
       headers:{'Content-Type':'application/json',authorization:'Bearer '+caller}});
     const res=await handler(req,context,env);
     assert.match(res.headers.get('cache-control'),/no-store/);
@@ -915,10 +916,77 @@ test('proof a disconnected rotation and stop match their own build exactly once 
   const {transcript:{commit,...stages},review,build}=await trace(t);
   const encode=o=>Buffer.from(JSON.stringify(o));
   const responses=Object.fromEntries(Object.entries(stages).map(([k,v])=>[k,encode(v)]));
-  const prior=[encode({head:build.head,deploy:'6b319740d8de4a1e26d4bb0f'})];
-  const matches=history=>verifyProofUse(responses,encode(commit),encode(review),encode(build),history);
+  const prior=syntheticHistory();
+  const pin=fixturePin(encode(build),encode(review),prior);
+  const matches=history=>verifyProofUse(responses,encode(commit),encode(review),encode(build),history,pin);
   assert.equal(matches(prior),true);
   assert.equal(matches([...prior,encode(build)]),false);
   responses.cold=responses.warm;
   assert.equal(matches(prior),false);
 });
+
+for(const [name,flag] of [['active','true'],['absent',undefined],['invalid','FALSE'],
+  ['unreadable',new Error('Synthetic stop unavailable')]]){
+  for(const [kind,caller,body] of [['rejected caller','bad','{}'],['truncated body',undefined,'{']]){
+    test('proof a trusted '+name+' local stop interrupts a pending read even with a '+kind,async t=>{
+      const f=setup(t);
+      f.publish(1);f.state.enabled=true;
+      const resume=await f.pauseSecondRead();
+      f.changes.set('RVA_RECOVERY456_STOP',flag);
+      const other=await f.request(undefined,caller,body);
+      f.changes.clear();
+      const pending=await resume();
+      assert.ok(other.status>=400);
+      assert.deepEqual(pending,denied);
+      assert.deepEqual(await f.request(),denied);
+      assert.equal(f.calls.length,2);
+    });
+  }
+}
+
+test('proof interruption is observed after consuming an invalid request stream',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const resume=await f.pauseSecondRead();
+  const input={async *[Symbol.asyncIterator](){
+    f.changes.set('RVA_RECOVERY456_STOP','true');
+    yield Buffer.from('{');
+  }};
+  const other=await f.request(undefined,undefined,input);
+  f.changes.clear();
+  assert.deepEqual(await resume(),denied);
+  assert.ok(other.status>=400);
+  assert.deepEqual(await f.request(),denied);
+  assert.equal(f.calls.length,2);
+});
+
+test('proof invalid input alone cannot permanently interrupt another proof',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const resume=await f.pauseSecondRead();
+  assert.equal((await f.request(undefined,undefined,'{')).status,400);
+  assert.equal((await resume()).status,200);
+  assert.equal(f.calls.length,2);
+});
+
+for(const [name,change] of [
+  ['cache hit despite age zero',{age:'0','cf-cache-status':'HIT'}],
+  ['merged cache outcomes',{'x-cache':'MISS, HIT'}],
+  ['stale revalidation',{'cf-cache-status':'UPDATING'}],
+  ['stale warning',{warning:'110 edge "Response is stale"'}],
+  ['ambiguous status',{'cache-status':'edge; fwd=uri-miss, prior; hit'}],
+  ['unknown cache outcome',{'cf-cache-status':''}],
+  ['trailing metadata',{trailer:'Age'}],
+  ['invalid media whitespace',{'content-type':'application/json;\u00a0charset=utf-8'}],
+]){
+  test('proof a reader reporting '+name+' cannot grant on either read',async t=>{
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;
+    for(const step of [1,2]){
+      const start=f.calls.length;
+      f.headers=n=>n===start+step?change:{};
+      assert.deepEqual(await f.request(),denied);
+      assert.equal(f.calls.length,start+step);
+    }
+  });
+}

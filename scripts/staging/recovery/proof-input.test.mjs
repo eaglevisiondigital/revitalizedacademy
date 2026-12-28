@@ -151,3 +151,17 @@ test('proof deeply nested duplicates never signal a stop even in a marked record
     assert.throws(()=>uniqueProofObject(prefix+source,(...a)=>calls.push(a)),/Ambiguous/);
   assert.deepEqual(calls,[]);
 });
+
+test('proof a single unambiguous forward or bypass can carry a fresh reader decision',()=>{
+  for(const h of [{'cf-cache-status':'DYNAMIC'},{'x-cache':'Miss'},{'cache-status':'edge; fwd=uri-miss'},
+    {'cf-cache-status':'BYPASS',age:'0'},{'cache-status':'edge; fwd=bypass'}])
+    assert.equal(accepts(h),true);
+});
+
+test('proof contradictory or unknown cache metadata is never a fresh decision',()=>{
+  for(const h of [{'cf-cache-status':'STALE'},{'cf-cache-status':'MISS, BYPASS'},
+    {'cache-status':'edge; hit'},{'cache-status':'edge; fwd=stale'},{'cache-status':'edge; fwd=miss; hit'},
+    {'cache-status':'edge; fwd=uri-miss',warning:'111 edge "Revalidation failed"'},
+    {'cf-cache-status':'DYNAMIC','x-cache':'Hit'},{'x-cache':'other'}])
+    assert.equal(accepts(h),false);
+});

@@ -157,3 +157,10 @@ test('proof immutable disposable identity cannot depend on mutable accessors or 
     assert.throws(()=>bindingFor(stamp));
   assert.equal(reads,0);
 });
+
+test('proof the ordinary d84fb54 preview stays protected in both build and runtime bindings',()=>{
+  const cfg={...meta,DEPLOY_ID:'6b31a13b4dac0443f0d2913b',COMMIT_REF:'d84fb54d0b0c52cba2d3fa697b5e0bd36e0cab84'};
+  const normal=stamp.buildStamp(cfg);
+  assert.throws(()=>stamp.buildStamp({...cfg,RVA_RECOVERY456_DISPOSABLE_RUN:randomUUID()}));
+  assert.throws(()=>bindingFor({...normal,proofRun:randomUUID()}));
+});

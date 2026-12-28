@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {verifyProof,verifyProofRecords,verifyProofUse} from './check/proof-evidence.mjs';
+import {syntheticHistory,fixturePin} from './check/history-fixture.mjs';
 
 // Purely fictional records on a fixed clock.
 const time=ms=>new Date(ms).toISOString();
@@ -322,39 +323,45 @@ function sample(){
   const review={...plan(),exercise_id:stamp.proofRun};
   const {commit,...responses}=transcript(review);
   const originals=Object.fromEntries(Object.entries(responses).map(([name,r])=>[name,encode(r)]));
-  const check=(build,history)=>verifyProofUse(originals,encode(commit),encode(review),build,history);
-  return {stamp,check};
+  const pinFor=(history,build=encode(stamp),plan=encode(review))=>fixturePin(build,plan,history);
+  const check=(build,history,pin)=>verifyProofUse(originals,encode(commit),encode(review),build,history,pin);
+  return {stamp,check,pinFor,review};
 }
 
 test('proof the independently supplied build must be disposable and match the entire review',()=>{
-  const {stamp,check}=sample();
+  const {stamp,check,pinFor}=sample();
   const {head,deploy}=stamp;
-  assert.equal(check(encode(stamp),[]),true);
+  const history=syntheticHistory();
+  assert.equal(check(encode(stamp),history,pinFor(history)),true);
   for(const other of [{head,deploy}, {...stamp,head:'d'.repeat(40)},
     {...stamp,deploy:'e'.repeat(24)}, {...stamp,proofRun:randomUUID()},
     {...stamp,review:456},{...stamp,proofRun:null}])
-    assert.equal(check(encode(other),[]),false);
+    assert.equal(check(encode(other),history,pinFor(history,encode(other))),false);
 });
 
 test('proof prior ordinary or disposable deployments stay excluded with a different exercise and head',()=>{
-  const {stamp,check}=sample();
+  const {stamp,check,pinFor}=sample();
   const prior={head:'c'.repeat(40),deploy:stamp.deploy};
-  for(const entry of [prior,{...prior,proofRun:randomUUID()}])
-    assert.equal(check(encode(stamp),[encode(entry)]),false);
+  for(const entry of [prior,{...prior,proofRun:randomUUID()}]){
+    const history=[...syntheticHistory(),encode(entry)];
+    assert.equal(check(encode(stamp),history,pinFor(history)),false);
+  }
 });
 
 test('proof an exercise cannot be reused on a different deploy even without prior responses',()=>{
-  const {stamp,check}=sample();
+  const {stamp,check,pinFor}=sample();
   const previous={...stamp,deploy:'c'.repeat(24)};
-  assert.equal(check(encode(stamp),[encode(previous)]),false);
+  const history=[...syntheticHistory(),encode(previous)];
+  assert.equal(check(encode(stamp),history,pinFor(history)),false);
 });
 
 test('proof the same source can have distinct ordinary and disposable builds',()=>{
-  const {stamp,check}=sample();
-  const earlier=[{head:stamp.head,deploy:'6b319740d8de4a1e26d4bb0f'},
-    {...stamp,deploy:'e'.repeat(24),proofRun:randomUUID()}];
-  assert.equal(check(encode(stamp),earlier.map(encode)),true);
-  assert.equal(check(encode(stamp),[...earlier.map(encode),encode(stamp)]),false);
+  const {stamp,check,pinFor}=sample();
+  const earlier=[...syntheticHistory(),encode({head:stamp.head,deploy:'f'.repeat(24)}),
+    encode({...stamp,deploy:'e'.repeat(24),proofRun:randomUUID()})];
+  assert.equal(check(encode(stamp),earlier,pinFor(earlier)),true);
+  const reused=[...earlier,encode(stamp)];
+  assert.equal(check(encode(stamp),reused,pinFor(reused)),false);
 });
 
 test('proof missing or malformed build history cannot be treated as an empty history',()=>{
@@ -368,11 +375,13 @@ test('proof missing or malformed build history cannot be treated as an empty his
 });
 
 test('proof repeated deployment fields cannot conceal reuse in current or past build records',()=>{
-  const {stamp,check}=sample();
+  const {stamp,check,pinFor}=sample();
   const prefix=(id,b)=>Buffer.from('{"deploy":"'+id+'",'+JSON.stringify(b).slice(1));
   const other={head:stamp.head,deploy:'d'.repeat(24)};
-  assert.equal(check(prefix(other.deploy,stamp),[]),false);
-  assert.equal(check(encode(stamp),[prefix(stamp.deploy,other)]),false);
+  const build=prefix(other.deploy,stamp),history=syntheticHistory();
+  assert.equal(check(build,history,pinFor(history,build)),false);
+  const previous=[...history,prefix(stamp.deploy,other)];
+  assert.equal(check(encode(stamp),previous,pinFor(previous)),false);
 });
 
 test('proof original stage map must have only six data properties with no computed reads',()=>{
@@ -383,4 +392,99 @@ test('proof original stage map must have only six data properties with no comput
   for(const invalid of [dynamic,hidden,{...responses,[Symbol()]:responses.first}])
     assert.equal(verifyProofRecords(invalid,commit,review),false);
   assert.equal(calls,0);
+});
+
+test('proof the d84fb54 ordinary deploy is never valid evidence for a disposable run',()=>{
+  const review={...plan(),deploy:'6b31a13b4dac0443f0d2913b'};
+  assert.equal(verifyProof(transcript(review),review),false);
+});
+
+test('proof history needs an independent exact review pin',()=>{
+  const {stamp,check,pinFor,review}=sample();
+  const history=syntheticHistory(),build=encode(stamp),pin=pinFor(history);
+  for(const invalid of [undefined,null,{},[pin],pin.toUpperCase(),pin+'\n','0'.repeat(64),
+    pinFor(history,encode({...stamp,head:'e'.repeat(40)})),
+    pinFor(history,build,encode({...review,exercise_id:randomUUID()}))])
+    assert.equal(check(build,history,invalid),false);
+});
+
+test('proof a matching digest cannot authorize empty or incomplete known history',()=>{
+  const {stamp,check,pinFor}=sample();
+  const history=syntheticHistory();
+  assert.equal(history.length,12);
+  for(const rows of [[],...history.map((_,i)=>history.toSpliced(i,1))])
+    assert.equal(check(encode(stamp),rows,pinFor(rows)),false);
+});
+
+test('proof padding and changed known heads never satisfy the preserved minimum',()=>{
+  const {stamp,check,pinFor}=sample();
+  const history=syntheticHistory();
+  for(const [i,row] of history.entries()){
+    const entry=JSON.parse(row);
+    for(const changed of [{...entry,head:stamp.head},{...entry,deploy:'e'.repeat(24)},
+                           {...entry,proofRun:randomUUID()}]){
+      const rows=history.with(i,encode(changed));
+      assert.equal(check(encode(stamp),rows,pinFor(rows)),false);
+    }
+  }
+});
+
+test('proof the reviewed history covers unknown builds and exact bytes in order',()=>{
+  const {stamp,check,pinFor}=sample(),build=encode(stamp);
+  const extra={head:'c'.repeat(40),deploy:'f'.repeat(24)};
+  const history=[...syntheticHistory(),encode(extra)],pin=pinFor(history);
+  assert.equal(check(build,history,pin),true);
+  for(const changed of [history.slice(0,-1),history.toReversed(),
+    history.with(-1,encode({...extra,deploy:'e'.repeat(24)})),
+    history.with(-1,Buffer.concat([encode(extra),Buffer.from('\n')]))])
+    assert.equal(check(build,changed,pin),false);
+  assert.equal(check(Buffer.concat([build,Buffer.from(' ')]),history,pin),false);
+});
+
+test('proof repeated prior deploys across heads or purposes deny even with a matching pin',()=>{
+  const {stamp,check,pinFor}=sample();
+  const other={head:stamp.head,deploy:'f'.repeat(24)};
+  for(const duplicate of [other,{...other,head:'c'.repeat(40)},{...other,proofRun:randomUUID()}]){
+    const history=[...syntheticHistory(),encode(other),encode(duplicate)];
+    assert.equal(check(encode(stamp),history,pinFor(history)),false);
+  }
+});
+
+test('proof duplicate retired exercises conflict even on two otherwise distinct builds',()=>{
+  const {stamp,check,pinFor}=sample();
+  const other={...stamp,deploy:'f'.repeat(24),proofRun:randomUUID()};
+  const history=[...syntheticHistory(),encode(other),encode({...other,deploy:'c'.repeat(24)})];
+  assert.equal(check(encode(stamp),history,pinFor(history)),false);
+});
+
+test('proof sibling ordinary deploys cannot supply entries in the 456 archive',()=>{
+  const {stamp,check,pinFor}=sample();
+  for(const deploy of ['6b2fbe8d091ca018ddc808d3','6b2fd57a59d534f6b7b62718']){
+    const rows=[...syntheticHistory(),encode({head:stamp.head,deploy})];
+    assert.equal(check(encode(stamp),rows,pinFor(rows)),false);
+  }
+});
+
+test('proof inventory requires dense plain data without custom iteration or computed reads',()=>{
+  const {stamp,check,pinFor}=sample();
+  const history=syntheticHistory(),pin=pinFor(history);
+  let reads=0;
+  const hole=[...history];delete hole[0];
+  const getter=Object.defineProperty([...history],0,{get(){reads++;return history[0];}});
+  const custom=Object.assign([...history],{[Symbol.iterator](){reads++;return history.values();}});
+  for(const rows of [hole,getter,custom,Object.defineProperty([...history],'extra',{value:1}),
+    Object.defineProperty([...history],0,{enumerable:false})])
+    assert.equal(check(encode(stamp),rows,pin),false);
+  assert.equal(reads,0);
+});
+
+test('proof an exact pin never excuses duplicate fields or invalid build records',()=>{
+  const {stamp,check,pinFor}=sample();
+  const valid={head:stamp.head,deploy:'d'.repeat(24)};
+  const duplicate=Buffer.from('{"deploy":"'+stamp.deploy+'",'+JSON.stringify(valid).slice(1));
+  for(const extra of [duplicate,encode({...valid,proofRun:null}),encode({...valid,head:'0'.repeat(40)}),
+    encode({...valid,extra:0}),encode(null),Buffer.from('{')]){
+    const history=[...syntheticHistory(),extra];
+    assert.equal(check(encode(stamp),history,pinFor(history)),false);
+  }
 });

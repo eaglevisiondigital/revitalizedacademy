@@ -33,6 +33,23 @@ export function proofGuard(){
   let latest,terminal,lastTerminalTime,stopped=false;
   let readerTag,operatorTag,interrupted=false,lastTime=-Infinity;
   function interrupt(){interrupted=true;}
+  // The trusted local stop applies even if the current request will never
+  // be authorized. Bad client input alone must not interrupt other reads.
+  function checkLocalStop(env){
+    if(!interrupted){
+      try {
+        if(env.get('RVA_RECOVERY456_STOP')==='false') return;
+      } catch {
+        // No trusted answer is itself an interruption.
+      }
+      interrupt();
+    }
+    throw new AuthorityHeld();
+  }
+  function checkFinalGrant(receipt){
+    check(!interrupted && !stopped && latest?.revision===receipt.revision &&
+      latest.policy_digest===receipt.policy_digest);
+  }
   // Keep reading for fresh terminal evidence, never for a new grant.
   function holdGrants(){stopped=true;}
   // Bind only the trusted local setting. Caller authentication stays
@@ -76,7 +93,7 @@ export function proofGuard(){
     lastTime=now;
     return now;
   }
-  return {bindReader,interrupt,holdGrants,observe,operatorPin};
+  return {bindReader,interrupt,holdGrants,observe,operatorPin,checkLocalStop,checkFinalGrant};
 }
 
 export async function nonbillingProof(request,env,context,build,transport,worker_id,guard){

@@ -2,7 +2,7 @@
 
 **27 December 2026 · Draft #456 · All three BLOCKED · No permission to execute**
 
-Based on DT’s accepted record through [0480983](https://github.com/eaglevisiondigital/revitalizedacademy/commit/0480983207c6b6010cebcf68eb3f864939edd531). The review used archived observations only. Each item needs separate approval. Decisions 01–04 remain held and cover only the nonbilling proof. Reader availability is unproven.
+Based on DT’s accepted record through [d84fb54](https://github.com/eaglevisiondigital/revitalizedacademy/commit/d84fb54d0b0c52cba2d3fa697b5e0bd36e0cab84). The last archived protected-record comparison was December 26 at 16:36:32 UTC. No new inbox, settlement or gift-service observation was made. Each item needs separate approval. Decisions 01–04 remain held and cover only the nonbilling proof.
 
 | Item | Outside evidence still missing | Insufficient evidence |
 |---|---|---|
@@ -38,6 +38,6 @@ Based on DT’s accepted record through [0480983](https://github.com/eaglevision
 
 ### Limits of the current review
 
-The accepted ordinary preview `6b319740d8de4a1e26d4bb0f` remains excluded from disposable proof. A Ready build and offline tests cannot establish the runtime reader, inbox delivery, settlement or gift funding. Decisions 01–04 remain separate and held for David. None authorizes H5, H7 or H10. Record only redacted references and timestamps in review evidence.
+The ordinary preview `6b31a13b4dac0443f0d2913b` is among 12 protected #456 deployments through the accepted head. Matching these IDs and an independent history digest cannot establish coverage of every deployment or a working runtime reader. Both remain unproven. Build readiness cannot establish inbox delivery, settlement or gift funding. David’s decisions 01–04 remain separate and held. None authorizes H5, H7 or H10. Record only redacted references and timestamps in review evidence.
 
 Standing record retained • Six of eight first payments, CA$2,716.00 TEST • CA$3.00 void, net CA$0.00 • No new transaction or delivery
