@@ -75,7 +75,7 @@ async function receive(publishableKey) {
         assert(spec.commit === commit && spec.projectRef === projectRef && spec.origin === target && spec.revision === revision);
         assert(/^web[0-9a-f]{8}$/.test(spec.run));
         assert(spec.fixture?.isolatedMail===true);
-        const verifyRoles=walk==='459'?['coach']:['female','male','coach'];
+        const verifyRoles=walk==='459'||spec.fixture.calendarOnly===true?['coach']:['female','male','coach'];
         assert(Object.keys(spec.users).length===verifyRoles.length && new Set(verifyRoles.map(k=>spec.users[k].id)).size===verifyRoles.length);
         for (const role of verifyRoles) {
           assert(/^[a-f0-9-]{36}$/.test(spec.users[role].id));

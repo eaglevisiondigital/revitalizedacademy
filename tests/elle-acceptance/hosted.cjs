@@ -203,7 +203,11 @@ async function run({receive,dir='walk-460'}){
    ok(configCheck(config),'WRONG_TEST_RUNTIME');
    stage='approval';
    const spec=await receive(config.supabaseKey);
-   D3.sameHousehold=spec.fixture?.sameHousehold===true;
+   if(spec.fixture?.calendarOnly===true){
+     out.scope='D1-D2';
+     ok(Object.keys(spec.users).length===1&&spec.users.coach,'COACH_ONLY');
+     D3.skipped=true;
+   }else D3.sameHousehold=spec.fixture?.sameHousehold===true;
    const roles=['female','male','member','coach'].filter(role=>spec.users?.[role]&&spec.codes?.[role]);
    ok(roles.length&&new Set(roles.map(r=>spec.users[r].id)).size===roles.length,'DISTINCT_SYNTHETIC_SEATS_REQUIRED');
    await proof();
@@ -473,7 +477,9 @@ async function calendar({page,id,f,record,submit,shot,D1,D2}){
    }
    return rows;
  };
+ let cleanupDenied=false;
  const show=async(row,name)=>{
+   record.atStep='filter '+name;
    const day=chicago(row.scheduled_start).slice(0,10);
    // Old cancelled fixtures can share the same time and recipient. Only open
    // a scheduled occurrence after the live calendar returned the exact ID.
@@ -492,11 +498,13 @@ async function calendar({page,id,f,record,submit,shot,D1,D2}){
    ]);
    ok(result.ok()&&(await result.json()).some(r=>r.item_id===row.item_id&&r.contact_id===contact&&
      r.email===primary&&r.secondary_email===row.secondary_email),'MISSING_SCHEDULED_CARD');
+   record.atStep='card '+name;
    const card=page.locator('.team-calendar-item').filter({hasText:row.occurrence_number+' of '+row.occurrence_count})
      .filter({has:page.locator('.team-calendar-state').filter({hasText:/^Scheduled/})});
    const target=row.secondary_email?card.filter({hasText:copy}).filter({hasText:primary}):card;
    await target.locator('.team-calendar-person button').click();
    const details=page.locator('dialog[open]').filter({has:field('detail-title')});
+   record.atStep='dialog '+name;
    await details.waitFor();
    const labels=await details.locator('dd').allTextContents();
    ok(labels.includes(primary)&&labels.includes(copy)===Boolean(row.secondary_email)&&
@@ -507,6 +515,7 @@ async function calendar({page,id,f,record,submit,shot,D1,D2}){
  const cancel=async (first,freq,entry)=>{
    const rows=await series(first,freq,false,true);
    for(const row of rows){
+     if(cleanupDenied)break;
      if(row.status!=='scheduled')continue;
      const body={p_item_type:'journey_appointment',p_item_id:row.item_id,p_status:'cancelled',p_reason:'Remove synthetic 460 review fixture'};
      try{
@@ -516,10 +525,17 @@ async function calendar({page,id,f,record,submit,shot,D1,D2}){
      }catch(e){
        // No duplicate cancellation. A scoped readback below covers every row.
        (entry.cancelErrors??=[]).push({number:row.occurrence_number,error:why(e)});
-       if(record.unexpectedWriteBlocked||why(e)==='SESSION_CHANGED')break;
+       // Do not keep attempting a status RPC after a permission denial.
+       // Verify every affected series against TEST separately before grading.
+       if(/^update_team_calendar_item_HTTP_403/.test(why(e)))cleanupDenied=true;
+       if(record.unexpectedWriteBlocked||why(e)==='SESSION_CHANGED'||cleanupDenied)break;
      }
    }
    entry.cancelled=(await series(first,freq,false,true)).filter(r=>r.status==='cancelled').length;
+   if(cleanupDenied&&entry.cancelled!==rows.length){
+     entry.requiresOperatorCleanup=true;
+     return;
+   }
    ok(rows.length===entry.cancelled,'CANCELLATION_UNCONFIRMED');
  };
  for(const freq of Object.keys(patterns)){
@@ -530,11 +546,13 @@ async function calendar({page,id,f,record,submit,shot,D1,D2}){
      await goto();
      await open();
      const args=await configure(freq);
+     record.atStep='save '+freq;
      first=await submit('schedule_calendar_appointment',args,()=>field('book').click());
      ok(uuid(first),'MISSING_BOOKING_ID');
      entry.firstBooking=first;
      await field('booking').waitFor({state:'hidden'});
      await goto();
+     record.atStep='read '+freq;
      const rows=await series(first,freq);
      entry.starts=rows.map(r=>chicago(r.scheduled_start));
      const dialog=await show(rows[0],freq==='monthly'?'coach-saved-after-reload':'coach-'+freq+'-after-reload');
@@ -543,6 +561,7 @@ async function calendar({page,id,f,record,submit,shot,D1,D2}){
      if(freq==='monthly'){
        record.stage='single move';
        D1.persistedAfterReload=true;
+       record.atStep='move';
        await button(dialog,'Reschedule').click();
        await field('reschedule-summary').filter({hasText:'Only this appointment will change.'}).waitFor();
        ok(await field('secondary-email').inputValue()===copy,'MOVE_ADDRESS_LOST');
@@ -562,14 +581,16 @@ async function calendar({page,id,f,record,submit,shot,D1,D2}){
        const sibling=await show(after[1],'coach-unchanged-after-move');
        await button(sibling,'Close').click();
      }else await button(dialog,'Close').click();
-   }catch(e){entry.error=why(e)}
+   }catch(e){entry.error=why(e);entry.failedStep=record.atStep}
    finally{
      if(uuid(first)){
        try{await cancel(first,freq,entry)}catch(e){entry.cleanupError=why(e)}
      }
    }
-   if(entry.error||entry.cleanupError)break;
+   if(entry.error||entry.cleanupError||record.unexpectedWriteBlocked)break;
  }
+ D2.browserChecksPassed=Boolean(D2.countLimits&&D2.siblingsUnchanged&&!record.unexpectedWriteBlocked&&
+   Object.keys(patterns).every(k=>D2[k]?.reloadVerified&&!D2[k].error&&!D2[k].cleanupError));
  D1.requiresIsolatedQueueReceipt=true;
 }
 module.exports=run;
@@ -577,5 +598,5 @@ module.exports.guard={canBook,receiptCheck,configCheck,chicago,patterns,expected
 if (require.main===module) run({receive:require('./review.cjs').receive}).then(out=>{
   console.log('Stage',out.stage,'roles',Object.keys(out.roles),'evidence',out.images.length);
   for(const [item,v] of Object.entries(out.checks)) console.log(item,v.status);
-  if(out.stage!=='complete'||!['coach','male','female'].every(k=>out.roles[k]?.signedIn===200&&out.roles[k]?.signedOut))process.exitCode=1;
+  if(out.stage!=='complete'||!(out.scope==='D1-D2'?['coach']:['coach','male','female']).every(k=>out.roles[k]?.signedIn===200&&out.roles[k]?.signedOut))process.exitCode=1;
 }).catch(()=>{console.log('TEST review stopped');process.exitCode=1});
