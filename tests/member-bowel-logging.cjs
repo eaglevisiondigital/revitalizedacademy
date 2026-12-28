@@ -9,7 +9,7 @@ const read = file => fs.readFileSync(path.join(__dirname, '../member/nutrition',
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const today = '2026-12-21';
 
-async function fixture(t, intercept = () => undefined) {
+async function fixture(t, intercept = () => undefined, legacy = true) {
   const dom = new JSDOM(read('index.html'), {runScripts:'outside-only', url:'https://test.invalid/member/nutrition/'});
   const w = dom.window;
   t.after(() => w.close());
@@ -49,14 +49,25 @@ async function fixture(t, intercept = () => undefined) {
   const root = w.document.querySelector('#nutrition-feature');
   const b = name => root.querySelector(`[data-bowel="${name}"]`);
   const n = name => root.querySelector(`[data-nutrition="${name}"]`);
+  // The legacy shared editor still powers Progress. Exercise the original
+  // calendar integration separately from the member-facing Meal Plans page.
+  if (legacy) w.eval(read('bowel-logging.js'));
   for (const script of w.document.querySelectorAll('script[src]')) {
     const filename = new URL(script.src).pathname.split('/').pop();
-    if (['bowel-logging.js', 'diary.js'].includes(filename)) w.eval(read(filename));
+    if (['diary.js','bowel-logging.js'].includes(filename)) w.eval(read(filename));
   }
   const dispose = w.RVAClientNutrition.mount({root, client, initialDate:today});
   await tick();
   return {w, b, n, rows, calls, root, dispose, midnight};
 }
+
+test('Meal Plans leaves bowel logging and reads on the dedicated tracking pages', async t => {
+  const {root,calls,n} = await fixture(t, undefined, false);
+  assert.equal(n('date').value, today);
+  assert.equal(root.querySelector('[data-bowel], [data-nutrition="bowel"]'), null);
+  assert.ok(calls.some(call => call.name === 'get_my_client_nutrition'));
+  assert.equal(calls.some(call => call.name === 'get_my_bowel_day'), false);
+});
 
 test('Midnight preserves a bowel draft and saves it to the original diary date before showing Today', async t => {
   const {w, b, n, midnight, rows} = await fixture(t);

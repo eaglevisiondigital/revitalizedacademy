@@ -73,22 +73,39 @@
     colon: 'Colon', kidneys: 'Kidneys', liver: 'Liver and bile', lymph: 'Lymphatic system',
     brain: 'Glymphatic system', women: 'Reproductive system', men: 'Reproductive system', lungs: 'Lungs',
   };
-  // Numbers match the question numbers in the spec. These C responses
-  // take precedence over the majority. No numeric medical score is inferred.
+  const focus = {
+    colon: 'Bowel movements and digestion', kidneys: 'Liquid waste and filtration',
+    liver: 'Metabolic waste and hormones', brain: 'Brain drainage, sleep and clarity',
+  };
+  // C answers by question number. Colon questions ask about the typical
+  // pattern over the whole review period, not a single diary event.
   const flags = {
     colon: [1,2,3,4,5,6,7,8], kidneys: [2,3,5], liver: [1,2,4,7],
     lymph: [5,6,7], brain: [4,5,6,7], women: [2,4], men: [], lungs: [1,2,3,4],
   };
+  const reproductive = [
+    'Stay consistent with the plan you agreed on with your coach.',
+    'Ask your coach about reducing exposure to possible hormone disruptors.',
+  ];
   const actions = {
-    colon: ['Keep up your hydration, minerals and fiber routine.', 'Talk with your coach about meal timing and short walks after meals.'],
-    kidneys: ['Keep up your hydration routine.', 'Review your hydration throughout the day.'],
-    liver: ['Keep your current nutrition routine.', 'Ask your coach about fats and whole-food meals.'],
-    lymph: ['Keep moving regularly.', 'Review your daily movement with your coach.'],
-    brain: ['Keep a consistent sleep schedule.', 'Try a calmer evening routine.'],
-    women: ['Keep your routine consistent.', 'Talk with your coach about possible hormone disruptors.'],
-    men: ['Keep your routine consistent.', 'Talk with your coach about possible hormone disruptors.'],
-    lungs: ['Keep up your breathing practice.', 'Notice your breathing throughout the day.'],
+    colon: [
+      'Keep up your usual routine for hydration, minerals, fiber and gut health.',
+      'Ask your coach about slowing your detox pace, a 4-meal window and short walks after meals.',
+    ],
+    kidneys: ['Keep up your usual mineral-rich hydration routine.', 'Review how regularly you drink water throughout the day.'],
+    liver: ['Keep your current nutrition routine.', 'Ask your coach about simpler whole-food meals and the fats you eat.'],
+    lymph: ['Keep moving your whole body regularly.', 'Talk with your coach about daily movement to support lymph flow.'],
+    brain: ['Keep a consistent sleep schedule.', 'Reduce stimulation at night and review your sleep schedule.'],
+    women: reproductive, men: reproductive,
+    lungs: ['Keep up your breathing practice.', 'Practice noticing your breathing throughout the day.'],
   };
+  const worsening = 'If reproductive symptoms worsen during detox, speak with a healthcare professional. Ask your coach to review your bile and lymph responses with you.';
+  const descriptions = {
+    Green: 'Most sections show a steady pattern. Keep up your usual routine.',
+    Yellow: 'Most sections are yellow. Take one step at a time and make time for recovery.',
+    Red: 'At least one section is red. Contact your coach before increasing detox intensity or changing your plan.',
+  };
+
   function grade(key, answers) {
     if (!questions[key] || typeof answers !== 'string' || answers.length !== questions[key].length || !/^[ABC]+$/.test(answers)) return null;
     const count = letter => answers.split(letter).length - 1;
@@ -96,17 +113,18 @@
     if (flags[key].some(n => answers[n - 1] === 'C') ||
         (key === 'kidneys' && majority('C')) ||
         (['lymph','women','men'].includes(key) && count('C') >= 2)) return 'Red';
-    if (majority('A')) return 'Green';
-    if (majority('B')) return 'Yellow';
-    return 'Mixed';
+    // The founder specifies three grades. Require a strict A majority for
+    // Green and give an inconclusive split the same review as a B majority.
+    return majority('A') ? 'Green' : 'Yellow';
   }
   const order = path => ['colon','kidneys','liver','lymph','brain',path,'lungs'];
   function score(answers) {
-    const path = answers?.women ? 'women' : 'men';
-    const systems = order(path).map(key => ({ key, color: grade(key, answers?.[key]) }));
+    if (!answers || (answers.women != null) === (answers.men != null)) return null;
+    const path = answers.women != null ? 'women' : 'men';
+    const systems = order(path).map(key => ({ key, color: grade(key, answers[key]) }));
     if (systems.some(s => !s.color)) return null;
     const total = color => systems.filter(s => s.color === color).length;
-    const color = total('Red') ? 'Red' : total('Green') >= 4 ? 'Green' : total('Yellow') >= 4 ? 'Yellow' : 'Mixed';
+    const color = total('Red') ? 'Red' : total('Green') >= 4 ? 'Green' : 'Yellow';
     return { color, systems };
   }
 
@@ -116,35 +134,64 @@
     return element;
   }
 
+  function chip(color) {
+    const label = node('strong',color);
+    label.dataset.grade = color;
+    return label;
+  }
+
+  function guidance(target, key, color) {
+    const red = key === 'colon' ? 'Contact your coach before continuing detox.' : 'Contact your coach.';
+    const action = color === 'Red' ? red : actions[key][color === 'Green' ? 0 : 1];
+    target.append(chip(color),' ',action);
+  }
+
+  function symptomNote() {
+    const note = node('p',worsening);
+    note.className = 'checkin-note';
+    return note;
+  }
+
   function summary(container, checkin) {
     const result = score(checkin?.answers);
     const title = node('h2','Detox check-in');
     container.replaceChildren(title);
     if (!result) {
-      container.append(node('p','Review the past one to three weeks with seven sets of questions. Your answers give you a separate check-in result.'));
+      const key = node('ul');
+      key.className = 'checkin-key';
+      key.setAttribute('aria-label','What the colors mean');
+      for (const [color,meaning] of [
+        ['Green','Your pattern looks steady. Keep your routine.'],
+        ['Yellow','Your answers suggest sensitivity or an uneven pattern. Review the next steps.'],
+        ['Red','A concern needs attention. Contact your coach before continuing.'],
+      ]) {
+        const row = node('li');
+        row.append(chip(color),' ',meaning);
+        key.append(row);
+      }
+      container.append(
+        node('p','Take the Drainage Markers check-in when you join, before detox and again as you go. Review symptoms across seven pathways and see what to discuss with your coach.'),
+        node('p','Think about the past 1 to 3 weeks. There are no wrong answers. Answer every question in a section to see its color.'),
+        key,
+        node('small','Your answers determine these colors. Your daily logging score is separate.')
+      );
       return;
     }
-    const descriptions = {
-      Green:'Most pathways were green. Keep your routine consistent.',
-      Yellow:'Most pathways were yellow. Take one step at a time and make time for recovery.',
-      Red:'At least one pathway was red. Contact your coach before changing your plan or increasing its intensity.',
-      Mixed:'Your answers show a mix of patterns. Review them with your coach.',
-    };
-    const headline = node('strong',result.color);
-    headline.dataset.grade = result.color;
-    title.append(' ',headline);
-    container.append(node('small','Based on your check-in from ' + checkin.date), node('p',descriptions[result.color]));
+    title.append(' ',chip(result.color));
+    container.append(node('small','Based on your check-in from ' + checkin.date),
+      node('h3','Final reflection and next steps'),node('p',descriptions[result.color]));
     const list = node('dl');
     for (const { key, color } of result.systems) {
       const detail = node('dd');
-      const label = node('strong',color);
-      label.dataset.grade = color;
-      const action = color === 'Red' ? 'Contact your coach.' : color === 'Mixed' ?
-        'No clear majority. Review your answers with your coach.' : actions[key][color === 'Green' ? 0 : 1];
-      detail.append(label,' ',action);
+      guidance(detail,key,color);
       list.append(node('dt',titles[key]),detail);
     }
-    container.append(list, node('p', 'Each section reflects the answers you chose most often. A red flag takes priority. Four or more green or yellow sections set your overall result unless a section is red. A split result appears as Mixed.'));
+    container.append(list,symptomNote(),
+      node('small','A red flag overrides the other answers in that section. Without a red flag, a section is green if you chose A more than half the time. Mostly B answers or a split count as yellow. Any red section makes the overall result red. Otherwise, the color shared by at least four sections sets the result.'),
+      node('h3','Your next coaching session'),
+      node('p','Bring these results to discuss your symptoms, review your pace and choose a Holistic Clarity topic with your coach.'),
+      node('small','Choose an earlier diary date to review a past check-in. Choose a new date to check in again.')
+    );
   }
 
   function editor(form, existing, save, cancel) {
@@ -155,6 +202,7 @@
       const heading = node('h3',(step + 1) + ' of 7 · ' + (titles[key] || 'Reproductive system'));
       heading.tabIndex = -1;
       form.replaceChildren(heading,node('p','Choose what best describes the past 1 to 3 weeks.'));
+      if (focus[key]) form.append(node('small',focus[key]));
       if (step === 5) {
         const label = node('label','Which set of questions would you like to answer?');
         const select = node('select');
@@ -164,9 +212,9 @@
         select.add(new Option('Women','women'));
         select.add(new Option('Men','men'));
         select.value = path;
-        select.onchange = () => { path = select.value; render(); };
+        select.onchange = () => { keep(); path = select.value; render(); };
         label.append(select);
-        form.append(label);
+        form.append(label,symptomNote());
       }
       (questions[key] || []).forEach(([question,...choices], index) => {
         const field = node('fieldset');
@@ -179,22 +227,32 @@
           radio.name = 'q' + index;
           radio.value = 'ABC'[i];
           radio.checked = responses[key]?.[index] === radio.value;
-          label.append(radio, choice);
+          radio.onchange = () => { keep(); updateGrade(); };
+          label.append(radio, radio.value + '. ' + choice);
           field.append(label);
         });
         form.append(field);
       });
+      const status = node('p');
+      status.setAttribute('role','status');
+      form.append(status);
+      function keep() {
+        if (!key) return;
+        const values = new FormData(form);
+        responses[key] = questions[key].map((_,i) => values.get('q' + i) || ' ').join('');
+      }
+      function updateGrade() {
+        const color = grade(key,responses[key]);
+        status.replaceChildren();
+        if (color) guidance(status,key,color);
+      }
+      updateGrade();
       const nav = node('div');
       nav.className = 'marker-actions';
       const next = node('button',step === 6 ? 'Save check-in' : 'Continue');
       next.type = 'submit';
       next.className = 'primary';
       nav.append(next);
-      const keep = () => {
-        if (!key) return;
-        const values = new FormData(form);
-        responses[key] = questions[key].map((_,i) => values.get('q' + i) || ' ').join('');
-      };
       if (step) {
         const back = node('button','Back');
         back.type = 'button';

@@ -94,6 +94,10 @@ async function run({browser, origin, commit, folder, receipt, users, loopback=fa
     receipt.nutrition = await require('./food-search-walk.cjs')(a,folder,date);
     receipt.stage = 'markers and isolation';
     await track(a,b,folder,receipt,date);
+    receipt.stage = 'supplements';
+    await require('./detox-supplement-walk.cjs')(a,b,folder,receipt,date);
+    receipt.stage = 'check-ins';
+    await require('./detox-checkin-walk.cjs')(a,b,folder,receipt,date);
     await verifyBuild(origin,commit,loopback);
     receipt.stage = 'sign-out';
   } finally {

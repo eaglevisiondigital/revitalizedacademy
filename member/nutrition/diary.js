@@ -70,6 +70,7 @@
           <div class="rvan-plan-body">
             <div class="rvan-week-days" aria-label="Meal plan days" data-nutrition="week-days"></div>
             <section class="rvan-quick" data-nutrition="quick" aria-label="Quick add" hidden>
+              <a data-nutrition="to-detox" hidden>Back to Detox</a>
               <h3>Quick add</h3>
               <div class="rvan-quick-slots" role="group" aria-label="Meal type" data-nutrition="quick-slots"></div>
               <div data-nutrition="quick-items"></div>
@@ -91,7 +92,7 @@
                 <button type="submit">Done</button>
               </form>
             </div>
-            <section class="rvan-bowel" data-nutrition="bowel" aria-label="Bowel movements" hidden></section>
+            ${window.RVABowelLogging ? '<section class="rvan-bowel" data-nutrition="bowel" aria-label="Bowel movements" hidden></section>' : ''}
             <div data-nutrition="plan"></div>
             <div class="rvan-saved">
               <div class="rvan-heading">
@@ -247,7 +248,8 @@
       active, available: () => active() && ready && !writing, setWriting, resumeDay,
     });
 
-    let quickSlot = "breakfast", savedMeals;
+    const fromDetox = new URLSearchParams(location.search).get("slot") === "supplement";
+    let quickSlot = fromDetox ? "supplement" : "breakfast", savedMeals;
     const browser = window.RVAFoodSearch?.mount({
       panel, meals, personal, displayName, foodBasis, date: () => dayLabel(selectedDate),
       available: () => active() && ready && !writing,
@@ -273,6 +275,10 @@
     });
     function renderQuick() {
       if (!browser) return;
+      if (fromDetox) {
+        el("to-detox").href = "/member/detox/?date=" + selectedDate;
+        el("to-detox").hidden = false;
+      }
       el("quick-feedback").textContent = "";
       const matches = (savedMeals || []).filter(meal => meal.meal_slot === quickSlot && canLogSaved(meal));
       const label = meals.find(([key]) => key === quickSlot)[1];
@@ -323,7 +329,7 @@
         .forEach((n) => { if (!personalRoot.contains(n) && !captureRoot.contains(n)) n.disabled = disabled; });
       personalRoot.inert = disabled;
       captureRoot.inert = disabled;
-      el("bowel").inert = disabled;
+      if (bowel) el("bowel").inert = disabled;
       el("source").disabled = disabled || manual || !sources.size;
       el("manual-label").disabled = disabled || !manual;
       el("scan").disabled = disabled || !detector || Boolean(camera);
@@ -1145,7 +1151,7 @@
     // pending save across a date boundary, or discard the review of a meal.
     panel.addEventListener("input", event => {
       // Bowel edits close independently of the meal and hydration forms.
-      if (el("bowel").contains(event.target)) return;
+      if (el("bowel")?.contains(event.target)) return;
       if (event.target !== el("date") && event.target.closest("form, [data-nutrition=personal]")) draft = true;
     });
     function rollover() {

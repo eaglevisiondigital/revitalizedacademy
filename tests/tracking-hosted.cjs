@@ -119,10 +119,19 @@ async function signed(review) {
     await browser?.close().catch(()=>{});
     receipt.finished = new Date().toISOString();
     const report={receipt,images:{}}, images={};
-    for (const name of fs.readdirSync(folder)) {
+    let reportSize = Buffer.byteLength(JSON.stringify(receipt));
+    let imageSize = 0;
+    for (const name of fs.readdirSync(folder).sort()) {
       if (!/^[a-zA-Z0-9-]+\.png$/.test(name)) continue;
-      const group = name.startsWith('nutrition-') ? images : report.images;
-      group[name] = fs.readFileSync(path.join(folder,name),'base64');
+      const data = fs.readFileSync(path.join(folder,name),'base64');
+      // Distribute panel screenshots across the two bounded private uploads.
+      if (reportSize <= imageSize) {
+        report.images[name] = data;
+        reportSize += data.length;
+      } else {
+        images[name] = data;
+        imageSize += data.length;
+      }
     }
     for (const [index,part] of [report,images].entries()) {
       const body = JSON.stringify(part);

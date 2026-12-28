@@ -8,8 +8,15 @@ const rpc = (page,name) => page.waitForResponse(r=>r.request().method()==='POST'
 const shot = (element,folder,name) => element.screenshot({path:path.join(folder,name+'.png'),animations:'disabled',style:'.rvan-masthead, #nutrition-dock { visibility:hidden !important }'});
 async function pageRead(page, route, name) {
   const {origin}=new URL(page.url());
-  const [response, entry]=await Promise.all([rpc(page,name),page.goto(origin+route)]);
-  assert(entry.ok() && response.ok() && new URL(page.url()).origin===origin);
+  // Detox and Meal Plans can request the same diary. A late response from
+  // the departing page can lose its body when Chromium replaces the frame.
+  const target=origin+route;
+  const [response, entry]=await Promise.all([
+    page.waitForResponse(r=>r.request().method()==='POST' && r.url().split('?')[0]===backend+'/rest/v1/rpc/'+name &&
+      r.request().frame().url()===target, {timeout:30000}),
+    page.goto(target)
+  ]);
+  assert(entry.ok() && response?.ok() && page.url()===target);
   const request=entry.headers()['x-nf-request-id'];
   if (origin.startsWith('https:')) assert(request);
   return {data:await response.json(),request};
@@ -78,6 +85,7 @@ async function track(a,b,folder,receipt,date) {
     const [response]=await Promise.all([rpc(a,'save_my_detox_marker'),form.getByText('Save entry').click()]);
     assert(response.ok());
     await item(kind).waitFor();
+    await mi('meals').filter({hasText:/kcal/}).waitFor();
     report.steps.push({kind,time,saved:await item(kind).innerText(),id:await response.json()});
   }
   const daily=rpc(a,'get_my_client_nutrition');
@@ -144,12 +152,17 @@ async function track(a,b,folder,receipt,date) {
     const [del]=await Promise.all([rpc(a,kind==='bowel'?'delete_my_bowel_entry':'delete_my_urination'),
       item(kind).getByText('Delete').click()]);
     assert(del.ok() && await del.json()===true);
-    await item(kind).waitFor({state:'detached'});
+    // Both the list and the graph clear while the new marker read is in flight.
+    await mi('status').filter({hasText:/^Entry deleted\.$/}).waitFor();
+    await mi('meals').filter({hasText:/kcal/}).waitFor();
+    await mi('supplement-list').filter({hasText:'No supplements logged for this day.'}).waitFor();
+    assert.equal(await item(kind).count(),0);
   }
   const final=await pageRead(a,route,read);
   assert.equal(final.data.items.length,0);
   await mi('list').getByText('No entries for this day.').waitFor();
   assert.equal(await mi('points').innerText(),'0 / 2');
+  await mi('meals').filter({hasText:/kcal/}).waitFor();
   await shot(mi('frequency'),folder,'after-delete');
   report.deletedAfterReload=true;
   const persisted=await pageRead(a,diary,'get_my_client_nutrition');

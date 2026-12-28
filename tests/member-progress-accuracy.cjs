@@ -370,6 +370,75 @@ test('The log follows today after a midnight cancel, keeps a chosen day and clea
   assert.equal(note.value, '');
 });
 
+test('Metrics requests only my Detox history on selection and links the seven-day totals to the same day', async t => {
+  const counts = [
+    {log_date:'2026-12-14', bowel:5, urine:7},
+    {log_date:'2026-12-15', bowel:1, urine:2},
+    {log_date:'2026-12-21', bowel:2, urine:4},
+  ];
+  const {find, calls} = await openProgress(t, '', true, name => {
+    if (name === 'get_my_detox_markers') return {data:{
+      date:'2026-12-21', counts, items:[{note:'private note'}], checkin:{symptoms:'private answer'},
+    }};
+  });
+  const reads = () => calls.filter(([name]) => name === 'get_my_detox_markers');
+  assert.equal(reads().length, 0);
+  find('[role=tab]:nth-child(2)').click();
+  await settle();
+  assert.deepEqual(reads().map(([,args]) => ({...args})), [{p_date:'2026-12-21'}]);
+  const card = find('.rva-progress-detox');
+  assert.ok(card.previousElementSibling.classList.contains('rva-progress-nutrition'));
+  assert.match(card.querySelector('[role=status]').textContent, /Last 7 days.*Dec 15.*21/);
+  assert.deepEqual([...card.querySelectorAll('dt,dd')].map(node => node.textContent),
+    ['Bowel movements logged','3','Urinations logged','6']);
+  assert.equal(card.querySelector('a').getAttribute('href'), '/member/detox/?date=2026-12-21#frequency');
+  assert.equal(card.querySelector('a').textContent, 'View Detox frequency graphs');
+  assert.doesNotMatch(card.outerHTML, /private|input|textarea/);
+  counts.length = 0;
+  find('[role=tab]:first-child').click();
+  find('[role=tab]:nth-child(2)').click();
+  await settle();
+  assert.deepEqual([...find('.rva-progress-detox').querySelectorAll('dd')].map(node => node.textContent), ['0','0']);
+});
+
+test('Denied and invalid marker reads leave other Metrics available without displaying misleading zeros', async t => {
+  const day = {log_date:'2026-12-21', bowel:1, urine:3};
+  const results = [
+    {error:{code:'42501'}}, {data:{date:'2026-12-20', counts:[]}},
+    ...[[day, day], [{...day, urine:-1}], [{...day, log_date:'2026-12-22'}], [null]]
+      .map(counts => ({data:{date:'2026-12-21', counts}})),
+  ];
+  let response;
+  const {find} = await openProgress(t, '', true, name => {
+    if (name === 'get_my_detox_markers') return response;
+  });
+  for (response of results) {
+    find('[role=tab]:nth-child(2)').click();
+    await settle();
+    assert.match(find('.rva-progress-detox').textContent, /unavailable/);
+    assert.equal(find('.rva-progress-detox dl'), null);
+    assert.equal(find('.rva-progress-nutrition strong').textContent, '40%');
+    find('[role=tab]:first-child').click();
+  }
+});
+
+test('Late Detox reads never populate a previous tab or a signed-out workspace', async t => {
+  for (const leave of ['tab', 'sign-out']) {
+    const late = Promise.withResolvers();
+    const {find, signOut} = await openProgress(t, '', true, name => {
+      if (name === 'get_my_detox_markers') return late.promise;
+    });
+    find('[role=tab]:nth-child(2)').click();
+    const card = find('.rva-progress-detox');
+    if (leave === 'tab') find('[role=tab]:first-child').click();
+    else signOut();
+    late.resolve({data:{date:'2026-12-21', counts:[{log_date:'2026-12-21', bowel:1, urine:3}]}});
+    await settle();
+    assert.equal(card.querySelector('dl'), null);
+    assert.equal(find('.rva-progress-detox'), null);
+  }
+});
+
 test('Only Metrics requests optional intake height, once per Progress mount', async t => {
   const {find, calls} = await openProgress(t, '?section=program', true, name => {
     if (name === 'get_my_intake_body_measurements') return {data:{height_cm:172}};

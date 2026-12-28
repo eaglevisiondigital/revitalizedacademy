@@ -150,35 +150,137 @@ test('All ranges align marker counts, logging coverage and nutrition across leap
   assert.deepEqual(trends.map(c => c.args),[7,30,346].map(p_days => ({p_days,p_end_date:today})));
 });
 
-test('All check-in sections retain answers and grade named flags before the majority',async t => {
+const green = {colon:'AAAAAAAA',kidneys:'AAAAAA',liver:'AAAAAAA',lymph:'AAAAAAA',brain:'AAAAAAA',women:'AAAA',lungs:'AAAA'};
+
+test('The seven-step Drainage Markers check-in shows each grade as a section is completed and restores saved answers',async t => {
   const {get,calls,w} = await fixture(t);
+  const result = get('result'), form = get('checkin');
+  assert.match(result.textContent,/Drainage Markers/);
+  assert.match(result.textContent,/before detox/);
+  assert.match(result.textContent,/1 to 3 weeks/);
+  assert.deepEqual(Array.from(result.querySelectorAll('.checkin-key [data-grade]'),chip=>chip.textContent),
+    ['Green','Yellow','Red']);
+  const submit = () => form.querySelector('button[type=submit]').click();
+  const live = () => form.querySelector('[role=status] [data-grade]')?.textContent;
+  const choose = path => {
+    form.elements.path.value = path;
+    form.elements.path.dispatchEvent(new w.Event('change'));
+  };
   get('start').click();
+  submit();
+  assert.equal(form.querySelectorAll('fieldset').length,8);
+  assert.equal(live(),undefined);
   for (let i=0;i<7;i++) {
-    const form = get('checkin');
     if (i===5) {
-      form.elements.path.value = 'women';
-      form.elements.path.dispatchEvent(new w.Event('change'));
+      submit();
+      assert.equal(form.querySelectorAll('fieldset').length,0);
+      assert.match(form.textContent,/bile and lymph/);
+      choose('women');
     }
     const rows = form.querySelectorAll('fieldset');
     assert.equal(rows.length,[8,6,7,7,7,4,4][i]);
-    for (const row of rows) row.querySelector('input').click();
-    if (i===1) rows[1].querySelector('input[value=C]').click();
-    form.querySelector('button[type=submit]').click();
+    for (const row of rows) {
+      assert.equal(live(),undefined);
+      assert.deepEqual(Array.from(row.querySelectorAll('label'),label=>label.textContent.slice(0,3)),['A. ','B. ','C. ']);
+      row.querySelector('input').click();
+    }
+    assert.equal(live(),'Green');
+    if (i===1) {
+      rows[1].querySelector('input[value=C]').click();
+      assert.equal(live(),'Red');
+    }
+    submit();
   }
   await tick();
-  const answers = calls.find(x=>x.name==='save_my_detox_checkin').args.p_answers;
-  assert.deepEqual(answers, {colon:'AAAAAAAA',kidneys:'ACAAAA',liver:'AAAAAAA',lymph:'AAAAAAA',brain:'AAAAAAA',women:'AAAA',lungs:'AAAA'});
-  assert.match(get('result').textContent,/Detox check-in Red/);
-  assert.equal(get('result').querySelectorAll('dd').length,7);
-  const score = patch => w.RVADetoxCheckin.score({...answers,kidneys:'AAAAAA',...patch});
-  assert.equal(score({}).color,'Green');
-  assert.equal(score({liver:'BBBBBBB',brain:'BBBBBBB',lungs:'BBBB',women:'BBBB'}).color,'Yellow');
-  assert.equal(score({women:'AABB'}).systems[5].color,'Mixed');
-  assert.equal(score({women:undefined,men:'CAAC'}).color,'Red');
-  assert.equal(score({lymph:'AAAAAAC'}).color,'Red');
-  assert.equal(score({colon:'AAAAAAA'}),null);
+  const saves = () => calls.filter(x=>x.name==='save_my_detox_checkin').map(row=>row.args.p_answers);
+  assert.deepEqual(saves(),[{...green,kidneys:'ACAAAA'}]);
+  assert.match(result.textContent,/Detox check-in Red/);
+  assert.match(result.textContent,/before increasing detox intensity/);
+  assert.equal(result.querySelectorAll('dd').length,7);
+  assert.match(result.textContent,/Holistic Clarity/);
+  assert.match(result.textContent,/bile and lymph/);
+  assert.equal(get('points').textContent,'0 / 2');
   get('start').click();
-  assert.equal(get('checkin').querySelectorAll(':checked').length,8);
+  for (let step=0;step<7;step++) {
+    assert.equal(form.querySelectorAll('input:checked').length,[8,6,7,7,7,4,4][step]);
+    if (step===1) {
+      assert.equal(live(),'Red');
+      form.querySelector('input[name=q1][value=A]').click();
+      assert.equal(live(),'Green');
+    }
+    if (step===5) {
+      choose('men');
+      assert.equal(form.querySelectorAll('input:checked').length,0);
+      assert.equal(live(),undefined);
+      assert.match(form.textContent,/Libido/);
+      for (const row of form.querySelectorAll('fieldset')) row.querySelector('input[value=B]').click();
+      assert.equal(live(),'Yellow');
+      choose('women');
+      assert.equal(live(),'Green');
+      choose('men');
+      assert.equal(live(),'Yellow');
+    }
+    submit();
+  }
+  await tick();
+  const {women,...unchanged} = green;
+  assert.deepEqual(saves()[1],{...unchanged,men:'BBBB'});
+  assert.match(result.textContent,/Detox check-in Green/);
+  assert.match(result.textContent,/hormone disruptors/);
+  assert.equal(result.querySelectorAll('dd [data-grade=Yellow]').length,1);
+});
+
+test('Each named C flag outranks a green majority and multiple or split answers use the three specified colors',async t => {
+  const {w} = await fixture(t);
+  const {score} = w.RVADetoxCheckin;
+  const {women,...rest} = green;
+  const forMen = {...rest,men:'AAAA'};
+  for (const [key,flags] of Object.entries({
+    colon:[1,2,3,4,5,6,7,8], kidneys:[2,3,5], liver:[1,2,4,7], lymph:[5,6,7],
+    brain:[4,5,6,7], women:[2,4], men:[], lungs:[1,2,3,4],
+  })) {
+    const answers = key==='men' ? forMen : green;
+    for (let i=1;i<=answers[key].length;i++) {
+      const single = answers[key].split('').with(i-1,'C').join('');
+      const expected = flags.includes(i) ? 'Red' : 'Green';
+      const result = score({...answers,[key]:single});
+      assert.equal(result.systems.find(s=>s.key===key).color,expected,key+' '+i);
+      assert.equal(result.color,expected,key+' '+i);
+    }
+  }
+  assert.equal(score({...green,lymph:'CCAAAAA'}).color,'Red');
+  assert.equal(score({...green,women:'CACA'}).color,'Red');
+  assert.equal(score({...forMen,men:'CAAC'}).color,'Red');
+  assert.equal(score({...green,kidneys:'CCCACC'}).color,'Red');
+  assert.equal(score({...green,women:'AABB'}).systems[5].color,'Yellow');
+  assert.equal(score({...green,brain:'AAABBBC'}).systems[4].color,'Red');
+  assert.equal(score({...green,brain:'CAAAABB'}).systems[4].color,'Green');
+  assert.equal(score({...green,brain:'CAAABBB'}).systems[4].color,'Yellow');
+  assert.equal(score({...green,liver:'BBBBBBB',brain:'BBBBBBB',lungs:'BBBB',women:'BBBB'}).color,'Yellow');
+  assert.equal(score({...green,liver:'BBBBBBB',brain:'BBBBBBB',lungs:'BBBB'}).color,'Green');
+  for (const bad of [null,rest,{...green,men:'AAAA'},{...green,colon:'AAAAAAA'},{...green,brain:'XXXXXXX'}])
+    assert.equal(score(bad),null);
+});
+
+test('Each grade displays matching guidance for all seven pathways',async t => {
+  const {get,w} = await fixture(t);
+  const result = get('result');
+  for (const [answer,color,steps] of [
+    ['A','Green',[/fiber/,/mineral-rich/,/nutrition/,/whole body/,/sleep schedule/,/agreed on/,/breathing practice/]],
+    ['B','Yellow',[/4-meal window/,/drink water/,/whole-food/,/lymph flow/,/stimulation/,/hormone disruptors/,/noticing your breathing/]],
+    ['C','Red',Array(7).fill(/Contact your coach/)],
+  ]) {
+    const answers = Object.fromEntries(Object.entries(green).map(([id,row])=>[id,answer.repeat(row.length)]));
+    w.RVADetoxCheckin.summary(result,{date:today,answers});
+    assert.equal(result.querySelector('h2 [data-grade]').textContent,color);
+    const details = result.querySelectorAll('dd');
+    assert.equal(details.length,steps.length);
+    steps.forEach((pattern,i) => {
+      assert.equal(details[i].querySelector('[data-grade]').textContent,color);
+      assert.match(details[i].textContent,pattern);
+    });
+    if (color==='Red') assert.match(details[0].textContent,/before continuing detox/);
+  }
 });
 
 test('Delayed reads never restore a signed-out member. Unconfirmed writes lock until refresh.',async t=>{
@@ -253,4 +355,52 @@ test('Losing account scope erases sensitive content before pending requests reso
   await tick();
   assert.equal(doc.querySelector('#nutrition-feature').childElementCount,0);
   assert.doesNotMatch(doc.body.textContent,/Private note|1,234|Urinary symptoms/);
+});
+
+test('Daily buttons open one entry with centered ease, all five colors, and four urine options',async t => {
+  const {get,w} = await fixture(t);
+  const {bowelEase,duration,color,urineEase} = get('entry').elements;
+  const labels = input => [1,2,3,4,5].map(value => {
+    input.value = value;
+    input.dispatchEvent(new w.Event('input'));
+    return input.getAttribute('aria-valuetext');
+  });
+  assert.deepEqual(Array.from(get('add').querySelectorAll('b'), b=>b.textContent),['💩 +1','🚽 +1']);
+  get('bowel').click();
+  assert.equal(bowelEase.value,'3');
+  assert.deepEqual(labels(bowelEase),['😊 Very easy','🙂 Easy','😐 Neutral','🙁 Difficult','😢 Very difficult']);
+  assert.deepEqual(Array.from(duration.options, o=>o.text).slice(1),['Under 3 minutes','3 to 10 minutes','Over 10 minutes']);
+  get('cancel').click();
+  get('urine').click();
+  assert.deepEqual(labels(color),['Crystal clear','Pale yellow','Deep yellow','Light orange','Brownish orange']);
+  assert.deepEqual(Array.from(urineEase.options, o=>o.text).slice(1),['Relaxed','Rushed','Uncomfortable','Painful']);
+});
+
+test('Supplements use the selected date, ignore late responses and meals, and clear on logout',async t => {
+  let finish;
+  const {get,doc,w,calls,range,signout} = await fixture(t,{intercept:(name,args) => {
+    if (name === 'member_health_questions') return {data:{answers:{health67:'Herbs',health109:'Prior note',health118:'Other'}}};
+    if (name !== 'get_my_client_nutrition') return;
+    if (args.p_log_date === today) return new Promise(resolve=>{finish = resolve;});
+    return {data:{day:{date:args.p_log_date,totals:{},items:[
+      {label:'<b>Example</b>',meal_slot:'supplement',quantity:1,serving_quantity:5,serving_unit:'g'},
+      {label:'Lunch item',meal_slot:'lunch'},
+    ]}}};
+  }});
+  assert.match(get('intake').textContent,/Herbs.*Prior note/);
+  assert.doesNotMatch(get('intake').textContent,/Other/);
+  await range('Weekly');
+  const picker = doc.querySelector('input[name=day]');
+  picker.value = '2024-03-09';
+  picker.dispatchEvent(new w.Event('change'));
+  await tick();
+  assert.ok(get('log-supplement').href.endsWith('?date=2024-03-09&slot=supplement#food-search'));
+  finish({data:{day:{date:today,items:[{label:'Delayed',meal_slot:'supplement'}]}}});
+  await tick();
+  await range('Daily');
+  assert.equal(calls.filter(c=>c.name==='get_my_client_nutrition').length,2);
+  assert.equal(get('supplement-list').textContent,'<b>Example</b>1 × 5 g');
+  assert.equal(get('supplement-list').querySelector('b'),null);
+  signout();
+  assert.doesNotMatch(doc.body.textContent,/Example|Prior note/);
 });

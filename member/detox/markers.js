@@ -97,9 +97,13 @@
   }
 
   const intakeFields = {
+    health67:'Current supplements and herbs', health70:'Reactions to supplements',
     health71:'Daily water intake', health92:'Bowel consistency', health93:'Bowel movements per day', health94:'Time per movement',
     health95:'Pain or discomfort', health96:'Urgency or diarrhea', health97:'Bloating or heaviness',
     health98:'Urinations per day', health99:'Time before needing to urinate', health100:'Urine color, odor or bubbles',
+    health101:'Body odor', health102:'Sensitivity to heat or activity', health103:'Clarity on waking',
+    health104:'Menstrual cycle', health105:'Morning erections', health106:'Comfort breathing deeply',
+    health107:'Past detox experience', health108:'What helped', health109:'What to avoid next time',
   };
   const roadmapFields = {
     water_intake_consistency:'Water intake', hydration_symptoms:'Hydration symptoms',
@@ -133,9 +137,17 @@
         </div>
         <p data-marker="status" role="status"></p>
         <button type="button" data-marker="refresh" hidden>Refresh entries</button>
-        <div class="marker-add" data-marker="add" hidden>
-          <button type="button" data-marker="bowel">+ Bowel movement<span></span></button>
-          <button type="button" data-marker="urine">+ Urination<span></span></button>
+        <div data-marker="add" hidden>
+          <div class="marker-add">
+            <button type="button" data-marker="bowel"><b aria-hidden="true">💩 +1</b>Bowel movement<span></span></button>
+            <button type="button" data-marker="urine"><b aria-hidden="true">🚽 +1</b>Urination<span></span></button>
+          </div>
+          <nav class="marker-links" aria-label="Detox tools">
+            <a href="#check-in">Drainage check-in</a>
+            <a href="#frequency">History and score</a>
+            <a href="#my-intake">Intake</a>
+            <a href="/member/courses/?view=detox">Assigned guides</a>
+          </nav>
         </div>
         <form data-marker="entry" autocomplete="off" hidden>
           <h2></h2>
@@ -156,7 +168,12 @@
         </form>
         <div data-marker="list"></div>
       </section>
-      <section class="rvan-panel" data-marker="frequency" hidden>
+      <section class="rvan-panel" data-marker="supplements" hidden>
+        <div class="marker-actions"><h2>Supplements</h2><a data-marker="log-supplement">+ Log a supplement</a></div>
+        <small>Use the amount you took. These entries also appear in your nutrition diary.</small>
+        <div data-marker="supplement-list" role="status"></div>
+      </section>
+      <section class="rvan-panel" data-marker="frequency" id="frequency" tabindex="-1" hidden>
         <div class="marker-actions">
           <h2>Frequency</h2>
           <select data-marker="range" aria-label="Frequency period">
@@ -176,16 +193,16 @@
         <small>Compare the amounts you logged with the graph. A pattern can’t tell you whether a food caused a change.</small>
         <a data-marker="diary">See this day in Nutrition</a>
       </section>
-      <section class="rvan-panel">
-        <h2>My intake questionnaire</h2>
-        <div data-marker="intake" role="status">Loading your answers…</div>
-        <a href="/member/intake/">Review intake</a>
-      </section>
-      <section class="rvan-panel" data-marker="assessment" hidden>
-        <div data-marker="result"></div>
+      <section class="rvan-panel" data-marker="assessment" id="check-in" tabindex="-1" hidden>
+        <div data-marker="result" tabindex="-1"></div>
         <p>This self-check is for coaching. It cannot diagnose a condition or confirm that a detox is safe.</p>
         <button type="button" class="primary" data-marker="start">Start check-in</button>
         <form data-marker="checkin" autocomplete="off" hidden></form>
+      </section>
+      <section class="rvan-panel" id="my-intake" tabindex="-1">
+        <h2>My intake questionnaire</h2>
+        <div data-marker="intake" role="status">Loading your answers…</div>
+        <a href="/member/intake/">Review intake</a>
       </section>`;
     root.replaceChildren(page);
     const el = name => page.querySelector('[data-marker="' + name + '"]');
@@ -196,6 +213,8 @@
     picker.max = today();
     picker.value = initialDate || today();
     if (!picker.checkValidity()) picker.value = today();
+    const initialSection = location.hash.slice(1);
+    if (initialSection === 'frequency') el('range').value = 'Weekly';
     let day = picker.value, run = 0, data, busy = false, disposed = false;
     const current = token => !disposed && isCurrent() && token === run;
     const editing = () => !entry.hidden || !checkin.hidden;
@@ -208,6 +227,8 @@
       el('add').hidden = !ready() || editing();
       el('start').hidden = !ready() || editing();
       el('list').hidden = editing();
+      el('result').hidden = !checkin.hidden;
+      el('supplements').hidden = !ready() || editing();
       entry.inert = checkin.inert = busy;
     }
     async function rpc(name, params) {
@@ -229,7 +250,7 @@
         if (current(run)) el('intake').textContent = 'Your intake answers could not be loaded.';
       }
     }
-    let graphRun = 0;
+    let graphRun = 0, selectedDiary;
     const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
     const nutrients = [
       ['water_g','mL water'], ['fiber_g','g fiber'], ['protein_g','g protein'], ['energy_kcal','kcal'],
@@ -250,6 +271,32 @@
       return values;
     }
 
+    function supplements(diary) {
+      const list = el('supplement-list');
+      const entries = (diary.items || []).filter(row => row.meal_slot === 'supplement');
+      list.replaceChildren(...entries.map(row => {
+        const line = node('p');
+        const serving = [row.serving_quantity,row.serving_unit].filter(Boolean).join(' ');
+        line.append(node('strong',row.label || 'Supplement'),
+          node('small', [row.quantity,serving].filter(Boolean).join(' × ')));
+        return line;
+      }));
+      if (!entries.length) list.textContent = 'No supplements logged for this day.';
+    }
+
+    // The daily graph and supplement list share one diary read per refresh.
+    async function loadDiary(token, date) {
+      try {
+        const {day:diary} = await rpc('get_my_client_nutrition', {p_log_date:date, p_time_zone:local().zone});
+        if (!current(token)) return;
+        if (diary?.date !== date) throw Error();
+        supplements(diary);
+        return diary;
+      } catch {
+        if (current(token)) el('supplement-list').textContent = 'Could not load supplements. Check your diary.';
+      }
+    }
+
     // Fetch each graph in one member-scoped read, even across leap years.
     // Only the current range and date can publish a response.
     async function loadMeals(view, token, graphToken) {
@@ -260,8 +307,7 @@
         const {start, end} = view;
         let rows;
         if (start === end) {
-          const {day:diary} = await rpc('get_my_client_nutrition', {p_log_date:end, p_time_zone:local().zone});
-          rows = [diary];
+          rows = [await selectedDiary];
         } else {
           rows = await rpc('get_my_detox_nutrition', {p_end_date:end, p_days:daysApart(end,start) + 1});
         }
@@ -318,10 +364,11 @@
       lock();
     }
     function reset() {
-      data = null;
+      data = selectedDiary = null;
       close();
       el('list').replaceChildren();
       el('meals').replaceChildren();
+      el('supplement-list').textContent = 'Loading supplements…';
       el('chart').replaceChildren();
       for (const field of ['dates','points','bowel-count','urine-count','result']) el(field).replaceChildren();
       el('assessment').hidden = el('frequency').hidden = true;
@@ -343,11 +390,17 @@
         if (!data.items.length) el('list').append(node('p','No entries for this day.'));
         el('assessment').hidden = el('frequency').hidden = false;
         el('diary').href = '/member/nutrition/?date=' + day;
+        el('log-supplement').href = el('diary').href + '&slot=supplement#food-search';
+        selectedDiary = loadDiary(token, day);
         el('start').textContent = data.checkin?.date === day ? 'Edit check-in' : 'Start check-in';
         window.RVADetoxCheckin.summary(el('result'),data.checkin);
         lock();
         renderGraph();
         report(message || '');
+        if (message === 'Check-in saved.') el('result').focus();
+        else if (token === 1 && ['check-in','frequency','my-intake'].includes(initialSection)) {
+          page.querySelector('#' + initialSection).focus();
+        }
       } catch {
         if (!current(token)) return;
         reset();
@@ -434,7 +487,10 @@
       checkin.hidden = false;
       lock();
       window.RVADetoxCheckin.editor(checkin,data.checkin?.date === day ? data.checkin.answers : {},
-        answers => write('save_my_detox_checkin',{p_date:day,p_answers:answers},'Check-in saved.'),close);
+        answers => write('save_my_detox_checkin',{p_date:day,p_answers:answers},'Check-in saved.'),() => {
+          close();
+          el('start').focus();
+        });
     };
     function navigate(value) {
       if (busy || editing()) { picker.value = day; return; }

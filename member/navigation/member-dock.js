@@ -52,7 +52,7 @@
       actions: [
         ['/member/progress/?section=program', 'Progress', 'progress'],
         ['/member/nutrition/', 'Nutrition', 'food'],
-        ['/member/courses/?view=detox', 'Detox', 'book'],
+        ['/member/detox/', 'Detox', 'book'],
         ['/member/workouts/', 'Workouts', 'workout'],
         ['/member/habits/', 'Habits', 'check'],
         ['/member/recipes/', 'Recipes', 'food'],
@@ -263,11 +263,11 @@
   docks.forEach(mount);
 
   function currentRoute() {
-    if (category === 'detox') return '/member/courses/?view=detox';
     const query = new URLSearchParams(location.search);
     if (category === 'courses') {
       const view = query.get('view');
-      return view === 'mine' || view === 'resources' || view === 'detox' ? route + '?view=' + view : route;
+      if (view === 'detox') return '/member/detox/';
+      return view === 'mine' || view === 'resources' ? route + '?view=' + view : route;
     }
     if (category === 'community') {
       // Group details keep their original URL when the member changes tabs.

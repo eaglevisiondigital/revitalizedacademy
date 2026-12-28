@@ -76,3 +76,20 @@ html { scroll-padding-top:4.5rem; }
   .markers .marker-actions input[type=date] { padding:.4rem; }
   .markers .marker-key { font-size:.8rem; }
 }
+.markers .marker-add b { display:block; font-size:1.3rem; margin-bottom:.25rem; line-height:1.35; }
+.markers .marker-links { display:flex; flex-wrap:wrap; gap:.2rem .95rem; margin-block:.2rem .8rem; }
+.markers .marker-links a, .markers [data-marker=log-supplement] { display:inline-flex; align-items:center; min-height:44px; color:#0b5136; font-weight:600; }
+.markers [data-marker=supplement-list] { font-size:.92rem; }
+.markers [data-marker=supplement-list] p { display:flex; gap:.6rem; justify-content:space-between; margin:.6rem 0 0; }
+.markers [data-marker=supplement-list] small { flex-shrink:0; }
+.markers [data-marker=checkin] fieldset { border-bottom:1px solid var(--rvan-line); padding-bottom:.7rem; }
+.markers [data-marker=checkin] label:has(select) { display:grid; align-items:start; padding:0; }
+.markers [data-marker=checkin] [role=status]:not(:empty), .markers .checkin-note { background:#f5f2e9; padding:.85rem; border-radius:.7rem; font-size:.94rem; }
+.markers [data-marker=result] h3 { margin-top:1.1rem; }
+.markers .checkin-key { list-style:none; padding:0; display:grid; gap:.65rem; }
+.markers .checkin-key li { display:grid; grid-template-columns:5rem 1fr; gap:.65rem; align-items:start; font-size:.94rem; line-height:1.45; }
+.markers .checkin-key strong { text-align:center; }
+.markers [data-marker=result] dd { line-height:1.65; }
+.markers [data-marker=result] [data-grade] { display:inline-block; }
+.markers [data-marker=assessment] > button { width:100%; }
+.markers :is([data-marker=result],section[tabindex]) { scroll-margin-top:1rem; }

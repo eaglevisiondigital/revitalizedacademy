@@ -217,12 +217,13 @@
       document.title = heading + " | ReVitalized Academy";
       if (!dialog.open) dialog.showModal();
       dialog.scrollTop = 0;
-      select(0);
+      select(meal === "supplement" ? categories.findIndex(item => item.name === "Supplements") : 0);
       query.focus();
     }
     function route() {
-      if (location.hash === "#food-search") open(slot.value || meals[0][0]);
-      else close();
+      if (location.hash !== "#food-search") return close();
+      const supplement = new URLSearchParams(location.search).get("slot") === "supplement";
+      open(supplement ? "supplement" : slot.value || meals[0][0]);
     }
     window.addEventListener("popstate", route);
     return {
