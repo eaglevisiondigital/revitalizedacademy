@@ -166,12 +166,12 @@ test('proof the ordinary d84fb54 preview stays protected in both build and runti
 });
 
 // Independently compared with Netlify metadata and the GitHub check and
-// status histories for all 31 commits through 60822f2. Never infer that
+// status histories for all 32 commits through 06aa4ef. Never infer that
 // this subset covers deleted, unlisted or subsequent previews.
 test('proof the protected deployment to commit mapping matches the reviewed minimum',()=>{
   const pairs=Object.entries(stamp.preserved456).sort();
-  assert.equal(hash('sha256',JSON.stringify(pairs)),'e74dcc292e7cc83ac3d111e12e516f8b419caf5ee8ad7f299c834f27cb3d9327');
-  assert.equal(pairs.length,31);
+  assert.equal(hash('sha256',JSON.stringify(pairs)),'269699e646864874f85e8fff7cffd64964c795b57d12564cd076840f472c44a9');
+  assert.equal(pairs.length,32);
 });
 
 for(const [label,DEPLOY_ID] of [
@@ -394,4 +394,19 @@ test('proof 60822f2 cannot become a disposable exercise even on the recorded hea
   assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:observationParent.deploy,
     COMMIT_REF:observationParent.head,RVA_RECOVERY456_DISPOSABLE_RUN:proofRun}));
   assert.throws(()=>bindingFor({...observationParent,proofRun}));
+});
+
+// The ordinary #456 preview built for 06aa4ef is now part of the minimum.
+const linkedParent={deploy:'6b3208c762c03cfeb05b120f',head:'06aa4ef48c4f118f928909d40a9a6b7bbefc978c'};
+test('proof 06aa4ef rejects reassignment to another ordinary head',()=>{
+  assert.equal(bindingFor(linkedParent).head,linkedParent.head);
+  assert.throws(()=>bindingFor({...linkedParent,head:meta.COMMIT_REF}));
+  assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:linkedParent.deploy}));
+});
+
+test('proof 06aa4ef cannot become a disposable exercise even on the recorded head',()=>{
+  const proofRun=randomUUID();
+  assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:linkedParent.deploy,
+    COMMIT_REF:linkedParent.head,RVA_RECOVERY456_DISPOSABLE_RUN:proofRun}));
+  assert.throws(()=>bindingFor({...linkedParent,proofRun}));
 });

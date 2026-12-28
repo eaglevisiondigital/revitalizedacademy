@@ -83,6 +83,26 @@ function proofScope(result,binding,endpoint){
   return JSON.stringify([project,schema,resource!==null]);
 }
 
+// Fetch response metadata belongs to one read. Its framing may differ
+// across two reads, but must not change while consuming one body.
+// Do not persist transport IDs, log them or include them in a receipt.
+const replyFields=['age','warning','trailer','cf-cache-status','x-cache','cache-status',
+  'content-type','content-length','transfer-encoding','content-encoding','content-range','range-unit'];
+function watchReply(headers){
+  const id=headers.get('sb-request-id');
+  const fields=replyFields.map(k=>headers.get(k));
+  let consistent=id===null || /^[a-zA-Z0-9._:-]{1,128}$/.test(id);
+  return {
+    observe(current){
+      consistent=consistent && current.get('sb-request-id')===id &&
+        replyFields.every((k,i)=>current.get(k)===fields[i]);
+    },
+    evidence(){
+      return {consistent,requestTag:id===null || !consistent?null:hash('sha256',id)};
+    },
+  };
+}
+
 // A purpose-limited PostgREST role may read a decision, never write a policy.
 // Do not use the service role, a caller session or the operational RPC here.
 async function decision(transport, reader, anon, binding, op, guard, checkReader) {
@@ -96,13 +116,14 @@ async function decision(transport, reader, anon, binding, op, guard, checkReader
     headers:{'Content-Type':'application/json',apikey:anon,Authorization:'Bearer '+reader},
     body:JSON.stringify({p_binding:binding,p_op:op,p_nonce:nonce}),
   });
-  let scope;
+  let scope,reply;
   if(proof){
     try {
       checkReader();
       checkTime();
       insist(!signal.aborted);
       scope=proofScope(result,binding,endpoint);
+      reply=watchReply(result.headers);
     } catch(error) {
       // No decision body is needed once the local authority is lost.
       try { void result.body?.cancel?.().catch(()=>{}); } catch {}
@@ -122,6 +143,7 @@ async function decision(transport, reader, anon, binding, op, guard, checkReader
       checkReader();
       checkTime();
       insist(chunk instanceof Uint8Array && proofScope(result,binding,endpoint)===scope);
+      reply.observe(result.headers);
     }
     bytes+=chunk.byteLength;
     insist(!signal.aborted && bytes<=32768);
@@ -131,6 +153,7 @@ async function decision(transport, reader, anon, binding, op, guard, checkReader
   insist(!signal.aborted && bytes>0);
   if(proof){
     checkTime();
+    reply.observe(result.headers);
     insist(proofScope(result,binding,endpoint)===scope && matchesReaderResponse(result,endpoint,bytes));
   }
   const raw=new TextDecoder('utf-8',{fatal:true,ignoreBOM:op==='proof'}).decode(Buffer.concat(chunks));
@@ -148,13 +171,13 @@ async function decision(transport, reader, anon, binding, op, guard, checkReader
       typeof policy_digest==='string' && /^[a-f0-9]{64}$/.test(policy_digest) &&
       canonical(stopped_at) && canonical(observed_at) && stopped_at<=observed_at &&
       (committed_at===null || (canonical(committed_at) && stopped_at<=committed_at && committed_at<=observed_at)));
-    return {value,scope};
+    return {value,scope,...reply.evidence()};
   }
   insist(typeof value?.policy==='string' && Buffer.byteLength(value.policy)<=8192 &&
     Number.isSafeInteger(value.revision) && value.revision>0 &&
     exact(value,{nonce,op,enabled:true,stopped:false,revision:value.revision,
       policy:value.policy,policy_digest:hash('sha256',value.policy)}));
-  return proof?{value,scope}:value;
+  return proof?{value,scope,...reply.evidence()}:value;
 }
 
 // Do not latch client input. Only a trusted local configuration failure

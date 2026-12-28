@@ -2,7 +2,7 @@ import '../managed-setup/offline.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {hash,randomUUID} from 'node:crypto';
-import {verifyProof,verifyProofRecords,verifyProofUse,verifyProofSequence} from './check/proof-evidence.mjs';
+import {verifyProof,verifyProofRecords,verifyProofUse,verifyProofSequence,verifyObservedSequence} from './check/proof-evidence.mjs';
 import {syntheticHistory,fixturePin,fixtureSource,fixtureSeal,fixtureRegister} from './check/history-fixture.mjs';
 
 // Purely fictional records on a fixed clock.
@@ -1242,11 +1242,12 @@ function seriesCase(){
   return {first,bundle,builds,unlisted,retired,original};
 }
 
-function sequenceDigest(runs){
+function sequenceDigest(runs,observed){
   const sha=b=>hash('sha256',b);
   const parts=runs.map(b=>[b[5],b[7],sha(b[1]),
     ...['first','rotation','second','interrupted','warm','cold'].map(k=>sha(b[0][k]))]);
-  return sha(JSON.stringify(['rva456-sequence-v1',parts]));
+  return sha(JSON.stringify(observed?['rva456-observed-v1',sha(observed),parts]:
+    ['rva456-sequence-v1',parts]));
 }
 
 test('proof series retains an unlisted same-head rebuild and an abandoned reservation across three uses',()=>{
@@ -1344,3 +1345,128 @@ for(const level of ['runs','tuple']){
     assert.equal(called,false);
   });
 }
+
+test('proof 06aa4ef history cannot omit the parent even when both snapshots agree',()=>{
+  const {stamp,check,pinFor,sourceFor,priorFor}=sample();
+  const rows=syntheticHistory().filter(b=>JSON.parse(b).deploy!=='6b3208c762c03cfeb05b120f');
+  assert.equal(check(encode(stamp),rows,pinFor(rows),fixtureSeal(sourceFor(rows)),priorFor(rows)),false);
+});
+
+test('proof 06aa4ef history rejects an otherwise consistent exercise on the preceding preview',()=>{
+  const review={...plan(),head:'06aa4ef48c4f118f928909d40a9a6b7bbefc978c',deploy:'6b3208c762c03cfeb05b120f'};
+  assert.equal(verifyProof(transcript(review),review),false);
+});
+
+// Independent observations are intentionally incomplete. Even a single
+// preserved row is material when all supplied exports agree on its omission.
+function minimumCase(){
+  const {first,bundle,unlisted,builds,retired}=seriesCase();
+  const runs=[first,bundle(1)];
+  const {complete,next,total,records,...scope}=JSON.parse(first[8]);
+  const at=(stamp,ms)=>({head:null,deploy:null,proofRun:null,published_at:null,...stamp,observed_at:time(ms)});
+  const ordinary=at(unlisted,0),abandoned=at({proofRun:retired},0);
+  const firstUse=at(builds[0],1000),secondUse=at(builds[1],172801000);
+  const through=JSON.parse(runs[1][6]).through;
+  const file=(...rows)=>({...scope,through,kind:'observed-minimum',total:rows.length,records:rows});
+  return {runs,at,file,ordinary,abandoned,firstUse,secondUse};
+}
+function observed(runs,record){
+  const bytes=encode(record);
+  return verifyObservedSequence(runs,bytes,sequenceDigest(runs,bytes));
+}
+
+test('proof minimum covers unlisted, abandoned and completed observations across snapshots',()=>{
+  const {runs,file,ordinary,abandoned,firstUse,secondUse}=minimumCase();
+  assert.ok(observed(runs,file(secondUse,ordinary,firstUse,abandoned)));
+  assert.ok(observed(runs,file(abandoned)));
+  const single={...file(firstUse),through:firstUse.observed_at};
+  assert.ok(observed(runs.slice(0,1),single));
+  assert.equal(observed(runs.slice(0,1),file(firstUse)),false);
+});
+for(const [label,change] of [
+  ['unlisted ordinary build',s=>({...s.ordinary,deploy:'f'.repeat(24)})],
+  ['abandoned reservation',s=>({...s.abandoned,proofRun:randomUUID()})],
+  ['abandoned ID assigned a build',s=>({...s.abandoned,proofRun:s.firstUse.proofRun})],
+  ['built ID changed to abandoned',s=>({...s.firstUse,proofRun:s.abandoned.proofRun})],
+  ['ordinary preview repurposed for proof',s=>({...s.firstUse,proofRun:null})],
+  ['disposable preview relabeled ordinary',s=>({...s.ordinary,proofRun:randomUUID()})],
+  ['reassigned head',s=>({...s.firstUse,head:'f'.repeat(40)})],
+  ['reassigned exercise',s=>({...s.firstUse,proofRun:s.secondUse.proofRun})],
+  ['published preview',s=>({...s.ordinary,published_at:time(0)})],
+  ['empty identity',s=>s.at({},0)],
+  ['unknown field',s=>({...s.ordinary,extra:true})],
+  ['uncovered time',s=>({...s.firstUse,observed_at:time(173400001)})],
+  ['invalid calendar date',s=>({...s.firstUse,observed_at:'1970-01-00T00:00:00.000Z'})],
+  ['ambiguous time',s=>({...s.firstUse,observed_at:'1970-01-01T00:00:01'})],
+]){
+  test('proof minimum rejects '+label+' despite agreement of full exports',()=>{
+    const s=minimumCase();
+    assert.ok(verifyProofSequence(s.runs,sequenceDigest(s.runs)));
+    assert.equal(observed(s.runs,s.file(change(s))),false);
+  });
+}
+for(const [label,patch] of [
+  ['repository',{repository:'different'}],['project',{project:'other'}],['site',{site:'unknown'}],
+  ['PR',{pr:457}],['branch',{branch:'different'}],['context',{context:'different'}],
+  ['version',{version:2}],['kind',{kind:'complete'}],['count',{total:2}],
+  ['completion claim',{complete:true}],['overshoot',{through:time(173400001)}],
+  ['earlier cutoff',{through:time(-1)}],
+]){
+  test('proof minimum rejects wrong '+label+' under an otherwise matching pin',()=>{
+    const {runs,file,ordinary}=minimumCase();
+    assert.equal(observed(runs,{...file(ordinary),...patch}),false);
+  });
+}
+for(const [label,rows] of [
+  ['empty list',()=>[]],
+  ['duplicate ordinary build',s=>[s.ordinary,{...s.ordinary,observed_at:time(1000)}]],
+  ['duplicate disposable build',s=>[s.firstUse,{...s.firstUse,observed_at:time(2000)}]],
+  ['duplicate unbuilt reservation',s=>[s.abandoned,{...s.abandoned,observed_at:time(1)}]],
+]){
+  test('proof minimum rejects '+label,()=>{
+    const s=minimumCase();
+    assert.equal(observed(s.runs,s.file(...rows(s))),false);
+  });
+}
+for(const delta of [-1,0,1]){
+  test('proof minimum enforces inclusive first covering snapshot at offset '+delta,()=>{
+    const {first,bundle,unlisted,retired}=seriesCase();
+    const {records,complete,next,total,...scope}=JSON.parse(first[8]);
+    const extra={...unlisted,deploy:'f'.repeat(24)};
+    const late=randomUUID();
+    const runs=[first,bundle(1,{extra:[unlisted,extra],unused:[retired,late]})];
+    const through=JSON.parse(runs[1][6]).through;
+    const observed_at=time(600000+delta);
+    for(const stamp of [{...extra,proofRun:null},{head:null,deploy:null,proofRun:late}]){
+      const row={...stamp,observed_at,published_at:null};
+      assert.equal(observed(runs,{...scope,through,kind:'observed-minimum',total:1,records:[row]}),delta===1);
+    }
+  });
+}
+test('proof minimum requires an independent digest over exact observation bytes and ordered reviews',()=>{
+  const {runs,file,ordinary,abandoned}=minimumCase();
+  const bytes=encode(file(ordinary,abandoned)),pin=sequenceDigest(runs,bytes);
+  const old=sequenceDigest(runs);
+  assert.ok(verifyObservedSequence(runs,bytes,pin));
+  assert.equal(verifyObservedSequence(runs,bytes,old),false);
+  assert.equal(verifyProofSequence(runs,old,bytes),false);
+  assert.equal(verifyObservedSequence(runs,undefined,old),false);
+  assert.equal(verifyObservedSequence(runs,null,pin),false);
+  assert.equal(verifyObservedSequence(runs,bytes),false);
+  assert.equal(verifyObservedSequence(runs,bytes,pin,{}),false);
+  assert.equal(verifyObservedSequence(runs,encode(file(ordinary)),pin),false);
+  assert.equal(verifyObservedSequence(runs,Buffer.concat([bytes,Buffer.from(' ')]),pin),false);
+  const shared=new Uint8Array(new SharedArrayBuffer(bytes.length));
+  shared.set(bytes);
+  assert.equal(verifyObservedSequence(runs,shared,pin),false);
+  assert.equal(verifyObservedSequence(runs.toReversed(),bytes,pin),false);
+});
+test('proof minimum rejects ambiguous original bytes even if the supplied digest matches',()=>{
+  const {runs,file,abandoned}=minimumCase();
+  const bytes=encode(file(abandoned));
+  for(const raw of [Buffer.from(bytes.toString().replace('"total":1','"total":1,"total":1')),
+      Buffer.from(bytes.toString().replace('"total":1','"total":1.0')),
+      Buffer.concat([bytes,Buffer.alloc(32768,32)]),Buffer.concat([Buffer.from([239,187,191]),bytes])]){
+    assert.equal(verifyObservedSequence(runs,raw,sequenceDigest(runs,raw)),false);
+  }
+});

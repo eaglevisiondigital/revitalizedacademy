@@ -121,21 +121,26 @@ export async function nonbillingProof(request,env,context,build,transport,worker
   // Scope belongs to one pair of observations. Check it after observing
   // valid authority so an inconsistent pair cannot erase a rotation or
   // a stop, and never return scope metadata in a receipt.
-  let first,firstScope;
+  let first,firstScope,firstTag;
   for(let i=0;i<2;i++){
-    const {value,scope}=await read();
-    firstScope??=scope;
+    const {value,scope,consistent,requestTag}=await read();
+    if(i===0){firstScope=scope;firstTag=requestTag;}
+    // An optional transport ID can contradict two independent reads. It
+    // never replaces either nonce or grants permission. Apply this check
+    // only after retaining any valid higher revision or terminal stop.
+    const paired=consistent && scope===firstScope &&
+      (i===0 || (firstTag===null ? requestTag===null : requestTag!==null && requestTag!==firstTag));
     check(pin===guard.operatorPin(env));
     if(value.stopped){
       guard.observe(value);
-      check(scope===firstScope);
+      check(paired);
       const {nonce,revision,policy_digest,stopped_at,committed_at,observed_at}=value;
       reads.push({nonce,revision,policy_digest,stopped_at,committed_at,observed_at});
       return held();
     }
     const policy=uniqueProofObject(value.policy);
     reads.push(grant(value,binding,pin,policy,guard));
-    check(scope===firstScope);
+    check(paired);
     if(first && (value.policy!==first.policy || value.revision!==first.revision ||
         value.policy_digest!==first.policy_digest)) return held();
     first=value;

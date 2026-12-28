@@ -297,17 +297,53 @@ function dense(input,min,max){
   });
 }
 
+// An independently retained minimum can include a build omitted from every
+// complete export or a reservation abandoned without a build. It never
+// asserts completeness. Every observation needs a covering full snapshot.
+function coversMinimum(minimum,ordered){
+  if(!scoped(minimum,['kind','total','records']) || minimum.kind!=='observed-minimum' ||
+     minimum.through>ordered.at(-1).through || !Array.isArray(minimum.records) ||
+     !minimum.records.length || minimum.total!==minimum.records.length) return false;
+  const deployments=new Set(),reservations=new Set(),bySnapshot=new Map();
+  for(const record of minimum.records){
+    if(!shape(record,['observed_at','head','deploy','proofRun','published_at']) ||
+       !utc(record.observed_at) || record.observed_at>minimum.through) return false;
+    const {observed_at,...row}=record;
+    if(row.deploy!==null){
+      if(deployments.has(row.deploy)) return false;
+      deployments.add(row.deploy);
+    }
+    if(row.proofRun!==null){
+      if(reservations.has(row.proofRun)) return false;
+      reservations.add(row.proofRun);
+    }
+    // Full snapshots have already been validated as cumulative. Membership
+    // in the first one at or after the observation covers all later ones.
+    const snapshot=ordered.find(s=>s.through>=observed_at);
+    if(!snapshot) return false;
+    if(!bySnapshot.has(snapshot)) bySnapshot.set(snapshot,[]);
+    bySnapshot.get(snapshot).push(row);
+  }
+  for(const [snapshot,records] of bySnapshot){
+    if(!retainsRows({records},snapshot)) return false;
+  }
+  return true;
+}
+
 // Offline only. Each tuple has the same arguments as verifyProofUse.
 // Replay every reviewed observation, even checkpoints shared by several
 // completed exercises. A final export alone can hide a temporary omission.
-export function verifyProofSequence(bundles,sequencePin){
+function compareReviews(bundles,sequencePin,observationBytes){
   try {
     if(!hex(sequencePin,64)) return false;
+    const bytes=observationBytes===undefined?null:snapshot(observationBytes);
     const series={used:new Set(),observations:[],entries:[]};
-    for(const bundle of dense(bundles,2,16)){
+    for(const bundle of dense(bundles,bytes?1:2,16)){
       if(!matchesUse(...dense(bundle,12,12),series)) return false;
     }
-    if(sequencePin!==sha(JSON.stringify(['rva456-sequence-v1',series.entries]))) return false;
+    const domain=bytes?['rva456-observed-v1',sha(bytes),series.entries]:
+      ['rva456-sequence-v1',series.entries];
+    if(sequencePin!==sha(JSON.stringify(domain))) return false;
     const ordered=series.observations.sort((a,b)=>a.through<b.through?-1:a.through>b.through?1:0);
     for(let i=1;i<ordered.length;i++){
       const earlier=ordered[i-1],later=ordered[i];
@@ -316,10 +352,21 @@ export function verifyProofSequence(bundles,sequencePin){
         if(earlier.total!==later.total || !retainsRows(earlier,later)) return false;
       } else if(!preservesCheckpoint(earlier,later)) return false;
     }
-    return true;
+    return bytes===null || coversMinimum(readRecord(bytes),ordered);
   } catch {
     return false;
   }
+}
+
+export function verifyProofSequence(bundles,sequencePin){
+  return arguments.length===2 && compareReviews(bundles,sequencePin);
+}
+
+// Keep explicitly observed evidence distinct from sequence-only review.
+// A missing file or an older digest cannot fall back to a weaker comparison.
+export function verifyObservedSequence(bundles,observationBytes,reviewPin){
+  return arguments.length===3 && observationBytes!==undefined &&
+    compareReviews(bundles,reviewPin,observationBytes);
 }
 
 // Structural comparison for trusted in-memory fixtures. It cannot establish

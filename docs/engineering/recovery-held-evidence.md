@@ -2,7 +2,7 @@
 
 **28 December 2026 CST · Draft #456 · H5, H7 and H10 BLOCKED**
 
-DT’s accepted baseline is [60822f2](https://github.com/eaglevisiondigital/revitalizedacademy/commit/60822f2012f954e608f3e58ea294bf6c06fb2869). This review compares archived TEST evidence and preview metadata only. No hosted action or permission is included.
+DT’s accepted baseline is [06aa4ef](https://github.com/eaglevisiondigital/revitalizedacademy/commit/06aa4ef48c4f118f928909d40a9a6b7bbefc978c). This review compares archived TEST evidence and preview metadata only. No hosted action or permission is included.
 
 | Item | Outside fact still missing | What the archive establishes |
 |---|---|---|
@@ -32,17 +32,19 @@ The fifth cancellation was a manual failure in slot 3. Slot 7 contained only the
 
 The [sender and sole recipient](../../scripts/staging/recovery/mail.mjs#L56-L67) must match the complete approved settings. A newly named address alone does not establish a match. Under the [held eligibility rules](../../scripts/staging/recovery/phase-a.sql#L500-L521), a decline notice belongs to the current unpaid attempt on its UTC queue date. [Recovery cancels queued notices](../../scripts/staging/recovery/schema.sql#L409-L410). Each success receipt needs a linked CA$99 posting for the correct invoice, attempt and version 2 payment method.
 
+**What counts as an arrival.** The [transport result](../../scripts/staging/recovery/mail.mjs#L106-L114) records an acknowledgement as `message_id`. Only independent inbox evidence supplies the RFC Message-ID and arrival time for that exact message. An [unresolved earlier release](../../scripts/staging/recovery/phase-a.sql#L463-L477) blocks later jobs in the exercise. An uncertain transport result establishes neither receipt nor permission to send again.
+
 The earlier #350 destination is personal and carries no current #456 authorization. [G1 delivery and G2 inbox verification](recovery-test-20261226.md#L87-L88) remain separate holds. The archived jobs are unchanged.
 
 ## H7 · Refund
 
 **Missing fact.** Independent final settlement of a specific eligible, unvoided TEST sale with a positive refundable balance. The necessary record links the final settlement event and timestamp to that sale, TEST account, original CAD amount and all prior reversals. An empty list of unsettled transactions cannot establish settlement of that sale.
 
-The [six protected originals](recovery-test-20261226.md#L21) remain excluded. The separate CA$3.00 void left CA$0.00 net. The archive establishes no eligible sale. The original sale, final settlement and available refundable balance must all refer to the same TEST transaction. Settlement alone would establish eligibility only. A void, an authorization or a first-payment callback cannot substitute for the settlement record. The separate refund decision remains held, and a confirmed refund, one matching ledger adjustment and reconciled remaining balance are absent.
+The [six protected originals](recovery-test-20261226.md#L21) remain excluded. The separate CA$3.00 void left CA$0.00 net. The archive establishes no eligible sale. The original sale, final settlement and available refundable balance must all refer to the same TEST transaction. Settlement alone would establish eligibility only. A void, an authorization or a first-payment callback cannot substitute for the settlement record. There is no settlement reference, timestamp and positive balance tied to one eligible original in this evidence. The separate refund decision remains held, and a confirmed refund, one matching ledger adjustment and reconciled remaining balance are absent.
 
 ## H10 · Gift cards
 
-**Missing fact.** One funded hosted TEST gift order on an isolated gift service with a matching sale, signed funding event and exactly one stored-value credit. The [funding rules](gift-live.md#L15-L19) also require independent transaction confirmation and a single cash posting. No service was present in the archived TEST catalog. The [documented release](gift-live.md#L31-L33) is live-only and has no TEST fallback.
+**Missing fact.** One funded hosted TEST gift order on an isolated gift service with a matching sale, signed funding event and exactly one stored-value credit. The [funding rules](gift-live.md#L15-L19) also require independent transaction confirmation and a single cash posting. No service was present in the archived TEST catalog. Independent confirmation must include the completed sale’s successful settlement action. An order ID, generic transaction acknowledgement or an offline balance cannot establish that event. The [documented release](gift-live.md#L31-L33) is live-only and has no TEST fallback.
 
 | Evidence for the same order | What remains unproven |
 |---|---|
@@ -58,4 +60,4 @@ The [CA$10.01 fixture](gift-live.md#L47) reconciled CA$10.00 and CA$0.01 debits 
 
 This offline review checked eight retained file digests. Three archived TEST snapshots matched apart from the read time. The last snapshot was December 26 at 16:36:32 UTC. Six of eight first payments remain proven at CA$2,716.00 TEST. The CA$3.00 void remains net zero.
 
-The minimum inventory includes 31 ordinary #456 deployments through `6b31feec053852fb2a4c64b1` and excludes five confirmed sibling previews. The [offline metadata comparison](recovery-test-20261226.md#ordinary-preview-inventory) matched all 31 commits in parent order. Two metadata captures agreed on the deployment IDs and on 93 Netlify check runs and 62 commit statuses. This evidence covers preview ownership only. It supplies no delivery, settlement or gift funding event. The retained checkpoints and decision responses used by the offline tests are synthetic. No independent record covers every unlisted build or abandoned reservation. Complete history and existing preview reader binding remain unproven. Decisions 01–04, prerequisite B and Phase B remain held for David. No new transaction or delivery occurred.
+The minimum inventory includes 32 ordinary #456 deployments through `6b3208c762c03cfeb05b120f` and excludes five confirmed sibling previews. The [offline metadata comparison](recovery-test-20261226.md#ordinary-preview-inventory) matched all 32 commits in parent order. Two metadata captures agreed on the deployment IDs and on 96 Netlify check runs and 64 commit statuses. This evidence covers preview ownership only. It supplies no delivery, settlement or gift funding event. Both captures also matched the previous 31 records and the separately preserved metadata for `06aa4ef`. The observation lists, full checkpoints and decision responses in the offline tests are synthetic. No independent record covers every unlisted build or abandoned reservation. Complete history and existing preview reader binding remain unproven. Decisions 01–04, prerequisite B and Phase B remain held for David. No new transaction or delivery occurred.

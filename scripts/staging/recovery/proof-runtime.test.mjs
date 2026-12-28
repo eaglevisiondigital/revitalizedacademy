@@ -1830,3 +1830,107 @@ test('proof reader omits stop evidence when only one response identifies the res
   assert.equal(next.body.reads.length,1);
   assert.equal(next.body.reads[0].revision,2);
 });
+
+// A response identifier, when supplied, belongs to one individual read.
+// It is a consistency check only. Never expose it in the proof receipt.
+const readerTrace=n=>({'sb-request-id':'synthetic-request-'+n});
+test('proof reply metadata permits distinct IDs without echoing them',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  f.headers=readerTrace;
+  const response=await f.request();
+  assert.equal(response.status,200);
+  assert.ok(!JSON.stringify(response).includes('synthetic-request-'));
+  f.headers=()=>({});
+  assert.equal((await f.request()).status,200);
+});
+test('proof reply metadata denies the same ID on two reads even with separate nonces',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  f.headers=()=>readerTrace(1);
+  assert.deepEqual(await f.request(),denied);
+  assert.equal(f.calls.length,2);
+  f.headers=readerTrace;
+  assert.equal((await f.request()).status,200);
+});
+for(const read of [1,2]){
+  for(const [name,patch] of [
+    ['omitted',{}],['empty',{'sb-request-id':''}],
+    ['merged',{'sb-request-id':'first, second'}],
+    ['two tokens',{'sb-request-id':'first second'}],
+    ['oversized',{'sb-request-id':'a'.repeat(129)}],
+  ]){
+    test('proof reply metadata denies '+name+' ID on read '+read,async t=>{
+      const f=setup(t);
+      f.publish(1);f.state.enabled=true;
+      f.headers=n=>n===read?patch:readerTrace(n);
+      assert.deepEqual(await f.request(),denied);
+      assert.equal(f.calls.length,read===1 && name!=='omitted'?1:2);
+    });
+  }
+  for(const [field,value] of [
+    ['sb-request-id','different-id'],['age','1'],['x-cache','HIT'],['cf-cache-status','HIT'],
+    ['cache-status','edge; hit'],['warning','110 stale'],['content-range','0-0/2'],
+    ['range-unit','bytes'],['content-type','text/plain'],['content-encoding','gzip'],
+    ['transfer-encoding','chunked'],['content-length','1'],['trailer','age'],
+  ]){
+    test('proof reply metadata rejects transient '+field+' change on read '+read,async t=>{
+      const f=setup(t);
+      f.publish(1);f.state.enabled=true;
+      f.headers=readerTrace;
+      let headers;
+      f.observeResponse=(res,n)=>{if(n===read) headers=res.headers;};
+      f.fragments=(bytes,n)=>({async *[Symbol.asyncIterator](){
+        yield bytes.subarray(0,1);
+        if(n!==read){yield bytes.subarray(1);return;}
+        const initial=headers.get(field);
+        headers.set(field,value);
+        yield bytes.subarray(1,2);
+        if(initial===null) headers.delete(field);
+        else headers.set(field,initial);
+        yield bytes.subarray(2);
+      }});
+      assert.deepEqual(await f.request(),denied);
+      assert.equal(f.calls.length,read);
+    });
+  }
+}
+test('proof reply metadata permits distinct transfer framing across complete reads',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  f.headers=n=>({...readerTrace(n),...(n===1?{'transfer-encoding':'chunked'}:{'content-encoding':'identity'})});
+  assert.equal((await f.request()).status,200);
+});
+test('proof reply metadata withholds repeated-ID stop receipt while retaining terminal denial',async t=>{
+  const f=setup(t);
+  let original;
+  f.publish(1);f.state.enabled=true;
+  f.adjust=v=>{original??=v;return v;};
+  f.headers=()=>readerTrace(1);
+  const resume=await f.pauseSecondRead();
+  f.stageStop();f.commitStop();
+  assert.deepEqual(await resume(),denied);
+  f.headers=readerTrace;
+  f.adjust=v=>({...original,nonce:v.nonce});
+  assert.deepEqual(await f.request(),denied);
+  f.adjust=v=>v;
+  const stopped=await f.request();
+  assert.equal(stopped.status,403);
+  assert.equal(stopped.body.reads.length,1);
+  assert.equal(stopped.body.reads[0].revision,2);
+});
+test('proof reply metadata keeps the rotation floor when response IDs agree incorrectly',async t=>{
+  const f=setup(t);
+  let original;
+  f.publish(1);f.state.enabled=true;
+  f.adjust=v=>{original??=v;return v;};
+  f.headers=()=>readerTrace(2);
+  const resume=await f.pauseSecondRead();
+  f.publish(2);
+  assert.deepEqual(await resume(),denied);
+  f.headers=readerTrace;
+  f.adjust=v=>({...original,nonce:v.nonce});
+  assert.deepEqual(await f.request(),denied);
+  f.adjust=v=>v;
+  assert.equal((await f.request()).status,200);
+});

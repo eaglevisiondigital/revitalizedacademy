@@ -1,3 +1,7 @@
+## Draft #456 · Independent observations and reader consistency · Dec 28, 2026
+
+The two [metadata comparisons](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) matched 32 ordinary previews through `06aa4ef`. The offline review checks earlier build and reservation observations against the first covering snapshot. Nonbilling reads reject changing response metadata and conflicting transport identifiers. Complete history and the deployed reader binding remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Day 7 still has only a terminal notice. Both SQL overlays remain unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B remain held.
+
 ## Draft #456 · Continuity across completed reviews · Dec 28, 2026
 
 Two [metadata captures](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) matched 31 ordinary previews through `60822f2`. Offline checks now retain each completed exercise, unlisted build and abandoned reservation across the supplied records. Proof reads reject conflicting resource locations. Complete history and hosted reader binding remain unproven. [H5](docs/engineering/recovery-held-evidence.md) still lacks a separate day 7 failure event as well as delivery evidence. H7 and H10 remain blocked. Both overlays remain unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B remain held.
