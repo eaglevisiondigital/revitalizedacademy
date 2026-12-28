@@ -23,7 +23,8 @@ const validSpec=s=>s?.fixture?.isolatedMail===true&&s.users?.coach?.id===s.fixtu
   /^[a-f0-9-]{36}$/.test(s.users?.coach?.id)&&/^[a-f0-9]{32,128}$/.test(s.codes?.coach)&&
   /^[a-z0-9._+-]+@example\.invalid$/i.test(s.fixture.member?.email);
 
-async function run({receive,dir='walk-459'}){
+async function run({receive,dir='walk-459',readOnly=false}){
+  const label=readOnly?'cleanup-readback':'coach-cancellation';
   fs.mkdirSync(dir,{recursive:true});
   assert.equal(fs.readdirSync(dir).length,0);
   const report={origin,commit,projectRef,started:now(),run:process.env.GITHUB_RUN_ID,
@@ -75,7 +76,7 @@ async function run({receive,dir='walk-459'}){
     assert(configOK(config));
     stage='approval';
     const spec=await receive(config.supabaseKey);
-    assert(validSpec(spec));
+    assert(validSpec(spec)&&spec.fixture.scope===(readOnly?'cleanup':'cancel'));
     const id=spec.users.coach.id;
     report.authorized=await receipt();
     report.mailIsolationConfirmedByOperator=true;
@@ -97,7 +98,7 @@ async function run({receive,dir='walk-459'}){
           const rpc=url.pathname.match(/^\/rest\/v1\/rpc\/([a-z_]+)$/)?.[1];
           // The page-level fence admits only vetted reads and the exact
           // expected cancellation during walk(). No delivery or booking creation.
-          if(gateReads.has(rpc)||walking&&rpc==='update_team_calendar_item')return route.continue();
+          if(gateReads.has(rpc)||!readOnly&&walking&&rpc==='update_team_calendar_item')return route.continue();
         }
       }
       return route.abort('blockedbyclient');
@@ -126,7 +127,7 @@ async function run({receive,dir='walk-459'}){
     record.at=now();
     record.matched=matched&&await auth('identity',id);
     assert(response.ok()&&record.matched);
-    stage='cancellation';
+    stage=readOnly?'cleanup-readback':'cancellation';
     await receipt();
     walking=true;
     try{check.details=await walk({page,role,origin,fixture:spec.fixture,shot,verifyDeploy:receipt})}
@@ -151,7 +152,13 @@ async function run({receive,dir='walk-459'}){
     await browser?.close().catch(()=>{});
     const details=check.details;
     const count=details?.slots?.length;
-    if(stage==='complete'&&record.signedOut&&details?.ok&&count>0&&
+    if(readOnly){
+      if(stage==='complete'&&record.signedOut&&details?.ok&&details.scheduled===0&&
+        details.checked===14&&count===2&&details.slots.every(s=>s.after==='cancelled'&&s.reloaded)&&
+        report.images.length===2&&!details.requests.some(r=>r.name==='update_team_calendar_item')){
+        check.outcome='pass';
+      }
+    }else if(stage==='complete'&&record.signedOut&&details?.ok&&count>0&&
        details.slots.every(s=>s.before==='scheduled'&&s.promptAccepted&&s.after==='cancelled'&&s.reloaded)&&
        report.images.length===2*count&&details.requests.filter(r=>r.name==='update_team_calendar_item'&&
          [200,204].includes(r.status)&&r.request).length===count){

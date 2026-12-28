@@ -132,7 +132,7 @@ module.exports=async function walk({page,role,origin,fixture,shot,verifyDeploy})
     check(targets.length===1&&row.status===status&&row.appointment_type===slot.kind&&
       row.staff_user_id===coach.id&&row.contact_id===member.contact&&row.email===member.email&&
       row.person_name===member.name&&row.staff_name===coach.name&&row.format==='Phone'&&
-      !row.location_url&&!row.journey_id&&!row.journey_step_id&&!row.series_id&&
+      !row.location_url&&!row.journey_id&&!row.journey_step_id&&(slot.series?slot.series===row.series_id:!row.series_id)&&
       Date.parse(row.scheduled_start)===Date.parse(slot.start)&&Date.parse(row.scheduled_end)>Date.parse(slot.start),
       'WRONG_APPOINTMENT');
     if(status==='scheduled'){
@@ -164,6 +164,44 @@ module.exports=async function walk({page,role,origin,fixture,shot,verifyDeploy})
     report.slots=slots(fixture);
     await page.route('**/*',fence);
     page.on('dialog',dialog);
+    if(fixture.scope==='cleanup'){
+      // A read of previously retired fixtures can never prove a Cancel action.
+      phase='read-only cleanup';
+      report.readOnly=true;
+      const nav=await page.goto(preview+'/portal/#calendar',{waitUntil:'domcontentloaded'});
+      check(nav?.ok()&&nav.headers()['x-nf-request-id'],'NO_PREVIEW_READ');
+      await page.locator('#portal-view.ra-shell-ready:not(.hidden)').waitFor();
+      await page.waitForFunction(()=>window.RA_PORTAL?.hasPermission('coaching.manage')===true);
+      await identify('coaching_session');
+      const rows=await page.evaluate(async({coach,member})=>{
+        const r=await window.RA_PORTAL.authClient.from('admin_team_calendar')
+          .select('item_id,item_type,status,scheduled_start,scheduled_end,series_id,frequency,occurrence_number')
+          .eq('staff_user_id',coach.id).eq('contact_id',member.contact).eq('email',member.email);
+        return r.error?null:r.data;
+      },{coach,member});
+      check(Array.isArray(rows)&&rows.length<1000,'SCOPED_CALENDAR_READ_FAILED');
+      report.scheduled=rows.filter(r=>r.status==='scheduled').length;
+      report.series=[];
+      for(const [frequency,count] of Object.entries({monthly:4,daily:3,weekly:3,biweekly:3})){
+        const first=rows.find(x=>x.item_id===fixture.first[frequency]);
+        check(first?.frequency===frequency&&uuid(first.series_id)&&first.occurrence_number===1,'SERIES_NOT_FOUND');
+        const all=rows.filter(r=>r.series_id===first.series_id);
+        check(all.length===count&&new Set(all.map(r=>r.item_id)).size===count&&
+          all.every(r=>r.status==='cancelled'&&r.item_type==='journey_appointment'),'SERIES_NOT_CANCELLED');
+        report.series.push({frequency,first:first.item_id,cancelled:all.length});
+      }
+      for(const slot of report.slots){
+        const row=rows.find(r=>r.item_id===slot.id&&r.item_type===slot.type);
+        check(row?.status==='cancelled','PRIOR_SLOT_NOT_CANCELLED');
+        slot.end=row.scheduled_end;
+        slot.series=row.series_id;
+        await inspect(slot,'cancelled');
+      }
+      check(report.scheduled===0&&fixture.consultation.id===fixture.first.monthly,'NOT_CLEAN');
+      report.checked=report.series.reduce((n,entry)=>n+entry.cancelled,1);
+      report.ok=!blocked;
+      return report;
+    }
     for(const slot of report.slots){
       const card=await inspect(slot,'scheduled');
       phase=slot.kind+' cancel';

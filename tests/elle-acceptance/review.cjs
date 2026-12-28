@@ -35,7 +35,7 @@ function guard() {
   if (!key || !requested.split(',').includes(walk)) return null;
   const reviewTest=walk==='459'?(git('log','-1','--format=%(trailers:key=Review-Test,valueonly)')||'booking'):
     walk==='426'?'roundb':'hosted';
-  if(walk==='459')assert(['remaining','cancel','booking'].includes(reviewTest));
+  if(walk==='459')assert(['remaining','cancel','cleanup','booking'].includes(reviewTest));
   assert(pr.base.ref==='codex/rva-elle-test-followup-20261227' && pr.number===464 && pr.base.sha===baseRevision && pr.state==='open');
   assert(/^[a-zA-Z0-9_-]{43}$/.test(key));
   return {key,reviewTest, file:path.join(env.RUNNER_TEMP,'elle-key-'+walk+'.pem'), audience:'rva-elle-'+walk+'-' + id + '-' + attempt};
@@ -81,7 +81,7 @@ async function receive(publishableKey) {
         const verifyRoles=walk==='426'?['member']:review.reviewTest==='remaining'?
           ['owner','member',...(spec.users.pricing?['pricing']:[])]:
           walk==='459'||spec.fixture.calendarOnly===true?['coach']:['female','male','coach'];
-        if(['remaining','cancel','roundb'].includes(review.reviewTest)){
+        if(['remaining','cancel','cleanup','roundb'].includes(review.reviewTest)){
           assert(spec.fixture.scope===review.reviewTest);
         }
         assert(Object.keys(spec.users).length===verifyRoles.length && new Set(verifyRoles.map(k=>spec.users[k].id)).size===verifyRoles.length);
