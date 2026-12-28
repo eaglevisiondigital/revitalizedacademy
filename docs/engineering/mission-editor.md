@@ -16,7 +16,7 @@ Remove the frontend entry point first if the feature must be paused. Retain the 
 
 ## Verification
 
-Run `node --test tests/health-mission.cjs tests/founder-queue.cjs tests/release-338-assets.cjs`. The standalone PostgreSQL tests in `tests/backend/held-roadmap-sections.cjs` describe their isolated PGlite setup. The TEST builder in `scripts/staging/mission-editor` packages only the review and member routes plus dependencies. Supply the TEST publishable key through the environment. Keep credentials, private text and account evidence outside the repository.
+Run `node --test tests/mission-editor-preview.cjs tests/health-mission.cjs tests/founder-queue.cjs tests/release-338-assets.cjs`. The standalone PostgreSQL tests in `tests/backend/held-roadmap-sections.cjs` describe their isolated PGlite setup. The TEST builder in `scripts/staging/mission-editor` packages only the review and member routes plus dependencies. Supply the TEST publishable key through the environment. Keep credentials, private text and account evidence outside the repository.
 
 See [editable preview scope](mission-editor-preview.md).
 

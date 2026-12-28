@@ -20,8 +20,9 @@ function preview(env, output) {
   assert.equal(env.CONTEXT, 'deploy-preview');
   assert.equal(env.NETLIFY, 'true');
   assert.equal(env.SITE_ID, 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06');
-  assert([env.HEAD, env.BRANCH].includes('codex/rva-mission-editor-20261227'));
-  assert.match(env.REVIEW_ID, /^[1-9]\d*$/);
+  assert.equal(env.REVIEW_ID, '462');
+  const refs = ['codex/rva-mission-editor-20261227', 'pull/462/head', 'refs/pull/462/head'];
+  assert([env.HEAD, env.BRANCH].some(ref => refs.includes(ref)));
   assert.match(env.COMMIT_REF, /^[a-f0-9]{40}$/);
   assert.match(env.DEPLOY_ID, /^[a-f0-9]{24}$/);
   const suffix = '--revitalizedacademy.netlify.app';
