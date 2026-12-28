@@ -8,11 +8,65 @@ function need(pass,reason,mismatch=false){
   if(!pass)throw Object.assign(Error('Acceptance check stopped'),{reason,mismatch});
 }
 const normalize=s=>s.replace(/\s+/g,' ').trim();
-const stale=s=>/(?:[$]|CAD|USD)\s*89(?:\.00)?(?![\d.])|\b89(?:\.00)?\s*(?:dollars?|a month|per month|\/month)/i.test(s);
+const stale=s=>/(?:[$]|\bCAD|\bUSD)\s*89(?!\d|[.,]\d*[1-9])|\b89(?:[.,]00)?\s*(?:dollars?\b|CAD\b|USD\b|\$|(?:\/|per |a |each )?\s*(?:month(?:ly)?|mo|mth)\b)/i
+  .test(normalize(s.normalize('NFKC')).replace(/eighty[- ]nine/gi,'89'));
 const advertised=s=>!stale(s)&&/\$99 a month/i.test(s)&&/3-month minimum/i.test(s)&&
   /\$267 for the first three months up front/i.test(s);
 const monthly=s=>/(CAD|USD) 99\.00\/month · 3-month minimum/i.test(s);
 const prepaid=s=>/(CAD|USD) 267\.00 for 3 months paid up front/i.test(s);
+// A saved agreement may be in USD. This new-enrollment walk is strictly CAD.
+const cadOffers=[
+  ['monthly','monthly','CAD 99.00/month · 3-month minimum'],
+  ['prepaid','prepaid','CAD 267.00 for 3 months paid up front'],
+  ['sixMonth','six-month','CAD 474.00 for 6 months'],
+  ['annual','annual','CAD 828.00 for 12 months']
+];
+async function reviewCadOffers(d,options,inspect){
+  const plans=options.filter(o=>o.code);
+  d.retiredLabel=options.some(o=>stale(o.text));
+  d.offers=plans.map(o=>({
+    code:/^holistic_foundations_(?:monthly_(?:99|flex)|(?:3|6|12)_month(?:_prepaid)?|annual(?:_established)?)$/.test(o.code)?o.code:'other',
+    disabled:o.disabled,retired:stale(o.text),
+    ...Object.fromEntries(cadOffers.map(([key,,text])=>[key,normalize(o.text)===text]))
+  }));
+  // Scan every enabled choice, even if a different choice is absent or wrong.
+  // Never retain free text from the program description or the contact drawer.
+  for(const [index,o] of plans.entries()){
+    const result=d.offers[index];
+    if(o.disabled)continue;
+    const match=cadOffers.find(([key])=>result[key]);
+    if(plans.some(other=>other!==o&&other.code===o.code)){
+      result.ambiguous=true;
+      continue;
+    }
+    try{
+      const {code,text,detail,body,images}=await inspect(o,match?.[1],index);
+      result.selected=code===o.code&&normalize(text)===normalize(o.text);
+      result.detail=normalize(detail)===normalize(o.text);
+      result.retiredPrice=stale(text)||stale(body);
+      if(images)result.images=images;
+    }catch(error){result.reason=reason(error)}
+  }
+  for(const [key,,expected] of cadOffers){
+    const found=d.offers.filter(o=>o[key]&&!o.disabled);
+    const item=d[key]={expected,option:found.length===1,outcome:'FAIL'};
+    if(!item.option){
+      item.reason=found.length?'DUPLICATE_OFFER':'APPROVED_PLAN_NOT_OFFERED';
+      continue;
+    }
+    const {code,selected,detail,retiredPrice,images,reason:blocked}=found[0];
+    Object.assign(item,{code,selected,detail,retiredPrice,images});
+    if(blocked)Object.assign(item,{outcome:'BLOCKED',reason:blocked});
+    else if(selected&&detail&&!retiredPrice&&images?.length===2)item.outcome='PASS';
+    else item.reason='ENROLLMENT_OFFER_MISMATCH';
+  }
+  d.retiredDetail=d.offers.some(o=>o.retiredPrice);
+  d.detailsScanned=d.offers.filter(o=>o.retiredPrice!==undefined).length;
+  need(!d.retiredLabel&&!d.retiredDetail,'RETIRED_PICKER_PRICE',true);
+  need(cadOffers.every(([key])=>d[key].option),'APPROVED_PLAN_NOT_OFFERED',true);
+  need(!cadOffers.some(([key])=>d[key].outcome==='FAIL'),'ENROLLMENT_OFFER_MISMATCH',true);
+  need(d.detailsScanned===plans.filter(o=>!o.disabled).length,'INCOMPLETE_PICKER_SCAN');
+}
 const describe=s=>({monthly:monthly(s),prepaid:prepaid(s),legacyNotice:advertised(s)&&/review the saved billing terms/i.test(s),
   retiredPriceVisible:stale(s),conflictingSavedMinimum:/saved minimum is/i.test(s)});
 function verifySaved(d,terms){
@@ -43,14 +97,17 @@ async function staffEditor(env){
   await check('staff-editor','catalog-editor',async d=>{
     const rights=await portal(env,'programs');
     d.canManage=rights.programs;
-    const card=page.locator('.program-catalog-card').filter({hasText:'Holistic Foundations'}).first();
+    const card=page.locator('.program-catalog-card').filter({
+      has:page.locator('.program-catalog-card-top strong').filter({hasText:/^Holistic Foundations$/i})
+    });
     await card.waitFor();
-    await shot('staff-catalog',card);
+    await shot('staff-catalog',card.locator('.program-catalog-price'));
     d.card=advertised(normalize(await card.innerText()));
     need(d.card,'WRONG_STAFF_OFFER',true);
     const edit=button(card,'Edit Program');
     d.editVisible=await edit.isVisible();
     need(d.canManage,'PROGRAMS_MANAGE_UNAVAILABLE');
+    need(d.editVisible&&await edit.isEnabled(),'EDITOR_CONTROL_UNAVAILABLE',true);
     await edit.click();
     const dialog=page.getByRole('dialog',{name:'Edit Program'});
     try{
@@ -60,9 +117,22 @@ async function staffEditor(env){
       const text=normalize(await intro.innerText());
       d.editorOffer=advertised(text);
       d.savedValuesDistinguished=/fields below show saved catalog values/i.test(text);
-      d.saveVisible=await button(dialog,'Save Program').isVisible();
-      d.monthlyFieldPresent=(await dialog.locator('[name="monthly_cents"]').count())===1;
-      need(d.editorOffer&&d.savedValuesDistinguished&&d.saveVisible&&d.monthlyFieldPresent,'EDITOR_TERMS_MISMATCH',true);
+      const save=button(dialog,'Save Program');
+      d.saveVisible=await save.isVisible();
+      d.saveEnabled=await save.isEnabled();
+      const form=dialog.locator('#program-catalog-form');
+      const field=name=>form.locator('[name="'+name+'"]');
+      d.programMatched=normalize(await field('program_name').inputValue())==='Holistic Foundations';
+      d.monthlyFieldPresent=await form.locator('input[type=number][name=monthly_cents]').count()===1;
+      const billing=await field('billing').inputValue();
+      d.fields={};
+      for(const key of ['program_name','description','inclusions','commitment_months','billing',
+        ...(billing==='recurring'?['weekly_cents','monthly_cents']:billing==='one_time'?['one_time_cents']:[])]){
+        d.fields[key]=await field(key).isVisible()&&await field(key).isEnabled();
+      }
+      need(d.editorOffer&&d.savedValuesDistinguished&&d.saveVisible&&d.saveEnabled&&d.programMatched&&
+        d.monthlyFieldPresent&&['recurring','one_time','coach'].includes(billing)&&Object.values(d.fields).every(Boolean),
+        'EDITOR_TERMS_MISMATCH',true);
     }finally{
       if(await dialog.isVisible()){
         await button(dialog,'Cancel').click();
@@ -183,25 +253,30 @@ async function staffPricing(env){
       }
       const program=page.locator('#lifecycle-program'),plan=page.locator('#lifecycle-plan');
       await program.selectOption('holistic-foundations');
-      const opts=await plan.locator('option').evaluateAll(list=>list.filter(o=>o.value).map(o=>({
-        code:o.value,text:o.textContent,disabled:o.disabled
+      const opts=await plan.locator('option').evaluateAll(list=>list.map(o=>({
+        code:o.value,text:o.label,disabled:o.disabled||o.hidden
       })));
-      need(opts.length>0,'NO_PLANS_RETURNED');
-      d.offers=opts.map(o=>({code:/^holistic_foundations_[a-z0-9_]+$/.test(o.code)?o.code:'other',
-        disabled:o.disabled,monthly:monthly(o.text),prepaid:prepaid(o.text),retired:stale(o.text)}));
       d.noSubmission=true;
-      await shot('enrollment-picker',page.locator('#lifecycle-choices'));
-      need(!opts.some(o=>stale(o.text)),'RETIRED_PICKER_PRICE',true);
-      for(const [key,checkLabel] of [['prepaid',prepaid],['monthly',monthly]]){
-        const opt=opts.find(o=>!o.disabled&&checkLabel(o.text));
-        if(!opt){d[key]={option:false};continue}
-        await plan.selectOption(opt.code);
-        const label=normalize(await page.locator('#lifecycle-plan-detail').innerText());
-        await shot('enrollment-'+key,page.locator('#lifecycle-choices'));
-        d[key]={option:true,detail:checkLabel(label),retiredPrice:stale(label)};
-        need(d[key].detail&&!d[key].retiredPrice,'ENROLLMENT_OFFER_MISMATCH',true);
-      }
-      need(d.monthly.option&&d.prepaid.option,'APPROVED_PLAN_NOT_OFFERED',true);
+      const choices=page.locator('#lifecycle-choices'),panel=page.locator('#lifecycle-plan-detail');
+      await shot('enrollment-picker',choices);
+      await reviewCadOffers(d,opts,async(opt,name,index)=>{
+        await plan.selectOption({value:opt.code});
+        const selected=await plan.evaluate(el=>({code:el.value,text:el.selectedOptions[0]?.label||''}));
+        // The app appends the selected price after the description and inclusions.
+        const heading=panel.locator(':scope > strong').last();
+        const body=await panel.innerText();
+        const detail=await heading.isVisible()?await heading.innerText():'';
+        let images;
+        if(name){
+          const base='enrollment-'+name+(opts.filter(o=>normalize(o.text)===normalize(opt.text)).length>1?'-'+index:'');
+          await shot(base,choices);
+          if(detail){
+            await shot(base+'-detail',heading);
+            images=[base+'.png',base+'-detail.png'];
+          }
+        }
+        return {...selected,detail,body,images};
+      });
     }finally{await closeDrawer(page).catch(()=>{})}
   });
   await part('billing-operations',async d=>{
@@ -353,4 +428,4 @@ async function workouts({page,check,f,navigate,ready,auth,shot,test}){
   });
 }
 module.exports={staffEditor,staffPricing,memberPricing,workouts,reason,uuid,synthetic,need,
-  guard:{advertised,monthly,prepaid,stale,exerciseResult}};
+  guard:{advertised,monthly,prepaid,stale,exerciseResult,reviewCadOffers}};

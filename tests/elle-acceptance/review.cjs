@@ -79,7 +79,8 @@ async function receive(publishableKey) {
         assert(/^web[0-9a-f]{8}$/.test(spec.run));
         assert(spec.fixture?.isolatedMail===true);
         const verifyRoles=walk==='426'?['member']:review.reviewTest==='remaining'?
-          ['owner','member',...(spec.users.pricing?['pricing']:[])]:
+          (spec.fixture.only==='staff-editor'?['owner']:spec.fixture.only==='workouts'?['member']:
+            ['owner','member',...(spec.users.pricing?['pricing']:[])]):
           walk==='459'||spec.fixture.calendarOnly===true?['coach']:['female','male','coach'];
         if(['remaining','cancel','cleanup','roundb'].includes(review.reviewTest)){
           assert(spec.fixture.scope===review.reviewTest);

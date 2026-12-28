@@ -33,11 +33,13 @@ const assets={
 };
 const now=()=>new Date().toISOString();
 const names=['staff-editor','private-pricing','workouts'];
-const permittedSeats=s=>['owner','member',...(s?.users?.pricing?['pricing']:[])];
+const permittedSeats=s=>s.fixture?.only==='staff-editor'?['owner']:
+  s.fixture?.only==='workouts'?['member']:['owner','member',...(s?.users?.pricing?['pricing']:[])];
 function validate(s){
   const f=s.fixture;
   assert(s?.origin===origin&&s.revision===commit&&s.projectRef===projectRef);
   assert(f?.isolatedMail===true&&f.scope==='remaining');
+  if(f.only!==undefined)assert(names.includes(f.only));
   const seats=permittedSeats(s);
   assert(seats.length===Object.keys(s.users).length&&seats.length===new Set(seats.map(k=>s.users[k]?.id)).size);
   assert(seats.every(k=>uuid(s.users[k]?.id)&&/^[a-f0-9]{32,128}$/.test(s.codes[k])));
@@ -166,14 +168,14 @@ async function run({receive,dir='walk-459'}){
       const env={page,record,check,shot,f,id,navigate,auth,ready,test,origin};
       if(owner){
         record.stage='staff';
-        await staffEditor(env);
-        await staffPricing(env);
+        if(out.checks['staff-editor'])await staffEditor(env);
+        if(out.checks['private-pricing'])await staffPricing(env);
       }
-      if(pricing){
+      if(pricing&&out.checks['private-pricing']){
         record.stage='member-pricing';
         await memberPricing(env);
       }
-      if(role==='member'){
+      if(role==='member'&&out.checks.workouts){
         record.stage='workouts';
         await workouts(env);
       }
@@ -204,12 +206,16 @@ async function run({receive,dir='walk-459'}){
     stage='approval';
     const spec=await receive(config.supabaseKey);
     validate(spec);
+    if(spec.fixture.only){
+      out.only=spec.fixture.only;
+      out.checks={[out.only]:out.checks[out.only]};
+    }
     out.authorized=await verify();
     out.mailIsolationConfirmedByOperator=true;
     stage='browser';
     browser=await require('playwright').chromium.launch({executablePath:process.env.RVA_CHROMIUM_EXECUTABLE,
       env:{HOME:process.env.HOME,PATH:process.env.PATH,LANG:'en_US.UTF-8'}});
-    for(const role of ['owner',...(spec.users.pricing?['pricing']:[]),'member'])await visit(role,spec);
+    for(const role of permittedSeats(spec))await visit(role,spec);
     stage='assets';
     await Promise.all(Object.entries(assets).map(async([file,expected])=>{
       const entry=out.assets[file]={expected,matched:false};
