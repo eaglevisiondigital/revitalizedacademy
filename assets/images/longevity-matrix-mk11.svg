@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-500 -500 1000 1000" width="1000" height="1000" role="img" aria-labelledby="title description">
+  <title id="title">The Longevity Matrix</title>
+  <desc id="description">Clockwise from the top. Cellular Hydration, Cellular Detoxification, Cellular Nourishment and Cellular Regeneration. The four focus areas are Energized, Refined, Athletic and Organized.</desc>
+  <defs>
+    <!-- A pair of concentric bands, with a clear channel for the green X. -->
+    <g id="sector">
+      <path d="M-294-375 A476 476 0 0 1 294-375 L179-260 A316 316 0 0 0-179-260Z"/>
+      <path d="M-169-250 A302 302 0 0 1 169-250 L78-159 A177 177 0 0 0-78-159Z"/>
+      <g fill="none" stroke="#15392c" stroke-width="4" stroke-linecap="round">
+        <path d="M-305-383 A490 490 0 0 1 305-383"/>
+        <path d="M-172-257 A309 309 0 0 1 172-257"/>
+      </g>
+    </g>
+    <path id="top" d="M-295-295 A417 417 0 0 1 295-295"/>
+    <path id="principle" d="M-254-254 A359 359 0 0 1 254-254"/>
+    <path id="focus" d="M-149-149 A211 211 0 0 1 149-149"/>
+    <path id="lower" d="M-260 260 A368 368 0 0 0 260 260"/>
+    <path id="lower-principle" d="M-306 306 A433 433 0 0 0 306 306"/>
+    <path id="lower-focus" d="M-164 164 A232 232 0 0 0 164 164"/>
+  </defs>
+  <style>
+    text { fill: #102c22; font-family: Inter, Arial, sans-serif; text-anchor: middle; font-weight: 700 }
+    .principle { font-size: 49px; letter-spacing: -1.5px }
+    .cellular { font-size: 33px; letter-spacing: 5px }
+    .focus { font-size: 31px; letter-spacing: .3px }
+    .value { font-size: 32px; letter-spacing: 1px }
+  </style>
+  <circle r="495" fill="#fffdf7"/>
+  <g fill="#7cdb92">
+    <rect x="-48" y="-487" width="96" height="974" rx="6" transform="rotate(-45)"/>
+    <rect x="-48" y="-487" width="96" height="974" rx="6" transform="rotate(45)"/>
+  </g>
+  <g class="value">
+    <text transform="rotate(45)" x="-316" y="11">TIME</text>
+    <text transform="rotate(-45)" x="318" y="11">HAPPINESS</text>
+    <text transform="rotate(45)" x="316" y="11">POWER</text>
+    <text transform="rotate(-45)" x="-318" y="11">FREEDOM</text>
+  </g>
+  <g id="energized">
+    <use href="#sector" fill="#fff89a"/>
+    <text class="cellular"><textPath href="#top" startOffset="50%">CELLULAR</textPath></text>
+    <text class="principle"><textPath href="#principle" startOffset="50%">Hydration</textPath></text>
+    <path fill="#15392c" d="M5-291 L-18-265 H-3 L-8-244 L17-274 H2Z"/>
+    <text class="focus"><textPath href="#focus" startOffset="50%">ENERGIZED</textPath></text>
+  </g>
+  <g id="refined" transform="rotate(90)">
+    <use href="#sector" fill="#f5b2b5"/>
+    <text class="cellular"><textPath href="#top" startOffset="50%">CELLULAR</textPath></text>
+    <text class="principle"><textPath href="#principle" startOffset="50%">Detoxification</textPath></text>
+    <path fill="#15392c" d="M-18-255 L-24-283 L-10-272 L0-289 L10-272 L24-283 L18-255Z M-18-251 H18 V-246 H-18Z"/>
+    <text class="focus"><textPath href="#focus" startOffset="50%">REFINED</textPath></text>
+  </g>
+  <g id="athletic">
+    <use href="#sector" fill="#9ae5f4" transform="rotate(180)"/>
+    <text class="cellular"><textPath href="#lower" startOffset="50%">CELLULAR</textPath></text>
+    <text class="principle"><textPath href="#lower-principle" startOffset="50%">Nourishment</textPath></text>
+    <circle cx="7" cy="251" r="6" fill="#15392c"/>
+    <path fill="none" stroke="#15392c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" d="M-18 269 L-9 258 L4 262 L12 270 L20 262 M3 262 L-6 274 L7 278 L2 291 M-6 274 L-14 284 L-24 284"/>
+    <text class="focus"><textPath href="#lower-focus" startOffset="50%">ATHLETIC</textPath></text>
+  </g>
+  <g id="organized" transform="rotate(-90)">
+    <use href="#sector" fill="#dbbcdf"/>
+    <text class="cellular"><textPath href="#top" startOffset="50%">CELLULAR</textPath></text>
+    <text class="principle"><textPath href="#principle" startOffset="50%">Regeneration</textPath></text>
+    <path fill="#15392c" d="M0-291 l10 6 v12 l-10 6 -10-6 v-12Z M-13-270 l10 6 v12 l-10 6 -10-6 v-12Z M13-270 l10 6 v12 l-10 6 -10-6 v-12Z"/>
+    <text class="focus"><textPath href="#focus" startOffset="50%">ORGANIZED</textPath></text>
+  </g>
+  <circle r="163" fill="#fffdf7" stroke="#15392c" stroke-width="6"/>
+  <circle r="151" fill="none" stroke="#b18845" stroke-width="2"/>
+  <path d="M0-60 C-48-120-52-2 0-60 S48 0 0-60Z" fill="none" stroke="#238449" stroke-width="8"/>
+  <text y="5" font-size="34" letter-spacing="1">LONGEVITY</text>
+  <text y="63" style="font:italic bold 52px Georgia,serif">Lifestyle</text>
+</svg>

@@ -218,3 +218,31 @@
 @media (min-width: 700px) {
   .roadmap-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.roadmap-matrix {
+  display: grid;
+  gap: 1rem;
+  align-items: center;
+  justify-items: center;
+}
+
+.roadmap-matrix img {
+  display: block;
+  width: min(100%, 28rem);
+  height: auto;
+}
+
+.roadmap-matrix ol {
+  margin: .8rem 0 0;
+  padding-left: 1.2rem;
+  line-height: 1.8;
+}
+
+.roadmap-matrix li::marker {
+  color: var(--roadmap-green);
+  font-weight: 700;
+}
+
+@media (min-width: 700px) {
+  .roadmap-matrix { grid-template-columns: 1fr minmax(0, 1.3fr); }
+}

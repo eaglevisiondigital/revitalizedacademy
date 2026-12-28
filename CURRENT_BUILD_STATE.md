@@ -1,3 +1,9 @@
+## Longevity Matrix MK11 and Founder review | December 27, 2026
+
+The homepage, webinar and member Roadmap share one Matrix. Its clockwise labels pair the order’s Cellular Hydration, Detoxification, Nourishment and Regeneration with the four areas in Justyn’s [MK11 reference](https://app.basecamp.com/6255808/buckets/48467554/chats/10192565480@10636864949). Family Health, the website invitation, video posters and web brand guide follow the same sequence. The linked video and archival downloads are unchanged.
+
+The Founder [chart and source answer controls](docs/ROADMAP_SAVE_LEARNING.md#driver-chart) use the held document's existing scores and text. The local checks cover the 12 links, score colors and independent controls with 144 fictional rows. This branch’s TEST preview combines the reviewed queue, member entry, Roadmap and Matrix pages. Hosted checks and DT grading are separate. No schema, scoring, generator, Biometrics or release changes. V4 remains HELD.
+
 ## V4 Driver source answers | Dec 24, 2026
 
 Every new private V4 completion builds the 12 answer lists and the Whole Person snapshot from a single submitted questionnaire. Each Driver carries its own answers on the card and in Founder Source answers. Cross-references are separate. The private worker rechecks both copies. The local regression suite compares a fictional submission with the SQL question catalog and opens every card in the existing Founder viewer.

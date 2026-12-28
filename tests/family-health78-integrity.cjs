@@ -24,9 +24,9 @@ test('all four titles, descriptions and numbers remain verbatim',()=>{
   assert.ok(a.includes('>'+expected.number+'</span>'));
  });
 });
-test('approved hero and all original pillar markup are unchanged',()=>{
+test('approved hero and original pillar markup survive the MK11 reorder',()=>{
  assert.equal(sha(Buffer.from(html.match(/<section class="fh77"[\s\S]*?<\/section>/)[0])),report.hero_markup_sha256);
- assert.equal(sha(Buffer.from(html.match(/<section class="family-matrix-section[\s\S]*?<\/section>/)[0])),report.pillar_markup_sha256);
+ assert.equal(sha(Buffer.from(require('./family-original-cards.cjs')(html).match(/<section class="family-matrix-section[\s\S]*?<\/section>/)[0])),report.pillar_markup_sha256);
 });
 test('footer and assessment destinations are unchanged',()=>{
  assert.equal(sha(Buffer.from(html.match(/<footer\b[\s\S]*?<\/footer>/)[0])),report.footer_sha256);

@@ -237,48 +237,115 @@ function savedTabs(host) {
   select('overview');
   return {panels,select};
 }
+// MK11 runs clockwise from the top. Keep the assessment numbers even where
+// the pictured order differs, and always read and open by saved Driver key.
+const matrixGroups=[
+  ['Energized','Cellular Hydration','#fff89a',['cellular_hydration','systemic_detoxification','electrobiology_rhythms']],
+  ['Refined','Cellular Detoxification','#f5b2b5',['gastrointestinal_renovation','hormone_balancing','neural_repatterning']],
+  ['Athletic','Cellular Nourishment','#9ae5f4',['the_living_diet','functional_training','holistic_recovery']],
+  ['Organized','Cellular Regeneration','#dbbcdf',['momentum_regimens','mentality_realignment','wise_budgeting']]
+];
+// Display only. The Founder scoring workbook's proposed Driver colors do
+// not assign health stages or change any saved score.
+const driverColors=[
+  {max:49,range:'low',label:'Low 0–49'},
+  {max:79,range:'mid',label:'Mid 50–79'},
+  {max:100,range:'high',label:'High 80–100'}
+];
 function savedRadial(host,scores,openCard) {
   const chart=n('div',undefined,'v4-chart'),wheel=n('div',undefined,'v4-wheel'),list=n('div',undefined,'v4-scores');
   chart.dataset.v4Radial='';
-  // Equal sectors share a 0 to 100 scale. The numbered key is also the
-  // keyboard interface for the chart. No color threshold implies a diagnosis.
   function svg(tag,attrs) {
     const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
     for(const [key,value] of Object.entries(attrs))el.setAttribute(key,value);
     return el;
   }
-  const graphic=svg('svg',{viewBox:'-180 -180 360 360','aria-hidden':'true',focusable:'false'});
+  const graphic=svg('svg',{viewBox:'-210 -210 420 420','aria-hidden':'true',focusable:'false'});
   const point=(angle,r)=>[Math.sin(angle)*r,-Math.cos(angle)*r].join(',');
+  const arc=(r,end,clockwise)=>' A'+r+' '+r+' 0 0 '+clockwise+' '+point(end,r);
+  const sector=(a,b,inner,outer)=>'M'+point(a,inner)+' L'+point(a,outer)+arc(outer,b,1)+' L'+point(b,inner)+arc(inner,a,0)+' Z';
   const center=n('div',undefined,'v4-center'),total=n('strong',scores[labels.overall]);
   total.dataset.v4Overall='';
   center.append(n('span','Overall health'),total,n('span','out of 100'));
   wheel.append(graphic,center);
-  savedDrivers.forEach((key,i)=>{
-    const name=labels[key],value=scores[name],id=String(i+1).padStart(2,'0');
-    const angle=i*Math.PI/6,a=angle-.238,b=angle+.238;
-    const sector=r=>'M'+point(a,79)+' L'+point(a,r)+' A'+r+' '+r+' 0 0 1 '+point(b,r)+' L'+point(b,79)+' A79 79 0 0 0 '+point(a,79)+' Z';
-    const segment=svg('g',{'data-v4-segment':key});
-    segment.append(svg('path',{d:sector(151),fill:'#e5eee9'}));
-    if(value)segment.append(svg('path',{d:sector(79+.72*value),fill:key==='wise_budgeting'?'#916628':'#247058'}));
-    const index=svg('text',{x:Math.sin(angle)*166,y:-Math.cos(angle)*166+5,'text-anchor':'middle',fill:'#154734'});
-    index.textContent=id;
-    segment.append(index);
-    graphic.append(segment);
-    const item=button('',()=>openCard(key));
-    item.dataset.v4Score=key;
-    item.setAttribute('aria-label',name+', '+value+' out of 100. Open Driver');
-    item.append(n('span',id,'v4-index'),n('span',name),n('strong',value));
-    const highlight=on=>{
-      segment.classList.toggle('v4-highlight',on);
-      item.classList.toggle('v4-highlight',on);
-    };
-    item.onfocus=segment.onmouseenter=item.onmouseenter=()=>highlight(true);
-    item.onblur=segment.onmouseleave=item.onmouseleave=()=>highlight(false);
-    segment.onclick=()=>item.click();
-    list.append(item);
+  const legend=n('div',undefined,'v4-scale');
+  for(const {range,label} of driverColors) {
+    const swatch=n('span',label);
+    swatch.dataset.v4Range=range;
+    legend.append(swatch);
+  }
+  graphic.append(svg('path',{d:'M-143 -143L143 143M143 -143L-143 143',stroke:'#7cdb92','stroke-width':11}),
+    svg('circle',{r:72,fill:'white',stroke:'#154734','stroke-width':1.5}));
+  matrixGroups.forEach(([title,principle,tint,keys],i)=>{
+    const angle=i*Math.PI/2,a=angle-.74,b=angle+.74;
+    const quadrant=svg('g',{'data-v4-quadrant':title});
+    // Reverse the lower arc so its text is upright.
+    const pathId='v4-arc-'+title;
+    const curve=i===2?'M'+point(b,191)+arc(191,a,0):'M'+point(a,177)+arc(177,b,1);
+    const caption=svg('text',{'text-anchor':'middle',class:'v4-caption'});
+    const text=svg('textPath',{href:'#'+pathId,startOffset:'50%'});
+    text.textContent=title;
+    caption.append(text);
+    quadrant.append(svg('path',{d:sector(a,b,164,204),fill:tint}),
+      svg('path',{id:pathId,d:curve,fill:'none'}),caption);
+    graphic.append(quadrant);
+
+    // The grouped key is also the keyboard and screen reader interface.
+    const group=n('div',undefined,'v4-group'),heading=n('h4',title);
+    group.setAttribute('role','group');
+    group.setAttribute('aria-label',title+', '+principle);
+    heading.style.backgroundColor=tint;
+    heading.append(n('span',principle));
+    group.append(heading);
+    list.append(group);
+    keys.forEach((key,j)=>{
+      const name=labels[key],value=scores[name],id=String(savedDrivers.indexOf(key)+1).padStart(2,'0');
+      const {range}=driverColors.find(color=>value<=color.max);
+      const theta=angle+(j-1)*.49;
+      const bar=r=>sector(theta-.226,theta+.226,78,r);
+      const segment=svg('g',{'data-v4-segment':key,'data-v4-range':range});
+      const tooltip=svg('title',{});
+      tooltip.textContent=id+' · '+name+' · '+value+' / 100';
+      segment.append(tooltip,svg('path',{d:bar(125),fill:'#e5eee9'}));
+      if(value)segment.append(svg('path',{d:bar(78+.47*value),class:'v4-fill'}));
+      // A numbered marker keeps zero visible without inventing bar length.
+      const x=Math.sin(theta)*144,y=-Math.cos(theta)*144;
+      const index=svg('text',{x,y:y+5,'text-anchor':'middle'});
+      index.textContent=id;
+      segment.append(svg('circle',{cx:x,cy:y,r:15,class:'v4-fill'}),index);
+      quadrant.append(segment);
+      const item=button('',()=>openCard(key));
+      item.dataset.v4Score=key;
+      item.dataset.v4Range=range;
+      item.setAttribute('aria-label',id+' '+name+', '+value+' out of 100. Open Driver');
+      item.append(n('span',id,'v4-index'),n('span',name),n('strong',value));
+      const highlight=on=>{
+        segment.classList.toggle('v4-highlight',on);
+        item.classList.toggle('v4-highlight',on);
+      };
+      item.onfocus=segment.onmouseenter=item.onmouseenter=()=>highlight(true);
+      item.onblur=segment.onmouseleave=item.onmouseleave=()=>highlight(false);
+      segment.onclick=()=>item.click();
+      group.append(item);
+    });
   });
-  chart.append(wheel,list);
-  host.append(n('h3','Scores by Driver'),n('p','Choose a Driver to read its section. Scores run from 0 to 100. Wise Budgeting is a separate planning score.'),chart);
+  const figure=n('div');
+  figure.append(wheel,legend);
+  chart.append(figure,list);
+  host.append(n('h3','Scores by Driver'),n('p','Select a Driver to read its section. The numbers match the assessment.'),chart);
+}
+// Render saved answer rows as text, never as headings or score instructions.
+function savedAnswers(key,lines,overview=false) {
+  const group=n('details'),name='Source answers · '+labels[key];
+  const summary=n('summary',overview?name:'Source answers');
+  if(overview)group.dataset.v4Evidence=key;
+  else {
+    group.dataset.v4Answers=key;
+    summary.setAttribute('aria-label',name);
+  }
+  group.append(summary);
+  for(const line of lines)if(line.trim())group.append(n('p',line));
+  return group;
 }
 function savedDriverCards(host,c,cards) {
   const summaries=new Map();
@@ -291,7 +358,13 @@ function savedDriverCards(host,c,cards) {
     summary.append(n('span',labels[key]),score);
     card.append(summary);
     if(key==='wise_budgeting')card.append(n('p','Separate planning score.'));
-    if(cards.get(key)?.some(line=>line.trim()))savedParagraphs(card,cards.get(key),'h4');
+    const lines=cards.get(key)||[];
+    // Current V4 cards end with the questionnaire block after How we review.
+    const start=lines.findIndex(line=>/^Your answers:?$/i.test(line.trim()));
+    if(start>=0 && lines.slice(start+1).some(line=>line.trim())) {
+      savedParagraphs(card,lines.slice(0,start),'h4');
+      card.append(savedAnswers(key,lines.slice(start+1)));
+    } else if(lines.some(line=>line.trim()))savedParagraphs(card,lines,'h4');
     else card.append(n('p','This heading could not be matched. Check the full Roadmap below.'));
     host.append(card);
     summaries.set(key,summary);
@@ -374,14 +447,17 @@ function savedNotes(panels,notes,select,openCard) {
   }
   savedParagraphs(panels.overview,general);
   for(const [key,answers] of groups) {
-    const evidence=n('details'),summary=n('summary','Source answers · '+labels[key]);
-    evidence.dataset.v4Evidence=key;
-    evidence.append(summary);
-    for(const line of answers)if(line.trim())evidence.append(n('p',line.trim()));
+    const evidence=savedAnswers(key,answers,true),summary=evidence.querySelector('summary');
     evidence.append(button('Return to '+labels[key],()=>{select('drivers');openCard(key);}));
     panels.overview.append(evidence);
     const card=panels.drivers.querySelector('[data-v4-driver="'+key+'"]');
-    card.append(button('View source answers',()=>{
+    // Earlier versions can have the answers only in Founder notes.
+    let inline=card.querySelector('[data-v4-answers]');
+    if(!inline && answers.some(line=>line.trim())) {
+      inline=savedAnswers(key,answers);
+      card.append(inline);
+    }
+    inline?.append(button('Open in Overview',()=>{
       select('overview');
       evidence.open=true;
       summary.focus({preventScroll:true});
@@ -484,17 +560,30 @@ const viewerStyles=`
 [data-saved-v4] .v4-viewer p{max-width:78ch;margin:.35rem 0 .8rem;white-space:pre-wrap}
 [data-saved-v4] [role=tabpanel]{scroll-margin-top:4rem}
 [data-saved-v4] .v4-viewer :focus-visible{outline:3px solid #925809;outline-offset:3px}
-[data-saved-v4] .v4-chart{display:grid;grid-template-columns:minmax(15rem,36%) 1fr;align-items:center;gap:1.15rem;border-block:1px solid var(--stroke);margin:1rem 0 1.6rem;padding:1rem 0}
-[data-saved-v4] .v4-wheel{width:100%;max-width:23rem;position:relative;margin:auto;font-variant-numeric:tabular-nums}
-[data-saved-v4] .v4-wheel svg{display:block;width:100%;font:650 14px system-ui,sans-serif}
-[data-saved-v4] .v4-wheel g{cursor:pointer}
-[data-saved-v4] .v4-wheel g.v4-highlight path:first-child{stroke:#9c6f27;stroke-width:3}
-[data-saved-v4] .v4-center{position:absolute;inset:29%;display:grid;align-content:center;justify-items:center;color:var(--muted);font-size:clamp(.68rem,1.35vw,.9rem);pointer-events:none}
-[data-saved-v4] .v4-center strong{font:700 clamp(2rem,4vw,3rem)/1.1 Georgia,serif;color:var(--emerald)}
-[data-saved-v4] .v4-scores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
-[data-saved-v4] button[data-v4-score]:not(:disabled){display:grid;grid-template-columns:auto 1fr auto;gap:.5rem;align-items:center;padding:.55rem .6rem;text-align:left;line-height:1.25;border:1px solid var(--stroke);background:white;color:var(--emerald);font-size:.94rem;font-weight:600}
-[data-saved-v4] button[data-v4-score].v4-highlight:not(:disabled){background:var(--tint);border-color:var(--emerald)}
-[data-saved-v4] .v4-index{color:var(--muted);font:600 .78rem system-ui,sans-serif;font-variant-numeric:tabular-nums}
+[data-saved-v4] .v4-chart{display:grid;grid-template-columns:42% 1fr;align-items:center;gap:1.25rem;border-block:1px solid var(--stroke);margin:1rem 0 1.6rem;padding:1rem 0;font-variant-numeric:tabular-nums}
+[data-saved-v4] [data-v4-range=low]{--bar:#be1935;--ink:white}
+[data-saved-v4] [data-v4-range=mid]{--bar:#efb029;--ink:#382300}
+[data-saved-v4] [data-v4-range=high]{--bar:#047856;--ink:white}
+[data-saved-v4] .v4-wheel{width:100%;max-width:28rem;position:relative;margin:auto}
+[data-saved-v4] .v4-wheel svg{display:block;width:100%;font:700 15px system-ui,sans-serif}
+[data-saved-v4] .v4-wheel .v4-caption{fill:#192e26;font-size:21px;letter-spacing:.03em}
+[data-saved-v4] .v4-wheel [data-v4-segment]{cursor:pointer;fill:var(--ink)}
+[data-saved-v4] .v4-wheel .v4-fill{fill:var(--bar)}
+[data-saved-v4] .v4-wheel .v4-highlight path:first-of-type{stroke:#154734;stroke-width:3}
+[data-saved-v4] .v4-center{position:absolute;inset:33%;display:grid;align-content:center;justify-items:center;color:var(--muted);font-size:clamp(.66rem,1.3vw,.85rem);pointer-events:none;line-height:1.2}
+[data-saved-v4] .v4-center strong{font:700 clamp(1.8rem,4vw,3rem)/1.1 Georgia,serif;color:var(--emerald)}
+[data-saved-v4] .v4-scale{display:flex;flex-wrap:wrap;justify-content:center;gap:.3rem 1rem;margin-top:.75rem;font-size:.85rem;font-weight:600}
+[data-saved-v4] .v4-scale span{display:flex;align-items:center;gap:.3rem}
+[data-saved-v4] .v4-scale span:before{content:"";width:.75rem;height:.75rem;border-radius:50%;background:var(--bar)}
+[data-saved-v4] .v4-scores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+[data-saved-v4] .v4-group{display:grid;grid-template-rows:auto repeat(3,1fr);border:1px solid var(--stroke);border-radius:.8rem}
+[data-saved-v4] .v4-group h4{margin:0;padding:.5rem .75rem;color:#192e26;line-height:1.4;border-radius:.75rem .75rem 0 0}
+[data-saved-v4] .v4-group h4 span{display:block;font-size:.82rem;font-weight:500}
+[data-saved-v4] button[data-v4-score]:not(:disabled){display:grid;grid-template-columns:auto 1fr auto;gap:.45rem;align-items:center;padding:.6rem;text-align:left;line-height:1.25;border:0;border-top:1px solid var(--stroke);border-radius:0;background:white;color:var(--emerald);font-size:.9rem;font-weight:600}
+[data-saved-v4] button[data-v4-score]:last-child:not(:disabled){border-radius:0 0 .75rem .75rem}
+[data-saved-v4] button[data-v4-score].v4-highlight:not(:disabled){background:var(--tint);box-shadow:inset 3px 0 var(--emerald)}
+[data-saved-v4] .v4-index{color:var(--muted);font-size:.78rem}
+[data-saved-v4] [data-v4-score] strong{background:var(--bar);color:var(--ink);min-width:2.55rem;border-radius:.4rem;padding:.25rem .2rem;text-align:center}
 [data-saved-v4] :is([data-v4-score],[data-v4-driver]) strong{font-size:1.1rem;font-variant-numeric:tabular-nums}
 [data-saved-v4] .v4-viewer details{padding:.1rem 1rem;border:1px solid var(--stroke);border-radius:.75rem;margin:.6rem 0;background:white}
 [data-saved-v4] .v4-viewer details[open]{padding-bottom:.5rem;border-color:#88ac98}
@@ -505,6 +594,7 @@ const viewerStyles=`
 [data-saved-v4] .v4-viewer details[open]>summary{border-bottom:1px solid var(--stroke);margin-bottom:.6rem}
 [data-saved-v4] .v4-viewer summary:hover{color:#865718}
 [data-saved-v4] [data-v4-driver-score]{margin-left:auto;background:var(--tint);padding:.15rem .6rem;border-radius:.4rem}
+[data-saved-v4] .v4-viewer [data-v4-answers]{background:var(--tint)}
 [data-saved-v4] .v4-viewer .v4-phase{background:var(--tint)}
 [data-saved-v4] .v4-viewer .v4-reviewed{border-left:5px solid #247058}
 [data-saved-v4] .v4-viewer .v4-tracker{margin:1.5rem 0;background:var(--tint);border-color:var(--stroke)}
@@ -520,6 +610,7 @@ const viewerStyles=`
 @media(max-width:580px){
  [data-saved-v4].roadmap-workspace{padding:.6rem}
  [data-saved-v4] .v4-scores{grid-template-columns:1fr}
+ [data-saved-v4] .v4-scale{gap:.25rem .7rem;font-size:.74rem}
  [data-saved-v4] .v4-tabs button{font-size:.88rem}
  [data-saved-v4] .v4-tracker label{flex-direction:column;gap:0;font-size:.85rem}
  [data-saved-v4] .v4-viewer :is(.v4-tracker,details){padding-inline:.6rem}

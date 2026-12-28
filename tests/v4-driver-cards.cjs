@@ -61,6 +61,7 @@ function verify(doc, document) {
   assert.equal(groups.length, 12);
   assert.equal(targets.length, 12);
   assert.equal(drivers.querySelectorAll('[data-v4-driver]').length, 12);
+  assert.equal(drivers.querySelectorAll('details[data-v4-answers]:not([open])').length, 12);
   assert.equal(doc.querySelectorAll('[data-v4-day]').length, 40);
   const lines = [...overview.children].map(text);
   const start = lines.indexOf(snapshot);
@@ -88,13 +89,15 @@ function verify(doc, document) {
     assert.equal(drivers.hidden, false);
     assert.equal(card.open, true);
     assert.equal(text(card.querySelector('[data-v4-driver-score]')), String(document.scores[label]));
-    const headings = [...card.querySelectorAll('h4')];
-    assert.deepEqual(headings.slice(-2).map(text), ['How we review', 'Your answers']);
-    assert.equal(headings.filter(h => text(h) === 'Your answers').length, 1);
-    const answerHeading = headings.at(-1);
-    const notice = answerHeading.nextElementSibling;
+    const group = card.querySelector('details[data-v4-answers="' + key + '"]');
+    assert.equal(text([...card.querySelectorAll('h4')].at(-1)), 'How we review');
+    assert.equal(group.open, false);
+    const toggle = group.querySelector('summary');
+    assert.equal(toggle.getAttribute('aria-label'), 'Source answers · ' + label);
+    toggle.click();
+    assert.equal(group.open, true);
+    const [notice, ...answers] = group.querySelectorAll('p');
     assert(text(notice).startsWith('Founder review only'), label + ' staff notice missing');
-    const answers = [...card.querySelectorAll('h4:last-of-type ~ p')].slice(1);
     assert(answers.length > 0 && answers.every(p => !p.hidden && !p.children.length), label);
     const inline = answers.map(text);
     assert.deepEqual(inline, expected.get(label));
@@ -105,7 +108,7 @@ function verify(doc, document) {
     counts[label] = fields.length;
     if (primary.includes(devices)) deviceCards.push(label);
 
-    card.querySelector('button').click();
+    group.querySelector('button').click();
     const evidence = overview.querySelector('[data-v4-evidence="' + key + '"]');
     assert.equal(overview.hidden, false);
     assert.equal(evidence.open, true);
@@ -115,6 +118,9 @@ function verify(doc, document) {
       label + ' answers differ between the card and Overview');
     evidence.querySelector('button').click();
     assert.equal(doc.activeElement, card.querySelector('summary'));
+    toggle.click();
+    assert.equal(group.open, false);
+    assert.equal(card.open, true);
     doc.querySelector('[data-v4-tab="overview"]').click();
   }
   assert.deepEqual(deviceCards, ['Electrobiology Regulation']);
