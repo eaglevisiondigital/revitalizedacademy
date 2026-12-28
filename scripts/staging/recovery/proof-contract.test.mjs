@@ -166,12 +166,12 @@ test('proof the ordinary d84fb54 preview stays protected in both build and runti
 });
 
 // Independently compared with Netlify metadata and the GitHub check and
-// status histories for all 28 commits through d0a7df3. Never infer that
+// status histories for all 29 commits through 0a0a5e7. Never infer that
 // this subset covers deleted, unlisted or subsequent previews.
 test('proof the protected deployment to commit mapping matches the reviewed minimum',()=>{
   const pairs=Object.entries(stamp.preserved456).sort();
-  assert.equal(hash('sha256',JSON.stringify(pairs)),'68ebc1d677831d61c6769deb6acbf9eaaea3b1a66f9aa788acc116f434a1983e');
-  assert.equal(pairs.length,28);
+  assert.equal(hash('sha256',JSON.stringify(pairs)),'bec917219ba7d84a3d3337a51bdc31412a5a47671ee6ff11187f620289189cb1');
+  assert.equal(pairs.length,29);
 });
 
 for(const [label,DEPLOY_ID] of [
@@ -349,4 +349,19 @@ test('proof d0a7df3 cannot become a disposable exercise even on the recorded hea
   assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:priorOrdinary.deploy,
     COMMIT_REF:priorOrdinary.head,RVA_RECOVERY456_DISPOSABLE_RUN:proofRun}));
   assert.throws(()=>bindingFor({...priorOrdinary,proofRun}));
+});
+
+// The ordinary #456 preview built for 0a0a5e7 is now part of the minimum.
+const checkpointParent={deploy:'6b31eb64c7278dfe2d6211a2',head:'0a0a5e710baa1e61ab717dbd28fa60829b74f7d8'};
+test('proof 0a0a5e7 rejects reassignment to another ordinary head',()=>{
+  assert.equal(bindingFor(checkpointParent).head,checkpointParent.head);
+  assert.throws(()=>bindingFor({...checkpointParent,head:meta.COMMIT_REF}));
+  assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:checkpointParent.deploy}));
+});
+
+test('proof 0a0a5e7 cannot become a disposable exercise even on the recorded head',()=>{
+  const proofRun=randomUUID();
+  assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:checkpointParent.deploy,
+    COMMIT_REF:checkpointParent.head,RVA_RECOVERY456_DISPOSABLE_RUN:proofRun}));
+  assert.throws(()=>bindingFor({...checkpointParent,proofRun}));
 });

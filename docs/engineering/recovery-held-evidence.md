@@ -2,7 +2,7 @@
 
 **27 December 2026 CST · Draft #456 · H5, H7 and H10 BLOCKED**
 
-DT’s accepted baseline is [d0a7df3](https://github.com/eaglevisiondigital/revitalizedacademy/commit/d0a7df3437a119e424d649ee94063b02d05be480). This review compares archived TEST evidence and preview metadata only. No hosted action or permission is included.
+DT’s accepted baseline is [0a0a5e7](https://github.com/eaglevisiondigital/revitalizedacademy/commit/0a0a5e710baa1e61ab717dbd28fa60829b74f7d8). This review compares archived TEST evidence and preview metadata only. No hosted action or permission is included.
 
 | Item | Outside fact still missing | What the archive establishes |
 |---|---|---|
@@ -48,6 +48,6 @@ The [CA$10.01 fixture](gift-live.md#L47) reconciled CA$10.00 and CA$0.01 debits 
 
 ## Evidence limits
 
-The last hosted snapshot used for the comparison was December 26 at 16:36:32 UTC. Six of eight first payments remain proven at CA$2,716.00 TEST. The CA$3.00 void remains net zero.
+This offline review checked eight retained file digests. Three archived TEST snapshots matched apart from the read time. The last snapshot was December 26 at 16:36:32 UTC. Six of eight first payments remain proven at CA$2,716.00 TEST. The CA$3.00 void remains net zero.
 
-The minimum inventory includes 28 ordinary #456 deployments through `6b31e32a20eb6bdbb97e4959` and excludes five confirmed sibling previews. The [offline metadata comparison](recovery-test-20261226.md#ordinary-preview-inventory) matched all 28 commits in parent order. Two metadata captures agreed on the deployment IDs and on 84 Netlify check runs and 56 commit statuses. This evidence covers preview ownership only. It supplies no delivery, settlement or gift funding event. Complete deployment history and existing preview reader binding remain unproven. Decisions 01–04, prerequisite B and Phase B remain held for David. No new transaction or delivery occurred.
+The minimum inventory includes 29 ordinary #456 deployments through `6b31eb64c7278dfe2d6211a2` and excludes five confirmed sibling previews. The [offline metadata comparison](recovery-test-20261226.md#ordinary-preview-inventory) matched all 29 commits in parent order. Two metadata captures agreed on the deployment IDs and on 87 Netlify check runs and 58 commit statuses. This evidence covers preview ownership only. It supplies no delivery, settlement or gift funding event. The earlier reservation checkpoint is synthetic in these tests. No independent record covers every unlisted build or abandoned reservation. Complete history and existing preview reader binding remain unproven. Decisions 01–04, prerequisite B and Phase B remain held for David. No new transaction or delivery occurred.

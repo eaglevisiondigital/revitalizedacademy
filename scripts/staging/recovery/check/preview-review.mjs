@@ -12,7 +12,7 @@ const rules=['Header rules','Redirect rules','Pages changed'].map(s=>s+' - revit
 // Independent order of the reviewed single-parent PR commits. Neither
 // check order nor the order of Netlify's deployment export is significant.
 const base='a102882ba44396c73c283e8b9e3448a969986292';
-const orderedHeads='2175628ec44fedd97ed7305a92b5699fd127ff2bee70cdcc16e8734c9e5fab0b';
+const orderedHeads='0a6316d7dadc742ce9f90d7b20de5c78d66858a678c07c506a991d2ae90a8d77';
 const netlifyApp=13473;
 function data(row,key){
   const field=Object.getOwnPropertyDescriptor(row,key);

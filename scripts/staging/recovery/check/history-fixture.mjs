@@ -1,4 +1,4 @@
-// Tests only. Model two independent inputs before changing any supplied
+// Tests only. Model independent inputs before changing any supplied
 // records. These reconstructed stamps are synthetic, never hosted proof.
 import {hash} from 'node:crypto';
 import reserved from './preserved-456.json' with {type:'json'};
@@ -7,9 +7,9 @@ export function syntheticHistory(){
   return Object.entries(reserved).map(([deploy,head])=>Buffer.from(JSON.stringify({head,deploy})));
 }
 
-export function fixturePin(build,review,prior,unbuilt,registerPin){
+export function fixturePin(build,review,prior,unbuilt,registerPin,checkpointPin){
   const sha=bytes=>hash('sha256',bytes);
-  return sha(JSON.stringify(['rva456-history-v3',registerPin,sha(build),sha(review),prior.length,prior.map(sha),
+  return sha(JSON.stringify(['rva456-history-v4',checkpointPin,registerPin,sha(build),sha(review),prior.length,prior.map(sha),
     [...unbuilt].sort()]));
 }
 

@@ -135,7 +135,21 @@ function matchesRegister(register,review,build,deploys,unbuilt){
   return !deploys.size && !retired.size;
 }
 
-function matchesInventory(build,history,source,pin,register,review,registerPin) {
+// Compare against an independently preserved earlier snapshot as well.
+// The newer register has already been fully validated. Its records can
+// grow or change order, but a previous observation cannot disappear,
+// including a retired exercise that never acquired a deployment ID.
+function preservesCheckpoint(saved,register){
+  if(!scoped(saved,['complete','next','total','records']) || saved.through>=register.through ||
+     saved.complete!==true || saved.next!==null || !Array.isArray(saved.records) ||
+     saved.total!==saved.records.length || !saved.total || saved.total>register.total) return false;
+  const tuple=r=>JSON.stringify([r.head,r.deploy,r.proofRun,r.published_at]);
+  const remaining=new Set(register.records.map(tuple));
+  return saved.records.every(row=>shape(row,['head','deploy','proofRun','published_at']) &&
+    remaining.delete(tuple(row)));
+}
+
+function matchesInventory(build,history,source,pin,register,review,registerPin,checkpointPin) {
   const required=new Set(Object.keys(stamp.preserved456));
   if(!Array.isArray(history) || Object.getPrototypeOf(history)!==Array.prototype ||
      history.length>=32768 ||
@@ -166,7 +180,7 @@ function matchesInventory(build,history,source,pin,register,review,registerPin) 
   const unbuilt=source.exercises.records.filter(row=>row.deploy===null).map(row=>row.proofRun).sort();
   // Link the reviewed inventory to the exact retained register. Comparing
   // rows alone cannot distinguish two exports with different cutoffs.
-  return pin===sha(JSON.stringify(['rva456-history-v3',registerPin,source.build_sha256,
+  return pin===sha(JSON.stringify(['rva456-history-v4',checkpointPin,registerPin,source.build_sha256,
     source.review_sha256,count,digests,unbuilt])) &&
     matchesRegister(register,review,build,deploys,unbuilt);
 }
@@ -180,9 +194,10 @@ function pinnedRecord(bytes,pin){
 // Disconnected comparison only. This does not reserve an exercise, prove
 // that the source archive was complete or authorize a hosted operation.
 export function verifyProofUse(responses,commitBytes,reviewBytes,buildBytes,priorBuilds,inventoryPin,
-    coverageBytes,coveragePin,registerBytes,registerPin) {
+    coverageBytes,coveragePin,registerBytes,registerPin,checkpointBytes,checkpointPin) {
   try {
     if(!hex(inventoryPin,64)) return false;
+    const checkpoint=pinnedRecord(checkpointBytes,checkpointPin);
     const register=pinnedRecord(registerBytes,registerPin);
     const source=pinnedRecord(coverageBytes,coveragePin);
     const current=snapshot(buildBytes),plan=snapshot(reviewBytes);
@@ -191,7 +206,8 @@ export function verifyProofUse(responses,commitBytes,reviewBytes,buildBytes,prio
     if(build.deploy!==review.deploy || build.head!==review.head ||
        build.proofRun!==review.exercise_id) return false;
     return scopedSource(source,sha(current),sha(plan),review) &&
-      matchesInventory(build,priorBuilds,source,inventoryPin,register,review,registerPin) &&
+      matchesInventory(build,priorBuilds,source,inventoryPin,register,review,registerPin,checkpointPin) &&
+      preservesCheckpoint(checkpoint,register) &&
       matchesRecords(responses,commitBytes,review,source.through,
         source.exercises.records.map(row=>row.proofRun));
   } catch {

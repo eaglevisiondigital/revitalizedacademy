@@ -65,6 +65,17 @@ function proofDeadline(){
   };
 }
 
+// Optional response metadata can contradict the pinned endpoint. It
+// cannot establish the reader role. Observe the same scope at each
+// fragment boundary and reject ambiguous or changing values.
+function proofScope(result,binding){
+  const project=result.headers.get('sb-project-ref');
+  const schema=result.headers.get('content-profile');
+  insist((project===null || project===binding.project) &&
+    (schema===null || schema==='public'));
+  return JSON.stringify([project,schema]);
+}
+
 // A purpose-limited PostgREST role may read a decision, never write a policy.
 // Do not use the service role, a caller session or the operational RPC here.
 async function decision(transport, reader, anon, binding, op, guard, checkReader) {
@@ -78,11 +89,13 @@ async function decision(transport, reader, anon, binding, op, guard, checkReader
     headers:{'Content-Type':'application/json',apikey:anon,Authorization:'Bearer '+reader},
     body:JSON.stringify({p_binding:binding,p_op:op,p_nonce:nonce}),
   });
+  let scope;
   if(proof){
     try {
       checkReader();
       checkTime();
       insist(!signal.aborted && result.url===endpoint);
+      scope=proofScope(result,binding);
     } catch(error) {
       // No decision body is needed once the local authority is lost.
       try { void result.body?.cancel?.().catch(()=>{}); } catch {}
@@ -101,7 +114,7 @@ async function decision(transport, reader, anon, binding, op, guard, checkReader
       // setting would be restored by the time the last fragment arrives.
       checkReader();
       checkTime();
-      insist(chunk instanceof Uint8Array);
+      insist(chunk instanceof Uint8Array && proofScope(result,binding)===scope);
     }
     bytes+=chunk.byteLength;
     insist(!signal.aborted && bytes<=32768);
@@ -111,7 +124,7 @@ async function decision(transport, reader, anon, binding, op, guard, checkReader
   insist(!signal.aborted && bytes>0);
   if(proof){
     checkTime();
-    insist(matchesReaderResponse(result,endpoint,bytes));
+    insist(proofScope(result,binding)===scope && matchesReaderResponse(result,endpoint,bytes));
   }
   const raw=new TextDecoder('utf-8',{fatal:true,ignoreBOM:op==='proof'}).decode(Buffer.concat(chunks));
   const value=op==='proof'?uniqueProofObject(raw,(operation,id)=>{

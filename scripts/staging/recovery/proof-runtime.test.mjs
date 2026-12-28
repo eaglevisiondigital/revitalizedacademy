@@ -87,6 +87,7 @@ function setup(t){
     // explicitly so production requires the exact final decision endpoint.
     Object.defineProperty(response,'url',{value:f.replyURL?f.replyURL(url,n):url});
     if(f.fragments) Object.defineProperty(response,'body',{value:f.fragments(Buffer.from(json),n)});
+    f.observeResponse?.(response,n);
     return response;
   }
   const create=()=>reviewHandler({build,transport,providerFactory:()=>trip('provider')});
@@ -921,9 +922,12 @@ test('proof a disconnected rotation and stop match their own build exactly once 
   const responses=Object.fromEntries(Object.entries(stages).map(([k,v])=>[k,encode(v)]));
   const prior=syntheticHistory();
   const before=fixtureSeal(fixtureRegister(review,prior));
-  const pin=fixturePin(encode(build),encode(review),prior,[],before[1]);
+  const checkpoint=fixtureRegister(review,prior.slice(0,-1));
+  checkpoint.through=new Date(Date.parse(checkpoint.through)-1000).toISOString();
+  const saved=fixtureSeal(checkpoint);
+  const pin=fixturePin(encode(build),encode(review),prior,[],before[1],saved[1]);
   const source=fixtureSeal(fixtureSource(build,review,prior));
-  const matches=history=>verifyProofUse(responses,encode(commit),encode(review),encode(build),history,pin,...source,...before);
+  const matches=history=>verifyProofUse(responses,encode(commit),encode(review),encode(build),history,pin,...source,...before,...saved);
   assert.equal(matches(prior),true);
   assert.equal(matches([...prior,encode(build)]),false);
   responses.cold=responses.warm;
@@ -1600,4 +1604,67 @@ test('proof reader deadline cannot hide a simultaneous loss of reader binding',a
   f.changes.clear();
   assert.deepEqual(await f.request(),denied);
   assert.equal(f.calls.length,2);
+});
+
+// These optional reply fields are consistency checks. They cannot establish
+// that a credential is present in a hosted function or attest to its role.
+const readerScope={'sb-project-ref':'nqijwrtgnivvkocwqkmh','content-profile':'public'};
+for(const read of [1,2]){
+  for(const [label,headers] of [
+    ['other project',{'sb-project-ref':'another-test-project'}],
+    ['ambiguous project',{'sb-project-ref':[readerScope['sb-project-ref'],readerScope['sb-project-ref']].join(', ')}],
+    ['empty project',{'sb-project-ref':''}],
+    ['other schema',{'content-profile':'private'}],
+    ['ambiguous schema',{'content-profile':'public, public'}],
+    ['empty schema',{'content-profile':''}],
+  ]) test('proof reader scope rejects '+label+' on read '+read,async t=>{
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;
+    f.headers=n=>n===read?headers:readerScope;
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,read);
+  });
+  for(const field of Object.keys(readerScope)){
+    for(const change of ['erase','add','replace']){
+      test('proof reader scope cannot '+change+' '+field+' between fragments on read '+read,async t=>{
+        const f=setup(t);
+        f.publish(1);f.state.enabled=true;
+        let headers;
+        f.headers=n=>n===read && change==='add'?{}:readerScope;
+        f.observeResponse=(res,n)=>{if(n===read) headers=res.headers;};
+        f.fragments=(bytes,n)=>({async *[Symbol.asyncIterator](){
+          yield bytes.subarray(0,1);
+          if(n===read){
+            if(change==='erase') headers.delete(field);
+            else headers.set(field,change==='add'?readerScope[field]:'conflict');
+          }
+          yield bytes.subarray(1,2);
+          if(n===read){
+            if(change==='add') headers.delete(field);
+            else headers.set(field,readerScope[field]);
+          }
+          yield bytes.subarray(2);
+        }});
+        assert.deepEqual(await f.request(),denied);
+        assert.equal(f.calls.length,read);
+      });
+    }
+  }
+}
+
+test('proof reader scope accepts an explicitly matching project and public schema',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  f.headers=()=>readerScope;
+  assert.equal((await f.request()).status,200);
+  assert.equal(f.calls.length,2);
+});
+
+test('proof reader scope cannot present a stop receipt from another project',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  f.stageStop();f.commitStop();
+  f.headers=()=>({'sb-project-ref':'unrelated'});
+  assert.deepEqual(await f.request(),denied);
+  assert.equal(f.calls.length,1);
 });

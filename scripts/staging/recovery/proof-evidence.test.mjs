@@ -326,10 +326,11 @@ function sample(adjust){
   const originals=Object.fromEntries(Object.entries(responses).map(([name,r])=>[name,encode(r)]));
   const sourceFor=(rows=syntheticHistory())=>fixtureSource(stamp,review,rows);
   const priorFor=(rows=syntheticHistory(),unbuilt=[])=>fixtureSeal(fixtureRegister(review,rows,unbuilt));
-  const pinFor=(history,build=encode(stamp),plan=encode(review),unbuilt=[],priorPin=priorFor(history,unbuilt)[1])=>
-    fixturePin(build,plan,history,unbuilt,priorPin);
-  const check=(build,history,pin,source=fixtureSeal(sourceFor()),before=priorFor())=>
-    verifyProofUse(originals,encode(commit),encode(review),build,history,pin,...source,...before);
+  const checkpoint=fixtureSeal(earlierRegister(review,syntheticHistory().slice(0,-1)));
+  const pinFor=(history,build=encode(stamp),plan=encode(review),unbuilt=[],priorPin=priorFor(history,unbuilt)[1],
+      retained=checkpoint[1])=>fixturePin(build,plan,history,unbuilt,priorPin,retained);
+  const check=(build,history,pin,source=fixtureSeal(sourceFor()),before=priorFor(),retained=checkpoint)=>
+    verifyProofUse(originals,encode(commit),encode(review),build,history,pin,...source,...before,...retained);
   return {stamp,check,pinFor,review,sourceFor,priorFor};
 }
 
@@ -920,4 +921,113 @@ test('proof d0a7df3 history cannot omit the parent even when both snapshots agre
 test('proof d0a7df3 history rejects an otherwise consistent exercise on the preceding preview',()=>{
   const review={...plan(),head:'d0a7df3437a119e424d649ee94063b02d05be480',deploy:'6b31e32a20eb6bdbb97e4959'};
   assert.equal(verifyProof(transcript(review),review),false);
+});
+
+test('proof 0a0a5e7 history cannot omit the parent even when both snapshots agree',()=>{
+  const {stamp,check,pinFor,sourceFor,priorFor}=sample();
+  const rows=syntheticHistory().filter(b=>JSON.parse(b).deploy!=='6b31eb64c7278dfe2d6211a2');
+  assert.equal(check(encode(stamp),rows,pinFor(rows),fixtureSeal(sourceFor(rows)),priorFor(rows)),false);
+});
+
+test('proof 0a0a5e7 history rejects an otherwise consistent exercise on the preceding preview',()=>{
+  const review={...plan(),head:'0a0a5e710baa1e61ab717dbd28fa60829b74f7d8',deploy:'6b31eb64c7278dfe2d6211a2'};
+  assert.equal(verifyProof(transcript(review),review),false);
+});
+
+// Capture observations before composing either the pre-exercise register or
+// the final coverage record. Neither later export may rewrite the checkpoint.
+function earlierRegister(review,rows,unused){
+  const saved=fixtureRegister(review,rows,unused);
+  saved.through=new Date(Date.parse(saved.through)-86400000).toISOString();
+  return saved;
+}
+function witness(){
+  const {stamp,review,check,sourceFor,priorFor,pinFor}=sample();
+  const ordinary={head:stamp.head,deploy:'c'.repeat(24)};
+  const prior={head:stamp.head,deploy:'d'.repeat(24),proofRun:randomUUID()};
+  const retired=randomUUID(),other=randomUUID();
+  const rows=[...syntheticHistory(),encode(ordinary),encode(prior)];
+  const checkpoint=earlierRegister(review,rows,[retired,other]);
+  const sealed=fixtureSeal(checkpoint);
+  function compare(history=rows,unused=[retired,other],saved=sealed,pin=saved[1]){
+    const source=sourceFor(history);
+    for(const proofRun of unused) source.exercises.records.push({deploy:null,proofRun});
+    source.exercises.total=source.exercises.records.length;
+    const before=priorFor(history,unused);
+    return check(encode(stamp),history,pinFor(history,undefined,undefined,unused,before[1],pin),
+      fixtureSeal(source),before,saved);
+  }
+  return {stamp,review,ordinary,prior,retired,other,rows,checkpoint,sealed,compare};
+}
+
+test('proof checkpoint permits reorder and later same-head additions without dropping any prior use',()=>{
+  const {compare,rows,stamp}=witness();
+  assert.equal(compare(),true);
+  assert.equal(compare([...rows].reverse()),true);
+  assert.equal(compare([...rows,encode({head:stamp.head,deploy:'e'.repeat(24)})]),true);
+});
+for(const [label,change] of [
+  ['omit unlisted ordinary preview',({rows})=>[rows.toSpliced(-2,1)]],
+  ['omit unlisted disposable preview',({rows})=>[rows.slice(0,-1)]],
+  ['omit both unlisted previews',({rows})=>[rows.slice(0,-2)]],
+  ['move a disposable preview to another ID',({rows,prior})=>[[...rows.slice(0,-1),encode({...prior,deploy:'e'.repeat(24)})]]],
+  ['replace the earlier head',({rows,prior})=>[[...rows.slice(0,-1),encode({...prior,head:'f'.repeat(40)})]]],
+  ['replace the earlier exercise',({rows,prior})=>[[...rows.slice(0,-1),encode({...prior,proofRun:randomUUID()})]]],
+  ['relabel a disposable preview as ordinary',({rows,prior})=>[[...rows.slice(0,-1),encode({deploy:prior.deploy,head:prior.head})]]],
+  ['relabel an ordinary preview as disposable',({rows,ordinary})=>[rows.toSpliced(-2,1,encode({...ordinary,proofRun:randomUUID()}))]],
+  ['drop an abandoned reservation',({rows,other})=>[rows,[other]]],
+  ['replace an abandoned reservation',({rows,other})=>[rows,[other,randomUUID()]]],
+  ['turn an abandoned reservation into a build',({rows,stamp,retired,other})=>
+    [[...rows,encode({...stamp,deploy:'e'.repeat(24),proofRun:retired})],[other]]],
+  ['turn a completed exercise into a reservation',({rows,prior,retired,other})=>[rows.slice(0,-1),[retired,other,prior.proofRun]]],
+  ['swap a used and an abandoned ID',({rows,prior,retired,other})=>
+    [[...rows.slice(0,-1),encode({...prior,proofRun:retired})],[prior.proofRun,other]]],
+  ['erase history while maintaining the same totals',({rows,stamp})=>
+    [[...rows.slice(0,-2),encode({head:stamp.head,deploy:'e'.repeat(24)}),
+      encode({...stamp,deploy:'f'.repeat(24),proofRun:randomUUID()})],[randomUUID(),randomUUID()]]],
+]) test('proof checkpoint rejects matching later exports that '+label,()=>{
+  const f=witness();
+  assert.equal(f.compare(...change(f)),false);
+});
+
+for(const [label,mutate] of [
+  ['wrong branch',c=>c.branch='main'],['wrong project',c=>c.project='unrelated'],
+  ['wrong preview',c=>c.pr=457],['wrong site',c=>c.site=randomUUID()],
+  ['wrong context',c=>c.context='production'],['incomplete source',c=>c.complete=false],
+  ['more pages',c=>c.next='cursor'],['unmatched count',c=>c.total++],
+  ['empty source',c=>{c.records=[];c.total=0;}],
+  ['duplicate deployment',c=>c.records[1]=c.records[0]],
+  ['duplicate reservation',c=>c.records[c.total-1]=c.records.at(-2)],
+  ['extra field',c=>c.records[0].extra=true],['published row',c=>c.records[0].published_at=c.through],
+  ['missing null',c=>delete c.records.at(-1).deploy],['ambiguous cutoff',c=>c.through=c.through.slice(0,-1)],
+  ['identical register cutoff',(c,f)=>c.through=fixtureRegister(f.review,f.rows).through],
+  ['post-exercise cutoff',(c,f)=>c.through=f.review.expires_at],
+  ['candidate deployment as ordinary',(c,f)=>c.records[0]={...c.records[0],head:f.stamp.head,deploy:f.stamp.deploy}],
+  ['candidate reusing an abandoned reservation',(c,f)=>c.records.at(-1).proofRun=f.stamp.proofRun],
+]) test('proof checkpoint rejects independently sealed '+label,()=>{
+  const f=witness();
+  mutate(f.checkpoint,f);
+  assert.equal(f.compare(undefined,undefined,fixtureSeal(f.checkpoint)),false);
+});
+
+test('proof checkpoint requires the raw bytes and separate digest',()=>{
+  const {sealed:[bytes,pin],compare}=witness();
+  for(const invalid of [[],[bytes],[null,pin],[bytes,'0'.repeat(64)],[Buffer.concat([bytes,Buffer.from(' ')]),pin],
+    fixtureSeal(Buffer.alloc(32769,32)),fixtureSeal(Buffer.from('{"version":1,'+bytes.toString().slice(1)))])
+    assert.equal(compare(undefined,undefined,invalid),false);
+});
+
+test('proof checkpoint pin binds the cutoff even for otherwise identical earlier rows',()=>{
+  const {sealed,checkpoint,compare}=witness();
+  checkpoint.through=new Date(Date.parse(checkpoint.through)-1).toISOString();
+  const alternate=fixtureSeal(checkpoint);
+  assert.equal(compare(undefined,undefined,alternate),true);
+  assert.equal(compare(undefined,undefined,alternate,sealed[1]),false);
+});
+
+test('proof checkpoint rejects legacy inventory v3 with no checkpoint commitment',()=>{
+  const {stamp,review,check,priorFor}=sample(),rows=syntheticHistory(),sha=bytes=>hash('sha256',bytes);
+  const old=sha(JSON.stringify(['rva456-history-v3',priorFor()[1],sha(encode(stamp)),sha(encode(review)),
+    rows.length,rows.map(sha),[]]));
+  assert.equal(check(encode(stamp),rows,old),false);
 });

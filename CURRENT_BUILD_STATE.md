@@ -1,3 +1,7 @@
+## Draft #456 · Prior reservations and reader scope · Dec 27, 2026
+
+Two [metadata captures](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) matched 29 known ordinary builds through `0a0a5e7`. The offline comparison now requires an older checkpoint to detect missing builds and abandoned reservations even when later exports agree. The nonbilling reader rejects conflicting project or schema information. Complete history and hosted reader binding remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Both SQL overlays are unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B remain held.
+
 ## Draft #456 · Preview records and decision timing · Dec 27, 2026
 
 Two [offline comparisons of preview metadata](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) agreed on 28 known ordinary builds through `d0a7df3`. The reader checks one deployment snapshot at a time and enforces a three-second limit across each decision stream. Complete history and the existing preview reader binding remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Both SQL overlays remain unchanged and uninstalled. Decisions 01–04 and Phase B remain held.
