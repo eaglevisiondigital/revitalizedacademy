@@ -823,3 +823,10 @@
 
 [[context."codex/rva-owner-binding-company-20261224".plugins]]
   package = "./scripts/staging/owner-page"
+
+# The MK11 walkthrough runs only on this TEST preview when given its short-lived inputs.
+[[context."codex/rva-matrix-chart-dropdown-20261227".plugins]]
+  package = "./scripts/staging/founder-queue"
+
+[[context."pull/461/head".plugins]]
+  package = "./scripts/staging/founder-queue"

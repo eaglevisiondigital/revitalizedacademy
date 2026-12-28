@@ -221,6 +221,7 @@
 
 .roadmap-matrix {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
   gap: 1rem;
   align-items: center;
   justify-items: center;
@@ -241,8 +242,4 @@
 .roadmap-matrix li::marker {
   color: var(--roadmap-green);
   font-weight: 700;
-}
-
-@media (min-width: 700px) {
-  .roadmap-matrix { grid-template-columns: 1fr minmax(0, 1.3fr); }
 }

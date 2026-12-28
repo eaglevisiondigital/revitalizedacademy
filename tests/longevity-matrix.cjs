@@ -101,8 +101,8 @@ test('the Matrix preview uses the pinned TEST queue, local SDK and authenticated
   const {build, previewConfig} = require('../scripts/staging/founder-queue/build.cjs');
   const suffix='--revitalizedacademy.netlify.app';
   const env={NETLIFY:'true', CONTEXT:'deploy-preview', SITE_ID:'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
-    HEAD:'codex/rva-matrix-chart-dropdown-20261227', REVIEW_ID:'9999', COMMIT_REF:'a'.repeat(40),
-    DEPLOY_URL:'https://'+'b'.repeat(24)+suffix, DEPLOY_PRIME_URL:'https://deploy-preview-9999'+suffix,
+    HEAD:'codex/rva-matrix-chart-dropdown-20261227', REVIEW_ID:'461', COMMIT_REF:'a'.repeat(40),
+    DEPLOY_URL:'https://'+'b'.repeat(24)+suffix, DEPLOY_PRIME_URL:'https://deploy-preview-461'+suffix,
     RVA_R12_PREVIEW_PUBLISHABLE_KEY:'sb_publishable_'+'f'.repeat(32)};
   for (const patch of [{CONTEXT:'production'}, {HEAD:'main'}, {SITE_ID:'other'}, {REVIEW_ID:'432'},
     {DEPLOY_PRIME_URL:'https://revitalizedacademy.com'}, {RVA_R12_PREVIEW_PUBLISHABLE_KEY:'secret'}]) {

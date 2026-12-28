@@ -20,8 +20,8 @@ function previewConfig(env) {
   assert.equal(env.SITE_ID, 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06');
   const refs = ['codex/rva-founder-queue-v4-20261223', 'pull/432/head', 'refs/pull/432/head'];
   if (env.HEAD === matrixBranch) {
-    assert.match(env.REVIEW_ID, /^[1-9]\d*$/);
-    assert(!refs.includes(env.BRANCH) && env.REVIEW_ID !== '432');
+    assert.equal(env.REVIEW_ID, '461');
+    assert(!refs.includes(env.BRANCH));
   } else {
     assert([env.HEAD, env.BRANCH].some(ref => refs.includes(ref)));
     assert.equal(env.REVIEW_ID, '432');
@@ -54,7 +54,10 @@ function addMatrixPages(assets, config) {
     'member/index.html', 'member/roadmap/index.html', 'brand-guide/index.html'];
   const files = new Set(['member/app/pending-agreement.js', 'assets/images/longevity-matrix-mk11.svg',
     'assets/social-share/website.png', 'assets/images/vitality-roadmap-results-sample-v2.svg',
-    ...[...manifest].filter(name => /^assets\/images\/(icon-|revitalized-shield|story-)/.test(name))]);
+    'assets/data/transformation-stories.json','assets/data/social-proof-mini.json',
+    'css/header-glass.css','css/coaching76-base.css','css/coaching99-brand-layers.css',
+    'css/home-programs-banner89.css','css/story-video95.css',
+    ...[...manifest].filter(name => /^assets\/images\/(icon-|revitalized-shield|story-|coaching76\/|coaching99\/|family-health77\/)/.test(name))]);
   for (const file of pages) {
     assert(manifest.has(file) || file === 'brand-guide/index.html');
     const html = read(file).toString()
@@ -142,7 +145,7 @@ function build(env, output) {
     '\n  Cache-Control: private, no-store\n  Referrer-Policy: no-referrer\n  X-Robots-Tag: noindex, nofollow, noarchive\n');
   if (env.HEAD === matrixBranch) {
     addMatrixPages(assets, config);
-    assets.set('_redirects', '/login /portal/ 302\n');
+    assets.set('_redirects', '/login /portal/ 302\n/css/assets/images/revitalized-shield.png /assets/images/revitalized-shield.png 200\n');
   } else assets.set('_redirects', '/ /portal/ 302\n/login /portal/ 302\n');
   const receipt = { commit: env.COMMIT_REF, projectRef };
   assets.set(receiptName, JSON.stringify(receipt) + '\n');
