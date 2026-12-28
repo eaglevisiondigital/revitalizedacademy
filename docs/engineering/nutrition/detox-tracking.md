@@ -20,6 +20,12 @@ Choose a meal category and save a serving. Saving leaves the diary untouched. Ta
 
 The TEST source uses the existing private USDA reference schema. Its 11,373 records come from [the #430 reference set](https://github.com/eaglevisiondigital/revitalizedacademy/blob/7878a1f/docs/engineering/nutrition/food-search/README.md). The earlier 355,000-row test used a separate local timing sample with reduced data. The browse function queries the table directly, including new rows added to it. The smaller TEST set cannot establish behavior at full scale.
 
+### Separate local scale check
+
+[Search results and timings](tracking-scale.json) record the same member browse function on PostgreSQL 17.12. The local table contained the 11,373 TEST foods and 343,627 additional branded records from the [pinned USDA mirror](usda-sources.md), for 355,000 distinct FDC IDs. The extra records retained measured energy, names, brands, barcodes and publication dates. They omitted portions and other nutrients. They stayed outside TEST.
+
+Fuji and Treecrisp matched. A brand outside the smaller set, Jalanvina, returned apricot jam #356535. Fish & Seafood returned pollock and Vegetables & Fruits returned kale. Treecrisp matched the produce filter and disappeared under seafood. Pagination and the anonymous and inactive account denials passed. These timings describe local search costs only.
+
 ## Schema and checks
 
 - The existing TEST marker schema corresponds to `20261226144224_member_detox_markers.sql`. Keep the installed copy. The bowel records also appear in the prior history view. Urination and additional observations are private.

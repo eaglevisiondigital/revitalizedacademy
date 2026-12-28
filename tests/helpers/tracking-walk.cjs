@@ -156,15 +156,27 @@ async function track(a,b,folder,receipt,date) {
   assert.deepEqual(persisted.data.day.items.map(i=>i.id).sort(),[...receipt.nutrition.entryIds].sort());
   for (const id of receipt.nutrition.entryIds) {
     const row=a.locator('[data-entry-id="'+id+'"]');
-    await row.getByText('Remove').click();
-    await row.waitFor({state:'detached'});
+    const [removed]=await Promise.all([rpc(a,'delete_my_client_nutrition_item'),row.getByText('Remove').click()]);
+    assert(removed.ok());
+    await a.locator('[data-nutrition="browse"]:enabled').waitFor();
+    assert.equal(await row.count(),0);
   }
   const saved=a.locator('[data-template-id="'+receipt.nutrition.templateId+'"]');
-  await saved.getByText('Forget meal').click();
-  await saved.waitFor({state:'detached'});
-  const none=rpc(a,'get_my_meal_templates');
-  assert.deepEqual((await pageRead(a,diary,'get_my_client_nutrition')).data.day.items,[]);
-  assert.deepEqual(await (await none).json(),[]);
+  const [forgotten]=await Promise.all([rpc(a,'delete_my_meal_template'),saved.getByText('Forget meal').click()]);
+  assert(forgotten.ok());
+  // refresh() clears every row before refetching. A detached element alone
+  // cannot tell us whether a response belongs to this screen or the reload.
+  await a.locator('[data-nutrition="diary-status"]').filter({hasText:'Saved meal removed.'}).waitFor();
+  await a.locator('[data-nutrition="browse"]:enabled').waitFor();
+  assert.equal(await saved.count(),0);
+  const [none,cleared]=await Promise.all([
+    rpc(a,'get_my_meal_templates').then(response=>response.json()),
+    pageRead(a,diary,'get_my_client_nutrition')
+  ]);
+  assert.deepEqual(cleared.data.day.items,[]);
+  assert.deepEqual(none,[]);
+  await a.locator('[data-nutrition="browse"]:enabled').waitFor();
+  assert.equal(await a.locator('[data-entry-id], [data-template-id]').count(),0);
   receipt.nutrition.removedAfterReload=true;
 }
 module.exports=track;
