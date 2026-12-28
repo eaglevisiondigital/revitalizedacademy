@@ -1,0 +1,148 @@
+{
+  "origin": "https://deploy-preview-427--revitalizedacademy.netlify.app",
+  "projectRef": "ferlxtisjxdvkjkgkqiy",
+  "commit": "6abc7321b173c042f31cdf4136266e73a3eba660",
+  "started": "2026-12-26T20:02:10.284Z",
+  "workflow": "52000969767",
+  "attempt": "1",
+  "sessions": {
+    "a": {
+      "route": "/member/",
+      "gate": "01MASZ4Y58Z52G74RJ787MZDRW",
+      "verified": 200,
+      "matched": true,
+      "at": "2026-12-26T20:02:22.472Z",
+      "signedOut": true
+    },
+    "b": {
+      "route": "/member/",
+      "gate": "01MASZ4YSAM9FEJBE3BX9TDYB6",
+      "verified": 200,
+      "matched": true,
+      "at": "2026-12-26T20:02:23.092Z",
+      "signedOut": true
+    },
+    "coach": {
+      "route": "/portal/",
+      "gate": "01MASZ4ZDJSRP7N86DJYAPHHPH",
+      "verified": 200,
+      "matched": true,
+      "at": "2026-12-26T20:02:24.003Z",
+      "signedOut": true
+    }
+  },
+  "notes": [
+    {
+      "item": "C4",
+      "message": "Member A posted a comment (HTTP 201). The first name matched the saved comment and the picture decoded from A’s signed profile photo.",
+      "at": "2026-12-26T20:02:29.914Z"
+    },
+    {
+      "item": "C5",
+      "message": "Coach created the group and added member A as its only member.",
+      "at": "2026-12-26T20:02:31.786Z"
+    },
+    {
+      "item": "C5",
+      "message": "Membership persisted across reload. Coach removed A and confirmed the empty roster.",
+      "at": "2026-12-26T20:02:33.802Z"
+    },
+    {
+      "item": "C5",
+      "message": "Member A opened the same URL. Management controls stayed hidden and the list returned 403 / 42501.",
+      "at": "2026-12-26T20:02:34.625Z"
+    },
+    {
+      "item": "C6",
+      "message": "Coach tagged the discussion for A. tag_core_content returned HTTP 204.",
+      "at": "2026-12-26T20:02:40.061Z"
+    },
+    {
+      "item": "C6",
+      "message": "Member A loaded Core Content (HTTP 200). The screen and scoped feed each showed 1 matching post.",
+      "at": "2026-12-26T20:02:41.104Z"
+    },
+    {
+      "item": "C6",
+      "message": "Member B loaded Core Content (HTTP 200). The screen and scoped feed each showed 0 matching posts.",
+      "at": "2026-12-26T20:02:41.919Z"
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "c4-community-comment.png",
+      "role": "a",
+      "at": "2026-12-26T20:02:29.913Z",
+      "url": "https://deploy-preview-427--revitalizedacademy.netlify.app/member/community/",
+      "sha256": "c7345604b94db00e4e36c3fc19e14e7748e361924c22f526436c3fd69276ab41"
+    },
+    {
+      "file": "c5-coach-created.png",
+      "role": "coach",
+      "at": "2026-12-26T20:02:31.087Z",
+      "url": "https://deploy-preview-427--revitalizedacademy.netlify.app/portal/health-hope-live#groups",
+      "sha256": "111528507a044a45fd1492e9069356eee4a86ca764f30b21fb61ce6b567f2cbe"
+    },
+    {
+      "file": "c5-coach-added.png",
+      "role": "coach",
+      "at": "2026-12-26T20:02:31.786Z",
+      "url": "https://deploy-preview-427--revitalizedacademy.netlify.app/portal/health-hope-live#groups",
+      "sha256": "c9228661c13b4a916fe81f8858a188951224b521c8f7044020384a25149e9d07"
+    },
+    {
+      "file": "c5-coach-removed.png",
+      "role": "coach",
+      "at": "2026-12-26T20:02:33.487Z",
+      "url": "https://deploy-preview-427--revitalizedacademy.netlify.app/portal/health-hope-live#groups",
+      "sha256": "78bef05a3517206d1e47c1a1640607fe18af6f16440f189506b57958bf3e50d0"
+    },
+    {
+      "file": "c5-coach-empty.png",
+      "role": "coach",
+      "at": "2026-12-26T20:02:33.802Z",
+      "url": "https://deploy-preview-427--revitalizedacademy.netlify.app/portal/health-hope-live#groups",
+      "sha256": "78c6c90d0c1660d6b01db3188c9878fc6af3f9892c5df78ca0c99fcdd3cc9f8f"
+    },
+    {
+      "file": "c5-member-a-denied.png",
+      "role": "a",
+      "at": "2026-12-26T20:02:34.625Z",
+      "url": "https://deploy-preview-427--revitalizedacademy.netlify.app/portal/health-hope-live#groups",
+      "sha256": "6eb62d60faf4e298ac26d83f91d74779a3611a5e2d45f0c1d978cc9e34ee2de7"
+    },
+    {
+      "file": "c6-coach-tagged.png",
+      "role": "coach",
+      "at": "2026-12-26T20:02:40.061Z",
+      "url": "https://deploy-preview-427--revitalizedacademy.netlify.app/portal/#dashboard",
+      "sha256": "5a6ed8784862b8a823fdf5f10a1f92e46cb5d90b2f948be46809b64a28a5bb2b"
+    },
+    {
+      "file": "c6-member-a-content.png",
+      "role": "a",
+      "at": "2026-12-26T20:02:41.104Z",
+      "url": "https://deploy-preview-427--revitalizedacademy.netlify.app/member/courses/?view=resources",
+      "sha256": "23e07bb971652487d529a238976c3e5253bf24f5d02a09012a87225c1a5e8295"
+    },
+    {
+      "file": "c6-member-b-content.png",
+      "role": "b",
+      "at": "2026-12-26T20:02:41.919Z",
+      "url": "https://deploy-preview-427--revitalizedacademy.netlify.app/member/courses/?view=resources",
+      "sha256": "d5619176b490099fc1d2b482dc237c666749a947a7922b4cdc8cdb35e8a10c42"
+    }
+  ],
+  "results": {
+    "C4": "PASS",
+    "C5": "PASS",
+    "C6": "PASS"
+  },
+  "before": "01MASZ4JTWSANVVB2MS8K29CVH",
+  "run": "webc18a8b50",
+  "authorized": "01MASZ4XS3TQ08C3EWHHY9KE62",
+  "browser": "159.0.8154.58",
+  "after": "01MASZ5HPXR5HJHB0PPEVSN38H",
+  "stage": "complete",
+  "ended": "2026-12-26T20:02:42.465Z"
+}

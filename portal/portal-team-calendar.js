@@ -20,8 +20,12 @@
   }
 
   const can = key => portal.hasPermission?.(key) === true;
-  const canView = () => can("crm.view") || can("coaching.view");
+  const canCoordinate = () => can("calendar.coordinate");
+  const canViewContacts = () => can("crm.view") || can("coaching.view");
+  const canView = () => canViewContacts() || canCoordinate();
   const canBook = () => can("crm.manage") || can("coaching.manage");
+  const canManage = row => !row.calendarOnly && can(row.item_type==="coaching_session"?"coaching.manage":"crm.manage");
+  const canEdit = row => row ? canCoordinate() || canManage(row) : canBook();
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const pad = number => String(number).padStart(2,"0");
   const dateKey = date => [date.getFullYear(),pad(date.getMonth()+1),pad(date.getDate())].join("-");
@@ -40,6 +44,7 @@
   let anchor=shift(new Date(),0);
   let savedLinks=[];
   let editingGroup=null;
+  let rescheduling=null;
   let bookingPending=false;
   let searchTimer;
 
@@ -159,17 +164,18 @@
 
   async function checkCapacity(key){
     const field=fields[key], panel=el(key+"-capacity");
-    const coach=el(field.staff).value, start=el(field.start).value;
+    const moving=key==="calendar"?rescheduling:null;
+    const coach=moving?moving.staff_user_id:el(field.staff).value, start=el(field.start).value;
     const task=field.tasks.begin();
     panel.classList.remove("blocked");
     panel.textContent="";
-    if(!task||!canBook()||!coach||!start||!Number.isFinite(Date.parse(start)))return;
+    if(!task||!canEdit(moving)||!coach||!start||!Number.isFinite(Date.parse(start)))return;
     if(key==="appointment" && el("appointment-status").value!=="scheduled")return;
-    const contact=key==="calendar"?el("calendar-contact").value:field.contact;
+    const contact=key==="calendar"?(moving?.contact_id||el("calendar-contact").value):field.contact;
     panel.textContent="Checking capacity…";
     const {data,error}=await client.rpc("check_schedule_capacity",{
       p_staff_id:coach,p_start:new Date(start).toISOString(),
-      p_contact_id:contact||null,p_exclude_id:field.exclude||null
+      p_contact_id:contact||null,p_exclude_id:moving?.item_id||field.exclude||null
     });
     if(!field.tasks.current(task))return;
     if(error||!data){
@@ -202,7 +208,16 @@
     if(!parsed||parsed.protocol!=="https:"||parsed.username||parsed.password)throw new Error("Enter a valid HTTPS meeting link.");
     return value;
   }
-  portal.scheduling={prepare,location};
+  function secondaryEmail(key,primary){
+    const field=el(key+"-secondary-email");
+    const email=field.value.trim().toLowerCase();
+    if(!email)return null;
+    if(!field.checkValidity()||email.length>320||!/^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/.test(email))
+      throw new Error("Enter a valid second email address.");
+    if(email===primary?.trim().toLowerCase())throw new Error("The second email must be different from the first.");
+    return email;
+  }
+  portal.scheduling={prepare,location,secondaryEmail};
   for(const [key,field] of Object.entries(fields)){
     field.tasks=portal.createAuthenticatedTaskGuard();
     const select=el(key+"-link-choice"), input=el(field.link);
@@ -329,6 +344,7 @@
     select.replaceChildren(new Option(error?"Search unavailable":data.length?"Choose a contact":"No results",""));
     for(const row of data||[]){
       const option=new Option([row.first_name,row.last_name,row.email].filter(Boolean).join(" "),row.id);
+      option.dataset.email=row.email||"";
       portal.appendReviewHint?.(option,row);
       select.add(option);
     }
@@ -338,8 +354,12 @@
     const coaching=el("calendar-booking-type").value==="coaching_session";
     const mode=el("calendar-person-mode");
     mode.options[1].disabled=coaching;
-    if(coaching)mode.value="existing";
+    if(coaching&&leadMode()){
+      mode.value="existing";
+      el("calendar-secondary-email").value="";
+    }
     mode.disabled=coaching;
+    el("calendar-secondary-email").parentElement.classList.toggle("calendar-span",!leadMode());
     for(const name of ["first","last","email","contact","search"]){
       const input=el("calendar-"+name);
       const show=leadMode()===["first","last","email"].includes(name);
@@ -351,9 +371,82 @@
     void checkCapacity("calendar");
   }
 
-  function openBooking(stamp){
-    if(!canBook()||bookingPending)return;
+  function refreshRepeat(){
+    const frequency=el("calendar-frequency").value;
+    el("calendar-zone").textContent="Times in "+zone+". "+(frequency
+      ?"Capacity below is for the first appointment. We check every date when you save."
+      :"Capacity uses the coach’s local day and Monday–Sunday week.");
+    el("calendar-book").textContent=rescheduling?"Save changes":"Save appointment";
+    const byDate=el("calendar-ends").value==="until";
+    for(const name of ["ends","count","until"]){
+      const field=el("calendar-"+name);
+      field.disabled=!frequency||(name==="until"&&!byDate)||(name==="count"&&byDate);
+      field.required=!field.disabled;
+      field.parentElement.classList.toggle("hidden",field.disabled);
+    }
+    const note=el("calendar-repeat-note");
+    note.classList.toggle("hidden",!frequency);
+    note.textContent="";
+    if(!frequency)return;
+    const until=el("calendar-until");
+    const first=new Date(el("calendar-start").value);
+    if(!Number.isFinite(first.getTime()))return;
+    // Work from the original day each month, even after February.
+    const occurrence=index=>{
+      if(frequency!=="monthly")return shift(first,index*({daily:1,weekly:7,biweekly:14})[frequency]);
+      const last=new Date(first.getFullYear(),first.getMonth()+index+1,0);
+      last.setDate(Math.min(last.getDate(),first.getDate()));
+      return last;
+    };
+    until.min=dateKey(occurrence(1));
+    until.max=dateKey(shift(occurrence(52),-1));
+    let count=el("calendar-count").valueAsNumber;
+    if(byDate){
+      count=1;
+      while(count<52&&dateKey(occurrence(count))<=until.value)count++;
+    }
+    const valid=byDate?until.checkValidity():el("calendar-count").checkValidity();
+    note.textContent=valid?count+" appointments through "+occurrence(count-1).toLocaleDateString([],{
+      month:"short",day:"numeric",year:"numeric"
+    })+".":"Choose 2 to 52 appointments, including the first.";
+    el("calendar-book").textContent=valid?"Save "+count+" appointments":"Save appointments";
+  }
+
+  function seriesLabel(row){
+    return row.frequency?title(row.frequency)+" · "+row.occurrence_number+" of "+row.occurrence_count:"";
+  }
+  const duration=row=>row?.scheduled_end?Date.parse(row.scheduled_end)-Date.parse(row.scheduled_start):3600000;
+
+  function openBooking(stamp,row=null){
+    if(!canEdit(row)||bookingPending||booking.open)return;
+    if(row&&(row.status!=="scheduled"||!rows.includes(row)))return;
+    if(details.open)details.close();
     bookingForm.reset();
+    rescheduling=row;
+    if(row){
+      el("calendar-email").disabled=true;
+      el("calendar-email").parentElement.classList.add("hidden");
+      el("calendar-secondary-email").parentElement.classList.add("calendar-span");
+    }
+    for(const group of bookingForm.querySelectorAll("fieldset")){
+      group.disabled=!!row;
+      group.classList.toggle("hidden",!!row);
+    }
+    const summary=el("calendar-reschedule-summary");
+    summary.classList.toggle("hidden",!row);
+    summary.textContent=row?[row.person_name,row.email,row.staff_name,seriesLabel(row)].filter(Boolean).join(" · ")+
+      (row.frequency?". Only this appointment will change.":""):"";
+    el("calendar-booking-title").textContent=row?"Reschedule appointment":"New appointment";
+    el("calendar-secondary-email").value=row?.secondary_email||"";
+    el("calendar-start").value=localTime(stamp);
+    el("calendar-end").value=localTime(new Date(stamp.getTime()+duration(row)));
+    status("calendar-booking-status","");
+    refreshRepeat();
+    booking.showModal();
+    if(row){
+      void checkCapacity("calendar");
+      return;
+    }
     const type=el("calendar-booking-type");
     for(const option of type.options)option.disabled=!can(option.value==="coaching_session"?"coaching.manage":"crm.manage");
     type.value=Array.from(type.options).find(o=>!o.disabled).value;
@@ -361,11 +454,6 @@
     staff.replaceChildren(new Option("Choose staff",""));
     for(const row of staffRows())staff.add(new Option(row.display_name,row.user_id));
     staff.value=el("calendar-staff-filter").value||portal.currentUserId();
-    el("calendar-start").value=localTime(stamp);
-    el("calendar-end").value=localTime(new Date(stamp.getTime()+3600000));
-    el("calendar-zone").textContent="Times in "+zone+". Capacity uses the coach’s local day and Monday–Sunday week.";
-    status("calendar-booking-status","");
-    booking.showModal();
     setPersonMode();
     renderChoices("calendar","");
     void refreshLinks();
@@ -374,23 +462,37 @@
   async function book(event){
     event.preventDefault();
     const token=portal.captureStaffSession();
-    if(!token||!canBook()||bookingPending)return;
+    const moving=rescheduling;
+    if(!token||!canEdit(moving)||bookingPending||!booking.open)return;
     const button=el("calendar-book");
     const start=new Date(el("calendar-start").value);
     const end=new Date(el("calendar-end").value);
-    const newLead=leadMode();
+    const newLead=!moving&&leadMode();
+    const frequency=el("calendar-frequency").value;
+    const byDate=el("calendar-ends").value==="until";
     button.disabled=bookingPending=true;
     try{
       if(!(end>start))throw new Error("Choose an end time after the start.");
       if(localTime(start)!==el("calendar-start").value||localTime(end)!==el("calendar-end").value)
         throw new Error("Choose a valid local time outside the daylight saving change.");
-      status("calendar-booking-status","Saving appointment…");
-      const {error}=await client.rpc("schedule_calendar_appointment",{
-        p_staff_id:el("calendar-staff").value,p_start:start.toISOString(),p_end:end.toISOString(),p_zone:zone,
+      const primary=moving?moving.email:newLead?el("calendar-email").value:el("calendar-contact").selectedOptions[0]?.dataset.email;
+      const times={p_start:start.toISOString(),p_end:end.toISOString(),p_zone:zone,p_secondary_email:secondaryEmail("calendar",primary)};
+      if(!moving&&frequency){
+        refreshRepeat();
+        if(!el(byDate?"calendar-until":"calendar-count").checkValidity())
+          throw new Error("Choose 2 to 52 appointments, including the first.");
+      }
+      status("calendar-booking-status",frequency?"Saving appointments…":"Saving appointment…");
+      const {error}=moving?await client.rpc("reschedule_calendar_item",{
+        ...times,p_item_type:moving.item_type,p_item_id:moving.item_id,p_expected_start:moving.scheduled_start
+      }):await client.rpc("schedule_calendar_appointment",{
+        ...times,p_staff_id:el("calendar-staff").value,
         p_type:el("calendar-booking-type").value,p_format:el("calendar-format").value,
         p_location_url:location("calendar"),p_contact_id:newLead?null:el("calendar-contact").value,
         p_first:newLead?el("calendar-first").value.trim():null,p_last:newLead?el("calendar-last").value.trim():null,
-        p_email:newLead?el("calendar-email").value.trim():null
+        p_email:newLead?el("calendar-email").value.trim():null,
+        p_frequency:frequency||null,p_count:frequency&&!byDate?el("calendar-count").valueAsNumber:null,
+        p_until:frequency&&byDate?el("calendar-until").value:null
       });
       if(!portal.isStaffSessionCurrent(token))return;
       if(error)throw error;
@@ -398,7 +500,8 @@
       anchor=shift(start,0);
       for(const name of ["staff","status","type"])el("calendar-"+name+"-filter").value="";
       setView("today");
-      status("calendar-result",(newLead?"Lead created. ":"")+"Appointment scheduled for "+portal.formatDate(start.toISOString(),true)+".","success");
+      const message=moving?"Appointment updated for ":frequency?"Appointments scheduled starting ":"Appointment scheduled for ";
+      status("calendar-result",(newLead?"Lead created. ":"")+message+portal.formatDate(start.toISOString(),true)+".","success");
       void portal.loadDashboard();
     }catch(error){
       if(!portal.isStaffSessionCurrent(token))return;
@@ -435,7 +538,7 @@
       }
       portal.openContact(row.contact_id);
     });
-    actions.append(open);
+    if(!row.calendarOnly)actions.append(open);
 
     if(row.location_url){
       try{
@@ -449,7 +552,13 @@
       }catch{}
     }
 
-    if((row.status==="scheduled"||row.status==="requested")&&can(row.item_type==="coaching_session"?"coaching.manage":"crm.manage")){
+    if(row.status==="scheduled"&&row.scheduled_start&&row.staff_user_id&&canEdit(row)){
+      const move=document.createElement("button");
+      move.type="button";move.textContent="Reschedule";
+      move.addEventListener("click",()=>openBooking(new Date(row.scheduled_start),row));
+      actions.append(move);
+    }
+    if((row.status==="scheduled"||row.status==="requested")&&canManage(row)){
       const complete=document.createElement("button");
       complete.type="button";complete.className="primary";complete.textContent="Complete";
       complete.addEventListener("click",()=>updateStatus(row,"completed"));
@@ -484,6 +593,7 @@
     fields.className="calendar-fields";
     for(const [label,value] of [
       ["Appointment type",title(row.appointment_type)],["Status",state],
+      ["Email",row.email],["Second email",row.secondary_email],["Series",seriesLabel(row)],
       ["Start",portal.formatDate(row.scheduled_start,true)],["End",row.scheduled_end&&portal.formatDate(row.scheduled_end,true)],
       ["Coach or staff",row.staff_name||"Unassigned"],["Format",row.format],["Time zone",zone],
       ["Scheduling issue",availabilityIssues.get(row.item_id)?.issue_detail]
@@ -549,8 +659,14 @@
       trigger.setAttribute("aria-label",trigger.textContent+" · "+title(row.appointment_type)+" · "+timeStrong.textContent);
       personStrong.append(trigger);
       const personMeta=document.createElement("span");
-      personMeta.textContent=title(row.appointment_type);
+      personMeta.textContent=[title(row.appointment_type),seriesLabel(row)].filter(Boolean).join(" · ");
       person.append(personStrong,personMeta);
+      if(row.secondary_email){
+        const recipients=document.createElement("span");
+        recipients.className="calendar-recipients";
+        recipients.textContent=[row.person_name&&row.email,row.secondary_email].filter(Boolean).join(" · ");
+        person.append(recipients);
+      }
       portal.appendReviewHint?.(person,row);
 
       const staff=document.createElement("div");
@@ -583,7 +699,7 @@
   }
 
   async function updateStatus(row,statusValue){
-    const reason=window.prompt("Optional internal note for this schedule change:","");
+    const reason=window.prompt((row.frequency?"Only this appointment will change. ":"")+"Optional internal note for this schedule change:","");
     if(reason===null)return;
     const {error}=await client.rpc("update_team_calendar_item",{
       p_item_type:row.item_type,
@@ -595,64 +711,94 @@
     await Promise.all([load(),portal.loadDashboard()]);
   }
 
+  // The coordinator RPC returns scheduling data only. Page through a busy
+  // range in a stable order so all coaches are included beyond the API cap.
+  async function teamSchedule(task,start,end){
+    const data=[], size=500;
+    while(calendarTasks.current(task)&&canCoordinate()){
+      const page=await client.rpc("coordinator_calendar_items",{p_start:start,p_end:end})
+        .order("scheduled_start").order("item_type").order("item_id").range(data.length,data.length+size-1);
+      if(page.error)return page;
+      data.push(...page.data);
+      if(page.data.length<size)return {data};
+    }
+    return {error:true};
+  }
+
   async function load(){
     const task=calendarTasks.begin();
     if(!task)return;
-    populateStaff();
     settings.classList.toggle("hidden",!canBook());
     el("calendar-create").classList.toggle("hidden",!canBook());
+    if(booking.open&&(!canView()||!canEdit(rescheduling)))booking.close();
     if(!canView()){
       if(details.open)details.close();
       rows=[];
-      el("team-calendar-list").replaceChildren();
+      for(const id of ["calendar-staff-filter","team-calendar-list","team-calendar-summary","calendar-grid"])el(id).replaceChildren();
       el("team-calendar-panel").classList.add("hidden");
       return;
     }
 
     el("team-calendar-panel").classList.remove("hidden");
     const {start,end}=dayBounds();
-
-    let q=client.from("admin_team_calendar").select("*")
+    const coordinating=canCoordinate(), scoped=canViewContacts();
+    let q=scoped?client.from("admin_team_calendar").select(coordinating?"item_type,item_id":"*")
       .gte("scheduled_start",start.toISOString())
       .lt("scheduled_start",end.toISOString())
-      .order("scheduled_start");
+      .order("scheduled_start"):null;
 
     const staff=el("calendar-staff-filter").value;
-    if(staff)q=q.eq("staff_user_id",staff);
+    if(q&&staff)q=q.eq("staff_user_id",staff);
     const type=el("calendar-type-filter").value;
-    if(type)q=q.eq("appointment_type",type);
+    if(q&&type)q=q.eq("appointment_type",type);
     const status=el("calendar-status-filter").value;
-    if(status)q=q.eq("status",status);
+    if(q&&status)q=q.eq("status",status);
 
-    const [scheduleResult,conflictResult,availabilityResult]=await Promise.all([
+    const [scheduleResult,team,conflictResult,availabilityResult]=await Promise.all([
       q,
-      client.from("admin_schedule_conflicts").select("*"),
-      client.from("admin_schedule_availability_issues").select("*")
+      coordinating?teamSchedule(task,start.toISOString(),end.toISOString()):null,
+      scoped?client.from("admin_schedule_conflicts").select("*"):null,
+      scoped?client.from("admin_schedule_availability_issues").select("*"):null
     ]);
 
     if(!calendarTasks.current(task))return;
-    if(scheduleResult.error){
+    populateStaff(team?.data||[]);
+    el("team-calendar-conflict-chip").classList.toggle("hidden",coordinating);
+    if(team?.error||(!coordinating&&scheduleResult.error)){
       rows=[];
       render();
       el("team-calendar-list").textContent="Team calendar could not be loaded. Refresh to try again.";
       return;
     }
 
-    rows=scheduleResult.data||[];
+    if(coordinating){
+      // A staff member may also have an ordinary, narrower contact scope.
+      // Only that scope can offer contact and status actions on a card.
+      const key=row=>row.item_type+":"+row.item_id;
+      const contacts=new Set((scheduleResult?.data||[]).map(key));
+      rows=team.data.filter(row=>(!staff||row.staff_user_id===staff)&&
+        (!type||row.appointment_type===type)&&(!status||row.status===status))
+        .map(row=>({...row,calendarOnly:!contacts.has(key(row))}));
+    }else rows=scheduleResult.data||[];
     conflicts=new Set();
-    (conflictResult.data||[]).forEach((r)=>{conflicts.add(r.item_a_id);conflicts.add(r.item_b_id);});
-    availabilityIssues=new Map((availabilityResult.data||[]).map((r)=>[r.item_id,r]));
+    (conflictResult?.data||[]).forEach((r)=>{conflicts.add(r.item_a_id);conflicts.add(r.item_b_id);});
+    availabilityIssues=new Map((availabilityResult?.data||[]).map((r)=>[r.item_id,r]));
     const issueCount=new Set([...conflicts,...availabilityIssues.keys()]).size;
     el("team-calendar-conflict-chip").textContent=issueCount+" Scheduling Issue"+(issueCount===1?"":"s");
     el("team-calendar-conflict-chip").classList.toggle("warn",issueCount>0);
     render();
   }
 
-  function populateStaff(){
+  function populateStaff(team=[]){
     const select=el("calendar-staff-filter");
     const previous=select.value;
+    const staff=new Map(staffRows().map(row=>[row.user_id,row.display_name]));
+    for(const row of team){
+      if(row.staff_user_id&&!staff.has(row.staff_user_id))staff.set(row.staff_user_id,row.staff_name||"Coach");
+    }
+    if(previous&&canCoordinate()&&!staff.has(previous))staff.set(previous,select.selectedOptions[0].textContent);
     select.replaceChildren(new Option("All staff",""));
-    for(const row of staffRows())select.add(new Option(row.display_name,row.user_id));
+    for(const [id,name] of staff)select.add(new Option(name,id));
     select.value=previous;
     if(select.selectedIndex<0)select.value="";
   }
@@ -670,17 +816,36 @@
   el("calendar-close").addEventListener("click",()=>{if(!bookingPending)booking.close();});
   booking.addEventListener("cancel",event=>{if(bookingPending)event.preventDefault();});
   booking.addEventListener("close",()=>{
+    if(booking.open)return;
+    rescheduling=null;
+    fields.calendar.contact=null;
+    el("calendar-reschedule-summary").textContent="";
+    clearTimeout(searchTimer);
     contactTasks.cancel();
     fields.calendar.tasks.cancel();
     bookingForm.reset();
     el("calendar-contact").replaceChildren();
   });
   bookingForm.addEventListener("submit",book);
-  el("calendar-person-mode").addEventListener("change",setPersonMode);
+  el("calendar-person-mode").addEventListener("change",()=>{
+    el("calendar-secondary-email").value="";
+    fields.calendar.contact=null;
+    setPersonMode();
+  });
   el("calendar-booking-type").addEventListener("change",setPersonMode);
-  el("calendar-contact").addEventListener("change",()=>checkCapacity("calendar"));
+  el("calendar-contact").addEventListener("change",event=>{
+    const person=event.target.value;
+    if(fields.calendar.contact&&fields.calendar.contact!==person)el("calendar-secondary-email").value="";
+    fields.calendar.contact=person;
+    void checkCapacity("calendar");
+  });
+  for(const id of ["calendar-count","calendar-until"])
+    el(id).addEventListener("input",refreshRepeat);
+  el("calendar-frequency").addEventListener("change",refreshRepeat);
+  el("calendar-ends").addEventListener("change",refreshRepeat);
   el("calendar-start").addEventListener("change",event=>{
-    if(event.target.value)el("calendar-end").value=localTime(new Date(Date.parse(event.target.value)+3600000));
+    if(event.target.value)el("calendar-end").value=localTime(new Date(Date.parse(event.target.value)+duration(rescheduling)));
+    refreshRepeat();
   });
   el("calendar-search").addEventListener("input",()=>{
     clearTimeout(searchTimer);

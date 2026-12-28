@@ -97,6 +97,7 @@ function reviewedPaths() {
     'portal/portal-contact-details.js', 'portal/affiliate-office/live-operations.mjs',
     'plans.html', 'js/enrollment88-family.js', 'health-profile.html', 'js/health-profile107-bridge.js', 'js/health-profile91-data-3.js', 'js/health-profile91-engine.js',
   ]);
+  addReviewedFiles(release.member_cycle, ['member/progress/cycle.js']);
   const publicFile = /^(?:assets\/fonts\/noto-sans\/[\w-]+\.(?:woff2|txt)|health-hope-live\.html|health-profile\.html|plans\.html|css\/[\w-]+\.css|js\/[\w-]+\.js|member\/(?:[\w-]+\/)*[\w-]+\.(?:html|m?js|css|png)|portal\/(?:affiliate-office\/)?[\w-]+\.(?:html|m?js|css))$/;
   for (const file of paths) {
     if (!publicFile.test(file) || file.includes('..') || /(?:payment|invoice|billing|checkout|onboarding)/i.test(file)) {
@@ -144,7 +145,8 @@ function reviewedPaths() {
     throw Error('Unexpected intake copy correction');
   }
   const progress = release.member_progress;
-  if (progress.length !== 1 || progress[0] !== 'member/progress/progress.js' || paths.includes(progress[0])) {
+  if (progress.length !== 2 || progress[0] !== 'member/progress/progress.js' ||
+      progress[1] !== 'member/progress/progress.css' || progress.some(file => paths.includes(file))) {
     throw Error('Unexpected member progress replacement');
   }
   return [...paths, ...nmi, ...copy, ...progress];

@@ -1,5 +1,5 @@
 import { element, notice } from '../walkthrough-display/page.mjs';
-import { bindPostActions } from './actions.mjs?v=2';
+import { bindPostActions } from './actions.mjs?v=3';
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const inAllFields = (query, ...fields) => !query || fields.some(value =>
@@ -116,7 +116,7 @@ function announcement(row, details, linkForChallenge) {
 function renderPost(row, details, linkForChallenge, action) {
   if (row.pinned && row.post_type === 'announcement') {
     const card = announcement(row, details, linkForChallenge);
-    bindPostActions(card, row, action, { commentIcon: svgIcon('comment'), timestamp: friendlyStamp });
+    bindPostActions(card, row, action, { commentIcon: svgIcon('comment'), timestamp: friendlyStamp, photoFrame });
     return card;
   }
 
@@ -155,7 +155,7 @@ function renderPost(row, details, linkForChallenge, action) {
     gallery.append(image);
   }
   if (gallery.childElementCount) card.append(gallery);
-  bindPostActions(card, row, action, { commentIcon: svgIcon('comment'), timestamp: friendlyStamp });
+  bindPostActions(card, row, action, { commentIcon: svgIcon('comment'), timestamp: friendlyStamp, photoFrame });
   return card;
 }
 

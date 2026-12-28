@@ -29,6 +29,7 @@
   let snapshot = null;
   let dashboardLoading = false;
   let activePanel;
+  let pingId;
 
   const { numeric, localDate } = window.RVAClientDashboardView;
   function renderDashboard(data, loading = false) {
@@ -66,8 +67,52 @@
     }
   }
 
+  function clearPing() {
+    pingId = undefined;
+    el('coach-ping').hidden = true;
+    el('coach-ping-title').textContent = '';
+    el('coach-ping-body').textContent = '';
+    el('coach-ping-status').textContent = '';
+    el('coach-ping-dismiss').disabled = false;
+  }
+
+  async function loadPing(run) {
+    try {
+      const { data, error } = await client.from('my_coach_ping')
+        .select('id,coach_name,message').maybeSingle();
+      if (run !== authorization || !identity) return;
+      clearPing();
+      if (error || !data?.id || !data.message) return;
+      pingId = data.id;
+      el('coach-ping-title').textContent = data.coach_name ? 'From ' + data.coach_name : 'From your coach';
+      el('coach-ping-body').textContent = data.message;
+      el('coach-ping').hidden = false;
+    } catch {
+      if (run === authorization) clearPing();
+    }
+  }
+
+  el('coach-ping-dismiss').addEventListener('click', async () => {
+    if (!pingId || !identity) return;
+    const run = authorization;
+    el('coach-ping-dismiss').disabled = true;
+    try {
+      const { error } = await client.rpc('dismiss_coach_ping', { p_id: pingId });
+      if (run !== authorization) return;
+      if (error) throw error;
+      clearPing();
+      el('dashboard-greeting').focus();
+      void loadPing(run);
+    } catch {
+      if (run !== authorization) return;
+      el('coach-ping-dismiss').disabled = false;
+      el('coach-ping-status').textContent = 'Could not dismiss this ping. Try again.';
+    }
+  });
+
   function lock(message) {
     identity = undefined;
+    clearPing();
     if (panel.open) panel.close();
     profilePhoto?.reset();
     memberIntake?.reset();
@@ -116,6 +161,7 @@
       void loadDashboard(run);
       void loadNotificationBadge(run);
       void loadNotifications(run);
+      void loadPing(run);
     } catch {
       if (run === authorization) lock('Member access could not be checked. Reload the page to try again.');
     }

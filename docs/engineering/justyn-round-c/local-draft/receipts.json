@@ -1,0 +1,363 @@
+[
+  {
+    "kind": "Local draft with live isolated TEST sessions",
+    "run": "locc1e8fc2f",
+    "origin": "http://127.0.0.1:7427",
+    "commit": "f7d42c9089896bd1b5e6b4e908825ec0b5a405a6",
+    "started": "2026-12-26T14:44:25.512Z",
+    "browser": "156.0.8078.79",
+    "receipt": {
+      "commit": "f7d42c9089896bd1b5e6b4e908825ec0b5a405a6",
+      "projectRef": "ferlxtisjxdvkjkgkqiy",
+      "localDraft": true,
+      "trackedChanges": 0,
+      "files": 225,
+      "missing": 46,
+      "assetManifestSHA256": "7220cc4a759cf7d59a85aa20128dc28c5c4cb7d1fbc5e791ebde463522902aa9"
+    },
+    "results": {
+      "C4": "PASS",
+      "C5": "PASS",
+      "C6": "PASS",
+      "C1": "PASS",
+      "C3": "PASS"
+    },
+    "log": [
+      {
+        "at": "2026-12-26T14:44:28.763Z",
+        "item": "Auth",
+        "text": "a TEST verification HTTP 200 with confirmed identity on local draft."
+      },
+      {
+        "at": "2026-12-26T14:44:29.140Z",
+        "item": "Auth",
+        "text": "b TEST verification HTTP 200 with confirmed identity on local draft."
+      },
+      {
+        "at": "2026-12-26T14:44:29.449Z",
+        "item": "Auth",
+        "text": "coach TEST verification HTTP 200 with confirmed identity on local draft."
+      },
+      {
+        "at": "2026-12-26T14:44:33.628Z",
+        "item": "C4",
+        "text": "Member A published and read back “Round C locc1e8fc2f · Walk after lunch” in their TEST program using the signed-in Community API."
+      },
+      {
+        "at": "2026-12-26T14:44:33.629Z",
+        "item": "prepare",
+        "text": "Completed"
+      },
+      {
+        "at": "2026-12-26T14:44:35.931Z",
+        "item": "C4",
+        "text": "Member A had no profile photo. A synthetic “A” avatar was uploaded and linked using the member’s signed-in TEST session."
+      },
+      {
+        "at": "2026-12-26T14:44:38.716Z",
+        "item": "C4",
+        "text": "Member A posted a comment in /member/community/. The displayed first name “Justyn” matched my_community_comments. The byline image decoded from the member’s exact signed profile photo."
+      },
+      {
+        "at": "2026-12-26T14:44:38.717Z",
+        "item": "C4",
+        "text": "Completed"
+      },
+      {
+        "at": "2026-12-26T14:44:40.320Z",
+        "item": "C5",
+        "text": "Coach created “Round C walking group locc1e8fc2f” with an empty roster."
+      },
+      {
+        "at": "2026-12-26T14:44:41.088Z",
+        "item": "C5",
+        "text": "Coach added A as the only member of the new group."
+      },
+      {
+        "at": "2026-12-26T14:44:43.288Z",
+        "item": "C5",
+        "text": "After reload the coach reopened the saved group and removed A. The roster returned to zero members."
+      },
+      {
+        "at": "2026-12-26T14:44:44.030Z",
+        "item": "C5",
+        "text": "A opened the same group URL signed in as a member. my_managed_groups returned HTTP 403, SQLSTATE 42501. The page denied group access and hid the controls."
+      },
+      {
+        "at": "2026-12-26T14:44:44.030Z",
+        "item": "C5",
+        "text": "Completed"
+      },
+      {
+        "at": "2026-12-26T14:44:56.079Z",
+        "item": "C6",
+        "text": "Coach selected the exact post and clicked Tag client for A. tag_core_content returned HTTP 204."
+      },
+      {
+        "at": "2026-12-26T14:44:57.130Z",
+        "item": "C6",
+        "text": "A’s Core Content showed the post once under From your coach. The member feed response also contained it once."
+      },
+      {
+        "at": "2026-12-26T14:44:58.597Z",
+        "item": "C6",
+        "text": "B’s Core Content loaded with HTTP 200 and 0 returned rows. A’s tagged post was absent from B’s scoped feed and page."
+      },
+      {
+        "at": "2026-12-26T14:44:58.598Z",
+        "item": "C6",
+        "text": "Completed"
+      },
+      {
+        "at": "2026-12-26T14:45:03.688Z",
+        "item": "C1",
+        "text": "Created 2 temporary entries with member A’s save_my_bowel_entry RPC."
+      },
+      {
+        "at": "2026-12-26T14:45:07.072Z",
+        "item": "C1",
+        "text": "Member A opened Progress > Last 7 days. Detox history beside Nutrition adherence matched 2 saved bowel_entries on 2026-12-25, 2026-12-23, including daily counts and recorded Bristol types."
+      },
+      {
+        "at": "2026-12-26T14:45:07.383Z",
+        "item": "C1",
+        "text": "Deleted only the 2 entries from this walk and verified their absence."
+      },
+      {
+        "at": "2026-12-26T14:45:07.383Z",
+        "item": "C1",
+        "text": "Completed"
+      },
+      {
+        "at": "2026-12-26T14:45:10.853Z",
+        "item": "C3",
+        "text": "get_my_client_dashboard returned HTTP 200 for 2026-12-26. member_health_questions (summary) returned HTTP 403 (42501)."
+      },
+      {
+        "at": "2026-12-26T14:45:11.306Z",
+        "item": "C3",
+        "text": "The first Biometrics card centered Health Score 92, matching [private] Of 12 driver segments, 12 were blank. No driver values displayed."
+      },
+      {
+        "at": "2026-12-26T14:45:11.306Z",
+        "item": "C3",
+        "text": "Completed"
+      },
+      {
+        "at": "2026-12-26T14:45:37.889Z",
+        "item": "Auth",
+        "text": "a signed out"
+      },
+      {
+        "at": "2026-12-26T14:45:38.014Z",
+        "item": "Auth",
+        "text": "b signed out"
+      },
+      {
+        "at": "2026-12-26T14:45:38.167Z",
+        "item": "Auth",
+        "text": "coach signed out"
+      }
+    ],
+    "images": [
+      {
+        "file": "c4-community-comment.png",
+        "at": "2026-12-26T14:44:38.715Z",
+        "role": "a",
+        "url": "http://127.0.0.1:7427/member/community/",
+        "sha256": "34acf1973ffb902ffe91a751f6817faf5984933efb25ea0e939186050b57eaf6"
+      },
+      {
+        "file": "c5-coach-created.png",
+        "at": "2026-12-26T14:44:40.319Z",
+        "role": "coach",
+        "url": "http://127.0.0.1:7427/portal/health-hope-live#groups",
+        "sha256": "99e3438bfbb88cb45d926440392f511e1293d072388399326700214d24a869de"
+      },
+      {
+        "file": "c5-coach-added.png",
+        "at": "2026-12-26T14:44:41.087Z",
+        "role": "coach",
+        "url": "http://127.0.0.1:7427/portal/health-hope-live#groups",
+        "sha256": "02229ab11a3a80d9de4e0f3097f3d4c95cfabd6bd9cc2ed91ec256f02e05662e"
+      },
+      {
+        "file": "c5-coach-removed.png",
+        "at": "2026-12-26T14:44:42.837Z",
+        "role": "coach",
+        "url": "http://127.0.0.1:7427/portal/health-hope-live#groups",
+        "sha256": "5db1d562fc6b0ca33c85b89101f90dc24bb382dbef35707378ffbf96fc7d2d30"
+      },
+      {
+        "file": "c5-coach-empty.png",
+        "at": "2026-12-26T14:44:43.287Z",
+        "role": "coach",
+        "url": "http://127.0.0.1:7427/portal/health-hope-live#groups",
+        "sha256": "36a066a944b42f1eef2082eac294960418d907a94162857578399448efb1e163"
+      },
+      {
+        "file": "c5-member-a-denied.png",
+        "at": "2026-12-26T14:44:44.025Z",
+        "role": "a",
+        "url": "http://127.0.0.1:7427/portal/health-hope-live#groups",
+        "sha256": "fb4d75277fb80a7c51d9785e3090afcc546c124cb9217c6b76ded2dbe752bd7e"
+      },
+      {
+        "file": "c6-coach-tagged.png",
+        "at": "2026-12-26T14:44:56.077Z",
+        "role": "coach",
+        "url": "http://127.0.0.1:7427/portal/#dashboard",
+        "sha256": "8df5c45c4afa4938464a18615fccb661e8f2f217a1d2dd1d125cb8589f348699"
+      },
+      {
+        "file": "c6-member-a-content.png",
+        "at": "2026-12-26T14:44:57.129Z",
+        "role": "a",
+        "url": "http://127.0.0.1:7427/member/courses/?view=resources",
+        "sha256": "2be12c65557b3dbd7487c2caea8be72a87b4cfa4856f5ea206f7c0699c5a729f"
+      },
+      {
+        "file": "c6-member-b-content.png",
+        "at": "2026-12-26T14:44:58.597Z",
+        "role": "b",
+        "url": "http://127.0.0.1:7427/member/courses/?view=resources",
+        "sha256": "b4398c2fa15a5c82f9191850fa8eb69cbe72bc1eb7b4664260d898eaa6c3ba01"
+      },
+      {
+        "file": "c1-member-history.png",
+        "at": "2026-12-26T14:45:06.822Z",
+        "role": "a",
+        "url": "http://127.0.0.1:7427/member/progress/?section=program",
+        "sha256": "2b07e30f65ddedac36e924343ddf30003f500894ed2db9ad04fefc3a666a08d6"
+      },
+      {
+        "file": "c1-member-week.png",
+        "at": "2026-12-26T14:45:07.071Z",
+        "role": "a",
+        "url": "http://127.0.0.1:7427/member/progress/?section=program",
+        "sha256": "1147629a992bbe85738d1b210908239dd0e2965a6e3d59463792eb3aa6461df4"
+      },
+      {
+        "file": "c3-member-biometrics.png",
+        "at": "2026-12-26T14:45:11.095Z",
+        "role": "a",
+        "url": "http://127.0.0.1:7427/member/progress/",
+        "sha256": "b240a209da3afe5f75b181eaff5f11ddd449f98e7e9a61ba2818356a5502e93b"
+      },
+      {
+        "file": "c3-member-drivers.png",
+        "at": "2026-12-26T14:45:11.305Z",
+        "role": "a",
+        "url": "http://127.0.0.1:7427/member/progress/",
+        "sha256": "02db85704ae69ed18fc213e9efa4c63da0fe391e030b08171a180469cde5249a"
+      }
+    ]
+  },
+  {
+    "kind": "Local draft with live isolated TEST sessions",
+    "run": "loc935dd5df",
+    "origin": "http://127.0.0.1:7427",
+    "commit": "f7d42c9089896bd1b5e6b4e908825ec0b5a405a6",
+    "started": "2026-12-26T14:49:12.068Z",
+    "browser": "156.0.8078.79",
+    "receipt": {
+      "commit": "f7d42c9089896bd1b5e6b4e908825ec0b5a405a6",
+      "projectRef": "ferlxtisjxdvkjkgkqiy",
+      "localDraft": true,
+      "trackedChanges": 0,
+      "files": 225,
+      "missing": 46,
+      "assetManifestSHA256": "7220cc4a759cf7d59a85aa20128dc28c5c4cb7d1fbc5e791ebde463522902aa9"
+    },
+    "results": {
+      "C2": "PASS"
+    },
+    "log": [
+      {
+        "at": "2026-12-26T14:49:16.466Z",
+        "item": "Auth",
+        "text": "a TEST verification HTTP 200 with confirmed identity on local draft."
+      },
+      {
+        "at": "2026-12-26T14:49:16.888Z",
+        "item": "Auth",
+        "text": "b TEST verification HTTP 200 with confirmed identity on local draft."
+      },
+      {
+        "at": "2026-12-26T14:49:17.201Z",
+        "item": "Auth",
+        "text": "coach TEST verification HTTP 200 with confirmed identity on local draft."
+      },
+      {
+        "at": "2026-12-26T14:49:25.504Z",
+        "item": "C2",
+        "text": "Coach clicked Send ping for A. send_coach_ping returned HTTP 204 and the form confirmed delivery."
+      },
+      {
+        "at": "2026-12-26T14:49:27.935Z",
+        "item": "C2",
+        "text": "A received one reminder immediately under the dashboard greeting, visible without scrolling."
+      },
+      {
+        "at": "2026-12-26T14:49:30.175Z",
+        "item": "C2",
+        "text": "b skipped the profile photo prompt. Restored and verified original TEST preference."
+      },
+      {
+        "at": "2026-12-26T14:49:30.731Z",
+        "item": "C2",
+        "text": "B’s dashboard loaded. my_coach_ping returned HTTP 200 with 0 rows. A’s message was absent from the response and page."
+      },
+      {
+        "at": "2026-12-26T14:49:30.733Z",
+        "item": "C2",
+        "text": "Completed"
+      },
+      {
+        "at": "2026-12-26T14:49:30.832Z",
+        "item": "Auth",
+        "text": "a signed out"
+      },
+      {
+        "at": "2026-12-26T14:49:30.938Z",
+        "item": "Auth",
+        "text": "b signed out"
+      },
+      {
+        "at": "2026-12-26T14:49:31.038Z",
+        "item": "Auth",
+        "text": "coach signed out"
+      }
+    ],
+    "images": [
+      {
+        "file": "c2-coach-addressed.png",
+        "at": "2026-12-26T14:49:24.126Z",
+        "role": "coach",
+        "url": "http://127.0.0.1:7427/portal/#dashboard",
+        "sha256": "2a61f1d801d8560107c983c21cfd0b242725e1ab54590c4c671271351b58ffd6"
+      },
+      {
+        "file": "c2-coach-sent.png",
+        "at": "2026-12-26T14:49:25.504Z",
+        "role": "coach",
+        "url": "http://127.0.0.1:7427/portal/#dashboard",
+        "sha256": "8fb52b1e4ab19c8e005011a96eb00ef9aecd0e1dfbf766c666336b1834dc36ae"
+      },
+      {
+        "file": "c2-member-a-dashboard.png",
+        "at": "2026-12-26T14:49:27.934Z",
+        "role": "a",
+        "url": "http://127.0.0.1:7427/member/app/",
+        "sha256": "788e796d85349f3e7e26b0d57cbf355a2fb91e081cbf3aa194de421b8fbbee54"
+      },
+      {
+        "file": "c2-member-b-dashboard.png",
+        "at": "2026-12-26T14:49:30.391Z",
+        "role": "b",
+        "url": "http://127.0.0.1:7427/member/app/",
+        "sha256": "d1a261f55456773a0b64978f0aaf2ff66d759d33a0977c4ec0171edea0e23ca7"
+      }
+    ]
+  }
+]
