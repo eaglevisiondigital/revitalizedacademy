@@ -336,12 +336,17 @@ function coversMinimum(minimum,ordered){
 function compareReviews(bundles,sequencePin,observationBytes){
   try {
     if(!hex(sequencePin,64)) return false;
-    const bytes=observationBytes===undefined?null:snapshot(observationBytes);
+    // A series of partial files is never flattened into its latest member.
+    // Pin original file boundaries and order independently of the exercises.
+    const multiple=Array.isArray(observationBytes);
+    const files=multiple?dense(observationBytes,2,16).map(snapshot):
+      observationBytes===undefined?[]:[snapshot(observationBytes)];
     const series={used:new Set(),observations:[],entries:[]};
-    for(const bundle of dense(bundles,bytes?1:2,16)){
+    for(const bundle of dense(bundles,files.length?1:2,16)){
       if(!matchesUse(...dense(bundle,12,12),series)) return false;
     }
-    const domain=bytes?['rva456-observed-v1',sha(bytes),series.entries]:
+    const domain=multiple?['rva456-observed-history-v1',files.map(sha),series.entries]:
+      files.length?['rva456-observed-v1',sha(files[0]),series.entries]:
       ['rva456-sequence-v1',series.entries];
     if(sequencePin!==sha(JSON.stringify(domain))) return false;
     const ordered=series.observations.sort((a,b)=>a.through<b.through?-1:a.through>b.through?1:0);
@@ -352,7 +357,15 @@ function compareReviews(bundles,sequencePin,observationBytes){
         if(earlier.total!==later.total || !retainsRows(earlier,later)) return false;
       } else if(!preservesCheckpoint(earlier,later)) return false;
     }
-    return bytes===null || coversMinimum(readRecord(bytes),ordered);
+    // A later partial capture may overlap or be disjoint. Test each
+    // observation at its own time, including the earliest report of a row.
+    let previous;
+    for(const bytes of files){
+      const minimum=readRecord(bytes);
+      if(!coversMinimum(minimum,ordered) || (previous && previous>=minimum.through)) return false;
+      previous=minimum.through;
+    }
+    return true;
   } catch {
     return false;
   }

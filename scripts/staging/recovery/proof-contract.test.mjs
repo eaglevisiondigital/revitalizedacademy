@@ -166,12 +166,12 @@ test('proof the ordinary d84fb54 preview stays protected in both build and runti
 });
 
 // Independently compared with Netlify metadata and the GitHub check and
-// status histories for all 32 commits through 06aa4ef. Never infer that
+// status histories for all 33 commits through 00e7213. Never infer that
 // this subset covers deleted, unlisted or subsequent previews.
 test('proof the protected deployment to commit mapping matches the reviewed minimum',()=>{
   const pairs=Object.entries(stamp.preserved456).sort();
-  assert.equal(hash('sha256',JSON.stringify(pairs)),'269699e646864874f85e8fff7cffd64964c795b57d12564cd076840f472c44a9');
-  assert.equal(pairs.length,32);
+  assert.equal(hash('sha256',JSON.stringify(pairs)),'8951e946d347a6c2a27114287d606c487a9a01cb1dc69ef9ee2d85d47e617e2c');
+  assert.equal(pairs.length,33);
 });
 
 for(const [label,DEPLOY_ID] of [
@@ -409,4 +409,19 @@ test('proof 06aa4ef cannot become a disposable exercise even on the recorded hea
   assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:linkedParent.deploy,
     COMMIT_REF:linkedParent.head,RVA_RECOVERY456_DISPOSABLE_RUN:proofRun}));
   assert.throws(()=>bindingFor({...linkedParent,proofRun}));
+});
+
+// The ordinary #456 preview built for 00e7213 is now part of the minimum.
+const anchorParent={deploy:'6b32110b9b9c72209f4825d0',head:'00e7213a41333ec6d491aab61b68b74497f4b641'};
+test('proof 00e7213 rejects reassignment to another ordinary head',()=>{
+  assert.equal(bindingFor(anchorParent).head,anchorParent.head);
+  assert.throws(()=>bindingFor({...anchorParent,head:meta.COMMIT_REF}));
+  assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:anchorParent.deploy}));
+});
+
+test('proof 00e7213 cannot become a disposable exercise even on the recorded head',()=>{
+  const proofRun=randomUUID();
+  assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:anchorParent.deploy,
+    COMMIT_REF:anchorParent.head,RVA_RECOVERY456_DISPOSABLE_RUN:proofRun}));
+  assert.throws(()=>bindingFor({...anchorParent,proofRun}));
 });

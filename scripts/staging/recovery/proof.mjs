@@ -30,6 +30,17 @@ function grant(value,binding,pin,p,guard){
 // No policy, operator material, positive response or decision nonce is cached.
 export function proofGuard(){
   const windowFits=proofWindow();
+  // Denial memory is scoped to this disposable worker. Reserve each
+  // optional identifier synchronously before awaiting the reply body.
+  // Never evict a previous observation to make another decision possible.
+  const transports=new Set();
+  function freshTransport(tag){
+    if(transports.size>=256) return false;
+    if(tag===null) return true;
+    if(transports.has(tag)) return false;
+    transports.add(tag);
+    return true;
+  }
   let latest,terminal,lastTerminalTime,stopped=false;
   let readerTag,operatorTag,interrupted=false,lastTime=-Infinity;
   function interrupt(){interrupted=true;}
@@ -103,7 +114,7 @@ export function proofGuard(){
     latest={revision,policy_digest};
     return grantTime();
   }
-  return {bindReader,hasReader:()=>readerTag!==undefined,interrupt,holdGrants,observe,operatorPin,
+  return {freshTransport,bindReader,hasReader:()=>readerTag!==undefined,interrupt,holdGrants,observe,operatorPin,
     checkLocalStop,checkFinalGrant};
 }
 
@@ -121,15 +132,14 @@ export async function nonbillingProof(request,env,context,build,transport,worker
   // Scope belongs to one pair of observations. Check it after observing
   // valid authority so an inconsistent pair cannot erase a rotation or
   // a stop, and never return scope metadata in a receipt.
-  let first,firstScope,firstTag;
+  let first,firstScope,firstTagged;
   for(let i=0;i<2;i++){
-    const {value,scope,consistent,requestTag}=await read();
-    if(i===0){firstScope=scope;firstTag=requestTag;}
+    const {value,scope,consistent,tagged}=await read();
+    if(i===0){firstScope=scope;firstTagged=tagged;}
     // An optional transport ID can contradict two independent reads. It
     // never replaces either nonce or grants permission. Apply this check
     // only after retaining any valid higher revision or terminal stop.
-    const paired=consistent && scope===firstScope &&
-      (i===0 || (firstTag===null ? requestTag===null : requestTag!==null && requestTag!==firstTag));
+    const paired=consistent && scope===firstScope && tagged===firstTagged;
     check(pin===guard.operatorPin(env));
     if(value.stopped){
       guard.observe(value);

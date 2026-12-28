@@ -87,18 +87,31 @@ function proofScope(result,binding,endpoint){
 // across two reads, but must not change while consuming one body.
 // Do not persist transport IDs, log them or include them in a receipt.
 const replyFields=['age','warning','trailer','cf-cache-status','x-cache','cache-status',
-  'content-type','content-length','transfer-encoding','content-encoding','content-range','range-unit'];
-function watchReply(headers){
+  'content-location','content-type','content-length','transfer-encoding','content-encoding','content-range','range-unit'];
+function reserveId(id,guard){
+  // UUID text is case-insensitive. Other opaque IDs keep their original
+  // case. Only a digest can survive this read, solely to deny duplicates.
+  if(id!==null && !/^[a-zA-Z0-9._:-]{1,128}$/.test(id)) return false;
+  const key=id!==null && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)?id.toLowerCase():id;
+  return guard.freshTransport(key===null?null:hash('sha256',key));
+}
+function watchReply(headers,guard){
   const id=headers.get('sb-request-id');
   const fields=replyFields.map(k=>headers.get(k));
-  let consistent=id===null || /^[a-zA-Z0-9._:-]{1,128}$/.test(id);
+  let consistent=reserveId(id,guard);
   return {
     observe(current){
-      consistent=consistent && current.get('sb-request-id')===id &&
-        replyFields.every((k,i)=>current.get(k)===fields[i]);
+      const observed=current.get('sb-request-id');
+      if(observed!==id){
+        // Even a rejected stream may have shown another identifier.
+        // Keep observing until the body ends, including after a mismatch.
+        reserveId(observed,guard);
+        consistent=false;
+      }
+      if(!replyFields.every((k,i)=>current.get(k)===fields[i])) consistent=false;
     },
     evidence(){
-      return {consistent,requestTag:id===null || !consistent?null:hash('sha256',id)};
+      return {consistent,tagged:id!==null};
     },
   };
 }
@@ -123,7 +136,7 @@ async function decision(transport, reader, anon, binding, op, guard, checkReader
       checkTime();
       insist(!signal.aborted);
       scope=proofScope(result,binding,endpoint);
-      reply=watchReply(result.headers);
+      reply=watchReply(result.headers,guard);
     } catch(error) {
       // No decision body is needed once the local authority is lost.
       try { void result.body?.cancel?.().catch(()=>{}); } catch {}
@@ -229,7 +242,8 @@ export function decisionReader(env,context,build,op,transport,guard){
   const proof=op==='proof';
   insist(binding.proof_run ? proof : operations.includes(op));
   if(proof) insist(typeof guard?.bindReader==='function' && typeof guard.interrupt==='function' &&
-    typeof guard.operatorPin==='function' && typeof guard.holdGrants==='function');
+    typeof guard.operatorPin==='function' && typeof guard.holdGrants==='function' &&
+    typeof guard.freshTransport==='function');
 
   const pair=()=>localPair(env,context,binding,guard);
   const {reader,anon}=pair();

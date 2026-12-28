@@ -1,3 +1,7 @@
+## Draft #456 · Retained observations across requests and captures · Dec 28, 2026
+
+Two [metadata captures](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) matched 33 ordinary previews through `00e7213`. Offline review compares each retained partial file against the full snapshots. A disposable worker rejects repeated reader IDs across requests and changes to the resource location within a response. Hosted reader binding and complete history remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. A separate day 7 failure email is still missing. Both SQL overlays remain unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B remain held.
+
 ## Draft #456 · Independent observations and reader consistency · Dec 28, 2026
 
 The two [metadata comparisons](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) matched 32 ordinary previews through `06aa4ef`. The offline review checks earlier build and reservation observations against the first covering snapshot. Nonbilling reads reject changing response metadata and conflicting transport identifiers. Complete history and the deployed reader binding remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Day 7 still has only a terminal notice. Both SQL overlays remain unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B remain held.

@@ -1934,3 +1934,167 @@ test('proof reply metadata keeps the rotation floor when response IDs agree inco
   f.adjust=v=>v;
   assert.equal((await f.request()).status,200);
 });
+
+// Synthetic observations are per disposable worker. A valid nonce is
+// necessary but cannot contradict an earlier transport observation.
+function taggedWorker(t){
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  f.headers=readerTrace;
+  return f;
+}
+
+for(const earlier of [1,2]){
+  for(const later of [3,4,9,10]){
+    test('proof retained reader rejects ID '+earlier+' repeated on read '+later,async t=>{
+      const f=taggedWorker(t);
+      f.headers=n=>readerTrace(n===later?earlier:n);
+      for(let i=0;i<Math.floor((later-1)/2);i++) assert.equal((await f.request()).status,200);
+      assert.deepEqual(await f.request(),denied);
+      assert.equal(f.calls.length,later);
+      assert.equal((await f.request()).status,200);
+    });
+  }
+}
+
+test('proof retained reader rejects the previous pair in reverse order',async t=>{
+  const f=taggedWorker(t);
+  f.headers=n=>readerTrace(n>2?5-n:n);
+  assert.equal((await f.request()).status,200);
+  assert.deepEqual(await f.request(),denied);
+});
+test('proof retained reader distinguishes opaque case-sensitive transport identifiers',async t=>{
+  const f=taggedWorker(t);
+  f.headers=n=>readerTrace(['A','a','b','B'][n-1]);
+  assert.equal((await f.request()).status,200);
+  assert.equal((await f.request()).status,200);
+});
+test('proof retained reader recognizes alternate case of one UUID',async t=>{
+  const f=taggedWorker(t);
+  const id='bbbbbbbb-aaaa-4000-8000-bbbbbbbbbbbb';
+  f.headers=n=>({'sb-request-id':n===1?id:n===3?id.toUpperCase():'other-'+n});
+  assert.equal((await f.request()).status,200);
+  assert.deepEqual(await f.request(),denied);
+});
+test('proof retained reader has no cross-worker persistence claim',async t=>{
+  const f=taggedWorker(t);
+  f.headers=n=>readerTrace(n%2);
+  const a=await f.request(),b=await f.request(f.create());
+  assert.equal(a.status,200);
+  assert.equal(b.status,200);
+  assert.notEqual(a.body.worker_id,b.body.worker_id);
+  assert.deepEqual(await f.request(),denied);
+});
+test('proof retained reader keeps the first identifier from a pair denied for missing metadata',async t=>{
+  const f=taggedWorker(t);
+  f.headers=n=>n===2?{}:readerTrace(n===3?1:n);
+  assert.deepEqual(await f.request(),denied);
+  assert.deepEqual(await f.request(),denied);
+});
+test('proof retained reader keeps the second identifier from a mismatched pair',async t=>{
+  const f=taggedWorker(t);
+  f.headers=n=>n===1?{}:readerTrace(n===3?2:n);
+  assert.deepEqual(await f.request(),denied);
+  assert.deepEqual(await f.request(),denied);
+});
+test('proof retained reader records the identifier before decoding the body',async t=>{
+  const f=taggedWorker(t);
+  f.serialize=(s,n)=>n===1?'{}':s;
+  f.headers=n=>readerTrace(n===2?1:n);
+  assert.deepEqual(await f.request(),denied);
+  assert.deepEqual(await f.request(),denied);
+  assert.equal((await f.request()).status,200);
+});
+test('proof retained reader reserves an ID while another request waits for its second read',async t=>{
+  const f=taggedWorker(t);
+  f.headers=n=>readerTrace(n===3?1:n);
+  const resume=await f.pauseSecondRead();
+  const overlap=await f.request();
+  await resume();
+  assert.deepEqual(overlap,denied);
+});
+for(const terminal of [true,false]){
+  test('proof retained reader keeps '+(terminal?'stop':'rotation')+' on a repeated transport ID',async t=>{
+    const f=taggedWorker(t);
+    let original;
+    f.adjust=v=>{original??=v;return v;};
+    f.headers=n=>readerTrace(n===3?1:n);
+    assert.equal((await f.request()).status,200);
+    if(terminal){f.stageStop();f.commitStop();}
+    else f.publish(2);
+    const rejected=await f.request();
+    f.adjust=v=>({...original,nonce:v.nonce});
+    assert.deepEqual(await f.request(),denied);
+    f.adjust=v=>v;
+    const fresh=await f.request();
+    assert.equal(fresh.status,terminal?403:200);
+    assert.equal(fresh.body.reads[0].revision,2);
+    assert.deepEqual(rejected,denied);
+  });
+}
+test('proof retained reader does not evict prior identifiers at its observation limit',async t=>{
+  const f=taggedWorker(t);
+  for(let i=0;i<128;i++) assert.equal((await f.request()).status,200);
+  assert.deepEqual(await f.request(),denied);
+  f.headers=()=>({});
+  assert.deepEqual(await f.request(),denied);
+  f.headers=n=>readerTrace(n%2);
+  assert.deepEqual(await f.request(),denied);
+});
+
+const locations=[decisionURL,new URL(decisionURL).pathname];
+for(const read of [1,2]) for(const form of [0,1]){
+  test('proof retained reader rejects resource representation change on read '+read+' form '+form,async t=>{
+    const f=taggedWorker(t);
+    let headers;
+    f.headers=n=>({...readerTrace(n),'content-location':locations[form]});
+    f.observeResponse=(res,n)=>{if(n===read) headers=res.headers;};
+    f.fragments=(bytes,n)=>({async *[Symbol.asyncIterator](){
+      yield bytes.subarray(0,1);
+      if(n===read) headers.set('content-location',locations[1-form]);
+      yield bytes.subarray(1,2);
+      if(n===read) headers.set('content-location',locations[form]);
+      yield bytes.subarray(2);
+    }});
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,read);
+  });
+}
+test('proof retained reader accepts stable equivalent resource forms across separate reads',async t=>{
+  const f=taggedWorker(t);
+  f.headers=n=>({...readerTrace(n),'content-location':locations[n%2]});
+  assert.equal((await f.request()).status,200);
+});
+
+for(const read of [1,2]) for(const repeated of ['transient-one','transient-two']){
+  test('proof retained reader reserves '+repeated+' even during an inconsistent read '+read,async t=>{
+    const f=taggedWorker(t);
+    let headers;
+    f.headers=n=>n===read+1?{'sb-request-id':repeated}:readerTrace(n);
+    f.observeResponse=(res,n)=>{if(n===read) headers=res.headers;};
+    f.fragments=(bytes,n)=>({async *[Symbol.asyncIterator](){
+      if(n!==read){yield bytes;return;}
+      const initial=headers.get('sb-request-id');
+      for(const id of ['transient-one','transient-two',initial]){
+        headers.set('sb-request-id',id);
+        yield bytes.subarray(0,0);
+      }
+      yield bytes;
+    }});
+    assert.deepEqual(await f.request(),denied);
+    assert.deepEqual(await f.request(),denied);
+    assert.equal((await f.request()).status,200);
+  });
+}
+test('proof retained reader requires identifier tracking before accessing any setting',async t=>{
+  const f=taggedWorker(t);
+  const {decisionReader}=await import('./authority.mjs');
+  const {proofGuard}=await import('./proof.mjs');
+  const guard=proofGuard();
+  delete guard.freshTransport;
+  let consulted=false;
+  const env={get(k){consulted=true;return f.env.get(k);}};
+  assert.throws(()=>decisionReader(env,f.context,f.build,'proof',f.transport,guard));
+  assert.equal(consulted,false);
+  assert.equal(f.calls.length,0);
+});

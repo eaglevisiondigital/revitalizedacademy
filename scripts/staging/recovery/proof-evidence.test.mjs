@@ -1246,6 +1246,7 @@ function sequenceDigest(runs,observed){
   const sha=b=>hash('sha256',b);
   const parts=runs.map(b=>[b[5],b[7],sha(b[1]),
     ...['first','rotation','second','interrupted','warm','cold'].map(k=>sha(b[0][k]))]);
+  if(Array.isArray(observed)) return sha(JSON.stringify(['rva456-observed-history-v1',observed.map(sha),parts]));
   return sha(JSON.stringify(observed?['rva456-observed-v1',sha(observed),parts]:
     ['rva456-sequence-v1',parts]));
 }
@@ -1470,3 +1471,119 @@ test('proof minimum rejects ambiguous original bytes even if the supplied digest
     assert.equal(verifyObservedSequence(runs,raw,sequenceDigest(runs,raw)),false);
   }
 });
+
+test('proof 00e7213 history cannot omit the parent even when both snapshots agree',()=>{
+  const {stamp,check,pinFor,sourceFor,priorFor}=sample();
+  const rows=syntheticHistory().filter(b=>JSON.parse(b).deploy!=='6b32110b9b9c72209f4825d0');
+  assert.equal(check(encode(stamp),rows,pinFor(rows),fixtureSeal(sourceFor(rows)),priorFor(rows)),false);
+});
+
+test('proof 00e7213 history rejects an otherwise consistent exercise on the preceding preview',()=>{
+  const review={...plan(),head:'00e7213a41333ec6d491aab61b68b74497f4b641',deploy:'6b32110b9b9c72209f4825d0'};
+  assert.equal(verifyProof(transcript(review),review),false);
+});
+
+// Each capture is a lower bound on the history. Keep all of them, even
+// when a later export is silent about an earlier build or reservation.
+function retainedCase(){
+  const s=minimumCase();
+  const earlier={...s.file(s.ordinary,s.abandoned),through:time(600000)};
+  const later=s.file(s.secondUse);
+  const check=(...records)=>{
+    const files=records.map(encode);
+    return verifyObservedSequence(s.runs,files,sequenceDigest(s.runs,files));
+  };
+  return {...s,earlier,later,check};
+}
+
+test('proof retained files allow disjoint observations against one history',()=>{
+  const s=retainedCase();
+  assert.ok(s.check(s.earlier,s.later));
+});
+for(const row of ['ordinary','abandoned','firstUse']){
+  test('proof retained files accept unchanged '+row+' at a later cutoff',()=>{
+    const s=retainedCase();
+    const first={...s.file(s[row]),through:time(600000)};
+    assert.ok(s.check(first,s.file({...s[row],observed_at:time(601000)},s.secondUse)));
+  });
+}
+test('proof retained files cover one exercise at the exact cutoff',()=>{
+  const s=retainedCase(),runs=s.runs.slice(0,1);
+  const files=[encode({...s.file(s.ordinary),through:time(0)}),
+    encode({...s.file(s.firstUse),through:s.firstUse.observed_at})];
+  assert.ok(verifyObservedSequence(runs,files,sequenceDigest(runs,files)));
+});
+for(const [label,change] of [
+  ['omitted same-head rebuild',s=>({...s.ordinary,deploy:'f'.repeat(24)})],
+  ['unlisted deployment',s=>({...s.ordinary,deploy:'f'.repeat(24),head:'e'.repeat(40)})],
+  ['unlisted abandoned reservation',s=>({...s.abandoned,proofRun:randomUUID()})],
+  ['abandoned then assigned',s=>({...s.abandoned,proofRun:s.secondUse.proofRun})],
+  ['built then abandoned',s=>({...s.firstUse,proofRun:s.abandoned.proofRun})],
+  ['ordinary now disposable',s=>({...s.firstUse,proofRun:null})],
+  ['reassigned ordinary commit',s=>({...s.ordinary,head:'f'.repeat(40)})],
+  ['reassigned disposable commit',s=>({...s.firstUse,head:'e'.repeat(40)})],
+  ['reassigned proof ID',s=>({...s.firstUse,proofRun:s.secondUse.proofRun})],
+  ['first observation omitted until later register',s=>({...s.secondUse,observed_at:time(0)})],
+  ['published ordinary build',s=>({...s.ordinary,published_at:time(0)})],
+  ['late row',s=>({...s.ordinary,observed_at:time(600001)})],
+]){
+  test('proof retained files reject '+label+' even when the final file alone agrees',()=>{
+    const s=retainedCase();
+    assert.ok(observed(s.runs,s.later));
+    const first={...s.file(change(s)),through:s.earlier.through};
+    assert.equal(s.check(first,s.later),false);
+  });
+}
+for(const [label,patch] of [
+  ['repository',{repository:'unknown'}],['preview',{pr:458}],['count',{total:3}],
+  ['untrusted completeness claim',{complete:true}],['empty',{records:[],total:0}],
+  ['cutoff equal to next capture',{through:time(173400000)}],
+]){
+  test('proof retained files reject earlier '+label+' even with matching byte digest',()=>{
+    const s=retainedCase();
+    assert.equal(s.check({...s.earlier,...patch},s.later),false);
+  });
+}
+test('proof retained files never discard a conflicting intermediate record',()=>{
+  const s=retainedCase();
+  const middle={...s.file({...s.abandoned,proofRun:randomUUID()}),through:time(600001)};
+  assert.equal(s.check(s.earlier,middle,s.later),false);
+});
+test('proof retained files require strictly increasing capture cutoffs',()=>{
+  const s=retainedCase();
+  assert.equal(s.check(s.later,s.earlier),false);
+  assert.equal(s.check(s.earlier,s.earlier,s.later),false);
+  assert.equal(s.check(s.earlier,{...s.file(s.ordinary),through:s.earlier.through},s.later),false);
+});
+test('proof retained files bind the order, count and bytes independently of parsed content',()=>{
+  const s=retainedCase(),files=[encode(s.earlier),encode(s.later)],pin=sequenceDigest(s.runs,files);
+  assert.ok(verifyObservedSequence(s.runs,files,pin));
+  for(const changed of [files.toReversed(),files.slice(1),files[1],files[0],
+    [Buffer.concat([files[0],Buffer.from(' ')]),files[1]],
+    [encode({...s.file(s.ordinary),through:s.earlier.through}),files[1]]])
+    assert.equal(verifyObservedSequence(s.runs,changed,pin),false);
+  assert.equal(verifyObservedSequence(s.runs,files,sequenceDigest(s.runs,files[1])),false);
+  assert.equal(verifyProofSequence(s.runs,pin),false);
+});
+for(const n of [1,2,16,17]){
+  test('proof retained files enforce review size '+n,()=>{
+    const s=retainedCase();
+    const rows=Array.from({length:n},(_,i)=>({...s.file(s.ordinary),through:time(i)}));
+    assert.equal(s.check(...rows),n>=2 && n<=16);
+  });
+}
+for(const mode of ['hole','accessor','proxy','extra','shared','invalid utf8']){
+  test('proof retained files reject '+mode+' inputs without accessing supplied getters',()=>{
+    const s=retainedCase(),files=[encode(s.earlier),encode(s.later)],pin=sequenceDigest(s.runs,files);
+    let called=false;
+    const getter=()=>{called=true;return encode(s.earlier);};
+    if(mode==='hole') delete files[0];
+    if(mode==='accessor') Object.defineProperty(files,0,{get:getter});
+    if(mode==='extra') files.extra=1;
+    if(mode==='shared') files[0]=new Uint8Array(new SharedArrayBuffer(files[0].length));
+    if(mode==='invalid utf8') files[0]=Buffer.from([0xff]);
+    const input=mode==='proxy'?new Proxy(files,{get:getter}):files;
+    assert.equal(verifyObservedSequence(s.runs,input,pin),false);
+    assert.equal(called,false);
+  });
+}
