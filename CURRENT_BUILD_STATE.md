@@ -1,3 +1,7 @@
+## December 28 | Ask 12, team calendar coordination
+
+The new calendar.coordinate permission is off by default. A coordinator can view appointments for every coach and use Reschedule to update scheduled times and the second recipient. The coordinator receives no People permissions, private notes, booking, cancellation or completion privileges from this grant. Save compares the original start, updates linked slots together and records the actor. The only proposed assignment is a dedicated synthetic support seat on TEST. Hosted proof requires a matching draft preview, a saved cross-coach edit after reload, and denial for a signed-in plain member.
+
 ## Elle Round D follow-up | December 27, 2026 | TEST only
 
 The [successor review](docs/engineering/elle-round-d/follow-up.md) combines the original second email, repeating appointments and private Cycle calendar with the current Round C Progress and coaching work. The draft workflow checks the PR’s own TEST preview with simulated sessions and a disposable PostgreSQL database. It does not establish signed-in acceptance.

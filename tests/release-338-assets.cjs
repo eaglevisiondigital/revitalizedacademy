@@ -310,7 +310,8 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.match(output('portal/index.html'), /portal-community\.js\?v=wins-2"/);
   assert.match(output('portal/index.html'), /portal-programs\.js\?v=343-articles-2-pricing"/);
   assert.match(output('portal/portal-programs.js'), /\/member\/courses\/\?view=articles/);
-  assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=appointments-20261222"/);
+  assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=coordinator-20261228"/);
+  assert.match(output('portal/portal-team-calendar.js'), /coordinator_calendar_items/);
   await t.test('all three booking forms keep their second email fields and Calendar keeps repeat controls', () => {
     const page = output('portal/index.html');
     for (const id of ['appointment-secondary-email', 'coaching-secondary-email', 'calendar-secondary-email',
