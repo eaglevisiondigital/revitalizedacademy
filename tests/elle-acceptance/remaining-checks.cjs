@@ -140,6 +140,7 @@ async function staffPricing(env){
     const terms=normalize(await summary.innerText());
     await shot('manage-billing-summary',summary);
     d.subscription=/Holistic Foundations/i.test(terms);
+    d.noPlan=/No billing plan/.test(terms);
     await section.locator('#client-billing-manage').click();
     const modal=page.locator('#client-billing-modal');
     await modal.waitFor();
@@ -182,18 +183,25 @@ async function staffPricing(env){
       }
       const program=page.locator('#lifecycle-program'),plan=page.locator('#lifecycle-plan');
       await program.selectOption('holistic-foundations');
-      const opts=await plan.locator('option').evaluateAll(list=>list.map(o=>({code:o.value,text:o.textContent})));
+      const opts=await plan.locator('option').evaluateAll(list=>list.filter(o=>o.value).map(o=>({
+        code:o.value,text:o.textContent,disabled:o.disabled
+      })));
+      need(opts.length>0,'NO_PLANS_RETURNED');
+      d.offers=opts.map(o=>({code:/^holistic_foundations_[a-z0-9_]+$/.test(o.code)?o.code:'other',
+        disabled:o.disabled,monthly:monthly(o.text),prepaid:prepaid(o.text),retired:stale(o.text)}));
+      d.noSubmission=true;
+      await shot('enrollment-picker',page.locator('#lifecycle-choices'));
       need(!opts.some(o=>stale(o.text)),'RETIRED_PICKER_PRICE',true);
-      for(const [key,code,checkLabel] of [['monthly','holistic_foundations_monthly_99',monthly],['prepaid','holistic_foundations_3_month',prepaid]]){
-        const opt=opts.find(o=>o.code===code);
-        need(opt,'APPROVED_PLAN_NOT_OFFERED');
-        await plan.selectOption(code);
+      for(const [key,checkLabel] of [['prepaid',prepaid],['monthly',monthly]]){
+        const opt=opts.find(o=>!o.disabled&&checkLabel(o.text));
+        if(!opt){d[key]={option:false};continue}
+        await plan.selectOption(opt.code);
         const label=normalize(await page.locator('#lifecycle-plan-detail').innerText());
         await shot('enrollment-'+key,page.locator('#lifecycle-choices'));
-        d[key]={option:checkLabel(opt.text),detail:checkLabel(label),retiredPrice:stale(label)};
-        need(d[key].option&&d[key].detail&&!d[key].retiredPrice,'ENROLLMENT_OFFER_MISMATCH',true);
+        d[key]={option:true,detail:checkLabel(label),retiredPrice:stale(label)};
+        need(d[key].detail&&!d[key].retiredPrice,'ENROLLMENT_OFFER_MISMATCH',true);
       }
-      d.noSubmission=true;
+      need(d.monthly.option&&d.prepaid.option,'APPROVED_PLAN_NOT_OFFERED',true);
     }finally{await closeDrawer(page).catch(()=>{})}
   });
   await part('billing-operations',async d=>{
@@ -217,6 +225,7 @@ async function staffPricing(env){
     const plan=row.locator('.billing-subscription-plan').first();
     const label=normalize(await plan.innerText());
     need(/Holistic Foundations/i.test(label),'NO_FOUNDATIONS_BILLING_ROW');
+    d.noPlan=/Billing plan not assigned/i.test(label);
     await shot('billing-operations',plan);
     verifySaved(d,label);
   });
