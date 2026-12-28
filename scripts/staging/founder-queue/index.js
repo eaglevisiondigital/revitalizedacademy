@@ -23,10 +23,6 @@ async function launch(dir) {
 
 exports.onSuccess = async ({ utils, constants }) => {
   const env = process.env;
-  if (env.REVIEW_ID === '461') {
-    if (env.RVA_MATRIX_461_WALK_B83D734C) await require('./matrix.cjs')({env, utils, constants, launch});
-    return;
-  }
   if (!env.RVA_432_QUEUE_RUN) return;
   const origin = env.DEPLOY_URL, commit = env.COMMIT_REF;
   let config, spec;
