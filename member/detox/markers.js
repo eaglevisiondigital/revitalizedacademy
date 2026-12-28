@@ -230,17 +230,16 @@
       }
     }
     let graphRun = 0;
-    const nutritionDays = new Map();
     const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
     const nutrients = [
       ['water_g','mL water'], ['fiber_g','g fiber'], ['protein_g','g protein'], ['energy_kcal','kcal'],
     ];
 
-    function amounts(start, end) {
+    function amounts(rows, start, end) {
       const values = [];
       for (const [key, unit] of nutrients) {
         let total = 0, recorded = 0;
-        for (const [date, totals] of nutritionDays) {
+        for (const {date, totals} of rows) {
           if (date < start || date > end || !Number.isFinite(totals?.[key]) || totals[key] < 0) continue;
           total += totals[key];
           recorded++;
@@ -251,40 +250,28 @@
       return values;
     }
 
-    // Never cache beyond the current member and day. Missing nutrient fields
-    // stay absent, so a logged zero is distinguishable from an unrecorded value.
+    // Fetch each graph in one member-scoped read, even across leap years.
+    // Only the current range and date can publish a response.
     async function loadMeals(view, token, graphToken) {
       const box = el('meals');
       const active = () => current(token) && graphToken === graphRun;
       box.textContent = 'Loading nutrition…';
       try {
-        let end = view.end;
-        while (end >= view.start) {
-          if (nutritionDays.has(end)) {
-            end = shift(end, -1);
-            continue;
-          }
-          const length = Math.min(90, daysApart(end, view.start) + 1);
-          const start = shift(end, 1 - length);
-          let rows;
-          if (length === 1) {
-            const { day: diary } = await rpc('get_my_client_nutrition', { p_log_date:end, p_time_zone:local().zone });
-            if (diary.date !== end) throw Error();
-            rows = [diary];
-          } else {
-            rows = await rpc('get_my_nutrition_trends', { p_end_date:end, p_days:length });
-          }
-          if (!active()) return;
-          if (!Array.isArray(rows) || rows.some(row => !row?.date || row.date < start || row.date > end)) throw Error();
-          for (let d = start; d <= end; d = shift(d,1)) nutritionDays.set(d,null);
-          for (const row of rows) nutritionDays.set(row.date, row.totals);
-          end = shift(start,-1);
+        const {start, end} = view;
+        let rows;
+        if (start === end) {
+          const {day:diary} = await rpc('get_my_client_nutrition', {p_log_date:end, p_time_zone:local().zone});
+          rows = [diary];
+        } else {
+          rows = await rpc('get_my_detox_nutrition', {p_end_date:end, p_days:daysApart(end,start) + 1});
         }
-        const totals = amounts(view.start, view.end);
+        if (!active()) return;
+        if (!Array.isArray(rows) || rows.some(row => !row?.date || row.date < start || row.date > end)) throw Error();
+        const totals = amounts(rows, start, end);
         box.textContent = totals.length ? totals.join(' · ') : 'No water, fiber, protein or calories logged for this period.';
         for (const [i,row] of view.rows.entries()) {
           if (!row.start) continue;
-          const values = amounts(row.start, row.end);
+          const values = amounts(rows, row.start, row.end);
           if (values.length) el('chart').children[i].append(node('small', values.join(' · ')));
         }
       } catch {
@@ -332,7 +319,6 @@
     }
     function reset() {
       data = null;
-      nutritionDays.clear();
       close();
       el('list').replaceChildren();
       el('meals').replaceChildren();
@@ -471,7 +457,6 @@
     return () => {
       disposed = true;
       data = null;
-      nutritionDays.clear();
       run++;
       window.removeEventListener('rva:local-day',rollover);
       page.remove();

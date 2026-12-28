@@ -1,3 +1,7 @@
+## Member Detox Markers and food search | Draft #465 | December 28, 2026
+
+The TEST preview combines bowel movements, urination, four frequency ranges, a logging score, intake answers and diary totals. Meal Plans adds saved meals by category and a full-page name and brand search. The TEST catalog has 11,373 USDA records. The 355,000-row timing sample remains separate. [Review notes and verification](docs/engineering/nutrition/detox-tracking.md) describe the data boundary and the signed-in walks. Draft only. No production change or merge.
+
 ## V4 Driver source answers | Dec 24, 2026
 
 Every new private V4 completion builds the 12 answer lists and the Whole Person snapshot from a single submitted questionnaire. Each Driver carries its own answers on the card and in Founder Source answers. Cross-references are separate. The private worker rechecks both copies. The local regression suite compares a fictional submission with the SQL question catalog and opens every card in the existing Founder viewer.

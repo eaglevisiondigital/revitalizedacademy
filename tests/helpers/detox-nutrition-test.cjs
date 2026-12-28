@@ -1,0 +1,110 @@
+'use strict';
+
+// Run the same code in a guarded draft preview and against its local build.
+// Only synthetic, one-time TEST sign-ins are accepted. No admin client here.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const projectRef = 'ferlxtisjxdvkjkgkqiy';
+const backend = 'https://' + projectRef + '.supabase.co';
+const origin465 = 'https://deploy-preview-465--revitalizedacademy.netlify.app';
+const date = '2026-12-27';
+const request = (url, options = {}) => fetch(url, {
+  ...options, redirect: 'error', signal: AbortSignal.timeout(30000),
+});
+
+async function verifyBuild(origin, commit, loopback) {
+  assert.equal(origin, loopback ? 'http://127.0.0.1:4197' : origin465);
+  assert.match(commit, /^[a-f0-9]{40}$/);
+  const marker = await request(origin + '/tracking-build.json');
+  assert.equal(marker.status, 200);
+  if (!loopback) assert(marker.headers.get('x-nf-request-id'));
+  const build = await marker.json();
+  assert.equal(build.commit, commit);
+  assert.equal(build.projectRef, projectRef);
+  const runtime = await request(origin + '/runtime-config.js');
+  assert.equal(runtime.status, 200);
+  const config = JSON.parse((await runtime.text()).match(/^window.RVA_PUBLIC_CONFIG = (.*);/)[1]);
+  assert(config.environment === (loopback ? 'local' : 'staging') && config.paymentMode === 'synthetic');
+  assert(config.allowedOrigins.includes(origin) && config.supabaseUrl === backend);
+  assert(/^sb_publishable_/.test(config.supabaseKey));
+  return config.supabaseKey;
+}
+
+async function run({browser, origin, commit, folder, receipt, users, loopback=false}) {
+  const apikey = await verifyBuild(origin, commit, loopback);
+  assert(users.length === 3 && new Set(users.map(u => u.id)).size === 3);
+  const runId = users[0].email.match(/^rva-tracking-([a-f0-9-]{36})-0@example\.invalid$/)?.[1];
+  assert(runId && users[1].email === 'rva-tracking-' + runId + '-1@example.invalid');
+  assert.equal(users[2].id, '68141214-0000-4000-8000-000000000003');
+  assert.match(users[2].email, /^test-justyn-member-[a-f0-9]{18}@example\.invalid$/);
+  fs.mkdirSync(folder, {recursive:true,mode:0o700});
+  const pages = [], sessions = [];
+  const track = require('./tracking-walk.cjs');
+  Object.assign(receipt, {origin,commit,projectRef,browser:browser.version(),date,
+    members:users.map(u => u.email),logins:[],cleanup:[],requests:[],ok:false});
+  try {
+    for (const {email,id,otp} of users) {
+      assert(/^[a-f0-9-]{36}$/.test(id) && /^[a-f0-9]{32,128}$/.test(otp));
+      receipt.stage = 'sign-in ' + pages.length;
+      const page = await browser.newPage({
+        viewport:{width:390,height:844}, locale:'en-US', timezoneId:'America/Chicago',
+        reducedMotion:'reduce', serviceWorkers:'block',
+      });
+      pages.push(page);
+      await page.context().route('**/*', route => {
+        const url = new URL(route.request().url());
+        const allow = url.origin === origin && !url.pathname.startsWith('/.netlify/') ||
+          url.origin === backend && /^\/(auth|rest)\/v1\//.test(url.pathname);
+        return allow ? route.continue() : route.abort();
+      });
+      page.on('response', response => {
+        const url = new URL(response.url());
+        if (url.origin === backend && url.pathname.startsWith('/rest/v1/rpc/') &&
+            response.request().method() === 'POST') {
+          receipt.requests.push({actor:users.findIndex(u=>u.id===id), rpc:url.pathname.split('/').at(-1),
+            status:response.status(), request:response.headers()['sb-request-id']});
+        }
+      });
+      const gate = await page.goto(origin + '/member/', {waitUntil:'domcontentloaded'});
+      assert(gate.ok() && page.url() === origin + '/member/');
+      if (!loopback) assert(gate.headers()['x-nf-request-id']);
+      const [auth, matched] = await Promise.all([
+        page.waitForResponse(r => r.url() === backend + '/auth/v1/verify' && r.request().method() === 'POST'),
+        page.evaluate(async ({backend,apikey,origin,id,otp}) => {
+          const config = window.RVA_ENV;
+          if (location.origin !== origin || config?.supabaseUrl !== backend ||
+              config.supabaseKey !== apikey || config.paymentMode !== 'synthetic') return false;
+          const client = window.supabase.createClient(backend,apikey,
+            {auth:{autoRefreshToken:false,detectSessionInUrl:false}});
+          const {data,error} = await client.auth.verifyOtp({token_hash:otp,type:'email'});
+          return !error && data.user.id === id;
+        }, {backend,apikey,origin,id,otp}),
+      ]);
+      assert(auth.ok() && matched);
+      const {user,access_token} = await auth.json();
+      assert(user.id === id && user.email === email && access_token);
+      sessions.push({email,headers:{apikey,Authorization:'Bearer ' + access_token}});
+      receipt.logins.push({email,gate:gate.headers()['x-nf-request-id'],status:auth.status(),
+        requestId:auth.headers()['sb-request-id']});
+    }
+    const [a,b,intake] = pages;
+    receipt.stage = 'intake';
+    await track.intake(intake,folder,receipt);
+    receipt.stage = 'nutrition';
+    receipt.nutrition = await require('./food-search-walk.cjs')(a,folder,date);
+    receipt.stage = 'markers and isolation';
+    await track(a,b,folder,receipt,date);
+    await verifyBuild(origin,commit,loopback);
+    receipt.stage = 'sign-out';
+  } finally {
+    await Promise.allSettled(pages.map(page => page.close()));
+    for (const {email,headers} of sessions) {
+      const result = await request(backend + '/auth/v1/logout?scope=local', {method:'POST',headers}).catch(() => null);
+      receipt.cleanup.push({email,logout:result?.status,requestId:result?.headers.get('sb-request-id')});
+    }
+    assert(receipt.cleanup.every(item => item.logout === 204), 'TEST sign-out incomplete');
+  }
+  receipt.stage = 'complete';
+  receipt.ok = true;
+}
+module.exports = {run,verifyBuild,origin465,projectRef,backend};

@@ -47,7 +47,7 @@ async function fixture(t, {intercept, past = [], diary = [], entries = []} = {})
         case 'save_my_detox_checkin': checkin = {date:args.p_date,answers:args.p_answers}; return {data:true};
         case 'get_my_client_nutrition': return {data:{day:{date:args.p_log_date,
           totals:diary.find(row => row.date === args.p_log_date)?.totals || {}}}};
-        case 'get_my_nutrition_trends':
+        case 'get_my_detox_nutrition':
           return {data:diary.filter(row => row.date <= args.p_end_date &&
             (Date.parse(args.p_end_date)-Date.parse(row.date))/86400000 < args.p_days)};
         default: return {error:{code:'PGRST202'}};
@@ -146,9 +146,8 @@ test('All ranges align marker counts, logging coverage and nutrition across leap
     assert.doesNotMatch(get('meals').textContent,/fiber/);
     if (name !== 'Daily') assert.match(get('chart').lastChild.textContent,/mL water/);
   }
-  const trends = calls.filter(c => c.name === 'get_my_nutrition_trends');
-  assert.ok(trends.length > 1);
-  assert.ok(trends.every(c => c.args.p_days <= 90 && c.args.p_end_date < today));
+  const trends = calls.filter(c => c.name === 'get_my_detox_nutrition');
+  assert.deepEqual(trends.map(c => c.args),[7,30,346].map(p_days => ({p_days,p_end_date:today})));
 });
 
 test('All check-in sections retain answers and grade named flags before the majority',async t => {
@@ -204,7 +203,7 @@ test('Changing date or range clears stale nutrition and markers, even after late
   const {get,range,doc,w} = await fixture(t, {
     entries:[{id:'one',day:today,kind:'urine',log_time:'14:20',color:2,ease:1,note:'First day'}],
     diary:[{date:today,totals:{water_g:100}},{date:'2024-03-09',totals:{fiber_g:9}}],
-    intercept:name => name === 'get_my_nutrition_trends' ? new Promise(resolve => { finish = resolve; }) : null,
+    intercept:name => name === 'get_my_detox_nutrition' ? new Promise(resolve => { finish = resolve; }) : null,
   });
   assert.match(get('meals').textContent,/100 mL/);
   await range('Annual');
@@ -245,7 +244,7 @@ test('Losing account scope erases sensitive content before pending requests reso
   let finish;
   const {get,doc,auth,range} = await fixture(t, {
     entries:[{id:'test',day:today,kind:'bowel',log_time:'06:00',bristol_type:null,note:'Private note'}],
-    intercept:name => name === 'get_my_nutrition_trends' ? new Promise(resolve => { finish = resolve; }) : null,
+    intercept:name => name === 'get_my_detox_nutrition' ? new Promise(resolve => { finish = resolve; }) : null,
   });
   assert.match(get('list').textContent,/Private note/);
   await range('Weekly');
