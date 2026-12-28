@@ -32,7 +32,12 @@ async function verifyBuild(origin, commit, loopback) {
 
 async function run({browser, origin, commit, folder, receipt, users, loopback=false}) {
   const apikey = await verifyBuild(origin, commit, loopback);
-  assert(users.length === 3 && new Set(users.map(u => u.id)).size === 3);
+  assert(users.length === (loopback ? 3 : 4) && new Set(users.map(u => u.id)).size === users.length);
+  if (!loopback) {
+    // The designated paid diary member is separate from the read-only intake fixture.
+    assert.equal(users[3].id,'d58fdba5-0a06-4aa8-b18d-c5e217f3942c');
+    assert.match(users[3].email,/^[a-z0-9_.+-]+@example\.invalid$/i);
+  }
   const runId = users[0].email.match(/^rva-tracking-([a-f0-9-]{36})-0@example\.invalid$/)?.[1];
   assert(runId && users[1].email === 'rva-tracking-' + runId + '-1@example.invalid');
   assert.equal(users[2].id, '68141214-0000-4000-8000-000000000003');
@@ -87,7 +92,24 @@ async function run({browser, origin, commit, folder, receipt, users, loopback=fa
       receipt.logins.push({email,gate:gate.headers()['x-nf-request-id'],status:auth.status(),
         requestId:auth.headers()['sb-request-id']});
     }
-    const [a,b,intake] = pages;
+    const [a,b,intake,paid] = pages;
+    if (!loopback) {
+      const walk = require('./paid-progress-food-walk.cjs');
+      receipt.stage = 'paid Progress history';
+      const rpc = async (name,args) => {
+        assert(['get_my_detox_markers','save_my_detox_marker','delete_my_bowel_entry','delete_my_urination'].includes(name));
+        const result = await request(backend+'/rest/v1/rpc/'+name,{
+          method:'POST', headers:{...sessions[3].headers,'content-type':'application/json'},
+          body:JSON.stringify(args),
+        });
+        receipt.requests.push({actor:3,rpc:name,status:result.status,request:result.headers.get('sb-request-id')});
+        assert(result.ok);
+        return result.json();
+      };
+      await walk.progress(paid,folder,receipt,{id:users[3].id,email:sessions[3].email,rpc});
+      receipt.stage = 'expanded USDA catalog';
+      await walk.food(a,folder,receipt,users[0].email);
+    }
     receipt.stage = 'intake';
     await track.intake(intake,folder,receipt);
     receipt.stage = 'nutrition';

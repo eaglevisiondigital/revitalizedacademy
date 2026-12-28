@@ -141,7 +141,11 @@ async function signed(review) {
       assert(result.ok);
     }
   }
-  console.log('Signed-in walks passed. Both members were isolated, intake matched and sessions closed.');
+  console.log('Paid Progress card and seven daily graph counts matched.',
+    receipt.progress.dates, 'Bowel and urine totals', receipt.progress.totals, 'Score', receipt.progress.points);
+  console.log('Food search passed.', receipt.food.categories.length - 2, 'food categories,',
+    receipt.food.distinctPagedFoods, 'distinct paged foods. USDA #344605 and #356535 found. Lunch reloaded and removed.');
+  console.log('Signed-in walks passed. Diary members were isolated, intake matched and all sessions closed.');
 }
 
 (async()=>{

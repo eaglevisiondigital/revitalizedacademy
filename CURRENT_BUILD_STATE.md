@@ -2,7 +2,7 @@
 
 The [founder review](docs/engineering/nutrition/detox-tracking.md#justyn-olivers-detox-material) covers the two +1 buttons, repeatable seven-section check-in, guidance by color, supplement logging and Progress history. My Program opens tracking directly. Assigned guides retain their existing access rules.
 
-The TEST preview combines bowel movements, urination, four frequency ranges, a logging score, intake answers and diary totals. Meal Plans adds saved meals by category and a full-page name and brand search. The TEST catalog has 11,373 USDA records. The 355,000-row timing sample remains separate. [Review notes and verification](docs/engineering/nutrition/detox-tracking.md) describe the data boundary and the signed-in walks. Draft only. No production change or merge.
+The TEST preview combines bowel movements, urination, four frequency ranges, a logging score, intake answers and diary totals. Meal Plans adds saved meals by category and a full-page name and brand search. The TEST catalog now has 355,000 distinct USDA FDC IDs. The hosted workflow checks the paid Progress history card and food searches beyond the original 11,373 records. [Review notes and verification](docs/engineering/nutrition/detox-tracking.md) describe the data boundary and the signed-in walks. Draft only. No production change or merge.
 
 ## V4 Driver source answers | Dec 24, 2026
 

@@ -11,7 +11,8 @@ const { foods } = require('./fixtures/usda-foods.json');
 test('food categories apply before pagination and never match a brand alone', async t => {
   const db = await nutritionDb();
   t.after(() => db.close());
-  for (const file of ['20261216001235_usda_reference_foods.sql','20261228004839_member_food_browse.sql']) {
+  for (const file of ['20261216001235_usda_reference_foods.sql','20261228004839_member_food_browse.sql',
+    '20261228203403_usda_category_page_order.sql']) {
     await db.exec(readFileSync(join(__dirname, '../supabase/migrations', file), 'utf8'));
   }
   const branded = foods.find(item => item.dataType === 'Branded');
@@ -39,7 +40,13 @@ test('food categories apply before pagination and never match a brand alone', as
   assert.deepEqual(onlyFruit[0].nutrition, rows[30].nutrition);
   assert.equal(onlyFruit[0].serving_size,100);
   assert.equal(onlyFruit[0].source_metadata, undefined);
-  assert.equal((await browse('', ['salmon'])).length, 25);
+  // Browse without a search term. Verify the order used by the category
+  // index, including the page boundary and the descending tie breaker.
+  const salmon = rows.slice(0,30).sort((a,b)=>a.name.length-b.name.length || b.fdc_id-a.fdc_id);
+  const page = await browse('', ['salmon']);
+  const more = await browse('', ['salmon'], 24);
+  assert.deepEqual(page.map(x=>x.fdc_id),salmon.slice(0,25).map(x=>x.fdc_id));
+  assert.deepEqual(more.map(x=>x.fdc_id),salmon.slice(24).map(x=>x.fdc_id));
   assert.deepEqual(await browse('Salmon', ['apple']), []);
   for (const args of [[''],['a'],['x'.repeat(101)],['apple',['!term']],['apple',[null]],['apple',[], -1]]) {
     await assert.rejects(browse(...args), {code:'22023'});
