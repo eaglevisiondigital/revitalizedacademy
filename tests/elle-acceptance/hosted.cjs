@@ -25,8 +25,8 @@ const editNames = new Set(['schedule_calendar_appointment','reschedule_calendar_
 const receiptCheck = (data) => data.commit===commit && data.projectRef===projectRef;
 const configCheck = c => c.appOrigin===origin && c.supabaseUrl===test && c.projectRef===projectRef &&
  c.environment==='staging' && c.paymentMode==='synthetic' && /^sb_publishable_[A-Za-z0-9_-]+$/.test(c.supabaseKey);
-const canBook = f => f?.calendarReady===true && f.isolatedMail===true && uuid(f.contact?.id) &&
- synthetic(f.contact?.email) && (!f.staffId || uuid(f.staffId));
+const canBook = (f,actor) => f?.calendarReady===true && f.isolatedMail===true && uuid(f.contact?.id) &&
+ synthetic(f.contact?.email) && f.contact.email!==copy && (!f.staffId || uuid(f.staffId)&&f.staffId===actor);
 const patterns = {
  monthly:['2028-01-31','2028-02-29','2028-03-31','2028-04-30'],
  daily:['2028-05-10','2028-05-11','2028-05-12'],
@@ -39,6 +39,14 @@ const expected = (frequency,n,moved=false) => {
  return firstMoved ? '2028-02-01T10:30' : patterns[frequency][n]+'T09:00';
 };
 const chicago = stamp => new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(stamp)).replace(' ','T');
+const fullSeries = (rows,first,freq) => uuid(first)&&patterns[freq]?.length>0&&
+ Array.isArray(rows)&&rows.length===patterns[freq].length&&rows[0].item_id===first&&
+ new Set(rows.map(r=>r.item_id)).size===rows.length&&rows.every((row,i)=>
+   uuid(row.item_id)&&uuid(row.series_id)&&row.series_id===rows[0].series_id&&row.frequency===freq&&
+   row.occurrence_number===i+1&&row.occurrence_count===rows.length);
+const checksComplete = D2 => D2.countLimits===true&&D2.siblingsUnchanged===true&&
+ Object.keys(patterns).every(k=>D2[k]?.cancelled===patterns[k].length&&
+   D2[k].reloadVerified===true&&!D2[k].error&&!D2[k].cleanupError);
 
 async function run({receive,dir='walk-460'}){
  fs.mkdirSync(dir,{recursive:true});
@@ -94,15 +102,24 @@ async function run({receive,dir='walk-460'}){
    const shot=async (name,loc)=>{
      ok(new URL(page.url()).origin===origin && /^[\w-]+$/.test(name),'UNSAFE_CAPTURE');
      const file=name+'.png';
-     const bytes=await loc.screenshot({path:path.join(dir,file),animations:'disabled',mask:[page.locator('input[type=password],#calendar-staff,#calendar-search,#calendar-contact,#calendar-reschedule-summary,#calendar-detail-title,.calendar-fields dd')]});
+     const bytes=await loc.screenshot({path:path.join(dir,file),animations:'disabled',mask:[
+       page.locator('input[type=password],#calendar-staff,#calendar-search,#calendar-contact,#calendar-reschedule-summary,#calendar-detail-title'),
+       page.locator('dialog[open] .calendar-fields div').filter({has:page.locator('dt').filter({hasText:/^(Email|Coach or staff|Scheduling issue)$/})}).locator('dd')
+     ]});
      out.images.push({file,role,at:now(),sha256:crypto.createHash('sha256').update(bytes).digest('hex')});
    };
    const submit=async(name,body,action)=>{
      ok(!permit&&editNames.has(name),'UNREVIEWED_WRITE');
+     ok(await auth('identity'),'SESSION_CHANGED');
      permit={name,body,used:false};
      try{
        const [response]=await Promise.all([page.waitForResponse(r=>r.url()===rpc+name&&r.request().method()==='POST'),action()]);
-       ok(permit.used&&response.ok(),name+'_HTTP_'+response.status());
+       if(!response.ok()){
+         const code=(await response.json().catch(()=>null))?.code;
+         const detail=/^[A-Z0-9]{5,10}$/.test(code)?'_'+code:'';
+         ok(false,name+'_HTTP_'+response.status()+detail);
+       }
+       ok(permit.used,'REVIEW_NOT_MATCHED');
        return response.status()===204?null:await response.json();
      }finally{permit=null}
    };
@@ -149,7 +166,16 @@ async function run({receive,dir='walk-460'}){
        ok(paid,'PAID_ACCESS_REQUIRED');
      }
      if(!coach){
-       await cycle({page,role,f,record,submit,shot,D3,setOwner:(contact,first)=>{targetContact=contact;month=first}});
+       await cycle({page,role,f,record,submit,shot,D3,setOwner:(contact,first)=>{targetContact=contact;month=first},
+         async verifyPrivacy(){
+           // The other two sessions use new contexts. Exercise both denials
+           // while the five private observations still exist on the server.
+           D3.privacyStarted=now();
+           await once('male',spec);
+           await once('coach',spec);
+           D3.privacyEnded=now();
+           await page.bringToFront();
+         }});
      }else{
        await calendar({page,id,f,record,submit,shot,D1,D2});
      }
@@ -163,6 +189,10 @@ async function run({receive,dir='walk-460'}){
      record.ended=now();
      write();
    }
+ }
+ async function once(role,spec){
+   if(out.roles[role]||!spec.users[role])return;
+   try{await walk(role,spec)}catch(e){out.roles[role].error=why(e)}
  }
  try{
    await proof();
@@ -181,14 +211,14 @@ async function run({receive,dir='walk-460'}){
    const {chromium}=require('playwright');
    browser=await chromium.launch({executablePath:process.env.RVA_CHROMIUM_EXECUTABLE,
      env:{HOME:process.env.HOME,PATH:process.env.PATH,LANG:'en_US.UTF-8'}});
-   for(const role of roles){
-     try{await walk(role,spec)}catch(e){out.roles[role].error=why(e)}
-   }
+   for(const role of roles)await once(role,spec);
    await proof();
    const good=r=>out.roles[r]?.signedIn===200&&out.roles[r].signedOut&& !out.roles[r].unexpectedWriteBlocked;
-   if(good('coach')&&D2.siblingsUnchanged&&Object.keys(patterns).every(key=>D2[key]?.cancelled===patterns[key].length))D2.status='done';
+   if(good('coach')&&checksComplete(D2))D2.status='done';
+   D1.browserChecksPassed=Boolean(good('coach')&&D1.malformedRejected&&D1.duplicateRejected&&
+     D1.blankValid&&D1.blankAccepted&&D1.persistedAfterReload&&D1.persistedAfterMove);
    if(good('female')&&good('male')&&good('coach')&&D3.fiveRemoved&&D3.savedAfterReload&&D3.corrected&&
-      D3.sameHousehold&&D3.maleReadDenied&&D3.coachReadDenied&&D3.male?.every(r=>r.eligible===false&&r.hidden)&&D3.male.length===2)D3.status='done';
+      D3.sameHousehold&&D3.privacyEnded&&D3.maleReadDenied&&D3.coachReadDenied&&D3.male?.every(r=>r.eligible===false&&r.hidden)&&D3.male.length===2)D3.status='done';
    // Even a successful D1 UI walkthrough needs independent TEST queue receipts.
    stage='complete';
  }catch(e){out.error=why(e)}
@@ -196,7 +226,7 @@ async function run({receive,dir='walk-460'}){
  return out;
 }
 
-async function cycle({page,role,f,record,submit,shot,D3,setOwner}){
+async function cycle({page,role,f,record,submit,shot,D3,setOwner,verifyPrivacy}){
  const entries=D3[role]=[];
  const ready=role==='female'&&f.cycleReady===true;
  const days=[4,5,6,7,18];
@@ -224,6 +254,7 @@ async function cycle({page,role,f,record,submit,shot,D3,setOwner}){
    if(!res.ok())record.blocked='CYCLE_ELIGIBILITY_UNAVAILABLE';
    const evidence={route,eligibilityHTTP:res.status(),code:/^[A-Z0-9]{5,10}$/.test(info?.code)?info.code:null,eligible:typeof eligible==='boolean'?eligible:null};
    entries.push(evidence);
+   if(eligible===true)await tab.waitFor();
    await page.locator('#progress-search-toggle').click();
    await page.locator('#progress-search-input').fill('cycle');
    const result=page.locator('#progress-search-results');
@@ -233,7 +264,6 @@ async function cycle({page,role,f,record,submit,shot,D3,setOwner}){
      await shot(role+'-'+route+'-search',page.locator('#progress-search-panel'));
      return false;
    }
-   await tab.waitFor();
    const cycleResult=result.getByRole('button',{name:'Cycle',exact:true});
    await cycleResult.waitFor();
    evidence.searchAndTab=true;
@@ -249,6 +279,7 @@ async function cycle({page,role,f,record,submit,shot,D3,setOwner}){
    ok(response.ok()&&body.p_expected_contact_id===contact&&/^\d{4}-\d{2}-01$/.test(body.p_month)&&
       (!first||first===body.p_month),'WRONG_MONTH_OR_CONTACT');
    first=body.p_month;
+   D3.month=first;
    await cell(4).waitFor();
    setOwner(contact,first);
    return true;
@@ -291,10 +322,12 @@ async function cycle({page,role,f,record,submit,shot,D3,setOwner}){
    ok(isDeepStrictEqual(await values(18),[true,false]),'CORRECTION_MISSING');
    D3.corrected=true;
    await shot('female-progress-corrected',card);
+   await verifyPrivacy();
  }finally{
    if(selected.size){
      record.stage='remove';
-     if(!await card.isVisible())ok(await open('progress'),'CLEANUP_PAGE_FAILED');
+     // Switching contexts can hide Cycle when the tab loses visibility.
+     if(D3.privacyStarted||!await card.isVisible())ok(await open('progress'),'CLEANUP_PAGE_FAILED');
      for(const n of [...selected.keys()]){
        try{await change(n,false,false)}catch(e){record.cleanupError=why(e)}
      }
@@ -309,7 +342,7 @@ async function cycle({page,role,f,record,submit,shot,D3,setOwner}){
 async function calendar({page,id,f,record,submit,shot,D1,D2}){
  const field=k=>page.locator('#calendar-'+k);
  const button=(root,name)=>root.getByRole('button',{name,exact:true});
- const staff=f.staffId||id, write=canBook(f);
+ const staff=id, write=canBook(f,id);
  const url=origin+'/portal/#calendar';
  const panel=page.locator('#team-calendar-panel');
  const primary=write?f.contact.email:'rva-460-member@example.invalid';
@@ -321,7 +354,8 @@ async function calendar({page,id,f,record,submit,shot,D1,D2}){
    await panel.waitFor();
    await field('create').waitFor();
    await page.waitForFunction(id=>window.RA_PORTAL?.currentStaffRole?.()==='coach'&&
-     window.RA_PORTAL.currentUserId()===id&&window.RA_PORTAL.hasPermission('crm.manage')===true,id);
+     window.RA_PORTAL.currentUserId()===id&&window.RA_PORTAL.hasPermission('crm.manage')===true&&
+     window.RA_PORTAL.staffDirectory().some(s=>s.user_id===id&&s.role==='coach'),id);
  };
  const at=async stamp=>page.evaluate(value=>new Date(value).toISOString(),stamp);
  const times=async stamp=>{
@@ -412,7 +446,7 @@ async function calendar({page,id,f,record,submit,shot,D1,D2}){
    await shot('coach-'+freq+'-form',field('booking'));
    await field('close').click();
  }
- if(!write){
+ if(!write||D1.schema.status!==200||D2.schema.status!==200){
    record.blocked='ISOLATED_MAIL_AND_MIGRATED_CALENDAR_REQUIRED';
    return;
  }
@@ -421,19 +455,19 @@ async function calendar({page,id,f,record,submit,shot,D1,D2}){
  const series=async(first,freq,moved=false,cleanup=false)=>{
    const rows=await page.evaluate(async({first,staff,contact,primary})=>{
      const scoped=()=>window.RA_PORTAL.authClient.from('admin_team_calendar')
-       .select('item_id,series_id,frequency,occurrence_number,occurrence_count,status,scheduled_start,secondary_email')
-       .eq('item_type','journey_appointment').eq('staff_user_id',staff).eq('contact_id',contact).eq('email',primary);
+       .select('item_id,series_id,frequency,occurrence_number,occurrence_count,status,scheduled_start,scheduled_end,secondary_email')
+       .eq('item_type','journey_appointment').eq('appointment_type','consultation')
+       .eq('staff_user_id',staff).eq('contact_id',contact).eq('email',primary);
      const one=await scoped().eq('item_id',first).single();
      if(one.error||!one.data?.series_id)return null;
      const all=await scoped().eq('series_id',one.data.series_id).order('occurrence_number');
      return all.error?null:all.data;
    },{first,staff,contact,primary});
-   ok(rows?.length===patterns[freq].length&&rows[0].item_id===first,'SERIES_LENGTH_OR_ID');
+   ok(fullSeries(rows,first,freq),'SERIES_MISMATCH');
    for(const [i,row] of rows.entries()){
-     ok(uuid(row.item_id)&&uuid(row.series_id)&&row.series_id===rows[0].series_id&&row.frequency===freq&&
-       row.occurrence_number===i+1&&row.occurrence_count===rows.length,'SERIES_MISMATCH');
      if(!cleanup){
        ok(row.status==='scheduled'&&chicago(row.scheduled_start)===expected(freq,i,moved),'INCORRECT_APPOINTMENT_TIME');
+       ok(Date.parse(row.scheduled_end)-Date.parse(row.scheduled_start)===3600000,'INCORRECT_DURATION');
        ok(row.secondary_email===(freq==='weekly'?null:copy),'INCORRECT_SECOND_ADDRESS');
      }
    }
@@ -441,14 +475,32 @@ async function calendar({page,id,f,record,submit,shot,D1,D2}){
  };
  const show=async(row,name)=>{
    const day=chicago(row.scheduled_start).slice(0,10);
-   await field('date').fill(day);
-   await field('date').press('Tab');
-   const card=page.locator('.team-calendar-item').filter({hasText:copy}).filter({hasText:primary});
-   await card.locator('.team-calendar-person button').click();
+   // Old cancelled fixtures can share the same time and recipient. Only open
+   // a scheduled occurrence after the live calendar returned the exact ID.
+   await field('staff-filter').selectOption(staff);
+   await field('type-filter').selectOption('consultation');
+   await field('status-filter').selectOption('scheduled');
+   const midnight=await at(day+'T00:00');
+   const [result]=await Promise.all([
+     page.waitForResponse(r=>{
+       if(r.request().method()!=='GET'||!r.url().startsWith(test+'/rest/v1/admin_team_calendar?'))return false;
+       const q=new URL(r.url()).searchParams;
+       return q.get('status')==='eq.scheduled'&&q.get('staff_user_id')==='eq.'+staff&&
+         q.get('appointment_type')==='eq.consultation'&&q.getAll('scheduled_start').includes('gte.'+midnight);
+     }),
+     field('date').fill(day)
+   ]);
+   ok(result.ok()&&(await result.json()).some(r=>r.item_id===row.item_id&&r.contact_id===contact&&
+     r.email===primary&&r.secondary_email===row.secondary_email),'MISSING_SCHEDULED_CARD');
+   const card=page.locator('.team-calendar-item').filter({hasText:row.occurrence_number+' of '+row.occurrence_count})
+     .filter({has:page.locator('.team-calendar-state').filter({hasText:/^Scheduled/})});
+   const target=row.secondary_email?card.filter({hasText:copy}).filter({hasText:primary}):card;
+   await target.locator('.team-calendar-person button').click();
    const details=page.locator('dialog[open]').filter({has:field('detail-title')});
    await details.waitFor();
    const labels=await details.locator('dd').allTextContents();
-   ok(labels.includes(primary)&&labels.includes(copy)&&labels.some(s=>s.includes(row.occurrence_number+' of 4')),'SAVED_ADDRESSES_NOT_SHOWN');
+   ok(labels.includes(primary)&&labels.includes(copy)===Boolean(row.secondary_email)&&
+     labels.some(s=>s.includes(row.occurrence_number+' of '+row.occurrence_count)),'SAVED_ADDRESSES_NOT_SHOWN');
    await shot(name,details);
    return details;
  };
@@ -457,13 +509,15 @@ async function calendar({page,id,f,record,submit,shot,D1,D2}){
    for(const row of rows){
      if(row.status!=='scheduled')continue;
      const body={p_item_type:'journey_appointment',p_item_id:row.item_id,p_status:'cancelled',p_reason:'Remove synthetic 460 review fixture'};
-     await submit('update_team_calendar_item',body,async()=>{
-       const valid=await page.evaluate(async args=>{
-         const result=await window.RA_PORTAL.authClient.rpc('update_team_calendar_item',args);
-         return !result.error;
-       },body);
-       ok(valid,'CANCEL_FAILED');
-     });
+     try{
+       await submit('update_team_calendar_item',body,()=>page.evaluate(async args=>{
+         await window.RA_PORTAL.authClient.rpc('update_team_calendar_item',args);
+       },body));
+     }catch(e){
+       // No duplicate cancellation. A scoped readback below covers every row.
+       (entry.cancelErrors??=[]).push({number:row.occurrence_number,error:why(e)});
+       if(record.unexpectedWriteBlocked||why(e)==='SESSION_CHANGED')break;
+     }
    }
    entry.cancelled=(await series(first,freq,false,true)).filter(r=>r.status==='cancelled').length;
    ok(rows.length===entry.cancelled,'CANCELLATION_UNCONFIRMED');
@@ -483,10 +537,11 @@ async function calendar({page,id,f,record,submit,shot,D1,D2}){
      await goto();
      const rows=await series(first,freq);
      entry.starts=rows.map(r=>chicago(r.scheduled_start));
+     const dialog=await show(rows[0],freq==='monthly'?'coach-saved-after-reload':'coach-'+freq+'-after-reload');
+     entry.reloadVerified=true;
      if(freq==='weekly')D1.blankAccepted=true;
      if(freq==='monthly'){
        record.stage='single move';
-       const dialog=await show(rows[0],'coach-saved-after-reload');
        D1.persistedAfterReload=true;
        await button(dialog,'Reschedule').click();
        await field('reschedule-summary').filter({hasText:'Only this appointment will change.'}).waitFor();
@@ -506,7 +561,7 @@ async function calendar({page,id,f,record,submit,shot,D1,D2}){
        D1.persistedAfterMove=true;
        const sibling=await show(after[1],'coach-unchanged-after-move');
        await button(sibling,'Close').click();
-     }
+     }else await button(dialog,'Close').click();
    }catch(e){entry.error=why(e)}
    finally{
      if(uuid(first)){
@@ -518,7 +573,7 @@ async function calendar({page,id,f,record,submit,shot,D1,D2}){
  D1.requiresIsolatedQueueReceipt=true;
 }
 module.exports=run;
-module.exports.guard={canBook,receiptCheck,configCheck,chicago,patterns,expected};
+module.exports.guard={canBook,receiptCheck,configCheck,chicago,patterns,expected,fullSeries,checksComplete};
 if (require.main===module) run({receive:require('./review.cjs').receive}).then(out=>{
   console.log('Stage',out.stage,'roles',Object.keys(out.roles),'evidence',out.images.length);
   for(const [item,v] of Object.entries(out.checks)) console.log(item,v.status);

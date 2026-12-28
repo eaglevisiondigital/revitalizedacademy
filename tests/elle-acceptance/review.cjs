@@ -12,11 +12,14 @@ const {createClient} = require('@supabase/supabase-js');
 
 const projectRef = 'ferlxtisjxdvkjkgkqiy';
 const test = 'https://' + projectRef + '.supabase.co';
-const origin = 'https://deploy-preview-463--revitalizedacademy.netlify.app';
+const walk = process.env.WALK;
+assert(['459','463'].includes(walk));
+const origin = 'https://deploy-preview-'+walk+'--revitalizedacademy.netlify.app';
 const {EXPECTED_COMMIT: commit, GITHUB_RUN_ID: id, GITHUB_RUN_ATTEMPT: attempt} = process.env;
 
 const target=origin;
-const revision='45b53b6d18472f5a797c3c2c696163ad5f8a4601';
+const baseRevision='45b53b6d18472f5a797c3c2c696163ad5f8a4601';
+const revision=walk==='459'?'dc2b6eada6f3732f6ecbb18008d074aeea2dbd91':baseRevision;
 function guard() {
   const env = process.env;
   assert(env.GITHUB_ACTIONS === 'true' && env.GITHUB_EVENT_NAME === 'pull_request');
@@ -28,10 +31,11 @@ function guard() {
   const git = (...args) => execFileSync('git', args, {encoding:'utf8'}).trim();
   assert.equal(git('rev-parse','HEAD'), commit);
   const key = git('log','-1','--format=%(trailers:key=Elle-Review-Key,valueonly)');
-  if (!key) return null;
-  assert(pr.base.ref==='codex/rva-elle-test-followup-20261227' && pr.base.sha===revision && pr.state==='open');
+  const requested = git('log','-1','--format=%(trailers:key=Review-Walk,valueonly)');
+  if (!key || !requested.split(',').includes(walk)) return null;
+  assert(pr.base.ref==='codex/rva-elle-test-followup-20261227' && pr.number===464 && pr.base.sha===baseRevision && pr.state==='open');
   assert(/^[a-zA-Z0-9_-]{43}$/.test(key));
-  return {key, file:path.join(env.RUNNER_TEMP,'elle-key.pem'), audience:'rva-elle-463-' + id + '-' + attempt};
+  return {key, file:path.join(env.RUNNER_TEMP,'elle-key-'+walk+'.pem'), audience:'rva-elle-'+walk+'-' + id + '-' + attempt};
 }
 
 function prepare() {
@@ -39,7 +43,7 @@ function prepare() {
   if (!review) return;
   const pair = generateKeyPairSync('rsa', {modulusLength:3072});
   fs.writeFileSync(review.file, pair.privateKey.export({type:'pkcs8',format:'pem'}), {mode:0o600,flag:'wx'});
-  fs.writeFileSync(path.join(process.env.RUNNER_TEMP,'review-request.json'), JSON.stringify({
+  fs.writeFileSync(path.join(process.env.RUNNER_TEMP,'review-request-'+walk+'.json'), JSON.stringify({
     commit, id, attempt, origin:target, revision, projectRef, publicKey:pair.publicKey.export({format:'jwk'})
   }), {flag:'wx'});
   fs.appendFileSync(process.env.GITHUB_OUTPUT,'requested=true\n');
@@ -49,7 +53,7 @@ async function receive(publishableKey) {
   const review = guard();
   assert(review);
   const privateKey = createPrivateKey(fs.readFileSync(review.file));
-  fs.unlinkSync(path.join(process.env.RUNNER_TEMP,'review-request.json'));
+  fs.unlinkSync(path.join(process.env.RUNNER_TEMP,'review-request-'+walk+'.json'));
   fs.unlinkSync(review.file);
   const {compactDecrypt, jwtVerify, importJWK} = require('jose');
   const signer = await importJWK({kty:'OKP',crv:'Ed25519',x:review.key}, 'EdDSA');
@@ -70,8 +74,9 @@ async function receive(publishableKey) {
         });
         assert(spec.commit === commit && spec.projectRef === projectRef && spec.origin === target && spec.revision === revision);
         assert(/^web[0-9a-f]{8}$/.test(spec.run));
-        const verifyRoles=['female','male','coach'];
-        assert(Object.keys(spec.users).length===3 && new Set(verifyRoles.map(k=>spec.users[k].id)).size===3);
+        assert(spec.fixture?.isolatedMail===true);
+        const verifyRoles=walk==='459'?['coach']:['female','male','coach'];
+        assert(Object.keys(spec.users).length===verifyRoles.length && new Set(verifyRoles.map(k=>spec.users[k].id)).size===verifyRoles.length);
         for (const role of verifyRoles) {
           assert(/^[a-f0-9-]{36}$/.test(spec.users[role].id));
           assert(/^[a-f0-9]{32,128}$/.test(spec.codes[role]));

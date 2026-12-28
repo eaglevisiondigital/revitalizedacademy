@@ -25,28 +25,59 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Install the browser and check receipt guards
+      - id: setup
+        name: Install the browser and check receipt guards
         run: |
           npm ci --ignore-scripts
           npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-package-lock --no-save playwright@1.56.1 jose@6.1.3
           echo "NODE_PATH=$RUNNER_TEMP/browser/node_modules" >> "$GITHUB_ENV"
           echo "RVA_CHROMIUM_EXECUTABLE=$(command -v google-chrome)" >> "$GITHUB_ENV"
           node --test tests/elle-acceptance/guard.test.cjs
-      - name: Prepare one TEST review
-        id: review
+      - name: Prepare TEST review for preview 459
+        id: review459
+        if: always() && steps.setup.outcome == 'success'
+        env:
+          WALK: '459'
         run: node tests/elle-acceptance/review.cjs
       - uses: actions/upload-artifact@v4
-        if: steps.review.outputs.requested == 'true'
+        if: always() && steps.review459.outputs.requested == 'true'
         with:
-          name: request-463-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/review-request.json
+          name: request-459-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/review-request-459.json
           retention-days: 1
           if-no-files-found: error
-      - name: Run the signed-in TEST walk
-        if: steps.review.outputs.requested == 'true'
+      - name: Run the signed-in TEST walk on preview 459
+        if: always() && steps.review459.outputs.requested == 'true'
+        env:
+          WALK: '459'
+        run: node tests/elle-acceptance/booking.cjs
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.review459.outputs.requested == 'true'
+        with:
+          name: evidence-459-${{ github.run_attempt }}
+          path: walk-459/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Prepare TEST review for preview 463
+        id: review463
+        if: always() && steps.setup.outcome == 'success'
+        env:
+          WALK: '463'
+        run: node tests/elle-acceptance/review.cjs
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.review463.outputs.requested == 'true'
+        with:
+          name: request-463-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/review-request-463.json
+          retention-days: 1
+          if-no-files-found: error
+      - name: Run the signed-in TEST walk on preview 463
+        if: always() && steps.review463.outputs.requested == 'true'
+        env:
+          WALK: '463'
         run: node tests/elle-acceptance/hosted.cjs
       - uses: actions/upload-artifact@v4
-        if: always() && steps.review.outputs.requested == 'true'
+        if: always() && steps.review463.outputs.requested == 'true'
         with:
           name: evidence-463-${{ github.run_attempt }}
           path: walk-460/
