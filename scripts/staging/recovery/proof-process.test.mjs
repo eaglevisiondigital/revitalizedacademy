@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fork} from 'node:child_process';
 import {hash,randomUUID} from 'node:crypto';
-import {mkdtempSync,rmSync,writeFileSync,renameSync} from 'node:fs';
+import {chmodSync,cpSync,linkSync,mkdtempSync,rmSync,writeFileSync,renameSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -147,4 +147,123 @@ test('proof process rejects an all-zero observation without consuming a slot',t=
   const journal=fixture(t,1);
   assert.equal(retain(journal,reader,'0'.repeat(64)),false);
   assert.ok(retain(journal,reader,tag));
+});
+
+// Keep the last receipt outside the mutable history. Lose or change a
+// newer entry before the coordinator has had a chance to acknowledge it.
+for(const [kind,alter] of [
+  ['missing tail',dir=>renameSync(join(dir,'1'),dir+'-lost')],
+  ['replaced tail',dir=>writeFileSync(join(dir,'1'),digest('different'))],
+  ['reordered observations',dir=>{
+    writeFileSync(join(dir,'0'),digest('other'));
+    writeFileSync(join(dir,'1'),tag);
+  }],
+  ['copied slot from another generation',dir=>{
+    const source=createJournal(dir+'-other',reader,4);
+    assert.ok(retain(source,reader,tag));
+    assert.ok(retain(source,reader,digest('elsewhere')));
+    cpSync(join(source.dir,'1'),join(dir,'1'));
+  }],
+  ['unpaired extra record',dir=>writeFileSync(join(dir,'2'),digest('extra'),{mode:0o600})],
+]){
+  test('proof journal refuses '+kind+' before a checkpoint',async t=>{
+    const initial=fixture(t);
+    assert.ok(retain(initial,reader,tag));
+    assert.ok(retain(initial,reader,digest('other')));
+    alter(initial.dir);
+    const [result]=await race(initial,[{tag:digest('control')}]);
+    assert.equal(result.fresh,false);
+    assert.equal(checkpoint(initial,reader),null);
+  });
+}
+test('proof journal refuses lost data after a worker exits without reporting',async t=>{
+  const initial=fixture(t);
+  assert.deepEqual(await race(initial,[{abandon:true}]),['abandoned']);
+  renameSync(join(initial.dir,'0'),initial.dir+'-lost');
+  const [result]=await race(initial,[{}]);
+  assert.equal(result.fresh,false);
+  assert.equal(checkpoint(initial,reader),null);
+});
+for(const kind of ['new path','same path']){
+  test('proof journal binds a receipt across process restart after directory copy to '+kind,async t=>{
+    const initial=fixture(t);
+    assert.ok(retain(initial,reader,tag));
+    const receipt=checkpoint(initial,reader),other=initial.dir+'-new';
+    cpSync(initial.dir,other,{recursive:true});
+    if(kind==='same path'){
+      renameSync(initial.dir,initial.dir+'-original');
+      renameSync(other,initial.dir);
+    }
+    const copied={...receipt,dir:kind==='new path'?other:initial.dir};
+    const [result]=await race(copied,[{tag:digest('control')}]);
+    assert.equal(result.fresh,false);
+    assert.equal(checkpoint(copied,reader),null);
+  });
+}
+for(const name of ['binding','0']) for(const kind of ['shared copy','public access']){
+  test('proof journal holds after '+kind+' of '+name,t=>{
+    const initial=fixture(t);
+    assert.ok(retain(initial,reader,tag));
+    const file=join(initial.dir,name);
+    if(kind==='shared copy') linkSync(file,initial.dir+'-link');
+    else chmodSync(file,0o644);
+    assert.equal(retain(initial,reader,digest('control')),false);
+    assert.equal(checkpoint(initial,reader),null);
+  });
+}
+for(const kind of ['accessor','inherited','extra','hidden','proxy']){
+  test('proof journal rejects '+kind+' receipt fields without reading indirect values',t=>{
+    const initial=fixture(t),bad={...initial};
+    let reads=0;
+    if(kind==='accessor') Object.defineProperty(bad,'through',{get(){reads++;return 0;}});
+    if(kind==='hidden') Object.defineProperty(bad,'epoch',{enumerable:false});
+    if(kind==='inherited'){delete bad.epoch;Object.setPrototypeOf(bad,{epoch:initial.epoch});}
+    if(kind==='extra') bad.context='unreviewed';
+    const copy=kind==='proxy'?new Proxy(bad,{get(o,k){reads++;return o[k];}}):bad;
+    assert.equal(checkpoint(copy,reader),null);
+    assert.equal(retain(copy,reader,tag),false);
+    assert.equal(reads,0);
+    assert.ok(retain(initial,reader,tag));
+  });
+}
+test('proof journal keeps reader identity separate from an observed tag',t=>{
+  const journal=fixture(t);
+  assert.equal(retain(journal,reader,reader),false);
+  assert.equal(retain(journal,reader,digest(reader)),false);
+  assert.equal(retain(journal,reader,digest(journal.epoch)),false);
+  assert.equal(retain(journal,reader,journal.prefix),false);
+  assert.equal(checkpoint(journal,reader).through,0);
+  assert.ok(retain(journal,reader,tag));
+});
+
+for(const failure of ['claim only','claim lost','claim changed','generation copied','pair lost']){
+  test('proof journal compares retained receipts after '+failure,async t=>{
+    const initial=fixture(t);
+    assert.ok(retain(initial,reader,tag));
+    const saved=checkpoint(initial,reader);
+    assert.ok(saved);
+    const file=name=>join(initial.dir,name);
+    if(failure==='claim only') writeFileSync(file('claim-1'),digest(saved.prefix+digest('next')),{mode:0o600});
+    if(failure==='claim lost' || failure==='pair lost') renameSync(file('claim-0'),initial.dir+'-claim');
+    if(failure==='pair lost') renameSync(file('0'),initial.dir+'-entry');
+    if(failure==='claim changed') writeFileSync(file('claim-0'),digest('replacement'));
+    if(failure==='generation copied'){
+      const source=fixture(t);
+      assert.ok(retain(source,reader,tag));
+      cpSync(join(source.dir,'claim-0'),file('claim-0'));
+    }
+    assert.equal(checkpoint(saved,reader),null);
+    const [child]=await race(saved,[{tag:digest('candidate')}]);
+    assert.equal(child.fresh,false);
+  });
+}
+test('proof journal distinguishes loss of all record evidence from verified continuity',t=>{
+  const initial=fixture(t);
+  assert.ok(retain(initial,reader,tag));
+  const retained=checkpoint(initial,reader);
+  for(const name of ['0','claim-0']) renameSync(join(initial.dir,name),initial.dir+'-'+name);
+  // Without an independently retained cutoff, no evidence of this append
+  // remains. This is a limit of the test model, never a coverage claim.
+  assert.equal(checkpoint(initial,reader).through,0);
+  assert.equal(checkpoint(retained,reader),null);
 });

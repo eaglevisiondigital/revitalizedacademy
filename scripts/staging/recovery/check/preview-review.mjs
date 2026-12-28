@@ -12,7 +12,7 @@ const rules=['Header rules','Redirect rules','Pages changed'].map(s=>s+' - revit
 // Independent order of the reviewed single-parent PR commits. Neither
 // check order nor the order of Netlify's deployment export is significant.
 const base='a102882ba44396c73c283e8b9e3448a969986292';
-const orderedHeads='cd1b48957c1f8a45deccb19eaf3bc87b79bc74d8b31040677aba8ba0fcfa2f25';
+const orderedHeads='e1c53a3a8f917305c07e1f32da18d40ac11df3241515fc5fc8e64c09b2ebcb5b';
 const netlifyApp=13473;
 function data(row,key){
   const field=Object.getOwnPropertyDescriptor(row,key);
@@ -103,17 +103,44 @@ export function matchesPreviewMinimum(report,expectedHead){
 // Compare the exported projection with its separately retained fingerprint.
 // The exact encoding prevents JSON.parse from silently discarding duplicate
 // fields or rounding IDs. This cannot establish completeness or provenance.
+function readCapture(bytes,expectedDigest){
+  if(!types.isUint8Array(bytes) || ['length','byteLength','byteOffset','buffer'].some(k=>Object.hasOwn(bytes,k)) ||
+     types.isSharedArrayBuffer(bytes.buffer) || !bytes.byteLength || bytes.byteLength>131072 ||
+     typeof expectedDigest!=='string' || !/^[a-f0-9]{64}$/.test(expectedDigest)) return null;
+  const copy=new Uint8Array(bytes);
+  if(hash('sha256',copy)!==expectedDigest) return null;
+  const source=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(copy);
+  const report=JSON.parse(source);
+  return source===JSON.stringify(report,null,2)+'\n'?report:null;
+}
+
 export function matchesPreviewRecord(bytes,expectedHead,expectedDigest){
   try {
-    if(!types.isUint8Array(bytes) || ['length','byteLength','byteOffset','buffer'].some(k=>Object.hasOwn(bytes,k)) ||
-       types.isSharedArrayBuffer(bytes.buffer) || !bytes.byteLength || bytes.byteLength>131072 ||
-       typeof expectedDigest!=='string' || !/^[a-f0-9]{64}$/.test(expectedDigest)) return false;
-    const copy=new Uint8Array(bytes);
-    if(hash('sha256',copy)!==expectedDigest) return false;
-    const source=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(copy);
-    const report=JSON.parse(source);
-    return matchesPreviewMinimum(report,expectedHead) &&
-      source===JSON.stringify(report,null,2)+'\n';
+    return matchesPreviewMinimum(readCapture(bytes,expectedDigest),expectedHead);
+  } catch {
+    return false;
+  }
+}
+
+// A stricter review for a one-commit extension of the pinned inventory.
+// Preserve the exact projection (including check and status identifiers)
+// across a historical cutoff and two independent fresh capture files.
+// This says nothing about builds or reservations absent from all sources.
+export function matchesPreviewExtension(prior,tip,first,repeat,pins,expectedHead){
+  try {
+    if(arguments.length!==6 || !list(pins,4) || pins.length!==4) return false;
+    const [a,b,c,d]=[prior,tip,first,repeat].map((bytes,i)=>readCapture(bytes,pins[i]));
+    if(!matchesPreviewMinimum(c,expectedHead) || !matchesPreviewMinimum(d,expectedHead) ||
+       pins[2]!==pins[3] || (first.buffer===repeat.buffer && first.byteOffset===repeat.byteOffset)) return false;
+    for(const r of [a,b]){
+      if(!fields(r,['repository','pr','branch','head','total','commits','deploys']) ||
+         r.repository!==c.repository || r.pr!==c.pr || r.branch!==c.branch ||
+         !Array.isArray(r.commits) || !Array.isArray(r.deploys) ||
+         r.total!==r.commits.length || !r.total || r.head!==r.commits.at(-1).head) return false;
+    }
+    if(b.total!==1 || b.head!==expectedHead || b.commits[0].parent!==a.head ||
+       b.deploys.length!==1 || b.deploys[0].commit_ref!==b.head) return false;
+    return ['commits','deploys'].every(k=>JSON.stringify([...a[k],...b[k]])===JSON.stringify(c[k]));
   } catch {
     return false;
   }

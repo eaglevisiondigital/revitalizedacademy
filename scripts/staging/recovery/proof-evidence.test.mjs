@@ -1816,3 +1816,13 @@ for(const stage of ['first','second','cold']) for(const source of [0,1]){
     });
   }
 }
+
+test('proof continuity refuses an omitted 9321d30 even when the register and stamps agree',()=>{
+  const {stamp,check,pinFor,sourceFor,priorFor}=sample();
+  const rows=syntheticHistory().filter(b=>JSON.parse(b).deploy!=='6b3245659b64d58048d30053');
+  assert.equal(check(encode(stamp),rows,pinFor(rows),fixtureSeal(sourceFor(rows)),priorFor(rows)),false);
+});
+test('proof continuity refuses a reassigned 9321d30 in the transcript alone',()=>{
+  const review={...plan(),head:'9321d30d5c8e5f71b62919693e7717763b73acfa',deploy:'6b3245659b64d58048d30053'};
+  assert.equal(verifyProof(transcript(review),review),false);
+});

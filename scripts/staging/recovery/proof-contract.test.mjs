@@ -166,12 +166,12 @@ test('proof the ordinary d84fb54 preview stays protected in both build and runti
 });
 
 // Independently compared with Netlify metadata and the GitHub check and
-// status histories for all 36 commits through 58391ab. Never infer that
+// status histories for all 37 commits through 9321d30. Never infer that
 // this subset covers deleted, unlisted or subsequent previews.
 test('proof the protected deployment to commit mapping matches the reviewed minimum',()=>{
   const pairs=Object.entries(stamp.preserved456).sort();
-  assert.equal(hash('sha256',JSON.stringify(pairs)),'e157cc939b414d80e2563b79f63d5ec42f1584a4a496c1241fc92ff60891ea7b');
-  assert.equal(pairs.length,36);
+  assert.equal(hash('sha256',JSON.stringify(pairs)),'94556f713de9de45f3d57dd4eb566d8577261d4cc73b171d3a19712b3ecbade5');
+  assert.equal(pairs.length,37);
 });
 
 for(const [label,DEPLOY_ID] of [
@@ -465,4 +465,17 @@ test('proof continuity excludes the 58391ab deployment from disposable use',()=>
   assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:journalParent.deploy,
     COMMIT_REF:journalParent.head,RVA_RECOVERY456_DISPOSABLE_RUN:proofRun}));
   assert.throws(()=>bindingFor({...journalParent,proofRun}));
+});
+
+const boundParent={deploy:'6b3245659b64d58048d30053',head:'9321d30d5c8e5f71b62919693e7717763b73acfa'};
+test('proof continuity preserves the 9321d30 ordinary deployment at its recorded head only',()=>{
+  assert.equal(bindingFor(boundParent).head,boundParent.head);
+  assert.throws(()=>bindingFor({...boundParent,head:meta.COMMIT_REF}));
+  assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:boundParent.deploy}));
+});
+test('proof continuity excludes the 9321d30 deployment from disposable use',()=>{
+  const proofRun=randomUUID();
+  assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:boundParent.deploy,
+    COMMIT_REF:boundParent.head,RVA_RECOVERY456_DISPOSABLE_RUN:proofRun}));
+  assert.throws(()=>bindingFor({...boundParent,proofRun}));
 });

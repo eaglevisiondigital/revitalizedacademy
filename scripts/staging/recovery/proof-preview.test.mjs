@@ -3,13 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {hash} from 'node:crypto';
 import stamp from './check/stamp.cjs';
-import {matchesPreviewMinimum,matchesPreviewRecord} from './check/preview-review.mjs';
+import {matchesPreviewExtension,matchesPreviewMinimum,matchesPreviewRecord} from './check/preview-review.mjs';
 
 // Synthetic projection. The real metadata review is a separate local
 // comparison. These strings never become requests.
 const branch='codex/rva-recovery-test-20261226';
 const context='netlify/revitalizedacademy/deploy-preview';
-const expected='58391abf19fcdaff19ad3d50105d75fdd666ab53';
+const expected='9321d30d5c8e5f71b62919693e7717763b73acfa';
 function sample(){
   const deploys=[],byHead=new Map();
   let checkId=0,statusId=0;
@@ -255,3 +255,58 @@ for(const name of ['byteLength','length','byteOffset','buffer']){
     assert.equal(matchesPreviewRecord(bytes,expected,seal(raw)),false);
   });
 }
+
+// Two fresh captures, the protected prefix and a separately recorded tip.
+// Recompute each input fingerprint to exercise the join, not just hashing.
+function captureSet(){
+  const current=sample();
+  const prefix=structuredClone(current),tip=structuredClone(current);
+  tip.commits=[prefix.commits.pop()];
+  tip.deploys=[prefix.deploys.pop()];
+  tip.total=1;
+  prefix.head=prefix.commits.at(-1).head;
+  prefix.total--;
+  return [prefix,tip,current,structuredClone(current)];
+}
+function checkCaptures(inputs){
+  const records=inputs.map(encode);
+  return matchesPreviewExtension(...records,records.map(seal),expected);
+}
+test('proof preview extension joins the archived prefix and independently captured tip',()=>{
+  assert.ok(checkCaptures(captureSet()));
+});
+for(const [kind,change] of [
+  ['an omitted earlier deployment',s=>s[0].deploys.pop()],
+  ['an omitted earlier commit',s=>s[0].commits.pop()],
+  ['a missing status',s=>s[1].commits[0].statuses.pop()],
+  ['an extra build on the same tip',s=>s[1].deploys.push({...s[1].deploys[0],id:'b'.repeat(24)})],
+  ['another tip parent',s=>s[1].commits[0].parent=s[0].commits[0].head],
+  ['an earlier reassignment',s=>s[0].deploys[0].commit_ref=s[0].head],
+  ['a changed old check identifier',s=>s[0].commits[0].checks[0].id=1000000],
+  ['a changed tip status identifier',s=>s[1].commits[0].statuses[0].id=1000000],
+  ['a branch change',s=>s[0].branch+='-other'],
+  ['a different owner',s=>s[1].pr=457],
+  ['an unknown field',s=>s[1].extra=true],
+  ['a changed archived cutoff',s=>s[0].head=s[1].head],
+  ['a new count at the same cutoff',s=>s[0].total++],
+  ['a second capture with changed evidence',s=>s[3].commits[0].checks[0].id=900000],
+  ['coordinated changes to both fresh captures',s=>{for(const r of s.slice(2))r.commits.at(-1).checks[0].id=900001;}],
+]){
+  test('proof preview extension holds on '+kind,()=>{
+    const s=captureSet();
+    change(s);
+    assert.equal(checkCaptures(s),false);
+  });
+}
+for(let i=0;i<4;i++){
+  test('proof preview extension requires an independent digest at position '+i,()=>{
+    const inputs=captureSet().map(encode),pins=inputs.map(seal);
+    pins[i]='0'.repeat(64);
+    assert.equal(matchesPreviewExtension(...inputs,pins,expected),false);
+  });
+}
+test('proof preview extension cannot substitute a single buffer for a second capture',()=>{
+  const inputs=captureSet().map(encode),pins=inputs.map(seal);
+  inputs[3]=inputs[2].subarray();
+  assert.equal(matchesPreviewExtension(...inputs,pins,expected),false);
+});

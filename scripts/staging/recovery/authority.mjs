@@ -89,16 +89,17 @@ function proofScope(result,binding,endpoint){
 const replyFields=['age','warning','trailer','cf-cache-status','x-cache','cache-status',
   'etag','last-modified','date','expires','vary','cache-control','pragma','via','x-request-id',
   'content-location','content-type','content-length','transfer-encoding','content-encoding','content-range','range-unit'];
-function reserveId(id,guard,identities){
+function transportTag(id){
   // UUID text is case-insensitive. Other opaque IDs keep their original
   // case. Only a digest can survive this read, solely to deny duplicates.
-  if(id!==null && !/^[a-zA-Z0-9._:-]{1,128}$/.test(id)) return false;
+  if(id!==null && !/^[a-zA-Z0-9._:-]{1,128}$/.test(id)) return undefined;
   const key=id!==null && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)?id.toLowerCase():id;
-  return guard.freshTransport(key===null?null:hash('sha256',key)) && !identities.has(key);
+  return key===null?null:hash('sha256',key);
 }
 function watchReply(headers,guard,identities){
   const id=headers.get('sb-request-id');
-  let consistent=reserveId(id,guard,identities);
+  const tag=transportTag(id);
+  let consistent=guard.freshTransport(tag) && !identities.has(id);
   const fields=replyFields.map(k=>headers.get(k));
   return {
     observe(current){
@@ -106,13 +107,13 @@ function watchReply(headers,guard,identities){
       if(observed!==id){
         // Even a rejected stream may have shown another identifier.
         // Keep observing until the body ends, including after a mismatch.
-        reserveId(observed,guard,identities);
+        guard.freshTransport(transportTag(observed));
         consistent=false;
       }
       if(!replyFields.every((k,i)=>current.get(k)===fields[i])) consistent=false;
     },
     evidence(policyDigest){
-      return {consistent:consistent && id!==policyDigest,tagged:id!==null};
+      return {consistent:consistent && id!==policyDigest,tagged:id!==null,tag};
     },
   };
 }
@@ -256,10 +257,10 @@ export function decisionReader(env,context,build,op,transport,guard){
     typeof guard.reserveIdentity==='function' && typeof guard.freshTransport==='function' && typeof guard.checkLocalStop==='function');
 
   // Disallow echoing the proof's own identities as fresh transport IDs.
-  // The request-local set contains only the binding and this pair of nonces.
-  const identities=proof?new Set([binding.head,binding.deploy,binding.proof_run]):null;
+  // Keep the local reader inputs in the same closure as the request.
   const pair=()=>localPair(env,context,binding,guard);
   const {reader,anon}=pair();
+  const identities=proof?new Set([binding.head,binding.deploy,binding.proof_run,reader,anon]):null;
   function checkReader(){
     const current=pair();
     insist(current.reader===reader && current.anon===anon);

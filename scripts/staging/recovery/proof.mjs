@@ -35,15 +35,20 @@ const digest=id=>hash('sha256',id);
 // Keep identity exclusions separate from the observed transport quota.
 // A failed or pending request also consumes its identity. Never evict it.
 // At most four new digests per read (worker, request, nonce, policy)
-// plus a binding per exercise and the independently reviewed minimum.
+// plus five binding identities per exercise and the independently reviewed minimum.
 const excluded=new Set(Object.entries(stamp.preserved456).flat().map(digest));
-const maxExcluded=excluded.size+maxExercises*(3+4*maxTransports);
+const maxExcluded=excluded.size+maxExercises*(5+4*maxTransports);
 function exclude(id){
   const tag=digest(id);
   check(excluded.size<maxExcluded);
   excluded.add(tag);
   return !seenTransports.has(tag);
 }
+
+// Link the last receipt to its request only until synchronous delivery.
+// Neither response tags nor the verifier become part of the receipt.
+const pendingPairs=new WeakMap();
+const independent=tags=>tags.every(tag=>tag===null || (seenTransports.has(tag) && !excluded.has(tag)));
 
 export function proofGuard(){
   let history,operatorTag,interrupted=false;
@@ -58,6 +63,11 @@ export function proofGuard(){
       // An abandoned or stopped run never frees its deployment.
       check(!history && exercises.size<maxExercises && !deployments.has(deploy));
       check(exclude(run) && exclude(deploy));
+      // Exclude the aggregate reader binding and the operator pin. The
+      // operator tag already is the digest of that pin.
+      exclude(tag);
+      check(excluded.size<maxExcluded);
+      excluded.add(operatorTag);
       existing={tag,operatorTag,deploy,count:0,windowFits:proofWindow(),
         lastTime:-Infinity,stopped:false,localStop:false};
       deployments.add(deploy);
@@ -111,6 +121,10 @@ export function proofGuard(){
   }
   function checkFinalGrant(receipt){
     const {stopped,latest}=history;
+    const pair=pendingPairs.get(receipt);
+    check(pair?.owner===checkFinalGrant);
+    pendingPairs.delete(receipt);
+    check(independent(pair.tags));
     check(!interrupted && !history.localStop && !stopped && latest?.revision===receipt.revision &&
       latest.policy_digest===receipt.policy_digest && grantTime()<Date.parse(receipt.valid_until));
   }
@@ -165,7 +179,7 @@ export async function nonbillingProof(request,env,context,build,transport,worker
   check(/^Bearer [a-f0-9]{64}$/.test(token) &&
     timingSafeEqual(hash('sha256',token.slice(7),'buffer'),Buffer.from(pin,'hex')));
   const {binding,read}=decisionReader(env,context,build,'proof',transport,guard);
-  const reads=[];
+  const reads=[],tags=[];
   const trace={head:binding.head,deploy:binding.deploy,exercise_id:binding.proof_run,worker_id,
     request_id:randomUUID(),reads};
   guard.reserveIdentity(binding.head);
@@ -177,14 +191,14 @@ export async function nonbillingProof(request,env,context,build,transport,worker
   // a stop, and never return scope metadata in a receipt.
   let first,firstScope,firstTagged;
   for(let i=0;i<2;i++){
-    const {value,scope,consistent,tagged}=await read();
+    const {value,scope,consistent,tagged,tag}=await read();
+    tags.push(tag);
     if(i===0){firstScope=scope;firstTagged=tagged;}
     // An optional transport ID can contradict two independent reads. It
     // never replaces either nonce or grants permission. Apply this check
     // only after retaining any valid higher revision or terminal stop.
-    // Record a valid rotation or stop even if its metadata cannot be used.
     exclude(value.policy_digest);
-    const paired=consistent && scope===firstScope && tagged===firstTagged;
+    const paired=consistent && independent(tags) && scope===firstScope && tagged===firstTagged;
     check(pin===guard.operatorPin(env));
     if(value.stopped){
       guard.observe(value);
@@ -200,5 +214,6 @@ export async function nonbillingProof(request,env,context,build,transport,worker
         value.policy_digest!==first.policy_digest)) return held();
     first=value;
   }
+  pendingPairs.set(reads.at(-1),{owner:guard.checkFinalGrant,tags});
   return {status:200,body:{code:'proof_allowed',...trace}};
 }

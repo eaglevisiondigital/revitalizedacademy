@@ -128,7 +128,16 @@ function setup(t,deploy=randomBytes(12).toString('hex')){
   // Give independent synthetic exercises fresh opaque IDs. Repeated numbers
   // within one exercise still produce exactly the same transport observation.
   const trace=n=>({'sb-request-id':'synthetic-request-'+build.proofRun+'-'+n});
-  const f={trace,warm,clock,request,create,publish,stageStop,commitStop,pauseSecondRead,state,calls,build,context,env,changes,
+  // Isolate the last handoff between an authenticated proof and delivery.
+  // Only the in-memory fixture can produce this synthetic request.
+  async function pendingReceipt(guard){
+    const {nonbillingProof}=await import('./proof.mjs');
+    const input={headers:new Headers({authorization:'Bearer '+operator})};
+    const result=await nonbillingProof(input,env,context,build,transport,randomUUID(),guard);
+    assert.equal(result.status,200);
+    return result.body.reads.at(-1);
+  }
+  const f={trace,warm,clock,request,create,publish,stageStop,commitStop,pauseSecondRead,state,calls,build,context,env,changes,pendingReceipt,
     binding,transport,utc,adjust:v=>v,advance:n=>{ms+=n;}};
   return f;
 }
@@ -2530,3 +2539,74 @@ for(const kind of ['grant','stop','new exercise']){
     if(kind==='stop') assert.ok(retry.body.reads[0].stopped_at);
   });
 }
+
+// A reply ID that looked fresh may acquire a different meaning before
+// delivery. Both reads must still be independent at the final decision.
+for(const kind of ['policy','deployment','operator digest','reader binding']){
+  for(const outcome of ['allow','rotate','stop']){
+    test('proof pending pair rejects a newly observed '+kind+' before '+outcome,async t=>{
+      const f=taggedWorker(t),other=taggedWorker(t);
+      const id={
+        policy:other.state.policy_digest,
+        deployment:other.build.deploy,
+        'operator digest':other.env.get('RVA_RECOVERY456_PROOF_DIGEST'),
+        'reader binding':digest(JSON.stringify([other.binding,offlineReader,'synthetic'])),
+      }[kind];
+      f.headers=n=>n===1?{'sb-request-id':id}:f.trace(n);
+      const finish=await f.pauseSecondRead();
+      // Prior use as a transport prevents reassignment as a deployment.
+      // A valid unrelated policy decision may still retire an earlier ID.
+      const observed=await other.request();
+      assert.equal(observed.status,kind==='deployment'?403:200);
+      if(outcome==='rotate') f.publish(2);
+      if(outcome==='stop'){f.stageStop();f.commitStop();}
+      assert.deepEqual(await finish(),denied);
+      const retry=await f.request();
+      assert.equal(retry.status,outcome==='stop'?403:200);
+      assert.equal(retry.body.reads[0].revision,outcome==='allow'?1:2);
+    });
+  }
+}
+for(const [label,pick] of [
+  ['reader',f=>f.env.get('RVA_RECOVERY456_POLICY_READER')],
+  ['public binding',f=>f.env.get('RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY')],
+  ['operator digest',f=>f.env.get('RVA_RECOVERY456_PROOF_DIGEST')],
+  ['reader binding',f=>digest(JSON.stringify([f.binding,offlineReader,'synthetic']))],
+]){
+  for(const slot of [1,2]){
+    test('proof excludes synthetic '+label+' as independent evidence on read '+slot,async t=>{
+      const f=taggedWorker(t);
+      f.headers=n=>n===slot?{'sb-request-id':pick(f)}:f.trace(n);
+      assert.deepEqual(await f.request(),denied);
+      assert.equal(f.calls.length,slot);
+      assert.equal((await f.request()).status,200);
+    });
+  }
+}
+
+for(const slot of [1,2]){
+  test('proof delivery checks late policy evidence against pending read '+slot,async t=>{
+    const {proofGuard}=await import('./proof.mjs');
+    const f=taggedWorker(t),later=taggedWorker(t),guard=proofGuard();
+    f.headers=n=>n===slot?{'sb-request-id':later.state.policy_digest}:f.trace(n);
+    const receipt=await f.pendingReceipt(guard);
+    assert.equal((await later.request()).status,200);
+    assert.throws(()=>guard.checkFinalGrant(receipt));
+    guard.checkFinalGrant(await f.pendingReceipt(guard));
+  });
+}
+test('proof delivery accepts the original handoff only once',async t=>{
+  const {proofGuard}=await import('./proof.mjs');
+  const f=taggedWorker(t),guard=proofGuard(),receipt=await f.pendingReceipt(guard);
+  assert.throws(()=>guard.checkFinalGrant({...receipt}));
+  guard.checkFinalGrant(receipt);
+  assert.throws(()=>guard.checkFinalGrant(receipt));
+});
+test('proof delivery is bound to the issuing handler for the same reader',async t=>{
+  const {proofGuard}=await import('./proof.mjs');
+  const f=taggedWorker(t),first=proofGuard(),second=proofGuard();
+  const a=await f.pendingReceipt(first),b=await f.pendingReceipt(second);
+  assert.throws(()=>second.checkFinalGrant(a));
+  first.checkFinalGrant(a);
+  second.checkFinalGrant(b);
+});

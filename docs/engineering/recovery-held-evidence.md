@@ -2,12 +2,12 @@
 
 **28 December 2026 CST · Draft #456 · H5, H7 and H10 BLOCKED**
 
-DT’s accepted baseline is [58391ab](https://github.com/eaglevisiondigital/revitalizedacademy/commit/58391abf19fcdaff19ad3d50105d75fdd666ab53). This review compares archived TEST evidence and preview metadata only. No hosted action or permission is included.
+DT’s accepted baseline is [9321d30](https://github.com/eaglevisiondigital/revitalizedacademy/commit/9321d30d5c8e5f71b62919693e7717763b73acfa). This review compares archived TEST evidence and preview metadata only. No hosted action or permission is included.
 
 | Item | Outside fact still missing | What the archive establishes |
 |---|---|---|
 | H5 | Seven distinct arrivals at the single designated TEST inbox with explicit #456 authorization, including a day 7 failure notice separate from the terminal notice | No inbox Message-ID for these events |
-| H7 | Final settlement and remaining refundable CAD amount on one eligible unvoided TEST sale outside the protected six | The archived CA$3.00 sale was voided and has no refundable balance |
+| H7 | Verified final settlement and the full original refundable CAD balance on one eligible unvoided TEST sale outside the protected six | The archived CA$3.00 sale was voided and has no refundable balance |
 | H10 | A funded order and a durable, single credit on an isolated hosted TEST gift service | The archived catalog lacked a gift service. Neither of the offline invoice debits establishes funding |
 
 ## H5 · Designated inbox
@@ -42,7 +42,7 @@ The earlier #350 destination is personal and carries no current #456 authorizati
 
 ## H7 · Refund
 
-**Missing fact.** Independent final settlement of a specific eligible, unvoided TEST sale with a positive refundable balance. The necessary record links the final settlement event and timestamp to that sale, TEST account, original CAD amount and all prior reversals. An empty list of unsettled transactions cannot establish settlement of that sale.
+**Missing fact.** Independent final settlement of a specific eligible, unvoided TEST sale with the full original CAD amount still refundable. The necessary record links the final settlement event and timestamp to that sale, TEST account, original CAD amount and all prior reversals. An empty list of unsettled transactions cannot establish settlement of that sale.
 
 The [recovery adapter](../../scripts/staging/recovery/gateway.mjs#L286-L310) can report `paid` while settlement is pending. Even a `complete` label can accompany a single sale action. Neither label proves final settlement without the matching settlement evidence.
 
@@ -74,6 +74,6 @@ The [CA$10.01 fixture](gift-live.md#L47) reconciled CA$10.00 and CA$0.01 debits 
 
 This offline review checked eight retained file digests. Three archived TEST snapshots matched apart from the read time. The last snapshot was December 26 at 16:36:32 UTC. Six of eight first payments remain proven at CA$2,716.00 TEST. The CA$3.00 void remains net zero.
 
-The minimum inventory includes 36 ordinary #456 deployments through `6b323c15251cd76179fd05e8` and excludes five confirmed sibling previews. The [offline metadata comparison](recovery-456-continuity.md#preview-history) matched all 36 commits in parent order. Two metadata captures agreed on the deployment IDs and on 108 Netlify check runs and 72 commit statuses. This evidence covers preview ownership only. It supplies no delivery, settlement or gift funding event. Both captures also matched the previous 35 records and the separately preserved metadata for `58391ab`.
+The minimum inventory includes 37 ordinary #456 deployments through `6b3245659b64d58048d30053` and excludes five confirmed sibling previews. The [offline metadata comparison](recovery-456-continuity.md#preview-history) matched all 37 commits in parent order. Two metadata captures agreed on the deployment IDs and on 111 Netlify check runs and 74 commit statuses. This evidence covers preview ownership only. It supplies no delivery, settlement or gift funding event. Both captures also matched the previous 36 records and the separately preserved metadata for `9321d30`.
 
-The observation lists, shared local test directory, checkpoints and decision responses in the offline tests are synthetic. None provides inbox arrivals, settlement, refund or funding evidence. No independent record covers every unlisted build or abandoned reservation. Complete history and existing preview reader binding remain unproven. Decisions 01–04, prerequisite B and Phase B remain held for David. No new transaction or delivery occurred.
+The local tests used synthetic responses, observation lists, reservations and process receipts. Their reader checks can reject inconsistent evidence. They cannot prove cross-process enforcement on hosted workers. No new inbox arrival, settlement, refund or gift funding event was observed. No independent record covers every unlisted build or abandoned reservation. Complete history and existing preview reader binding remain unproven. Decisions 01–04, prerequisite B and Phase B remain held for David. No new transaction or delivery occurred.
