@@ -104,7 +104,7 @@
   const params = new URLSearchParams(location.search);
   const route = '/member/' + category + '/';
   const key = category === 'courses' ? (params.get('view') === 'detox' ? 'program' : 'learn')
-    : category === 'program-library' ? 'program'
+    : ['program-library', 'detox'].includes(category) ? 'program'
     : category === 'progress' && params.get('section') === 'program' ? 'program'
     : category === 'challenges' ? 'community'
     : Object.keys(sections).find(id => sections[id].actions.some(([href]) => href.startsWith(route))) || 'dashboard';
@@ -263,6 +263,7 @@
   docks.forEach(mount);
 
   function currentRoute() {
+    if (category === 'detox') return '/member/courses/?view=detox';
     const query = new URLSearchParams(location.search);
     if (category === 'courses') {
       const view = query.get('view');

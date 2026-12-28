@@ -180,7 +180,7 @@ test('shared member drawer keeps the staff return and chooses the correct sectio
   };
   for (const [route, section, current] of [
     ['app/', 'Dashboard', 'Today'], ['program-library/', 'My Program', null],
-    ['courses/?view=detox', 'My Program', 'Detox'],
+    ['courses/?view=detox', 'My Program', 'Detox'], ['detox/', 'My Program', 'Detox'],
     ['progress/', 'Dashboard', 'Progress'], ['progress/?section=program', 'My Program', 'Progress'],
     ['progress/?section=__proto__', 'Dashboard', 'Progress'], ['community/?tab=groups', 'Community', 'Groups'],
     ['community/?tab=challenges', 'Community', 'Challenges'], ['events/?section=dashboard', 'Community', 'Events'],

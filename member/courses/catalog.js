@@ -206,7 +206,13 @@
       log.href = '/member/progress/?section=program&action=bowel';
       const guides = element('section', null, 'rva-article-feed rva-course-card');
       guides.setAttribute('aria-label', 'Detox guides');
-      region.append(log, guides);
+      const tracker = element('section', null, 'rva-course-card rva-detox-tracker');
+      const markers = element('a', 'Track detox markers');
+      markers.href = '/member/detox/';
+      tracker.append(element('h2', 'Daily tracking'),
+        element('p', 'Record bowel movements and urination. Compare your history with your food diary.'),
+        markers, log);
+      region.append(tracker, guides);
       container.replaceChildren(region);
       let run = 0;
       function refreshFeed() {
