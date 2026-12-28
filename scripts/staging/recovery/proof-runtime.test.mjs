@@ -85,7 +85,7 @@ function setup(t){
     });
     // Node's synthetic Response has no URL. Model the actual fetch response
     // explicitly so production requires the exact final decision endpoint.
-    Object.defineProperty(response,'url',{value:f.replyURL?f.replyURL(url,n):url});
+    Object.defineProperty(response,'url',{get:()=>f.replyURL?f.replyURL(url,n):url});
     if(f.fragments) Object.defineProperty(response,'body',{value:f.fragments(Buffer.from(json),n)});
     f.observeResponse?.(response,n);
     return response;
@@ -1667,4 +1667,100 @@ test('proof reader scope cannot present a stop receipt from another project',asy
   f.headers=()=>({'sb-project-ref':'unrelated'});
   assert.deepEqual(await f.request(),denied);
   assert.equal(f.calls.length,1);
+});
+
+// Corroborating headers remain optional. Two reads in the same proof must
+// present consistent scope, even across a rotation or a terminal decision.
+for(const [label,initial,final] of [
+  ['project removed',readerScope,{'content-profile':'public'}],
+  ['project added',{'content-profile':'public'},readerScope],
+  ['schema removed',readerScope,{'sb-project-ref':readerScope['sb-project-ref']}],
+  ['schema added',{'sb-project-ref':readerScope['sb-project-ref']},readerScope],
+  ['both removed',readerScope,{}],['both added',{},readerScope],
+]){
+  test('proof paired reader rejects '+label+' between observations',async t=>{
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;
+    f.headers=n=>n===1?initial:final;
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,2);
+    // A failed comparison alone must not fabricate a permanent stop.
+    assert.equal((await f.request()).status,200);
+  });
+}
+
+for(const read of [1,2]){
+  for(const [field,changed] of [['url',decisionURL+'?different'],['status',206],['redirected',true]]){
+    test('proof paired reader rejects transient '+field+' drift on read '+read,async t=>{
+      const f=setup(t);
+      f.publish(1);f.state.enabled=true;
+      let drift=false;
+      f.replyURL=(url,n)=>n===read && drift && field==='url'?changed:url;
+      f.observeResponse=(res,n)=>{
+        if(n!==read || field==='url') return;
+        const original=res[field];
+        Object.defineProperty(res,field,{get:()=>drift?changed:original});
+      };
+      f.fragments=(bytes,n)=>({async *[Symbol.asyncIterator](){
+        yield bytes.subarray(0,1);
+        if(n===read) drift=true;
+        yield bytes.subarray(1,2);
+        drift=false;
+        yield bytes.subarray(2);
+      }});
+      assert.deepEqual(await f.request(),denied);
+      assert.equal(f.calls.length,read);
+    });
+  }
+}
+test('proof paired reader suppresses an inconsistent stop receipt without reviving grants',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const resume=await f.pauseSecondRead();
+  f.headers=()=>readerScope;
+  f.stageStop();f.commitStop();
+  assert.deepEqual(await resume(),denied);
+  // A subsequent independent stop observation is still possible.
+  const fresh=await f.request();
+  assert.equal(fresh.status,403);
+  assert.equal(fresh.body.reads.length,1);
+  assert.equal(fresh.body.reads[0].revision,2);
+});
+test('proof paired reader accepts stable partial scope across each independent request',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  for(const field of Object.keys(readerScope)){
+    f.headers=()=>({[field]:readerScope[field]});
+    assert.equal((await f.request()).status,200);
+  }
+  assert.equal(f.calls.length,4);
+});
+
+test('proof paired reader retains the revision floor when scope changes during rotation',async t=>{
+  const f=setup(t);
+  let original;
+  f.publish(1);f.state.enabled=true;
+  f.adjust=v=>{original??=v;return v;};
+  const resume=await f.pauseSecondRead();
+  f.publish(2);
+  f.headers=()=>readerScope;
+  assert.deepEqual(await resume(),denied);
+  f.adjust=v=>({...original,nonce:v.nonce});
+  assert.deepEqual(await f.request(),denied);
+  f.adjust=v=>v;
+  assert.equal((await f.request()).status,200);
+});
+
+test('proof paired reader preserves a stop across a scope change on the last read',async t=>{
+  const f=setup(t);
+  let original;
+  f.publish(1);f.state.enabled=true;
+  f.adjust=v=>{original??=v;return v;};
+  const resume=await f.pauseSecondRead();
+  f.headers=()=>readerScope;
+  f.stageStop();f.commitStop();
+  assert.deepEqual(await resume(),denied);
+  f.adjust=v=>({...original,nonce:v.nonce});
+  assert.deepEqual(await f.request(),denied);
+  assert.equal(f.calls.length,3);
 });

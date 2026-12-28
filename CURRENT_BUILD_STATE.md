@@ -1,3 +1,7 @@
+## Draft #456 · Retained history and paired reader decisions · Dec 28, 2026
+
+Two [metadata comparisons](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) matched 30 ordinary previews through `abe2823`. Offline review now checks every adjacent pair of retained snapshots and binds the coverage cutoff. The proof reader denies inconsistent observations while retaining a valid rotation or stop. Complete history and the existing hosted reader binding remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Both SQL overlays are unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B remain held.
+
 ## Draft #456 · Prior reservations and reader scope · Dec 27, 2026
 
 Two [metadata captures](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) matched 29 known ordinary builds through `0a0a5e7`. The offline comparison now requires an older checkpoint to detect missing builds and abandoned reservations even when later exports agree. The nonbilling reader rejects conflicting project or schema information. Complete history and hosted reader binding remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Both SQL overlays are unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B remain held.

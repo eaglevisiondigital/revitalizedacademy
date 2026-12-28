@@ -328,7 +328,8 @@ function sample(adjust){
   const priorFor=(rows=syntheticHistory(),unbuilt=[])=>fixtureSeal(fixtureRegister(review,rows,unbuilt));
   const checkpoint=fixtureSeal(earlierRegister(review,syntheticHistory().slice(0,-1)));
   const pinFor=(history,build=encode(stamp),plan=encode(review),unbuilt=[],priorPin=priorFor(history,unbuilt)[1],
-      retained=checkpoint[1])=>fixturePin(build,plan,history,unbuilt,priorPin,retained);
+      retained=checkpoint[1],through=review.expires_at)=>
+    fixturePin(build,plan,history,unbuilt,priorPin,retained,through);
   const check=(build,history,pin,source=fixtureSeal(sourceFor()),before=priorFor(),retained=checkpoint)=>
     verifyProofUse(originals,encode(commit),encode(review),build,history,pin,...source,...before,...retained);
   return {stamp,check,pinFor,review,sourceFor,priorFor};
@@ -508,7 +509,7 @@ function coverage(unbuilt=[]){
   const history=[...syntheticHistory(),encode(ordinary),encode(extra)];
   const source=sourceFor(history),before=priorFor(history,unbuilt);
   const run=(rows=history,evidence=fixtureSeal(source))=>
-    check(encode(stamp),rows,pinFor(rows,undefined,undefined,unbuilt),evidence,before);
+    check(encode(stamp),rows,pinFor(rows,undefined,undefined,unbuilt,undefined,undefined,source.through),evidence,before);
   return {stamp,history,source,run,extra,ordinary};
 }
 
@@ -1030,4 +1031,171 @@ test('proof checkpoint rejects legacy inventory v3 with no checkpoint commitment
   const old=sha(JSON.stringify(['rva456-history-v3',priorFor()[1],sha(encode(stamp)),sha(encode(review)),
     rows.length,rows.map(sha),[]]));
   assert.equal(check(encode(stamp),rows,old),false);
+});
+
+test('proof abe2823 history cannot omit the parent even when both snapshots agree',()=>{
+  const {stamp,check,pinFor,sourceFor,priorFor}=sample();
+  const rows=syntheticHistory().filter(b=>JSON.parse(b).deploy!=='6b31f57b048f759d8874c4eb');
+  assert.equal(check(encode(stamp),rows,pinFor(rows),fixtureSeal(sourceFor(rows)),priorFor(rows)),false);
+});
+
+test('proof abe2823 history rejects an otherwise consistent exercise on the preceding preview',()=>{
+  const review={...plan(),head:'abe2823da2319371796f4ad858159f5f6beea4e5',deploy:'6b31f57b048f759d8874c4eb'};
+  assert.equal(verifyProof(transcript(review),review),false);
+});
+
+// An independently reviewed endpoint for history coverage may be earlier
+// than expiry. Renewing the coverage digest cannot move that endpoint.
+for(const [kind,cutoff,changed] of [
+  ['ordinary',600000,9400],['ordinary',9400,600000],
+  ['disposable',600000,599999],['disposable',9400,9401],
+  ['abandoned',600000,9400],['abandoned',9400,600000],
+]){
+  test('proof retained cutoff rejects changed '+kind+' coverage from '+cutoff+' to '+changed,()=>{
+    const {stamp,check,pinFor,priorFor,sourceFor}=sample();
+    const rows=syntheticHistory(),unused=[];
+    if(kind==='abandoned') unused.push(randomUUID());
+    else rows.push(encode({head:stamp.head,deploy:'e'.repeat(24),
+      ...(kind==='disposable'?{proofRun:randomUUID()}:{})}));
+    const source=sourceFor(rows),before=priorFor(rows,unused);
+    for(const proofRun of unused) source.exercises.records.push({deploy:null,proofRun});
+    source.exercises.total=source.exercises.records.length;
+    const pin=ms=>pinFor(rows,undefined,undefined,unused,before[1],undefined,time(ms));
+    const compare=seal=>check(encode(stamp),rows,seal,fixtureSeal(source),before);
+    source.through=time(cutoff);
+    const original=pin(cutoff);
+    assert.equal(compare(original),true);
+    source.through=time(changed);
+    assert.equal(compare(original),false);
+    assert.equal(compare(pin(changed)),true);
+  });
+}
+test('proof retained cutoff rejects a legacy v4 inventory without an end time',()=>{
+  const {stamp,review,check,priorFor}=sample(),rows=syntheticHistory(),sha=bytes=>hash('sha256',bytes);
+  const old=sha(JSON.stringify(['rva456-history-v4',fixtureSeal(earlierRegister(review,rows.slice(0,-1)))[1],
+    priorFor()[1],sha(encode(stamp)),sha(encode(review)),rows.length,rows.map(sha),[]]));
+  assert.equal(check(encode(stamp),rows,old),false);
+});
+
+for(const part of ['checkpoint','register','coverage','earlier stamp','candidate stamp']){
+  test('proof retained bytes exclude concurrent shared storage for '+part,()=>{
+    const {stamp,check,pinFor,sourceFor,priorFor,review}=sample();
+    const history=syntheticHistory(),prior=priorFor(history);
+    const coverage=fixtureSeal(sourceFor(history)),saved=fixtureSeal(earlierRegister(review,history.slice(0,-1)));
+    const shared=bytes=>{
+      const result=new Uint8Array(new SharedArrayBuffer(bytes.length));
+      result.set(bytes);
+      return result;
+    };
+    const pin=pinFor(history);
+    let build=encode(stamp);
+    if(part==='candidate stamp') build=shared(build);
+    if(part==='earlier stamp') history[0]=shared(history[0]);
+    if(part==='coverage') coverage[0]=shared(coverage[0]);
+    if(part==='register') prior[0]=shared(prior[0]);
+    if(part==='checkpoint') saved[0]=shared(saved[0]);
+    assert.equal(check(build,history,pin,coverage,prior,saved),false);
+  });
+}
+test('proof retained bytes refuse a computed history collection without reading its properties',()=>{
+  const {stamp,check,pinFor}=sample();
+  const rows=syntheticHistory(),pin=pinFor(rows);
+  let reads=0;
+  const list=new Proxy(rows,{get(target,key){reads++;return target[key];}});
+  assert.equal(check(encode(stamp),list,pin),false);
+  assert.equal(reads,0);
+});
+
+// Raw, independent snapshots in chronological order. Only the synthetic
+// fixture knows the source before submission. No proof is reconstructed
+// from the latest record in the verifier.
+function checkpointSeries(){
+  const f=witness();
+  const at=(ms,rows,unused)=>({...fixtureRegister(f.review,rows,unused),through:time(ms)});
+  const captures=[
+    at(-4000,syntheticHistory(),[]),
+    at(-3000,f.rows,[f.retired]),
+    at(-2000,f.rows,[f.retired,f.other]),
+    at(-1000,[...f.rows].reverse(),[f.other,f.retired]),
+  ];
+  const seal=bytes=>hash('sha256',JSON.stringify(['rva456-checkpoints-v1',bytes.map(b=>hash('sha256',b))]));
+  const compare=(bytes=captures.map(encode),pin=seal(bytes))=>f.compare(undefined,undefined,[bytes,pin]);
+  return {...f,captures,seal,compare};
+}
+
+test('proof series allows growing history, late same-head builds and stable abandoned reservations',()=>{
+  const {compare,captures}=checkpointSeries();
+  assert.equal(compare(),true);
+  assert.equal(compare(captures.slice(1,3).map(encode)),true);
+});
+
+for(const [label,revise] of [
+  ['ordinary build omitted then restored',c=>c.records.splice(-4,1)],
+  ['disposable build omitted then restored',c=>c.records.splice(-3,1)],
+  ['abandoned reservation omitted then restored',c=>c.records.splice(-2,1)],
+  ['retired reservation reassigned then restored',c=>c.records.at(-2).proofRun=randomUUID()],
+  ['unlisted ordinary preview changes head',c=>c.records.at(-4).head='e'.repeat(40)],
+  ['disposable exercise ID changes',c=>c.records.at(-3).proofRun=randomUUID()],
+  ['temporary deployment of an abandoned ID',c=>Object.assign(c.records.at(-2),{head:'a'.repeat(40),deploy:'f'.repeat(24)})],
+  ['temporary reclassification of an ordinary preview',c=>c.records.at(-4).proofRun=randomUUID()],
+  ['temporary reclassification of a disposable preview',c=>c.records.at(-3).proofRun=null],
+  ['candidate already reserved', (c,f)=>c.records.at(-1).proofRun=f.stamp.proofRun],
+  ['unlisted build seen only once',c=>c.records.push({head:'e'.repeat(40),deploy:'1'.repeat(24),proofRun:null,published_at:null})],
+  ['abandoned reservation seen only once',c=>c.records.push({head:null,deploy:null,proofRun:randomUUID(),published_at:null})],
+  ['published between captures',c=>c.records.at(-4).published_at=c.through],
+  ['wrong project',c=>c.project='other'],
+  ['wrong PR',c=>c.pr=457],
+  ['partial capture',c=>c.complete=false],
+  ['uncleared cursor',c=>c.next='more'],
+  ['repeated cutoff',c=>c.through=time(-3000)],
+  ['out of order cutoff',c=>c.through=time(-900)],
+  ['invocation after review started',c=>c.through=time(42)],
+]){
+  test('proof series rejects '+label+' despite matching final register and coverage',()=>{
+    const f=checkpointSeries(),middle=f.captures[2];
+    revise(middle,f);
+    middle.total=middle.records.length;
+    assert.equal(f.compare(),false);
+  });
+}
+
+test('proof series binds every original byte and its position to the approved pin',()=>{
+  const {captures,compare,seal}=checkpointSeries();
+  const bytes=captures.map(encode),pin=seal(bytes);
+  for(const [i,original] of bytes.entries()){
+    const reencoded=bytes.with(i,Buffer.concat([original,Buffer.from('\n')]));
+    assert.equal(compare(reencoded,pin),false);
+    assert.equal(compare(reencoded),true);
+    assert.equal(compare(bytes.toSpliced(i,1),pin),false);
+  }
+  assert.equal(compare([...bytes].reverse(),pin),false);
+  assert.equal(compare([...bytes].reverse()),false);
+  assert.equal(compare([bytes[0]],hash('sha256',bytes[0])),false);
+});
+
+test('proof series excludes truncated, shared and ambiguous evidence in the middle',()=>{
+  const {captures,compare}=checkpointSeries(),bytes=captures.map(encode),original=bytes[2];
+  const shared=new Uint8Array(new SharedArrayBuffer(original.length));
+  shared.set(original);
+  for(const invalid of [shared,original.subarray(0,-1),Buffer.alloc(32769,32),
+    Buffer.from('{"total":1,'+original.toString().slice(1)),Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),original])])
+    assert.equal(compare(bytes.with(2,invalid)),false);
+});
+
+test('proof series refuses indirect or incomplete lists without evaluating records',()=>{
+  const {captures,compare,seal}=checkpointSeries(),bytes=captures.map(encode),pin=seal(bytes);
+  let reads=0;
+  const hole=[...bytes];delete hole[2];
+  const getter=Object.defineProperty([...bytes],2,{get(){reads++;return bytes[2];}});
+  const proxy=new Proxy(bytes,{get(target,key){reads++;return target[key];}});
+  for(const invalid of [hole,getter,proxy,Object.assign([...bytes],{extra:1}),[],null])
+    assert.equal(compare(invalid,pin),false);
+  assert.equal(reads,0);
+});
+
+test('proof series never silently truncates an oversized capture set',()=>{
+  const {captures,compare}=checkpointSeries();
+  const bytes=Array.from({length:33},(_,i)=>encode({...captures[0],through:time(i-100)}));
+  assert.equal(compare(bytes.slice(0,32)),true);
+  assert.equal(compare(bytes),false);
 });

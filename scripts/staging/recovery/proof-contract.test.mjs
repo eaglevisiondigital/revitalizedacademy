@@ -166,12 +166,12 @@ test('proof the ordinary d84fb54 preview stays protected in both build and runti
 });
 
 // Independently compared with Netlify metadata and the GitHub check and
-// status histories for all 29 commits through 0a0a5e7. Never infer that
+// status histories for all 30 commits through abe2823. Never infer that
 // this subset covers deleted, unlisted or subsequent previews.
 test('proof the protected deployment to commit mapping matches the reviewed minimum',()=>{
   const pairs=Object.entries(stamp.preserved456).sort();
-  assert.equal(hash('sha256',JSON.stringify(pairs)),'bec917219ba7d84a3d3337a51bdc31412a5a47671ee6ff11187f620289189cb1');
-  assert.equal(pairs.length,29);
+  assert.equal(hash('sha256',JSON.stringify(pairs)),'f1226bac963cf45f257b15092712e01949d6af5f3bb70492d0de85be7187a05e');
+  assert.equal(pairs.length,30);
 });
 
 for(const [label,DEPLOY_ID] of [
@@ -364,4 +364,19 @@ test('proof 0a0a5e7 cannot become a disposable exercise even on the recorded hea
   assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:checkpointParent.deploy,
     COMMIT_REF:checkpointParent.head,RVA_RECOVERY456_DISPOSABLE_RUN:proofRun}));
   assert.throws(()=>bindingFor({...checkpointParent,proofRun}));
+});
+
+// The ordinary #456 preview built for abe2823 is now part of the minimum.
+const retainedParent={deploy:'6b31f57b048f759d8874c4eb',head:'abe2823da2319371796f4ad858159f5f6beea4e5'};
+test('proof abe2823 rejects reassignment to another ordinary head',()=>{
+  assert.equal(bindingFor(retainedParent).head,retainedParent.head);
+  assert.throws(()=>bindingFor({...retainedParent,head:meta.COMMIT_REF}));
+  assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:retainedParent.deploy}));
+});
+
+test('proof abe2823 cannot become a disposable exercise even on the recorded head',()=>{
+  const proofRun=randomUUID();
+  assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:retainedParent.deploy,
+    COMMIT_REF:retainedParent.head,RVA_RECOVERY456_DISPOSABLE_RUN:proofRun}));
+  assert.throws(()=>bindingFor({...retainedParent,proofRun}));
 });

@@ -68,7 +68,8 @@ function proofDeadline(){
 // Optional response metadata can contradict the pinned endpoint. It
 // cannot establish the reader role. Observe the same scope at each
 // fragment boundary and reject ambiguous or changing values.
-function proofScope(result,binding){
+function proofScope(result,binding,endpoint){
+  insist(result.url===endpoint && result.status===200 && result.redirected===false);
   const project=result.headers.get('sb-project-ref');
   const schema=result.headers.get('content-profile');
   insist((project===null || project===binding.project) &&
@@ -94,8 +95,8 @@ async function decision(transport, reader, anon, binding, op, guard, checkReader
     try {
       checkReader();
       checkTime();
-      insist(!signal.aborted && result.url===endpoint);
-      scope=proofScope(result,binding);
+      insist(!signal.aborted);
+      scope=proofScope(result,binding,endpoint);
     } catch(error) {
       // No decision body is needed once the local authority is lost.
       try { void result.body?.cancel?.().catch(()=>{}); } catch {}
@@ -114,7 +115,7 @@ async function decision(transport, reader, anon, binding, op, guard, checkReader
       // setting would be restored by the time the last fragment arrives.
       checkReader();
       checkTime();
-      insist(chunk instanceof Uint8Array && proofScope(result,binding)===scope);
+      insist(chunk instanceof Uint8Array && proofScope(result,binding,endpoint)===scope);
     }
     bytes+=chunk.byteLength;
     insist(!signal.aborted && bytes<=32768);
@@ -124,7 +125,7 @@ async function decision(transport, reader, anon, binding, op, guard, checkReader
   insist(!signal.aborted && bytes>0);
   if(proof){
     checkTime();
-    insist(proofScope(result,binding)===scope && matchesReaderResponse(result,endpoint,bytes));
+    insist(proofScope(result,binding,endpoint)===scope && matchesReaderResponse(result,endpoint,bytes));
   }
   const raw=new TextDecoder('utf-8',{fatal:true,ignoreBOM:op==='proof'}).decode(Buffer.concat(chunks));
   const value=op==='proof'?uniqueProofObject(raw,(operation,id)=>{
@@ -141,13 +142,13 @@ async function decision(transport, reader, anon, binding, op, guard, checkReader
       typeof policy_digest==='string' && /^[a-f0-9]{64}$/.test(policy_digest) &&
       canonical(stopped_at) && canonical(observed_at) && stopped_at<=observed_at &&
       (committed_at===null || (canonical(committed_at) && stopped_at<=committed_at && committed_at<=observed_at)));
-    return value;
+    return {value,scope};
   }
   insist(typeof value?.policy==='string' && Buffer.byteLength(value.policy)<=8192 &&
     Number.isSafeInteger(value.revision) && value.revision>0 &&
     exact(value,{nonce,op,enabled:true,stopped:false,revision:value.revision,
       policy:value.policy,policy_digest:hash('sha256',value.policy)}));
-  return value;
+  return proof?{value,scope}:value;
 }
 
 // Do not latch client input. Only a trusted local configuration failure

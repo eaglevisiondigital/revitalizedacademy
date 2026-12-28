@@ -1,12 +1,13 @@
 // Offline correlation only. The review must be recorded independently of the
 // six responses and stopped-row readback. No record here grants permission.
 import {hash} from 'node:crypto';
+import {types} from 'node:util';
 import stamp from './stamp.cjs';
 import {maxWindowMs,uniqueProofObject} from '../proof-input.mjs';
 
 const stages = {first:[1,1], rotation:[1,2], second:[2,2], interrupted:[2,3], warm:[3], cold:[3]};
 function shape(value, keys) {
-  return value && typeof value==='object' && !Array.isArray(value) &&
+  return value && typeof value==='object' && !types.isProxy(value) && !Array.isArray(value) &&
     Reflect.ownKeys(value).length===keys.length && keys.every(k=>{
       const d=Object.getOwnPropertyDescriptor(value,k);
       return d?.enumerable && Object.hasOwn(d,'value');
@@ -37,8 +38,7 @@ function validReview(review) {
 // Use the original UTF-8 records for review. Ordinary JSON.parse would
 // discard repeated members and round numeric tokens before correlation.
 function readRecord(bytes) {
-  if (!(bytes instanceof Uint8Array) || !bytes.byteLength || bytes.byteLength>32768)
-    throw new Error('Invalid proof input');
+  checkBytes(bytes);
   // Preserve a leading BOM so the strict JSON parser rejects it.
   const raw=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
   return uniqueProofObject(raw);
@@ -64,9 +64,14 @@ export function verifyProofRecords(responses,commitBytes,reviewBytes) {
 // Hash exactly the snapshot that is parsed. The inventory digest must come
 // from a separate review, never from an assertion inside the transcript.
 const sha=bytes=>hash('sha256',bytes);
+function checkBytes(bytes){
+  if(!types.isUint8Array(bytes) || Object.hasOwn(bytes,'buffer') || Object.hasOwn(bytes,'byteLength') ||
+     types.isSharedArrayBuffer(bytes.buffer) || !bytes.byteLength || bytes.byteLength>32768)
+    throw new Error('Invalid proof input');
+}
 function snapshot(bytes) {
-  if(!(bytes instanceof Uint8Array) || bytes.byteLength>32768) throw new Error('Invalid stamp');
-  return Buffer.from(bytes);
+  checkBytes(bytes);
+  return new Uint8Array(bytes);
 }
 
 function complete(ledger){
@@ -149,9 +154,32 @@ function preservesCheckpoint(saved,register){
     remaining.delete(tuple(row)));
 }
 
+// Compare newest to oldest. Each step must retain every earlier observation,
+// including one lost in the middle and restored in the final export.
+function preservesHistory(bytes,pin,register){
+  if(!hex(pin,64) || types.isProxy(bytes)) return false;
+  if(!Array.isArray(bytes)) return preservesCheckpoint(pinnedRecord(bytes,pin),register);
+  if(Object.getPrototypeOf(bytes)!==Array.prototype || bytes.length<2 || bytes.length>32 ||
+     Reflect.ownKeys(bytes).length!==bytes.length+1) return false;
+  const copies=[];
+  for(let i=0;i<bytes.length;i++){
+    const field=Object.getOwnPropertyDescriptor(bytes,i);
+    if(!field?.enumerable || !Object.hasOwn(field,'value')) return false;
+    copies.push(snapshot(field.value));
+  }
+  if(pin!==sha(JSON.stringify(['rva456-checkpoints-v1',copies.map(sha)]))) return false;
+  let later=register;
+  for(let i=copies.length-1;i>=0;i--){
+    const earlier=readRecord(copies[i]);
+    if(!preservesCheckpoint(earlier,later)) return false;
+    later=earlier;
+  }
+  return true;
+}
+
 function matchesInventory(build,history,source,pin,register,review,registerPin,checkpointPin) {
   const required=new Set(Object.keys(stamp.preserved456));
-  if(!Array.isArray(history) || Object.getPrototypeOf(history)!==Array.prototype ||
+  if(types.isProxy(history) || !Array.isArray(history) || Object.getPrototypeOf(history)!==Array.prototype ||
      history.length>=32768 ||
      history.length<required.size || Reflect.ownKeys(history).length!==history.length+1) return false;
   const deploys=new Map([[build.deploy,build]]),exercises=new Set([build.proofRun]),digests=[];
@@ -180,7 +208,7 @@ function matchesInventory(build,history,source,pin,register,review,registerPin,c
   const unbuilt=source.exercises.records.filter(row=>row.deploy===null).map(row=>row.proofRun).sort();
   // Link the reviewed inventory to the exact retained register. Comparing
   // rows alone cannot distinguish two exports with different cutoffs.
-  return pin===sha(JSON.stringify(['rva456-history-v4',checkpointPin,registerPin,source.build_sha256,
+  return pin===sha(JSON.stringify(['rva456-history-v5',checkpointPin,registerPin,source.through,source.build_sha256,
     source.review_sha256,count,digests,unbuilt])) &&
     matchesRegister(register,review,build,deploys,unbuilt);
 }
@@ -196,8 +224,7 @@ function pinnedRecord(bytes,pin){
 export function verifyProofUse(responses,commitBytes,reviewBytes,buildBytes,priorBuilds,inventoryPin,
     coverageBytes,coveragePin,registerBytes,registerPin,checkpointBytes,checkpointPin) {
   try {
-    if(!hex(inventoryPin,64)) return false;
-    const checkpoint=pinnedRecord(checkpointBytes,checkpointPin);
+    if(!hex(inventoryPin,64) || !hex(checkpointPin,64)) return false;
     const register=pinnedRecord(registerBytes,registerPin);
     const source=pinnedRecord(coverageBytes,coveragePin);
     const current=snapshot(buildBytes),plan=snapshot(reviewBytes);
@@ -207,7 +234,7 @@ export function verifyProofUse(responses,commitBytes,reviewBytes,buildBytes,prio
        build.proofRun!==review.exercise_id) return false;
     return scopedSource(source,sha(current),sha(plan),review) &&
       matchesInventory(build,priorBuilds,source,inventoryPin,register,review,registerPin,checkpointPin) &&
-      preservesCheckpoint(checkpoint,register) &&
+      preservesHistory(checkpointBytes,checkpointPin,register) &&
       matchesRecords(responses,commitBytes,review,source.through,
         source.exercises.records.map(row=>row.proofRun));
   } catch {
