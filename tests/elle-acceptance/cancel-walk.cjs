@@ -168,7 +168,7 @@ module.exports=async function walk({page,role,origin,fixture,shot,verifyDeploy})
       // A read of previously retired fixtures can never prove a Cancel action.
       phase='read-only cleanup';
       report.readOnly=true;
-      const nav=await page.goto(preview+'/portal/#calendar',{waitUntil:'domcontentloaded'});
+      const nav=await page.goto(preview+'/portal/#calendar',{waitUntil:'domcontentloaded'})||await page.reload({waitUntil:'domcontentloaded'});
       check(nav?.ok()&&nav.headers()['x-nf-request-id'],'NO_PREVIEW_READ');
       await page.locator('#portal-view.ra-shell-ready:not(.hidden)').waitFor();
       await page.waitForFunction(()=>window.RA_PORTAL?.hasPermission('coaching.manage')===true);
