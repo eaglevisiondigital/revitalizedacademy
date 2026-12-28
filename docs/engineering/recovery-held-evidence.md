@@ -2,17 +2,17 @@
 
 **27 December 2026 CST · Draft #456 · H5, H7 and H10 BLOCKED**
 
-DT’s accepted baseline is [246c1a1](https://github.com/eaglevisiondigital/revitalizedacademy/commit/246c1a1579715b6c6dceccad682c81a364a2dbe6). This review compares archived TEST evidence and preview metadata only. No hosted action or permission is included.
+DT’s accepted baseline is [d0a7df3](https://github.com/eaglevisiondigital/revitalizedacademy/commit/d0a7df3437a119e424d649ee94063b02d05be480). This review compares archived TEST evidence and preview metadata only. No hosted action or permission is included.
 
 | Item | Outside fact still missing | What the archive establishes |
 |---|---|---|
-| H5 | Seven distinct arrivals at the sole approved TEST destination, including a day 7 failure notice separate from the terminal notice | No inbox Message-ID for these events |
-| H7 | Final settlement and remaining refundable CAD amount on one eligible unvoided TEST sale outside the protected six | No qualifying settlement evidence. The void has no balance |
-| H10 | A funded order and a durable, single credit on an isolated hosted TEST gift service | The archived catalog lacked the service. The fixture used offline balances |
+| H5 | Seven distinct arrivals at the single designated TEST inbox with explicit #456 authorization, including a day 7 failure notice separate from the terminal notice | No inbox Message-ID for these events |
+| H7 | Final settlement and remaining refundable CAD amount on one eligible unvoided TEST sale outside the protected six | The archived CA$3.00 sale was voided and has no refundable balance |
+| H10 | A funded order and a durable, single credit on an isolated hosted TEST gift service | The archived catalog lacked a gift service. Neither of the offline invoice debits establishes funding |
 
 ## H5 · Designated inbox
 
-**Missing fact.** Actual receipt of all seven branded #456 messages in the sole designated TEST inbox. The December 26 archive at 16:32:19 UTC contained five cancelled jobs, one queued receipt and no message IDs. The original checkout receipts belong to different events.
+**Missing fact.** All seven branded #456 messages must be present in one designated TEST inbox. The archive supplies neither current authorization for a destination nor evidence of actual arrival. The December 26 archive at 16:32:19 UTC contained five cancelled jobs, one queued receipt and no message IDs. The original checkout receipts belong to different events.
 
 | Expected inbox event | Archived evidence |
 |---|---|
@@ -50,4 +50,4 @@ The [CA$10.01 fixture](gift-live.md#L47) reconciled CA$10.00 and CA$0.01 debits 
 
 The last hosted snapshot used for the comparison was December 26 at 16:36:32 UTC. Six of eight first payments remain proven at CA$2,716.00 TEST. The CA$3.00 void remains net zero.
 
-The minimum inventory includes 27 ordinary #456 deployments through `6b31d8e6a71a75f353ac4db8` and excludes five confirmed sibling previews. The [offline metadata comparison](recovery-test-20261226.md#ordinary-preview-inventory) matched all 27 commits in parent order. Records for deleted builds and abandoned reservations are outside this comparison. Reader decisions and clocks were synthetic. Complete deployment history and existing preview reader binding remain unproven. Decisions 01–04, prerequisite B and Phase B remain held for David. No new transaction or delivery occurred.
+The minimum inventory includes 28 ordinary #456 deployments through `6b31e32a20eb6bdbb97e4959` and excludes five confirmed sibling previews. The [offline metadata comparison](recovery-test-20261226.md#ordinary-preview-inventory) matched all 28 commits in parent order. Two metadata captures agreed on the deployment IDs and on 84 Netlify check runs and 56 commit statuses. This evidence covers preview ownership only. It supplies no delivery, settlement or gift funding event. Complete deployment history and existing preview reader binding remain unproven. Decisions 01–04, prerequisite B and Phase B remain held for David. No new transaction or delivery occurred.

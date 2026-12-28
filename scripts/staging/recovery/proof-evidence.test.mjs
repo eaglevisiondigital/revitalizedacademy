@@ -910,3 +910,14 @@ test('proof 246c1a1 history rejects an otherwise consistent exercise on the prec
   const review={...plan(),head:'246c1a1579715b6c6dceccad682c81a364a2dbe6',deploy:'6b31d8e6a71a75f353ac4db8'};
   assert.equal(verifyProof(transcript(review),review),false);
 });
+
+test('proof d0a7df3 history cannot omit the parent even when both snapshots agree',()=>{
+  const {stamp,check,pinFor,sourceFor,priorFor}=sample();
+  const rows=syntheticHistory().filter(b=>JSON.parse(b).deploy!=='6b31e32a20eb6bdbb97e4959');
+  assert.equal(check(encode(stamp),rows,pinFor(rows),fixtureSeal(sourceFor(rows)),priorFor(rows)),false);
+});
+
+test('proof d0a7df3 history rejects an otherwise consistent exercise on the preceding preview',()=>{
+  const review={...plan(),head:'d0a7df3437a119e424d649ee94063b02d05be480',deploy:'6b31e32a20eb6bdbb97e4959'};
+  assert.equal(verifyProof(transcript(review),review),false);
+});

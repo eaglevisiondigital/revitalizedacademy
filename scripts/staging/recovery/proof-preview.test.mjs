@@ -1,16 +1,18 @@
 import '../managed-setup/offline.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {hash} from 'node:crypto';
 import stamp from './check/stamp.cjs';
-import {matchesPreviewMinimum} from './check/preview-review.mjs';
+import {matchesPreviewMinimum,matchesPreviewRecord} from './check/preview-review.mjs';
 
 // Synthetic projection. The real metadata review is a separate local
 // comparison. These strings never become requests.
 const branch='codex/rva-recovery-test-20261226';
 const context='netlify/revitalizedacademy/deploy-preview';
-const expected='246c1a1579715b6c6dceccad682c81a364a2dbe6';
+const expected='d0a7df3437a119e424d649ee94063b02d05be480';
 function sample(){
   const deploys=[],byHead=new Map();
+  let checkId=0,statusId=0;
   for(const [id,head] of Object.entries(stamp.preserved456)){
     deploys.push({id,commit_ref:head,site_id:'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
       review_id:456,branch,context:'deploy-preview',state:'ready',published_at:null});
@@ -18,9 +20,10 @@ function sample(){
     const {checks,statuses}=byHead.get(head);
     const url='https://app.netlify.com/projects/revitalizedacademy/deploys/'+id;
     for(const label of ['Pages changed','Redirect rules','Header rules'])
-      checks.push({head,name:label+' - revitalizedacademy',url});
-    statuses.push({context,url,state:'pending'},
-      {context,url:'https://deploy-preview-456--revitalizedacademy.netlify.app',state:'success'});
+      checks.push({head,name:label+' - revitalizedacademy',url,id:++checkId,app_id:13473,
+        status:'completed',conclusion:label==='Pages changed'?'neutral':'success'});
+    statuses.push({context,url,state:'pending',id:++statusId},
+      {context,url:'https://deploy-preview-456--revitalizedacademy.netlify.app',state:'success',id:++statusId});
   }
   let parent='a102882ba44396c73c283e8b9e3448a969986292';
   for(const row of byHead.values()){row.parent=parent;parent=row.head;}
@@ -164,3 +167,78 @@ for(const [label,replace] of [
     assert.equal(matchesPreviewMinimum(s,expected),false);
   });
 }
+
+// A URL alone does not establish a completed check from this integration.
+for(const [label,change] of [
+  ['wrong app',c=>c.checks[0].app_id=123],
+  ['missing app',c=>delete c.checks[0].app_id],
+  ['string app ID',c=>c.checks[0].app_id='13473'],
+  ['pending check',c=>c.checks[1].status='in_progress'],
+  ['failed redirect rule',c=>c.checks[1].conclusion='failure'],
+  ['skipped headers',c=>c.checks[2].conclusion='skipped'],
+  ['cancelled pages comparison',c=>c.checks[0].conclusion='cancelled'],
+  ['a rule marked neutral',c=>c.checks[2].conclusion='neutral'],
+  ['missing conclusion',c=>delete c.checks[2].conclusion],
+  ['reused check ID',c=>c.checks[1].id=c.checks[0].id],
+  ['reused status ID',c=>c.statuses[1].id=c.statuses[0].id],
+  ['reused check across commits',(c,d)=>c.checks[0].id=d.checks[0].id],
+  ['reused status across commits',(c,d)=>c.statuses[1].id=d.statuses[1].id],
+]){
+  test('proof preview source rejects '+label,()=>{
+    const s=sample();
+    change(s.commits[0],s.commits.at(-1));
+    assert.equal(matchesPreviewMinimum(s,expected),false);
+  });
+}
+
+for(const row of ['checks','statuses']){
+  for(const id of [undefined,null,'1',0,-1,0.5,Number.MAX_SAFE_INTEGER+1]){
+    test('proof preview source rejects invalid '+row+' ID '+JSON.stringify(id),()=>{
+      const s=sample();
+      s.commits[0][row][0].id=id;
+      assert.equal(matchesPreviewMinimum(s,expected),false);
+    });
+  }
+}
+
+const encode=s=>Buffer.from(JSON.stringify(s,null,2)+'\n');
+const seal=b=>hash('sha256',b);
+test('proof preview source preserves independent namespaces and exact archived bytes',()=>{
+  const s=sample(),bytes=encode(s),digest=seal(bytes);
+  assert.equal(s.commits[0].checks[0].id,s.commits[0].statuses[0].id);
+  assert.ok(matchesPreviewRecord(bytes,expected,digest));
+  assert.ok(matchesPreviewRecord(new Uint8Array(bytes),expected,digest));
+  assert.equal(matchesPreviewRecord(bytes,expected),false);
+  assert.equal(matchesPreviewRecord(bytes,s.commits[1].head,digest),false);
+  s.commits[0].checks[0].id=99999;
+  assert.ok(matchesPreviewMinimum(s,expected));
+  assert.equal(matchesPreviewRecord(encode(s),expected,digest),false);
+});
+
+for(const [label,change] of [
+  ['duplicate root member',s=>s.replace('{','{\n  "pr": 457,')],
+  ['duplicate nested source ID',s=>s.replace('"id": 1,','"id": 5, "id": 1,')],
+  ['rounded number',s=>s.replace('"id": 1,','"id": 1.00000000000000001,')],
+  ['exponent form',s=>s.replace('"app_id": 13473','"app_id": 13473e0')],
+  ['leading byte order mark',s=>'\ufeff'+s],
+  ['truncation',s=>s.slice(0,-4)],
+  ['oversized archive',s=>' '.repeat(131073)+s],
+  ['an additional page',s=>s+s],
+  ['missing final newline',s=>s.trimEnd()],
+  ['wrong app with a matching file digest',s=>s.replace('"app_id": 13473','"app_id": 13474')],
+]){
+  test('proof preview source refuses '+label+' even with a corresponding digest',()=>{
+    const original=encode(sample()),altered=Buffer.from(change(original.toString()));
+    assert.notDeepEqual(altered,original);
+    assert.equal(matchesPreviewRecord(altered,expected,seal(altered)),false);
+  });
+}
+
+test('proof preview source refuses malformed UTF-8 and non-byte exports',()=>{
+  const invalid=encode(sample());
+  invalid[12]=0xff;
+  assert.equal(matchesPreviewRecord(invalid,expected,seal(invalid)),false);
+  const original=encode(sample());
+  for(const input of [null,original.toString(),original.buffer,[...original],{byteLength:original.length}])
+    assert.equal(matchesPreviewRecord(input,expected,seal(original)),false);
+});

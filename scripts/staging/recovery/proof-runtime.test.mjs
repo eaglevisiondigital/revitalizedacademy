@@ -1483,3 +1483,121 @@ for(const [key,value] of [['id','c'.repeat(24)],['context','branch-deploy'],['pu
     assert.equal(f.calls.length,2);
   });
 }
+
+// Simulate elapsed time without sleeping, firing a real timeout or moving
+// the policy wall clock. A delayed timer cannot extend the reader deadline.
+for(const read of [1,2]){
+  for(const [step,delta] of [['headers',3000],['fragment',3001],['end',3000],
+    ['backwards',-1],['unavailable',NaN]]){
+    test('proof reader deadline denies '+step+' on read '+read,async t=>{
+      const f=setup(t);
+      f.publish(1);f.state.enabled=true;
+      let tick=100;
+      t.mock.method(performance,'now',()=>tick);
+      f.fragments=(bytes,n)=>{
+        if(n!==read) return [bytes];
+        if(step==='headers') tick+=delta;
+        return {async *[Symbol.asyncIterator](){
+          if(step!=='end' && step!=='headers') tick+=delta;
+          yield bytes;
+          if(step==='end') tick+=delta;
+          else tick=100;
+        }};
+      };
+      assert.deepEqual(await f.request(),denied);
+      assert.equal(f.calls.length,read);
+      assert.equal(f.calls.at(-1).init.signal.aborted,false);
+    });
+  }
+
+  test('proof reader deadline rejects time lost across fragments on read '+read,async t=>{
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;
+    let tick=0;
+    t.mock.method(performance,'now',()=>tick);
+    f.fragments=(bytes,n)=>({async *[Symbol.asyncIterator](){
+      if(n===read) tick+=1500;
+      yield bytes.subarray(0,1);
+      if(n===read) tick+=1500;
+      yield bytes.subarray(1);
+    }});
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,read);
+  });
+
+  test('proof reader deadline refuses a backwards step above its start on read '+read,async t=>{
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;
+    let tick=0;
+    t.mock.method(performance,'now',()=>tick);
+    f.fragments=(bytes,n)=>({async *[Symbol.asyncIterator](){
+      if(n===read) tick=90;
+      yield bytes.subarray(0,1);
+      if(n===read) tick=80;
+      yield bytes.subarray(1);
+    }});
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,read);
+  });
+
+  for(const [label,first] of [['a published preview',{published:true}],['a different ID',{id:'e'.repeat(24)}]]){
+    test('proof reader deployment rejects '+label+' visible only on the first snapshot of read '+read,async t=>{
+      const f=setup(t);
+      f.publish(1);f.state.enabled=true;
+      const clean=f.context.deploy;
+      f.fragments=(bytes,n)=>{
+        if(n===read){
+          let changed=true;
+          Object.defineProperty(f.context,'deploy',{configurable:true,get(){
+            if(!changed) return clean;
+            changed=false;
+            return {...clean,...first};
+          }});
+        }
+        return [bytes];
+      };
+      const result=await f.request();
+      Object.defineProperty(f.context,'deploy',{value:clean});
+      f.fragments=undefined;
+      assert.deepEqual(result,denied);
+      assert.deepEqual(await f.request(),denied);
+      assert.equal(f.calls.length,read);
+    });
+  }
+}
+
+test('proof reader deadline applies separately to two timely observations',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  let tick=0;
+  t.mock.method(performance,'now',()=>tick);
+  f.fragments=bytes=>{tick+=2999.5;return [bytes];};
+  assert.equal((await f.request()).status,200);
+  assert.equal(f.calls.length,2);
+});
+
+test('proof reader deadline denies a delayed response without inventing a committed stop',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  let tick=10;
+  t.mock.method(performance,'now',()=>tick);
+  const resume=await f.pauseSecondRead();
+  tick+=3000;
+  assert.deepEqual(await resume(),denied);
+  assert.equal((await f.request()).status,200);
+  assert.equal(f.calls.length,4);
+});
+
+test('proof reader deadline cannot hide a simultaneous loss of reader binding',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  let tick=0;
+  t.mock.method(performance,'now',()=>tick);
+  const resume=await f.pauseSecondRead();
+  tick+=3500;
+  f.changes.set('RVA_RECOVERY456_POLICY_READER',undefined);
+  assert.deepEqual(await resume(),denied);
+  f.changes.clear();
+  assert.deepEqual(await f.request(),denied);
+  assert.equal(f.calls.length,2);
+});

@@ -12,7 +12,8 @@ const rules=['Header rules','Redirect rules','Pages changed'].map(s=>s+' - revit
 // Independent order of the reviewed single-parent PR commits. Neither
 // check order nor the order of Netlify's deployment export is significant.
 const base='a102882ba44396c73c283e8b9e3448a969986292';
-const orderedHeads='96fd76cc2c0c4da93a8c51a6347d207516747f38337767bf06ae0cf957413883';
+const orderedHeads='2175628ec44fedd97ed7305a92b5699fd127ff2bee70cdcc16e8734c9e5fab0b';
+const netlifyApp=13473;
 function data(row,key){
   const field=Object.getOwnPropertyDescriptor(row,key);
   return field?.enumerable && Object.hasOwn(field,'value');
@@ -29,14 +30,24 @@ function list(rows,max){
   return true;
 }
 
+// Check runs and commit statuses have independent ID spaces. A single
+// observation can be counted only once, even across different commits.
+function takeId(seen,id){
+  if(!Number.isSafeInteger(id) || id<1 || seen.has(id)) return false;
+  seen.add(id);
+  return true;
+}
+
 // Group by immutable deploy ID. A commit may have multiple deployments.
 // The moving alias can confirm the PR context but never identifies a build.
-function matchesCommit(commit,remaining){
+function matchesCommit(commit,remaining,checkIds,statusIds){
   const {head,checks,statuses}=commit;
   if(!list(checks,rules.length*remaining.size) || !list(statuses,2*remaining.size)) return false;
   const byId=new Map();
   for(const check of checks){
-    if(!fields(check,['name','head','url'])) return false;
+    if(!fields(check,['name','head','url','id','app_id','status','conclusion']) ||
+       !takeId(checkIds,check.id) || check.app_id!==netlifyApp || check.status!=='completed' ||
+       check.conclusion!==(check.name===rules[2]?'neutral':'success')) return false;
     const id=typeof check.url==='string' && target.exec(check.url)?.[1];
     if(!id || check.head!==head || !remaining.has(id) || remaining.get(id)!==head) return false;
     if(!byId.has(id)) byId.set(id,new Set(rules));
@@ -45,7 +56,7 @@ function matchesCommit(commit,remaining){
   if(!byId.size || statuses.length!==2*byId.size) return false;
   let successes=0;
   for(const status of statuses){
-    if(!fields(status,['context','url','state']) ||
+    if(!fields(status,['context','url','state','id']) || !takeId(statusIds,status.id) ||
        status.context!=='netlify/revitalizedacademy/deploy-preview') return false;
     if(status.state==='success' && status.url===alias){successes++;continue;}
     const id=typeof status.url==='string' && target.exec(status.url)?.[1];
@@ -74,16 +85,34 @@ export function matchesPreviewMinimum(report,expectedHead){
          !remaining.has(d.id) || remaining.get(d.id)!==d.commit_ref) return false;
       seen.add(d.id);
     }
-    const heads=new Set();
+    const heads=new Set(),checkIds=new Set(),statusIds=new Set();
     let parent=base;
     for(const commit of commits){
       if(!fields(commit,['head','parent','checks','statuses']) || commit.parent!==parent ||
-         heads.has(commit.head) || !matchesCommit(commit,remaining)) return false;
+         heads.has(commit.head) || !matchesCommit(commit,remaining,checkIds,statusIds)) return false;
       heads.add(commit.head);
       parent=commit.head;
     }
     return remaining.size===0 && parent===head &&
       hash('sha256',JSON.stringify([...heads]))===orderedHeads;
+  } catch {
+    return false;
+  }
+}
+
+// Compare the exported projection with its separately retained fingerprint.
+// The exact encoding prevents JSON.parse from silently discarding duplicate
+// fields or rounding IDs. This cannot establish completeness or provenance.
+export function matchesPreviewRecord(bytes,expectedHead,expectedDigest){
+  try {
+    if(!types.isUint8Array(bytes) || !bytes.byteLength || bytes.byteLength>131072 ||
+       typeof expectedDigest!=='string' || !/^[a-f0-9]{64}$/.test(expectedDigest)) return false;
+    const copy=Buffer.from(bytes);
+    if(hash('sha256',copy)!==expectedDigest) return false;
+    const source=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(copy);
+    const report=JSON.parse(source);
+    return matchesPreviewMinimum(report,expectedHead) &&
+      source===JSON.stringify(report,null,2)+'\n';
   } catch {
     return false;
   }

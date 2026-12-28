@@ -51,21 +51,38 @@ export const exact = (value, expected) => value && typeof value==='object' && !A
 const policyKeys = new Set(['binding','revision','head','deploy','exercise_id','starts_at','expires_at',
   'allow','actors','attested','api_digest','signing_digest','identity_digest','deliver_digest','delivery']);
 
+const readerTimeoutMs=3000;
+// A suspended worker can resume with a fulfilled promise before its abort
+// timer runs. Keep one elapsed-time limit across all fragments of a read.
+function proofDeadline(){
+  const start=performance.now();
+  insist(Number.isFinite(start) && start>=0);
+  let last=start;
+  return ()=>{
+    const now=performance.now();
+    insist(Number.isFinite(now) && now>=last && now-start<readerTimeoutMs);
+    last=now;
+  };
+}
+
 // A purpose-limited PostgREST role may read a decision, never write a policy.
 // Do not use the service role, a caller session or the operational RPC here.
 async function decision(transport, reader, anon, binding, op, guard, checkReader) {
   const nonce=randomUUID();
-  const signal=AbortSignal.timeout(3000);
+  const proof=op==='proof';
+  const signal=AbortSignal.timeout(readerTimeoutMs);
+  const checkTime=proof ? proofDeadline() : null;
   const endpoint=base+'/rest/v1/rpc/rva_recovery456_decision';
   const result=await transport(endpoint,{
     method:'POST', redirect:'error', cache:'no-store', credentials:'omit', signal,
     headers:{'Content-Type':'application/json',apikey:anon,Authorization:'Bearer '+reader},
     body:JSON.stringify({p_binding:binding,p_op:op,p_nonce:nonce}),
   });
-  const proof=op==='proof';
   if(proof){
     try {
       checkReader();
+      checkTime();
+      insist(!signal.aborted && result.url===endpoint);
     } catch(error) {
       // No decision body is needed once the local authority is lost.
       try { void result.body?.cancel?.().catch(()=>{}); } catch {}
@@ -83,6 +100,7 @@ async function decision(transport, reader, anon, binding, op, guard, checkReader
       // Observe changes after each asynchronous boundary, even if the
       // setting would be restored by the time the last fragment arrives.
       checkReader();
+      checkTime();
       insist(chunk instanceof Uint8Array);
     }
     bytes+=chunk.byteLength;
@@ -91,7 +109,10 @@ async function decision(transport, reader, anon, binding, op, guard, checkReader
     if(!proof || chunk.byteLength) chunks.push(proof ? Buffer.from(chunk) : chunk);
   }
   insist(!signal.aborted && bytes>0);
-  if(op==='proof') insist(matchesReaderResponse(result,endpoint,bytes));
+  if(proof){
+    checkTime();
+    insist(matchesReaderResponse(result,endpoint,bytes));
+  }
   const raw=new TextDecoder('utf-8',{fatal:true,ignoreBOM:op==='proof'}).decode(Buffer.concat(chunks));
   const value=op==='proof'?uniqueProofObject(raw,(operation,id)=>{
     insist(operation===op && id===nonce);
@@ -121,8 +142,10 @@ async function decision(transport, reader, anon, binding, op, guard, checkReader
 function localPair(env,context,binding,guard){
   const proof=binding.proof_run!==undefined;
   try {
-    insist(context.site?.id===site && context.deploy?.context==='deploy-preview' &&
-      context.deploy.published===false && context.deploy.id===binding.deploy);
+    // Keep the three identity facts on the same deployment snapshot.
+    const deploy=context.deploy;
+    insist(context.site?.id===site && deploy?.context==='deploy-preview' &&
+      deploy.published===false && deploy.id===binding.deploy);
     if(proof){
       guard.operatorPin(env);
       insist(env.get('RVA_RECOVERY456_DISPOSABLE_RUN')===binding.proof_run);

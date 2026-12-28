@@ -166,12 +166,12 @@ test('proof the ordinary d84fb54 preview stays protected in both build and runti
 });
 
 // Independently compared with Netlify metadata and the GitHub check and
-// status histories for all 27 commits through 246c1a1. Never infer that
+// status histories for all 28 commits through d0a7df3. Never infer that
 // this subset covers deleted, unlisted or subsequent previews.
 test('proof the protected deployment to commit mapping matches the reviewed minimum',()=>{
   const pairs=Object.entries(stamp.preserved456).sort();
-  assert.equal(hash('sha256',JSON.stringify(pairs)),'ff0638819a5057a9bdae7917c962ec9527af37ba8f462a4257bc2795d5406114');
-  assert.equal(pairs.length,27);
+  assert.equal(hash('sha256',JSON.stringify(pairs)),'68ebc1d677831d61c6769deb6acbf9eaaea3b1a66f9aa788acc116f434a1983e');
+  assert.equal(pairs.length,28);
 });
 
 for(const [label,DEPLOY_ID] of [
@@ -334,4 +334,19 @@ test('proof 246c1a1 cannot become a disposable exercise even on the recorded hea
   assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:previousBuild.deploy,
     COMMIT_REF:previousBuild.head,RVA_RECOVERY456_DISPOSABLE_RUN:proofRun}));
   assert.throws(()=>bindingFor({...previousBuild,proofRun}));
+});
+
+// The ordinary #456 preview built for d0a7df3 is now part of the minimum.
+const priorOrdinary={deploy:'6b31e32a20eb6bdbb97e4959',head:'d0a7df3437a119e424d649ee94063b02d05be480'};
+test('proof d0a7df3 rejects reassignment to another ordinary head',()=>{
+  assert.equal(bindingFor(priorOrdinary).head,priorOrdinary.head);
+  assert.throws(()=>bindingFor({...priorOrdinary,head:meta.COMMIT_REF}));
+  assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:priorOrdinary.deploy}));
+});
+
+test('proof d0a7df3 cannot become a disposable exercise even on the recorded head',()=>{
+  const proofRun=randomUUID();
+  assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:priorOrdinary.deploy,
+    COMMIT_REF:priorOrdinary.head,RVA_RECOVERY456_DISPOSABLE_RUN:proofRun}));
+  assert.throws(()=>bindingFor({...priorOrdinary,proofRun}));
 });
