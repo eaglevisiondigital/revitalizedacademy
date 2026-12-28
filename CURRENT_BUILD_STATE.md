@@ -1,3 +1,7 @@
+## Draft #456 · Retired exercise IDs and reader continuity · Dec 27, 2026
+
+The [offline comparison](docs/engineering/recovery-test-20261226.md#offline-authority-and-denial-tests) now covers 23 prior ordinary deployments through `fb2a6b7`. Its v2 inventory digest includes reservations that never produced a build. Bound proof workers reject pending grants after an observed local reader or deployment mismatch. The offline build requires 363 focused and 41 other checks. Complete history and reader availability on existing previews remain unproven. Both SQL overlays are unchanged and uninstalled. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Decisions 01–04, prerequisite B and Phase B remain held for David.
+
 ## Draft #456 · Preview and exercise history · Dec 27, 2026
 
 GitHub and Netlify metadata agree on 22 ordinary #456 deployment and commit pairs through `b2d6a61`. The [offline reviewer](docs/engineering/recovery-test-20261226.md#offline-authority-and-denial-tests) now requires a separately reviewed record of deployments and proof reservations, including abandoned IDs and same-commit rebuilds. The build requires 315 focused and 41 other checks. The independent records used in tests are synthetic. Complete history and existing reader availability remain unproven. Neither SQL overlay changed or was installed. Decisions 01–04, prerequisite B and Phase B remain held for David. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked.

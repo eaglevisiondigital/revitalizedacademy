@@ -88,9 +88,9 @@ function setup(t){
   }
   const create=()=>reviewHandler({build,transport,providerFactory:()=>trip('provider')});
   const warm=create();
-  async function request(handler=warm,caller=operator,input='{}'){
+  async function request(handler=warm,caller=operator,input='{}',headers={}){
     const req=new Request(alias+'/api/recovery/proof',{method:'POST',body:input,duplex:'half',
-      headers:{'Content-Type':'application/json',authorization:'Bearer '+caller}});
+      headers:{'Content-Type':'application/json',authorization:'Bearer '+caller,...headers}});
     const res=await handler(req,context,env);
     assert.match(res.headers.get('cache-control'),/no-store/);
     const body=await res.json();
@@ -991,3 +991,139 @@ for(const [name,change] of [
     }
   });
 }
+
+// Only the already bound worker should react to changes in trusted inputs.
+// Invalid callers never start a reader request or establish a new binding.
+for(const [name,key,value] of [
+  ['a missing reader','RVA_RECOVERY456_POLICY_READER',undefined],
+  ['an unreadable reader','RVA_RECOVERY456_POLICY_READER',new Error('Reader unavailable')],
+  ['a changed reader','RVA_RECOVERY456_POLICY_READER','other.reader.synthetic'],
+  ['a changed public input','RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY','new-project'],
+  ['a collapsed role pair','RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY',offlineReader],
+  ['a missing public input','RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY',undefined],
+  ['a different exercise','RVA_RECOVERY456_DISPOSABLE_RUN',randomUUID()],
+  ['a lost sandbox binding','RVA_PAYMENTS_MODE','unavailable'],
+  ['a removed origin','RVA_PAYMENTS_PREVIEW_ORIGINS',''],
+]){
+  for(const [kind,caller,input] of [['rejected caller','bad','{}'],['broken body',undefined,'{']]){
+    test('proof a bound worker retains '+name+' interruption across a '+kind,async t=>{
+      const f=setup(t);
+      f.publish(1);f.state.enabled=true;
+      const resume=await f.pauseSecondRead();
+      f.changes.set(key,value);
+      const other=await f.request(undefined,caller,input);
+      f.changes.clear();
+      const pending=await resume();
+      assert.ok(other.status>=400);
+      assert.deepEqual(pending,denied);
+      assert.deepEqual(await f.request(),denied);
+      assert.equal(f.calls.length,2);
+    });
+  }
+}
+
+for(const fault of ['truncated','exception']){
+  test('proof reader loss during input stream '+fault+' failure holds prior decisions',async t=>{
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;
+    const resume=await f.pauseSecondRead();
+    const input={async *[Symbol.asyncIterator](){
+      f.changes.set('RVA_RECOVERY456_POLICY_READER',undefined);
+      if(fault==='exception') throw new Error('Synthetic input unavailable');
+      yield Buffer.from('{');
+    }};
+    const other=await f.request(undefined,undefined,input);
+    f.changes.clear();
+    const pending=await resume();
+    assert.ok(other.status>=400);
+    assert.deepEqual(pending,denied);
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,2);
+  });
+}
+
+for(const [section,key,drift] of [
+  ['site','id',randomUUID()],['deploy','published',true],
+  ['deploy','context','branch-deploy'],['deploy','id','c'.repeat(24)],
+]){
+  test('proof a trusted '+section+' '+key+' mismatch at reader completion retires that worker',async t=>{
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;
+    const resume=await f.pauseSecondRead(),saved=f.context[section][key];
+    f.context[section][key]=drift;
+    const held=await resume();
+    f.context[section][key]=saved;
+    assert.deepEqual(held,denied);
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,2);
+    assert.equal((await f.request(f.create())).status,200);
+    assert.equal(f.calls.length,4);
+  });
+}
+
+test('proof a rejected first caller cannot enroll a different reader or disable a fresh worker',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  f.changes.set('RVA_RECOVERY456_POLICY_READER','different.reader.synthetic');
+  assert.deepEqual(await f.request(undefined,'bad'),denied);
+  assert.equal(f.calls.length,0);
+  f.changes.clear();
+  assert.equal((await f.request()).status,200);
+  assert.equal(f.calls.length,2);
+});
+
+test('proof a rejected caller on a bound worker never acquires the decision transport',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  assert.equal((await f.request()).status,200);
+  assert.deepEqual(await f.request(undefined,'bad'),denied);
+  assert.equal(f.calls.length,2);
+  assert.equal((await f.request()).status,200);
+  assert.equal(f.calls.length,4);
+});
+
+for(const [kind,headers] of [['origin',{origin:alias}],['media type',{'Content-Type':'text/plain'}]]){
+  test('proof a bound worker checks reader continuity on rejected '+kind,async t=>{
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;
+    const resume=await f.pauseSecondRead();
+    f.changes.set('RVA_RECOVERY456_POLICY_READER',undefined);
+    const other=await f.request(undefined,undefined,'{}',headers);
+    f.changes.clear();
+    const pending=await resume();
+    assert.equal(other.status,403);
+    assert.deepEqual(pending,denied);
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,2);
+  });
+}
+
+for(const [section,key,drift] of [
+  ['site','id',randomUUID()],['deploy','published',true],['deploy','context','branch-deploy'],
+]){
+  test('proof a bound worker retains a trusted '+section+' '+key+' change across a route rejection',async t=>{
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;
+    const resume=await f.pauseSecondRead(),saved=f.context[section][key];
+    f.context[section][key]=drift;
+    const other=await f.request();
+    f.context[section][key]=saved;
+    const pending=await resume();
+    assert.ok(other.status>=400);
+    assert.deepEqual(pending,denied);
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,2);
+  });
+}
+
+test('proof rejected headers alone leave a pending decision and its bound worker intact',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const resume=await f.pauseSecondRead();
+  const other=await f.request(undefined,undefined,'{}',{origin:alias});
+  const pending=await resume();
+  assert.equal(other.status,403);
+  assert.equal(pending.status,200);
+  assert.equal((await f.request()).status,200);
+  assert.equal(f.calls.length,4);
+});

@@ -7,9 +7,10 @@ export function syntheticHistory(){
   return Object.entries(reserved).map(([deploy,head])=>Buffer.from(JSON.stringify({head,deploy})));
 }
 
-export function fixturePin(build,review,prior){
+export function fixturePin(build,review,prior,unbuilt=[]){
   const sha=bytes=>hash('sha256',bytes);
-  return sha(JSON.stringify(['rva456-history-v1',sha(build),sha(review),prior.length,prior.map(sha)]));
+  return sha(JSON.stringify(['rva456-history-v2',sha(build),sha(review),prior.length,prior.map(sha),
+    [...unbuilt].sort()]));
 }
 
 // Synthetic independent source snapshot. Mutate only one side of each

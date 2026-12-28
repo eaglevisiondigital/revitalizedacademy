@@ -2,13 +2,13 @@
 
 **27 December 2026 · Draft #456 · All three BLOCKED · No permission to execute**
 
-Based on DT’s accepted record through [b2d6a61](https://github.com/eaglevisiondigital/revitalizedacademy/commit/b2d6a61d93e404efbcd7776dab93b3cdaa0905e1). The last archived protected-record comparison was December 26 at 16:36:32 UTC. No new inbox, settlement or gift-service observation was made. Each item needs separate approval. Decisions 01–04 remain held and cover only the nonbilling proof.
+Based on DT’s accepted record through [fb2a6b7](https://github.com/eaglevisiondigital/revitalizedacademy/commit/fb2a6b7032620d44f73118919592452cd48f43ec). The last archived protected-record comparison was December 26 at 16:36:32 UTC. No new inbox, settlement or gift-service observation was made. Each item needs separate approval. Decisions 01–04 remain held and cover only the nonbilling proof.
 
 | Item | Outside evidence still missing | Insufficient evidence |
 |---|---|---|
-| H5 | Matching branded messages received in the sole designated TEST inbox | Render, queue, transport acknowledgement or an earlier first-payment receipt |
-| H7 | Final settlement of a named eligible TEST sale with a positive refundable balance | A pending sale, authorization or the CA$3.00 void |
-| H10 | An isolated hosted TEST gift service with a funded order, one credit and durable redemption balances | Offline fixture results or DT’s retained H9 grade |
+| H5 | Unique matching inbox copies of day 0, 3 and 7 failures, terminal notice, staff resend and both receipts at the approved TEST address | Render, queue, transport acknowledgement or an earlier first-payment receipt |
+| H7 | Independent final settlement of one eligible unvoided TEST sale with a positive refundable balance, then a separately approved and reconciled refund | A pending sale, authorization or the CA$3.00 void |
+| H10 | A funded hosted TEST gift order, one signed credit, separate buyer and recipient delivery and durable balances after partial and full use | Offline fixture results or DT’s retained H9 grade |
 
 ## H5 · Inbox delivery
 
@@ -38,6 +38,6 @@ Based on DT’s accepted record through [b2d6a61](https://github.com/eaglevision
 
 ### Limits of the current review
 
-The protected list now includes 22 ordinary deployments through `6b31aa9fd09ff967a8de737c` at `b2d6a61`. GitHub and Netlify agree on those pairs. The independent deployment and exercise lists used in the new comparison tests are synthetic. Complete source history and the existing reader binding remain unproven. Build readiness cannot establish inbox delivery, settlement or gift funding. David’s decisions 01–04 remain separate and held. None authorizes H5, H7 or H10. Record only redacted references and timestamps in review evidence.
+The protected list now includes 23 ordinary deployments through `6b31b39291c6d5c381a68e41` at `fb2a6b7`. GitHub and Netlify agree on those pairs. The new offline checks reject missing retired exercise IDs and changed local reader inputs. Their independent source records are synthetic. Complete source history and the existing reader binding remain unproven. Build readiness cannot establish inbox delivery, settlement or gift funding. David’s decisions 01–04 remain separate and held. None authorizes H5, H7 or H10. Record only redacted references and timestamps in review evidence.
 
 Standing record retained • Six of eight first payments, CA$2,716.00 TEST • CA$3.00 void, net CA$0.00 • No new transaction or delivery

@@ -93,7 +93,8 @@ export function proofGuard(){
     lastTime=now;
     return now;
   }
-  return {bindReader,interrupt,holdGrants,observe,operatorPin,checkLocalStop,checkFinalGrant};
+  return {bindReader,hasReader:()=>readerTag!==undefined,interrupt,holdGrants,observe,operatorPin,
+    checkLocalStop,checkFinalGrant};
 }
 
 export async function nonbillingProof(request,env,context,build,transport,worker_id,guard){

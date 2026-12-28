@@ -44,12 +44,12 @@ function readRecord(bytes) {
   return uniqueProofObject(raw);
 }
 
-function matchesRecords(responses,commitBytes,review,through) {
+function matchesRecords(responses,commitBytes,review,through,reserved=[]) {
   const names=Object.keys(stages);
   if (!shape(responses,names)) return false;
   const transcript={commit:readRecord(commitBytes)};
   for (const name of names) transcript[name]=readRecord(responses[name]);
-  return verifyProof(transcript,review) &&
+  return verifyProof(transcript,review,reserved) &&
     (through===undefined || transcript.cold.body.reads[0].observed_at<=through);
 }
 
@@ -134,9 +134,12 @@ function matchesInventory(build,history,source,pin) {
     deploys.set(deploy,{head,proofRun});
     digests.push(sha(bytes));
   }
-  return required.size===0 &&
-    pin===sha(JSON.stringify(['rva456-history-v1',source.build_sha256,source.review_sha256,count,digests])) &&
-    matchesCoverage(source,deploys);
+  if(required.size!==0 || !matchesCoverage(source,deploys)) return false;
+  // Ordered stamps already commit to every deployed exercise. Reservations
+  // without a build must survive a second export, even if its total changes.
+  const unbuilt=source.exercises.records.filter(row=>row.deploy===null).map(row=>row.proofRun).sort();
+  return pin===sha(JSON.stringify(['rva456-history-v2',source.build_sha256,source.review_sha256,
+    count,digests,unbuilt]));
 }
 
 // Disconnected comparison only. This does not reserve an exercise, prove
@@ -155,7 +158,8 @@ export function verifyProofUse(responses,commitBytes,reviewBytes,buildBytes,prio
        build.proofRun!==review.exercise_id) return false;
     return scopedSource(source,sha(current),sha(plan),review) &&
       matchesInventory(build,priorBuilds,source,inventoryPin) &&
-      matchesRecords(responses,commitBytes,review,source.through);
+      matchesRecords(responses,commitBytes,review,source.through,
+        source.exercises.records.map(row=>row.proofRun));
   } catch {
     return false;
   }
@@ -163,7 +167,7 @@ export function verifyProofUse(responses,commitBytes,reviewBytes,buildBytes,prio
 
 // Structural comparison for trusted in-memory fixtures. It cannot establish
 // whether original JSON bytes were unambiguous or came from a trusted source.
-export function verifyProof(t,review) {
+export function verifyProof(t,review,reserved=[]) {
   if (!validReview(review) || !shape(t,[...Object.keys(stages),'commit'])) return false;
   const c=t.commit;
   if (!shape(c,['head','deploy','exercise_id','enabled','revision','policy_digest','stopped_at','committed_at']) ||
@@ -172,7 +176,7 @@ export function verifyProof(t,review) {
       !utc(c.stopped_at) || !utc(c.committed_at) || c.stopped_at<review.second.starts_at ||
       c.stopped_at>c.committed_at || c.committed_at>=review.second.valid_until) return false;
 
-  const seen=new Set([c.exercise_id]);
+  const seen=new Set([c.exercise_id,...reserved]);
   function fresh(id) {
     if (!generatedId(id) || seen.has(id)) return false;
     seen.add(id);

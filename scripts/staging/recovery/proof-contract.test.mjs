@@ -166,12 +166,12 @@ test('proof the ordinary d84fb54 preview stays protected in both build and runti
 });
 
 // Independently compared with Netlify metadata and the GitHub check and
-// status histories for all 22 commits through b2d6a61. Never infer that
+// status histories for all 23 commits through fb2a6b7. Never infer that
 // this subset covers deleted, unlisted or subsequent previews.
 test('proof the protected deployment to commit mapping matches the reviewed minimum',()=>{
   const pairs=Object.entries(stamp.preserved456).sort();
-  assert.equal(hash('sha256',JSON.stringify(pairs)),'614bb26cdb506216f4cb2bea3c386049322b6f3e68214e2d32712c77f1af2b27');
-  assert.equal(pairs.length,22);
+  assert.equal(hash('sha256',JSON.stringify(pairs)),'7ac10bb8a4d3f298193351e25ad6d04f1e5c3fe263a5019608445b8aea158631');
+  assert.equal(pairs.length,23);
 });
 
 for(const [label,DEPLOY_ID] of [
@@ -196,4 +196,15 @@ test('proof all protected previews are ordinary only at their recorded heads',()
 test('proof an ordinary stamp cannot borrow an event or reporting deployment',()=>{
   for(const DEPLOY_ID of ['6b2fbe8d091ca018ddc808d3','6b2fd57a59d534f6b7b62718'])
     assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID}));
+});
+
+test('proof fb2a6b7 remains an ordinary deployment at the recorded commit alone',()=>{
+  const cfg={...meta,DEPLOY_ID:'6b31b39291c6d5c381a68e41',COMMIT_REF:'fb2a6b7032620d44f73118919592452cd48f43ec'};
+  assert.deepEqual(stamp.buildStamp(cfg),{head:cfg.COMMIT_REF,deploy:cfg.DEPLOY_ID});
+  assert.throws(()=>stamp.buildStamp({...cfg,COMMIT_REF:meta.COMMIT_REF}));
+  assert.throws(()=>stamp.buildStamp({...cfg,RVA_RECOVERY456_DISPOSABLE_RUN:randomUUID()}));
+});
+
+test('proof a new exercise cannot repurpose the fb2a6b7 deployment at runtime',()=>{
+  assert.throws(()=>bindingFor({head:meta.COMMIT_REF,deploy:'6b31b39291c6d5c381a68e41',proofRun:randomUUID()}));
 });

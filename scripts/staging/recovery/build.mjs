@@ -31,7 +31,7 @@ for await(const {type,data} of stream) {
   if(type==='test:summary'&&!data.file) summary=data;
 }
 assert(summary?.success && summary.counts.tests===summary.counts.passed);
-assert(focused>=315 && summary.counts.passed-focused>=41);
+assert(focused>=363 && summary.counts.passed-focused>=41);
 const base=resolve('dist');
 fs.mkdirSync(base,{recursive:true});
 assert.equal(fs.realpathSync(base),base);

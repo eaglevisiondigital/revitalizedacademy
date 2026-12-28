@@ -4,7 +4,7 @@ import {isBuildCheck} from './check/scope.mjs';
 import {testGateway,sandboxReadiness} from './gateway.mjs';
 import {alias, mailbox, sendApproved} from './mail.mjs';
 import stamp from './check/build-proof.mjs';
-import {authority,AuthorityHeld,base,site,uuid,account,operations,sandbox} from './authority.mjs';
+import {authority,AuthorityHeld,base,site,uuid,account,operations,sandbox,recheckProofInputs} from './authority.mjs';
 import {nonbillingProof,proofGuard} from './proof.mjs';
 import {emptyProofRequest} from './proof-input.mjs';
 import {verifyWebhook} from './webhook.mjs';
@@ -157,15 +157,22 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,build
     try{
       const {origin,pathname,search}=new URL(request.url), deploy=context?.deploy;
       const op=pathname.split('/').at(-1);
+      const machine=['identity','webhook','tick','deliver','proof'].includes(op);
       const inspect=origin==='https://'+deploy?.id+'--revitalizedacademy.netlify.app'&&
         ['ready','status','retry','resend','fields',...academyOperations,...checks].includes(op)&&!request.headers.has('authorization');
-      requireThat(context?.site?.id===site&&deploy?.context==='deploy-preview'&&deploy.published===false&&
-        /^[0-9a-f]{24}$/.test(deploy.id)&&(origin===alias||inspect)&&!search&&[...operations,...checks,'ready','proof'].includes(op)&&
-        pathname==='/api/recovery/'+op&&request.method==='POST',404,'not_found');
-      if(op==='proof') observeProof.checkLocalStop(env);
-      const machine=['identity','webhook','tick','deliver','proof'].includes(op);
-      requireThat((machine?!request.headers.has('origin'):request.headers.get('origin')===origin)&&
-        /^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get('content-type')||''),403,'denied');
+      try{
+        requireThat(context?.site?.id===site&&deploy?.context==='deploy-preview'&&deploy.published===false&&
+          /^[0-9a-f]{24}$/.test(deploy.id)&&(origin===alias||inspect)&&!search&&[...operations,...checks,'ready','proof'].includes(op)&&
+          pathname==='/api/recovery/'+op&&request.method==='POST',404,'not_found');
+        if(op==='proof') observeProof.checkLocalStop(env);
+        requireThat((machine?!request.headers.has('origin'):request.headers.get('origin')===origin)&&
+          /^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get('content-type')||''),403,'denied');
+      }catch(error){
+        // A rejected request cannot bind the reader. On a bound worker,
+        // check for trusted drift even when no body will be consumed.
+        if(op==='proof' && observeProof.hasReader()) recheckProofInputs(env,context,build,observeProof);
+        throw error;
+      }
       try {
         requireThat(env.get('RVA_BILLING_PREVIEW_SUPABASE_URL')===base,503,'test_database_unavailable');
       } catch(error) {
@@ -176,11 +183,12 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,build
       }
       let body;
       if(op==='proof'){
+        recheckProofInputs(env,context,build,observeProof);
         requireThat(request.url===alias+'/api/recovery/proof' && !request.headers.has('cookie'),403,'denied');
         try{
           requireThat(await emptyProofRequest(request),400,'invalid_request');
         }finally{
-          observeProof.checkLocalStop(env);
+          recheckProofInputs(env,context,build,observeProof);
         }
       }else if(op!=='webhook'){
         requireThat(Number(request.headers.get('content-length'))<=2048,413,'invalid_request');
@@ -198,7 +206,7 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,build
           if(status===200) observeProof.checkFinalGrant(result.reads.at(-1));
           return respond(result,status);
         }catch{throw new Closed(403,'held');}
-        finally{observeProof.checkLocalStop(env);}
+        finally{recheckProofInputs(env,context,build,observeProof);}
       }
       requireThat(!(build && Object.hasOwn(build,'proofRun')) &&
         env.get('RVA_RECOVERY456_DISPOSABLE_RUN')===undefined,403,'held');

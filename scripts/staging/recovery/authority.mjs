@@ -97,6 +97,46 @@ async function decision(transport, reader, anon, binding, op, guard) {
   return value;
 }
 
+// Do not latch client input. Only a trusted local configuration failure
+// interrupts this disposable worker. No fallback reader or alternate role.
+function localPair(env,context,binding,guard){
+  const proof=binding.proof_run!==undefined;
+  try {
+    insist(context.site?.id===site && context.deploy?.context==='deploy-preview' &&
+      context.deploy.published===false && context.deploy.id===binding.deploy);
+    if(proof){
+      guard.operatorPin(env);
+      insist(env.get('RVA_RECOVERY456_DISPOSABLE_RUN')===binding.proof_run);
+    }
+    insist(env.get('RVA_RECOVERY456_STOP')==='false' && sandbox(env));
+    const reader=env.get('RVA_RECOVERY456_POLICY_READER');
+    const anon=env.get('RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY');
+    insist(typeof reader==='string' && /^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/.test(reader) &&
+      typeof anon==='string' && /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)?$/.test(anon) && reader!==anon);
+    // Local consistency cannot attest to the hosted role or its privileges.
+    if(proof) guard.bindReader(hash('sha256',JSON.stringify([binding,reader,anon])));
+    return {reader,anon};
+  } catch(error) {
+    if(proof){guard.interrupt();throw new AuthorityHeld();}
+    throw error;
+  }
+}
+
+// Only recheck a worker already bound by an authenticated proof. A local
+// interruption must outlive a rejected request. This never starts a read.
+export function recheckProofInputs(env,context,build,guard){
+  guard.checkLocalStop(env);
+  if(!guard.hasReader()) return;
+  try {
+    const binding=bindingFor(build);
+    insist(binding.proof_run);
+    localPair(env,context,binding,guard);
+  } catch {
+    guard.interrupt();
+    throw new AuthorityHeld();
+  }
+}
+
 // Both lanes read the same authority. A proof stamp and an operational
 // route are mutually exclusive, even when a caller supplies a valid policy.
 export function decisionReader(env,context,build,op,transport,guard){
@@ -106,32 +146,10 @@ export function decisionReader(env,context,build,op,transport,guard){
   if(proof) insist(typeof guard?.bindReader==='function' && typeof guard.interrupt==='function' &&
     typeof guard.operatorPin==='function' && typeof guard.holdGrants==='function');
 
-  // Do not latch client input. Only a trusted local configuration failure
-  // interrupts this disposable worker. No fallback reader or alternate role.
-  function localPair(){
-    insist(context.site?.id===site && context.deploy?.context==='deploy-preview' &&
-      context.deploy.published===false && context.deploy.id===binding.deploy);
-    try {
-      if(proof){
-        guard.operatorPin(env);
-        insist(env.get('RVA_RECOVERY456_DISPOSABLE_RUN')===binding.proof_run);
-      }
-      insist(env.get('RVA_RECOVERY456_STOP')==='false' && sandbox(env));
-      const reader=env.get('RVA_RECOVERY456_POLICY_READER');
-      const anon=env.get('RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY');
-      insist(typeof reader==='string' && /^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/.test(reader) &&
-        typeof anon==='string' && /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)?$/.test(anon) && reader!==anon);
-      // Local consistency cannot attest to the hosted role or its privileges.
-      if(proof) guard.bindReader(hash('sha256',JSON.stringify([reader,anon])));
-      return {reader,anon};
-    } catch(error) {
-      if(proof) guard.interrupt();
-      throw error;
-    }
-  }
-  const {reader,anon}=localPair();
+  const pair=()=>localPair(env,context,binding,guard);
+  const {reader,anon}=pair();
   function checkReader(){
-    const current=localPair();
+    const current=pair();
     insist(current.reader===reader && current.anon===anon);
   }
   const read=async()=>{

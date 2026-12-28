@@ -1,7 +1,7 @@
 import '../managed-setup/offline.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
+import {hash,randomUUID} from 'node:crypto';
 import {verifyProof,verifyProofRecords,verifyProofUse} from './check/proof-evidence.mjs';
 import {syntheticHistory,fixturePin,fixtureSource,fixtureSeal} from './check/history-fixture.mjs';
 
@@ -318,12 +318,13 @@ test('proof agreeing records cannot designate an ordinary preview across the thr
   }
 });
 
-function sample(){
+function sample(adjust){
   const stamp={head:'a'.repeat(40),deploy:'b'.repeat(24),proofRun:randomUUID()};
   const review={...plan(),exercise_id:stamp.proofRun};
   const {commit,...responses}=transcript(review);
+  adjust?.(responses);
   const originals=Object.fromEntries(Object.entries(responses).map(([name,r])=>[name,encode(r)]));
-  const pinFor=(history,build=encode(stamp),plan=encode(review))=>fixturePin(build,plan,history);
+  const pinFor=(history,build=encode(stamp),plan=encode(review),unbuilt=[])=>fixturePin(build,plan,history,unbuilt);
   const sourceFor=(rows=syntheticHistory())=>fixtureSource(stamp,review,rows);
   const check=(build,history,pin,source=fixtureSeal(sourceFor()))=>
     verifyProofUse(originals,encode(commit),encode(review),build,history,pin,...source);
@@ -496,14 +497,14 @@ test('proof an exact pin never excuses duplicate fields or invalid build records
 
 // Capture the independent source first. Re-pin each submitted inventory
 // after modification so the separate comparison must carry the denial.
-function coverage(){
+function coverage(unbuilt=[]){
   const {stamp,check,pinFor,sourceFor}=sample();
   const extra={deploy:'c'.repeat(24),head:stamp.head,proofRun:randomUUID()};
   const ordinary={deploy:'d'.repeat(24),head:stamp.head};
   const history=[...syntheticHistory(),encode(ordinary),encode(extra)];
   const source=sourceFor(history);
   const run=(rows=history,evidence=fixtureSeal(source))=>
-    check(encode(stamp),rows,pinFor(rows),evidence);
+    check(encode(stamp),rows,pinFor(rows,undefined,undefined,unbuilt),evidence);
   return {stamp,history,source,run,extra,ordinary};
 }
 
@@ -513,8 +514,9 @@ test('proof inventory alone gives no coverage even with the correct prior digest
 });
 
 test('proof coverage accepts distinct deployments on the same commit and unbuilt retired IDs',()=>{
-  const {source,run}=coverage();
-  source.exercises.records.push({deploy:null,proofRun:randomUUID()});
+  const retired=randomUUID();
+  const {source,run}=coverage([retired]);
+  source.exercises.records.push({deploy:null,proofRun:retired});
   source.exercises.total++;
   source.deployments.records.reverse();
   source.exercises.records.reverse();
@@ -657,3 +659,94 @@ test('proof a source for another exercise cannot be transplanted onto this revie
   const first=coverage(),second=coverage();
   assert.equal(second.run(undefined,fixtureSeal(first.source)),false);
 });
+
+// The independent review inventory also covers reservations that never
+// produced a build. Seal it once, then change only the later source.
+function checkpoint(retired=[randomUUID(),randomUUID()]){
+  const {stamp,review,pinFor,sourceFor,check}=sample();
+  const history=syntheticHistory();
+  const source=sourceFor(history);
+  for(const proofRun of retired) source.exercises.records.push({deploy:null,proofRun});
+  const pin=pinFor(history,undefined,undefined,retired);
+  function compare(){
+    source.exercises.total=source.exercises.records.length;
+    return check(encode(stamp),history,pin,fixtureSeal(source));
+  }
+  return {stamp,review,history,source,retired,compare,check};
+}
+
+test('proof the deployment-only v1 inventory pin cannot attest to retired reservations',()=>{
+  const {stamp,review,check,sourceFor}=sample();
+  const history=syntheticHistory(),sha=bytes=>hash('sha256',bytes);
+  const legacy=sha(JSON.stringify(['rva456-history-v1',sha(encode(stamp)),sha(encode(review)),
+    history.length,history.map(sha)]));
+  assert.equal(check(encode(stamp),history,legacy,fixtureSeal(sourceFor(history))),false);
+});
+
+test('proof prior reservations survive reordered independent exports',()=>{
+  const {source,compare}=checkpoint();
+  assert.equal(compare(),true);
+  source.exercises.records.reverse();
+  source.deployments.records.reverse();
+  assert.equal(compare(),true);
+});
+
+test('proof a missing retired ID cannot disappear by reducing the independent total',()=>{
+  const {source,compare}=checkpoint();
+  source.exercises.records.pop();
+  assert.equal(compare(),false);
+});
+
+test('proof removal of every unbuilt reservation fails even with complete deployment coverage',()=>{
+  const {source,compare}=checkpoint();
+  source.exercises.records=source.exercises.records.filter(row=>row.deploy!==null);
+  assert.equal(compare(),false);
+});
+
+test('proof an added unreviewed reservation makes the comparison inconclusive',()=>{
+  const {source,compare}=checkpoint([]);
+  source.exercises.records.push({deploy:null,proofRun:randomUUID()});
+  assert.equal(compare(),false);
+});
+
+test('proof a same-count replacement of a retired ID fails after an independent reseal',()=>{
+  const {source,compare}=checkpoint();
+  source.exercises.records.at(-1).proofRun=randomUUID();
+  assert.equal(compare(),false);
+});
+
+test('proof a previously unbuilt ID cannot return as the proposed exercise',()=>{
+  const {stamp,check,pinFor,sourceFor}=sample();
+  const history=syntheticHistory();
+  const pin=pinFor(history,undefined,undefined,[stamp.proofRun]);
+  assert.equal(check(encode(stamp),history,pin,fixtureSeal(sourceFor(history))),false);
+});
+
+test('proof a duplicate in the prior reservation list cannot collapse to a single entry',()=>{
+  const retired=randomUUID();
+  const {source,compare}=checkpoint([retired,retired]);
+  source.exercises.records.pop();
+  assert.equal(compare(),false);
+});
+
+for(const [label,change] of [
+  ['request', (r,id)=>{r.first.body.request_id=id;}],
+  ['worker', (r,id)=>{r.cold.body.worker_id=id;}],
+  ['decision', (r,id)=>{r.warm.body.reads[0].nonce=id;}],
+]){
+  for(const assigned of [false,true]){
+    test('proof '+(assigned?'prior deployed':'unbuilt')+' exercise IDs cannot supply fresh '+label+' evidence',()=>{
+      const retired=randomUUID();
+      const {stamp,check,pinFor,sourceFor}=sample(responses=>change(responses,retired));
+      const history=syntheticHistory();
+      if(assigned) history.push(encode({head:stamp.head,deploy:'f'.repeat(24),proofRun:retired}));
+      const source=sourceFor(history);
+      if(!assigned){
+        source.exercises.records.push({deploy:null,proofRun:retired});
+        source.exercises.total++;
+      }
+      const pin=pinFor(history,undefined,undefined,assigned?[]:[retired]);
+      assert.equal(check(encode(stamp),history,pin,fixtureSeal(source)),false);
+    });
+  }
+}
