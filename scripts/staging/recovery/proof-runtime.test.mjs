@@ -1764,3 +1764,69 @@ test('proof paired reader preserves a stop across a scope change on the last rea
   assert.deepEqual(await f.request(),denied);
   assert.equal(f.calls.length,3);
 });
+
+const rpcPath=decisionURL.slice(base.length);
+for(const read of [1,2]){
+  for(const [label,value] of [
+    ['empty',''],['different RPC',rpcPath+'_other'],['different project','https://other.invalid'+rpcPath],
+    ['query',rpcPath+'?select=*'],['fragment',decisionURL+'#result'],
+    ['protocol relative','//other.invalid'+rpcPath],['multiple',rpcPath+', '+rpcPath],
+  ]){
+    test('proof reader declines '+label+' content location on read '+read,async t=>{
+      const f=setup(t);
+      f.publish(1);f.state.enabled=true;
+      f.headers=n=>({'content-location':n===read?value:rpcPath});
+      assert.deepEqual(await f.request(),denied);
+      assert.equal(f.calls.length,read);
+    });
+  }
+  test('proof reader declines redirect metadata on success at read '+read,async t=>{
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;
+    f.headers=n=>n===read?{location:decisionURL}:{};
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,read);
+  });
+  test('proof reader requires consistent content location presence at read '+read,async t=>{
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;
+    f.headers=n=>n===read?{'content-location':decisionURL}:{};
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,2);
+  });
+  test('proof reader checks content location between fragments on read '+read,async t=>{
+    const f=setup(t);
+    let headers;
+    f.publish(1);f.state.enabled=true;
+    f.headers=()=>({'content-location':rpcPath});
+    f.observeResponse=(res,n)=>{if(n===read) headers=res.headers;};
+    f.fragments=(bytes,n)=>({async *[Symbol.asyncIterator](){
+      yield bytes.subarray(0,1);
+      if(n===read) headers.set('content-location',rpcPath+'/changed');
+      yield bytes.subarray(1,2);
+      if(n===read) headers.set('content-location',rpcPath);
+      yield bytes.subarray(2);
+    }});
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,read);
+  });
+}
+test('proof reader recognizes the same exact RPC in absolute and origin-relative form',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  f.headers=n=>({...readerScope,'content-location':n===1?rpcPath:decisionURL});
+  assert.equal((await f.request()).status,200);
+  assert.equal(f.calls.length,2);
+});
+test('proof reader omits stop evidence when only one response identifies the resource',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const resume=await f.pauseSecondRead();
+  f.headers=()=>({'content-location':rpcPath});
+  f.stageStop();f.commitStop();
+  assert.deepEqual(await resume(),denied);
+  const next=await f.request();
+  assert.equal(next.status,403);
+  assert.equal(next.body.reads.length,1);
+  assert.equal(next.body.reads[0].revision,2);
+});

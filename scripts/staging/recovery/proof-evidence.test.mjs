@@ -2,7 +2,7 @@ import '../managed-setup/offline.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {hash,randomUUID} from 'node:crypto';
-import {verifyProof,verifyProofRecords,verifyProofUse} from './check/proof-evidence.mjs';
+import {verifyProof,verifyProofRecords,verifyProofUse,verifyProofSequence} from './check/proof-evidence.mjs';
 import {syntheticHistory,fixturePin,fixtureSource,fixtureSeal,fixtureRegister} from './check/history-fixture.mjs';
 
 // Purely fictional records on a fixed clock.
@@ -1199,3 +1199,148 @@ test('proof series never silently truncates an oversized capture set',()=>{
   assert.equal(compare(bytes.slice(0,32)),true);
   assert.equal(compare(bytes),false);
 });
+
+test('proof 60822f2 history cannot omit the parent even when both snapshots agree',()=>{
+  const {stamp,check,pinFor,sourceFor,priorFor}=sample();
+  const rows=syntheticHistory().filter(b=>JSON.parse(b).deploy!=='6b31feec053852fb2a4c64b1');
+  assert.equal(check(encode(stamp),rows,pinFor(rows),fixtureSeal(sourceFor(rows)),priorFor(rows)),false);
+});
+
+test('proof 60822f2 history rejects an otherwise consistent exercise on the preceding preview',()=>{
+  const review={...plan(),head:'60822f2012f954e608f3e58ea294bf6c06fb2869',deploy:'6b31feec053852fb2a4c64b1'};
+  assert.equal(verifyProof(transcript(review),review),false);
+});
+
+// Multiple fictional exercises can each be internally consistent while
+// the second history has quietly lost an earlier observation.
+function seriesCase(){
+  const unlisted={head:'a'.repeat(40),deploy:'e'.repeat(24)};
+  const retired=randomUUID();
+  const builds=['b','c','d'].map(ch=>({head:unlisted.head,deploy:ch.repeat(24),proofRun:randomUUID()}));
+  function bundle(index,{past=builds.slice(0,index),extra=[unlisted],unused=[retired],candidate=builds[index],
+      shift=index*172800000,adjust=()=>{},checkpoint}={}){
+    const offset=obj=>JSON.parse(JSON.stringify(obj),(_,v)=>
+      typeof v==='string' && /^\d{4}-.*Z$/.test(v)?time(Date.parse(v)+shift):v);
+    const review=offset({...plan(),deploy:candidate.deploy,exercise_id:candidate.proofRun});
+    const {commit,...responses}=offset(transcript(review));
+    adjust(responses);
+    const originals=Object.fromEntries(Object.entries(responses).map(([k,v])=>[k,encode(v)]));
+    const history=[...syntheticHistory(),...[...extra,...past].map(encode)];
+    const coverage=fixtureSource(candidate,review,history);
+    for(const proofRun of unused) coverage.exercises.records.push({proofRun,deploy:null});
+    coverage.exercises.total=coverage.exercises.records.length;
+    const before=fixtureSeal(fixtureRegister(review,history,unused));
+    const saved=fixtureSeal(checkpoint??earlierRegister(review,history,unused));
+    const pin=fixturePin(encode(candidate),encode(review),history,unused,before[1],saved[1]);
+    const b=[originals,encode(commit),encode(review),encode(candidate),history,pin,
+      ...fixtureSeal(coverage),...before,...saved];
+    assert.equal(verifyProofUse(...b),true,'each standalone review must pass first');
+    return b;
+  }
+  const first=bundle(0);
+  const original=JSON.parse(first[0].cold).body;
+  return {first,bundle,builds,unlisted,retired,original};
+}
+
+function sequenceDigest(runs){
+  const sha=b=>hash('sha256',b);
+  const parts=runs.map(b=>[b[5],b[7],sha(b[1]),
+    ...['first','rotation','second','interrupted','warm','cold'].map(k=>sha(b[0][k]))]);
+  return sha(JSON.stringify(['rva456-sequence-v1',parts]));
+}
+
+test('proof series retains an unlisted same-head rebuild and an abandoned reservation across three uses',()=>{
+  const {first,bundle,unlisted,retired}=seriesCase();
+  const extra={...unlisted,deploy:'f'.repeat(24)},added=randomUUID();
+  const runs=[first,bundle(1,{extra:[extra,unlisted],unused:[retired,added]}),
+    bundle(2,{extra:[unlisted,extra],unused:[added,retired]})];
+  assert.ok(verifyProofSequence(runs,sequenceDigest(runs)));
+});
+
+for(const [label,options] of [
+  ['forgotten completed exercise',()=>({past:[]})],
+  ['ordinary build omitted',()=>({extra:[]})],
+  ['ordinary build reassigned',s=>({extra:[{...s.unlisted,head:'f'.repeat(40)}]})],
+  ['ordinary build relabeled',s=>({extra:[{...s.unlisted,proofRun:randomUUID()}]})],
+  ['exercise relabeled',s=>({past:[{...s.builds[0],proofRun:randomUUID()}]})],
+  ['completed build reused',s=>({past:[],candidate:{...s.builds[1],deploy:s.builds[0].deploy}})],
+  ['completed ID reused',s=>({past:[],candidate:{...s.builds[1],proofRun:s.builds[0].proofRun}})],
+  ['unlisted ordinary build reused',s=>({extra:[],candidate:{...s.builds[1],deploy:s.unlisted.deploy}})],
+  ['abandoned ID omitted',()=>({unused:[]})],
+  ['abandoned ID replaced',()=>({unused:[randomUUID()]})],
+  ['abandoned ID assigned to a later build',s=>({unused:[],candidate:{...s.builds[1],proofRun:s.retired}})],
+  ['abandoned ID later listed as historical build',s=>({unused:[],extra:[s.unlisted,{...s.unlisted,deploy:'f'.repeat(24),proofRun:s.retired}]})],
+  ['overlapping source windows',()=>({shift:500000})],
+  ['register at prior cutoff',()=>({shift:600001})],
+  ['prior decision becomes new exercise',s=>({candidate:{...s.builds[1],proofRun:s.original.reads[0].nonce}})],
+  ['prior worker becomes abandoned reservation',s=>({unused:[s.retired,s.original.worker_id]})],
+  ['prior request becomes new worker',s=>({adjust:r=>{r.cold.body.worker_id=s.original.request_id;}})],
+  ['prior worker becomes new request',s=>({adjust:r=>{r.warm.body.request_id=s.original.worker_id;}})],
+  ['prior nonce appears in second request',s=>({adjust:r=>{r.first.body.reads[1].nonce=s.original.reads[0].nonce;}})],
+]){
+  test('proof series rejects '+label+' even with independently consistent later records',()=>{
+    const s=seriesCase(),runs=[s.first,s.bundle(1,options(s))];
+    assert.equal(verifyProofSequence(runs,sequenceDigest(runs)),false);
+  });
+}
+test('proof series preserves earlier IDs through an intervening exercise',()=>{
+  const {first,bundle,original}=seriesCase();
+  const runs=[first,bundle(1),bundle(2,{adjust:r=>{r.cold.body.request_id=original.request_id;}})];
+  assert.equal(verifyProofSequence(runs,sequenceDigest(runs)),false);
+});
+for(const tick of [999,1000,1001,599999,600000,600001]){
+  test('proof series checks prior build presence from its first observation at tick '+tick,()=>{
+    const {first,bundle,retired,unlisted}=seriesCase();
+    const checkpoint=fixtureRegister(plan(),[...syntheticHistory(),encode(unlisted)],[retired]);
+    checkpoint.through=time(tick);
+    const runs=[first,bundle(1,{checkpoint})];
+    assert.equal(verifyProofSequence(runs,sequenceDigest(runs)),tick<1000);
+  });
+}
+test('proof series accepts a repeated checkpoint at the same cutoff in another row order',()=>{
+  const {first,bundle}=seriesCase();
+  const checkpoint=JSON.parse(first[10]);
+  checkpoint.records.reverse();
+  const runs=[first,bundle(1,{checkpoint})];
+  assert.ok(verifyProofSequence(runs,sequenceDigest(runs)));
+});
+test('proof series binds original response and stop bytes even after a standalone pass',()=>{
+  const {first,bundle}=seriesCase(),runs=[first,bundle(1)],pin=sequenceDigest(runs);
+  for(const [obj,key] of [[first,1],...Object.keys(first[0]).map(k=>[first[0],k])]){
+    const saved=obj[key];
+    obj[key]=Buffer.concat([saved,Buffer.from(' ')]);
+    assert.ok(verifyProofUse(...first));
+    assert.equal(verifyProofSequence(runs,pin),false);
+    obj[key]=saved;
+  }
+});
+test('proof series rejects a replay, swapped runs and inconsistent individual pins',()=>{
+  const {first,bundle}=seriesCase(),second=bundle(1),runs=[first,second],pin=sequenceDigest(runs);
+  for(const changed of [[second,first],[first,first],[first]]){
+    assert.equal(verifyProofSequence(changed,sequenceDigest(changed)),false);
+  }
+  for(const key of [5,7,9,11]){
+    const modified=second.slice();
+    modified[key]='0'.repeat(64);
+    assert.equal(verifyProofSequence([first,modified],sequenceDigest([first,modified])),false);
+  }
+  assert.equal(verifyProofSequence(runs),false);
+  assert.equal(verifyProofUse(...first,{}),false);
+  assert.ok(verifyProofSequence(runs,pin));
+});
+for(const level of ['runs','tuple']){
+  test('proof series ignores no extra, missing or computed fields on '+level,()=>{
+    const {first,bundle}=seriesCase(),runs=[first,bundle(1)],pin=sequenceDigest(runs);
+    const target=level==='runs'?runs:first;
+    target.note=true;
+    assert.equal(verifyProofSequence(runs,pin),false);
+    delete target.note;
+    const value=target[1];
+    delete target[1];
+    assert.equal(verifyProofSequence(runs,pin),false);
+    let called=false;
+    Object.defineProperty(target,1,{enumerable:true,get(){called=true;return value;}});
+    assert.equal(verifyProofSequence(runs,pin),false);
+    assert.equal(called,false);
+  });
+}

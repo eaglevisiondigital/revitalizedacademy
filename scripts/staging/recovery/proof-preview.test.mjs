@@ -9,7 +9,7 @@ import {matchesPreviewMinimum,matchesPreviewRecord} from './check/preview-review
 // comparison. These strings never become requests.
 const branch='codex/rva-recovery-test-20261226';
 const context='netlify/revitalizedacademy/deploy-preview';
-const expected='abe2823da2319371796f4ad858159f5f6beea4e5';
+const expected='60822f2012f954e608f3e58ea294bf6c06fb2869';
 function sample(){
   const deploys=[],byHead=new Map();
   let checkId=0,statusId=0;
@@ -242,3 +242,16 @@ test('proof preview source refuses malformed UTF-8 and non-byte exports',()=>{
   for(const input of [null,original.toString(),original.buffer,[...original],{byteLength:original.length}])
     assert.equal(matchesPreviewRecord(input,expected,seal(original)),false);
 });
+
+test('proof preview fingerprint comparison requires a nonshared snapshot',()=>{
+  const raw=encode(sample()), bytes=new Uint8Array(new SharedArrayBuffer(raw.length));
+  bytes.set(raw);
+  assert.equal(matchesPreviewRecord(bytes,expected,seal(raw)),false);
+});
+for(const name of ['byteLength','length','byteOffset','buffer']){
+  test('proof preview rejects a shadowed '+name+' on a metadata export',()=>{
+    const raw=encode(sample()),bytes=new Uint8Array(raw);
+    Object.defineProperty(bytes,name,{value:bytes[name]});
+    assert.equal(matchesPreviewRecord(bytes,expected,seal(raw)),false);
+  });
+}

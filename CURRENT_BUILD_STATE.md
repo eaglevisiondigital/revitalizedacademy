@@ -1,3 +1,7 @@
+## Draft #456 · Continuity across completed reviews · Dec 28, 2026
+
+Two [metadata captures](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) matched 31 ordinary previews through `60822f2`. Offline checks now retain each completed exercise, unlisted build and abandoned reservation across the supplied records. Proof reads reject conflicting resource locations. Complete history and hosted reader binding remain unproven. [H5](docs/engineering/recovery-held-evidence.md) still lacks a separate day 7 failure event as well as delivery evidence. H7 and H10 remain blocked. Both overlays remain unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B remain held.
+
 ## Draft #456 · Retained history and paired reader decisions · Dec 28, 2026
 
 Two [metadata comparisons](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) matched 30 ordinary previews through `abe2823`. Offline review now checks every adjacent pair of retained snapshots and binds the coverage cutoff. The proof reader denies inconsistent observations while retaining a valid rotation or stop. Complete history and the existing hosted reader binding remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Both SQL overlays are unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B remain held.

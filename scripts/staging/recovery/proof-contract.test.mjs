@@ -166,12 +166,12 @@ test('proof the ordinary d84fb54 preview stays protected in both build and runti
 });
 
 // Independently compared with Netlify metadata and the GitHub check and
-// status histories for all 30 commits through abe2823. Never infer that
+// status histories for all 31 commits through 60822f2. Never infer that
 // this subset covers deleted, unlisted or subsequent previews.
 test('proof the protected deployment to commit mapping matches the reviewed minimum',()=>{
   const pairs=Object.entries(stamp.preserved456).sort();
-  assert.equal(hash('sha256',JSON.stringify(pairs)),'f1226bac963cf45f257b15092712e01949d6af5f3bb70492d0de85be7187a05e');
-  assert.equal(pairs.length,30);
+  assert.equal(hash('sha256',JSON.stringify(pairs)),'e74dcc292e7cc83ac3d111e12e516f8b419caf5ee8ad7f299c834f27cb3d9327');
+  assert.equal(pairs.length,31);
 });
 
 for(const [label,DEPLOY_ID] of [
@@ -379,4 +379,19 @@ test('proof abe2823 cannot become a disposable exercise even on the recorded hea
   assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:retainedParent.deploy,
     COMMIT_REF:retainedParent.head,RVA_RECOVERY456_DISPOSABLE_RUN:proofRun}));
   assert.throws(()=>bindingFor({...retainedParent,proofRun}));
+});
+
+// The ordinary #456 preview built for 60822f2 is now part of the minimum.
+const observationParent={deploy:'6b31feec053852fb2a4c64b1',head:'60822f2012f954e608f3e58ea294bf6c06fb2869'};
+test('proof 60822f2 rejects reassignment to another ordinary head',()=>{
+  assert.equal(bindingFor(observationParent).head,observationParent.head);
+  assert.throws(()=>bindingFor({...observationParent,head:meta.COMMIT_REF}));
+  assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:observationParent.deploy}));
+});
+
+test('proof 60822f2 cannot become a disposable exercise even on the recorded head',()=>{
+  const proofRun=randomUUID();
+  assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:observationParent.deploy,
+    COMMIT_REF:observationParent.head,RVA_RECOVERY456_DISPOSABLE_RUN:proofRun}));
+  assert.throws(()=>bindingFor({...observationParent,proofRun}));
 });

@@ -74,7 +74,13 @@ function proofScope(result,binding,endpoint){
   const schema=result.headers.get('content-profile');
   insist((project===null || project===binding.project) &&
     (schema===null || schema==='public'));
-  return JSON.stringify([project,schema]);
+  // A successful proof response has no redirect. If it names a
+  // representation, require the precise RPC and stable presence on both
+  // reads. Never resolve, request or expose any supplied header value.
+  const resource=result.headers.get('content-location');
+  insist(!result.headers.has('location') &&
+    (resource===null || resource===endpoint || resource===endpoint.slice(base.length)));
+  return JSON.stringify([project,schema,resource!==null]);
 }
 
 // A purpose-limited PostgREST role may read a decision, never write a policy.

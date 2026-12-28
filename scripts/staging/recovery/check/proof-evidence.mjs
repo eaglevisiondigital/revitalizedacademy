@@ -44,13 +44,26 @@ function readRecord(bytes) {
   return uniqueProofObject(raw);
 }
 
-function matchesRecords(responses,commitBytes,review,through,reserved=[]) {
+function matchesRecords(responses,commitBytes,review,through,reserved=[],series) {
   const names=Object.keys(stages);
   if (!shape(responses,names)) return false;
-  const transcript={commit:readRecord(commitBytes)};
-  for (const name of names) transcript[name]=readRecord(responses[name]);
-  return verifyProof(transcript,review,reserved) &&
-    (through===undefined || transcript.cold.body.reads[0].observed_at<=through);
+  const originals=[commitBytes,...names.map(name=>responses[name])].map(snapshot);
+  const transcript={commit:readRecord(originals[0])};
+  names.forEach((name,i)=>{transcript[name]=readRecord(originals[i+1]);});
+  if(series && reserved.some(id=>series.used.has(id))) return false;
+  if(!verifyProof(transcript,review,series?[...reserved,...series.used]:reserved) ||
+      (through!==undefined && transcript.cold.body.reads[0].observed_at>through)) return false;
+  if(series){
+    for(const name of names){
+      const {worker_id,request_id,reads}=transcript[name].body;
+      series.used.add(worker_id);
+      series.used.add(request_id);
+      for(const read of reads) series.used.add(read.nonce);
+    }
+    series.firstAt=transcript.first.body.reads[0].observed_at;
+    series.entries.push(originals.map(sha));
+  }
+  return true;
 }
 
 export function verifyProofRecords(responses,commitBytes,reviewBytes) {
@@ -148,6 +161,10 @@ function preservesCheckpoint(saved,register){
   if(!scoped(saved,['complete','next','total','records']) || saved.through>=register.through ||
      saved.complete!==true || saved.next!==null || !Array.isArray(saved.records) ||
      saved.total!==saved.records.length || !saved.total || saved.total>register.total) return false;
+  return retainsRows(saved,register);
+}
+
+function retainsRows(saved,register){
   const tuple=r=>JSON.stringify([r.head,r.deploy,r.proofRun,r.published_at]);
   const remaining=new Set(register.records.map(tuple));
   return saved.records.every(row=>shape(row,['head','deploy','proofRun','published_at']) &&
@@ -156,9 +173,13 @@ function preservesCheckpoint(saved,register){
 
 // Compare newest to oldest. Each step must retain every earlier observation,
 // including one lost in the middle and restored in the final export.
-function preservesHistory(bytes,pin,register){
+function preservesHistory(bytes,pin,register,series){
   if(!hex(pin,64) || types.isProxy(bytes)) return false;
-  if(!Array.isArray(bytes)) return preservesCheckpoint(pinnedRecord(bytes,pin),register);
+  if(!Array.isArray(bytes)){
+    const saved=pinnedRecord(bytes,pin);
+    series?.observations.push(saved);
+    return preservesCheckpoint(saved,register);
+  }
   if(Object.getPrototypeOf(bytes)!==Array.prototype || bytes.length<2 || bytes.length>32 ||
      Reflect.ownKeys(bytes).length!==bytes.length+1) return false;
   const copies=[];
@@ -172,6 +193,7 @@ function preservesHistory(bytes,pin,register){
   for(let i=copies.length-1;i>=0;i--){
     const earlier=readRecord(copies[i]);
     if(!preservesCheckpoint(earlier,later)) return false;
+    series?.observations.push(earlier);
     later=earlier;
   }
   return true;
@@ -221,8 +243,8 @@ function pinnedRecord(bytes,pin){
 
 // Disconnected comparison only. This does not reserve an exercise, prove
 // that the source archive was complete or authorize a hosted operation.
-export function verifyProofUse(responses,commitBytes,reviewBytes,buildBytes,priorBuilds,inventoryPin,
-    coverageBytes,coveragePin,registerBytes,registerPin,checkpointBytes,checkpointPin) {
+function matchesUse(responses,commitBytes,reviewBytes,buildBytes,priorBuilds,inventoryPin,
+    coverageBytes,coveragePin,registerBytes,registerPin,checkpointBytes,checkpointPin,series) {
   try {
     if(!hex(inventoryPin,64) || !hex(checkpointPin,64)) return false;
     const register=pinnedRecord(registerBytes,registerPin);
@@ -232,11 +254,69 @@ export function verifyProofUse(responses,commitBytes,reviewBytes,buildBytes,prio
     const review=readRecord(plan);
     if(build.deploy!==review.deploy || build.head!==review.head ||
        build.proofRun!==review.exercise_id) return false;
-    return scopedSource(source,sha(current),sha(plan),review) &&
-      matchesInventory(build,priorBuilds,source,inventoryPin,register,review,registerPin,checkpointPin) &&
-      preservesHistory(checkpointBytes,checkpointPin,register) &&
-      matchesRecords(responses,commitBytes,review,source.through,
-        source.exercises.records.map(row=>row.proofRun));
+    if(!scopedSource(source,sha(current),sha(plan),review) ||
+       !matchesInventory(build,priorBuilds,source,inventoryPin,register,review,registerPin,checkpointPin) ||
+       !preservesHistory(checkpointBytes,checkpointPin,register,series) ||
+       !matchesRecords(responses,commitBytes,review,source.through,
+         source.exercises.records.map(row=>row.proofRun),series)) return false;
+    if(series){
+      if(series.last && series.last>=register.through) return false;
+      series.last=source.through;
+      // Final coverage includes the just-consumed preview, plus reservations
+      // that never received any build. Both must survive subsequent reviews.
+      const records=[...source.deployments.records];
+      for(const {deploy,proofRun} of source.exercises.records){
+        if(deploy===null) records.push({head:null,deploy:null,proofRun,published_at:null});
+      }
+      // The first allowed observation already names this build. A checkpoint
+      // inside the review window cannot postpone it until the final export.
+      const observed={...register,through:series.firstAt,total:records.length,records};
+      series.observations.push(register,observed,{...observed,through:source.through});
+      series.entries.at(-1).unshift(inventoryPin,coveragePin);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function verifyProofUse(...args){
+  return args.length===12 && matchesUse(...args);
+}
+
+// Copy data properties only. A missing run, sparse tuple or extra field
+// must never be silently skipped while reconstructing the reviewed order.
+function dense(input,min,max){
+  if(types.isProxy(input) || !Array.isArray(input) || Object.getPrototypeOf(input)!==Array.prototype ||
+     input.length<min || input.length>max || Reflect.ownKeys(input).length!==input.length+1)
+    throw new Error('Invalid proof sequence');
+  return Array.from({length:input.length},(_,i)=>{
+    const field=Object.getOwnPropertyDescriptor(input,i);
+    if(!field?.enumerable || !Object.hasOwn(field,'value')) throw new Error('Missing proof record');
+    return field.value;
+  });
+}
+
+// Offline only. Each tuple has the same arguments as verifyProofUse.
+// Replay every reviewed observation, even checkpoints shared by several
+// completed exercises. A final export alone can hide a temporary omission.
+export function verifyProofSequence(bundles,sequencePin){
+  try {
+    if(!hex(sequencePin,64)) return false;
+    const series={used:new Set(),observations:[],entries:[]};
+    for(const bundle of dense(bundles,2,16)){
+      if(!matchesUse(...dense(bundle,12,12),series)) return false;
+    }
+    if(sequencePin!==sha(JSON.stringify(['rva456-sequence-v1',series.entries]))) return false;
+    const ordered=series.observations.sort((a,b)=>a.through<b.through?-1:a.through>b.through?1:0);
+    for(let i=1;i<ordered.length;i++){
+      const earlier=ordered[i-1],later=ordered[i];
+      if(earlier.through===later.through){
+        // Identical cutoffs require identical sets, irrespective of row order.
+        if(earlier.total!==later.total || !retainsRows(earlier,later)) return false;
+      } else if(!preservesCheckpoint(earlier,later)) return false;
+    }
+    return true;
   } catch {
     return false;
   }
