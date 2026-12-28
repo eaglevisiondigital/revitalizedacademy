@@ -108,6 +108,20 @@ function build(origin, output, key = process.env.RVA_R12_PREVIEW_PUBLISHABLE_KEY
 module.exports = { build, preview };
 if (require.main === module) {
   const [, , origin, out] = process.argv;
+  if (origin === '--preview') {
+    const target = path.join(root, 'dist', 'mission-editor');
+    if (fs.existsSync(target)) {
+      // Isolate a previous build from this one. Never reuse another manifest.
+      assert.equal(fs.realpathSync(target), target);
+      const receipt = path.join(target, 'mission-editor-build.json');
+      assert(fs.lstatSync(receipt).isFile());
+      assert.equal(JSON.parse(fs.readFileSync(receipt)).projectRef, projectRef);
+      const backup = fs.mkdtempSync(path.join(root, '.staging-private-338-'));
+      fs.renameSync(target, path.join(backup, 'previous'));
+    }
+    console.log(preview(process.env, target));
+    return;
+  }
   if (!out) throw Error('Usage: node scripts/staging/mission-editor/build.cjs PREVIEW_ORIGIN FRESH_DIRECTORY');
   console.log(build(origin, out));
 }

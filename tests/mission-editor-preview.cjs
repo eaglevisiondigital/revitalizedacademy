@@ -51,3 +51,42 @@ test('all three PR refs ship identical editor files bound to the deploy commit',
     assert.throws(() => build({ ...env, HEAD: ref }, output), /clean output/);
   }
 });
+
+test('the Netlify check compares the eight preview responses and fails on drift', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rva-editor-deploy-'));
+  const cwd = process.cwd();
+  const onSuccess = require('../scripts/staging/mission-editor').onSuccess;
+  const original = process.env;
+  const get = global.fetch;
+  t.after(() => {
+    global.fetch = get;
+    process.env = original;
+    process.chdir(cwd);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const output = path.join(dir, 'dist', 'mission-editor');
+  preview(env, output);
+  process.chdir(dir);
+  process.env = { ...env };
+  const messages = [];
+  const plugin = {
+    constants: { PUBLISH_DIR: output },
+    utils: { status: { show: status => messages.push(status.title) },
+      build: { failPlugin: reason => { throw Error(reason); } } }
+  };
+  const requests = [];
+  global.fetch = async (url, options) => {
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.credentials, 'omit');
+    assert.equal(new URL(url).origin, env.DEPLOY_URL);
+    const name = new URL(url).pathname.slice(1).replace(/\/$/, '/index.html');
+    requests.push(name);
+    return new Response(fs.readFileSync(path.join(output, name)));
+  };
+  await onSuccess(plugin);
+  assert.equal(requests.length, 8);
+  assert.equal(messages.length, 1);
+  global.fetch = async () => new Response('different content');
+  await assert.rejects(onSuccess(plugin), /differs from the build/);
+  assert.equal(messages.length, 1);
+});
