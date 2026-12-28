@@ -166,12 +166,12 @@ test('proof the ordinary d84fb54 preview stays protected in both build and runti
 });
 
 // Independently compared with Netlify metadata and the GitHub check and
-// status histories for all 25 commits through e8e1068. Never infer that
+// status histories for all 26 commits through 2c3ee46. Never infer that
 // this subset covers deleted, unlisted or subsequent previews.
 test('proof the protected deployment to commit mapping matches the reviewed minimum',()=>{
   const pairs=Object.entries(stamp.preserved456).sort();
-  assert.equal(hash('sha256',JSON.stringify(pairs)),'6b1be26ae9a5d6c1db2b8959293504125d1e17a906299b959c9bd88990ea5ea1');
-  assert.equal(pairs.length,25);
+  assert.equal(hash('sha256',JSON.stringify(pairs)),'245acb38252a9539c47be45cb65f275b4fd50e6a867fb5b84942cf86726b79b8');
+  assert.equal(pairs.length,26);
 });
 
 for(const [label,DEPLOY_ID] of [
@@ -305,3 +305,18 @@ for(const [pr,deploy,head] of [
     }
   });
 }
+
+// The ordinary #456 preview built for 2c3ee46 is now part of the minimum.
+const reviewed={deploy:'6b31d027d78e30ad93e0a9a9',head:'2c3ee462ce0c42887d4cfafc316fe781b3bc16c2'};
+test('proof 2c3ee46 rejects reassignment to another ordinary head',()=>{
+  assert.equal(bindingFor(reviewed).head,reviewed.head);
+  assert.throws(()=>bindingFor({...reviewed,head:meta.COMMIT_REF}));
+  assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:reviewed.deploy}));
+});
+
+test('proof 2c3ee46 cannot become a disposable exercise even on the recorded head',()=>{
+  const proofRun=randomUUID();
+  assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID:reviewed.deploy,
+    COMMIT_REF:reviewed.head,RVA_RECOVERY456_DISPOSABLE_RUN:proofRun}));
+  assert.throws(()=>bindingFor({...reviewed,proofRun}));
+});

@@ -1286,3 +1286,101 @@ test('proof streamed decision preserves a healthy reader across split replies an
 test('proof streamed decision fixtures restore the original clock for subsequent suites',()=>{
   assert.equal(Date.now,clockAtImport);
 });
+
+// Give the handler one fragment at a time. A prefetched second fragment
+// would clear the synthetic interruption before the handler could see it.
+function splitRequest(onSplit,restore,closing='}'){
+  const parts=['{',' ',closing];
+  return new ReadableStream({
+    pull(controller){
+      if(parts.length===2) onSplit();
+      if(parts.length===1) restore();
+      if(parts.length) controller.enqueue(Buffer.from(parts.shift()));
+      else controller.close();
+    },
+    cancel:restore,
+  },{highWaterMark:0});
+}
+
+for(const [label,key,changed] of [
+  ['stop','RVA_RECOVERY456_STOP','true'],
+  ['unknown stop','RVA_RECOVERY456_STOP',undefined],
+  ['missing reader','RVA_RECOVERY456_POLICY_READER',undefined],
+  ['unavailable reader','RVA_RECOVERY456_POLICY_READER',new Error('Reader unavailable')],
+  ['different reader','RVA_RECOVERY456_POLICY_READER','other.reader.synthetic'],
+  ['public role change','RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY','changed'],
+  ['collapsed roles','RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY',offlineReader],
+  ['project change','RVA_BILLING_PREVIEW_SUPABASE_URL','https://other.invalid'],
+  ['mode change','RVA_PAYMENTS_MODE','unknown'],
+  ['removed origin','RVA_PAYMENTS_PREVIEW_ORIGINS',''],
+  ['operator change','RVA_RECOVERY456_PROOF_DIGEST','f'.repeat(64)],
+  ['exercise change','RVA_RECOVERY456_DISPOSABLE_RUN',randomUUID()],
+]){
+  for(const [kind,caller,end] of [['valid',undefined,'}'],['rejected','bad','}'],['malformed',undefined,'x']]){
+    test('proof split request holds an observed '+label+' during a '+kind+' request',async t=>{
+      const f=setup(t);
+      f.publish(1);f.state.enabled=true;
+      const resume=await f.pauseSecondRead();
+      const body=splitRequest(()=>f.changes.set(key,changed),()=>f.changes.delete(key),end);
+      const other=await f.request(undefined,caller,body);
+      f.changes.clear();
+      const pending=await resume();
+      assert.deepEqual(pending,denied);
+      assert.deepEqual(other,denied);
+      assert.deepEqual(await f.request(),denied);
+      assert.equal(f.calls.length,2);
+    });
+  }
+}
+
+for(const [section,key,value] of [
+  ['site','id',randomUUID()],['deploy','id','c'.repeat(24)],
+  ['deploy','context','branch-deploy'],['deploy','published',true],
+]){
+  test('proof split request cannot switch '+section+' '+key+' on a bound worker',async t=>{
+    const f=setup(t);
+    f.publish(1);f.state.enabled=true;
+    assert.equal((await f.request()).status,200);
+    const ctx=f.context[section],saved=ctx[key];
+    const body=splitRequest(()=>{ctx[key]=value;},()=>{ctx[key]=saved;});
+    const changed=await f.request(undefined,undefined,body);
+    ctx[key]=saved;
+    assert.deepEqual(changed,denied);
+    assert.deepEqual(await f.request(),denied);
+    assert.equal(f.calls.length,2);
+    assert.equal((await f.request(f.create())).status,200);
+  });
+}
+
+test('proof split request observes a stop before the first reader is enrolled',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const body=splitRequest(()=>f.changes.set('RVA_RECOVERY456_STOP','true'),()=>f.changes.clear());
+  const result=await f.request(undefined,undefined,body);
+  f.changes.clear();
+  assert.deepEqual(result,denied);
+  assert.deepEqual(await f.request(),denied);
+  assert.equal(f.calls.length,0);
+});
+
+test('proof split request from a rejected first caller never binds a reader',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const body=splitRequest(()=>f.changes.set('RVA_RECOVERY456_POLICY_READER','other.reader.synthetic'),
+    ()=>f.changes.clear());
+  assert.deepEqual(await f.request(undefined,'bad',body),denied);
+  assert.equal(f.calls.length,0);
+  assert.equal((await f.request()).status,200);
+});
+
+test('proof split request preserves pending authority when only client input is invalid',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const resume=await f.pauseSecondRead();
+  const body=end=>splitRequest(()=>{},()=>{},end);
+  assert.equal((await f.request(undefined,undefined,body('x'))).status,400);
+  assert.deepEqual(await f.request(undefined,'bad',body('}')),denied);
+  assert.equal((await resume()).status,200);
+  assert.equal(f.calls.length,2);
+  assert.equal((await f.request(undefined,undefined,body('}'))).status,200);
+});

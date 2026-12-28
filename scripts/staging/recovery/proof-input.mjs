@@ -6,7 +6,7 @@ const ambiguousRequest=['range','if-range','if-none-match','if-match','if-modifi
 
 // The proof route has no parameters. Read the original bytes with a hard
 // cap, before a text decoder can strip a mark or replace malformed UTF-8.
-export async function emptyProofRequest(request){
+export async function emptyProofRequest(request,checkBinding){
   const h=request.headers;
   if(ambiguousRequest.some(name=>h.has(name)) ||
       /[^\t\x20-\x7e]/.test(h.get('content-type')??'')) return false;
@@ -17,6 +17,9 @@ export async function emptyProofRequest(request){
   if(!request.body) return false;
   let size=0, stage=0;
   for await(const chunk of request.body){
+    // Sample trusted state before the next pull can restore it. The
+    // request contents never supply the reader or the stop setting.
+    checkBinding?.();
     if(!(chunk instanceof Uint8Array)) return false;
     size+=chunk.byteLength;
     if(size>2048) return false;

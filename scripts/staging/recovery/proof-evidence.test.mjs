@@ -888,3 +888,14 @@ test('proof sealed inventory rejects a legacy v2 digest without the retained reg
     rows.length,rows.map(sha),[]]));
   assert.equal(check(encode(stamp),rows,old),false);
 });
+
+test('proof 2c3ee46 history cannot omit the parent even when both snapshots agree',()=>{
+  const {stamp,check,pinFor,sourceFor,priorFor}=sample();
+  const rows=syntheticHistory().filter(b=>JSON.parse(b).deploy!=='6b31d027d78e30ad93e0a9a9');
+  assert.equal(check(encode(stamp),rows,pinFor(rows),fixtureSeal(sourceFor(rows)),priorFor(rows)),false);
+});
+
+test('proof 2c3ee46 history rejects an otherwise consistent exercise on the preceding preview',()=>{
+  const review={...plan(),head:'2c3ee462ce0c42887d4cfafc316fe781b3bc16c2',deploy:'6b31d027d78e30ad93e0a9a9'};
+  assert.equal(verifyProof(transcript(review),review),false);
+});

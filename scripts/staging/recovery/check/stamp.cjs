@@ -1,5 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
+const {createHash}=require('node:crypto');
 // Minimum set of known ordinary #456 builds. Earlier failed, retired or
 // unlisted builds still need independent coverage at evidence review.
 const preserved456=Object.freeze(require('./preserved-456.json'));
@@ -9,6 +10,12 @@ const siblings=new Set([
   '6b2fb44c8d378eec311eec11','6b2fb4a5948beb8cc4236d0e','6b2fbe8d091ca018ddc808d3', // #457
   '6b2fd39a05b56f40f9c57547','6b2fd57a59d534f6b7b62718', // #458
 ]);
+// Compare the bundled rows with the reviewed minimum before issuing any
+// stamp. A partial bundle must not free a previously reserved preview.
+const reviewed=JSON.stringify([Object.entries(preserved456).sort(),[...siblings].sort()]);
+assert.equal(createHash('sha256').update(reviewed).digest('hex'),
+  'e46e5c44b0796fc2bc73d43c3b89a68e43263ce9791c60ca40695a8b7b68b89e',
+  'Unverified #456 preview inventory');
 const sibling=deploy=>siblings.has(deploy);
 const exerciseId=run=>typeof run==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(run) &&
   /[1-9a-f]/.test(run);
@@ -58,4 +65,4 @@ function buildStamp(e) {
     'Inconsistent disposable preview branch');
   return proofStamp({head,deploy,proofRun});
 }
-module.exports={buildStamp,disposable,ordinaryStamp,proofStamp,preserved456,sibling,exerciseId};
+module.exports=Object.freeze({buildStamp,disposable,ordinaryStamp,proofStamp,preserved456,sibling,exerciseId});

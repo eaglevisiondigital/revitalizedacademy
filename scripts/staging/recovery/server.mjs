@@ -190,12 +190,13 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,build
       }
       let body;
       if(op==='proof'){
-        recheckProofInputs(env,context,build,observeProof);
+        const checkBinding=()=>recheckProofInputs(env,context,build,observeProof);
+        checkBinding();
         requireThat(request.url===alias+'/api/recovery/proof' && !request.headers.has('cookie'),403,'denied');
         try{
-          requireThat(await emptyProofRequest(request),400,'invalid_request');
+          requireThat(await emptyProofRequest(request,checkBinding),400,'invalid_request');
         }finally{
-          recheckProofInputs(env,context,build,observeProof);
+          checkBinding();
         }
       }else if(op!=='webhook'){
         requireThat(Number(request.headers.get('content-length'))<=2048,413,'invalid_request');

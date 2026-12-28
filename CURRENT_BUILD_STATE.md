@@ -1,3 +1,7 @@
+## Draft #456 · Preview inventory and partial requests · Dec 27, 2026
+
+The [offline metadata comparison](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) matched 26 #456 commits and 26 unpublished previews through `2c3ee46`. A fingerprint covers the ordinary pairs and five excluded sibling IDs. The nonbilling worker checks for a local stop and changes to an existing reader as each request fragment arrives. The offline build requires 569 focused and 41 other checks. Complete history and existing preview reader binding remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Both SQL overlays are unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B remain held for David.
+
 ## Draft #456 · Preview ownership and streamed reader decisions · Dec 27, 2026
 
 The [offline reviewer](docs/engineering/recovery-test-20261226.md#offline-authority-and-denial-tests) binds the inventory to the exact earlier register. The verified minimum covers 25 ordinary #456 deployments through `e8e1068` and excludes five known sibling previews. The proof worker rechecks trusted settings as each response arrives. The build requires 486 focused and 41 other offline checks. Complete history and existing preview reader binding remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Both SQL files are unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B remain held for David.
