@@ -99,8 +99,13 @@ module.exports=async function walk({page,role,origin,fixture,shot,verifyDeploy})
     check(nav?.ok()&&nav.headers()['x-nf-request-id']&&page.url()===url,'UNVERIFIED_CALENDAR');
     if(status==='cancelled')slot.reloadRequest=nav.headers()['x-nf-request-id'];
     await page.locator('#portal-view.ra-shell-ready:not(.hidden)').waitFor();
-    await page.waitForFunction(id=>window.RA_PORTAL?.currentStaffRole?.()==='coach'&&
-      window.RA_PORTAL.currentUserId()===id&&window.RA_PORTAL.staffDirectory().some(s=>s.user_id===id),coach.id);
+    await page.waitForFunction(({id,key})=>{
+      const p=window.RA_PORTAL;
+      return p?.currentStaffRole?.()==='coach'&&p.currentUserId()===id&&
+        p.staffDirectory().some(s=>s.user_id===id)&&p.hasPermission(key)===true&&
+        p.isStaffSessionCurrent(p.captureStaffSession())&&
+        document.getElementById('staff-role')?.textContent.trim().toLowerCase()==='coach';
+    },{id:coach.id,key:slot.type==='coaching_session'?'coaching.manage':'crm.manage'});
     await identify(slot.type);
     await page.locator('#team-calendar-panel').waitFor();
     const {date,day,time}=await page.evaluate(start=>{
