@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {verifyProof,verifyProofRecords,verifyProofUse} from './check/proof-evidence.mjs';
-import {syntheticHistory,fixturePin} from './check/history-fixture.mjs';
+import {syntheticHistory,fixturePin,fixtureSource,fixtureSeal} from './check/history-fixture.mjs';
 
 // Purely fictional records on a fixed clock.
 const time=ms=>new Date(ms).toISOString();
@@ -324,8 +324,10 @@ function sample(){
   const {commit,...responses}=transcript(review);
   const originals=Object.fromEntries(Object.entries(responses).map(([name,r])=>[name,encode(r)]));
   const pinFor=(history,build=encode(stamp),plan=encode(review))=>fixturePin(build,plan,history);
-  const check=(build,history,pin)=>verifyProofUse(originals,encode(commit),encode(review),build,history,pin);
-  return {stamp,check,pinFor,review};
+  const sourceFor=(rows=syntheticHistory())=>fixtureSource(stamp,review,rows);
+  const check=(build,history,pin,source=fixtureSeal(sourceFor()))=>
+    verifyProofUse(originals,encode(commit),encode(review),build,history,pin,...source);
+  return {stamp,check,pinFor,review,sourceFor};
 }
 
 test('proof the independently supplied build must be disposable and match the entire review',()=>{
@@ -356,10 +358,10 @@ test('proof an exercise cannot be reused on a different deploy even without prio
 });
 
 test('proof the same source can have distinct ordinary and disposable builds',()=>{
-  const {stamp,check,pinFor}=sample();
+  const {stamp,check,pinFor,sourceFor}=sample();
   const earlier=[...syntheticHistory(),encode({head:stamp.head,deploy:'f'.repeat(24)}),
     encode({...stamp,deploy:'e'.repeat(24),proofRun:randomUUID()})];
-  assert.equal(check(encode(stamp),earlier,pinFor(earlier)),true);
+  assert.equal(check(encode(stamp),earlier,pinFor(earlier),fixtureSeal(sourceFor(earlier))),true);
   const reused=[...earlier,encode(stamp)];
   assert.equal(check(encode(stamp),reused,pinFor(reused)),false);
 });
@@ -411,7 +413,9 @@ test('proof history needs an independent exact review pin',()=>{
 test('proof a matching digest cannot authorize empty or incomplete known history',()=>{
   const {stamp,check,pinFor}=sample();
   const history=syntheticHistory();
-  assert.equal(history.length,12);
+  // Preserve the original minimum here. The contract suite separately
+  // pins the exact current count and digest of all reviewed pairs.
+  assert.ok(history.length>=12);
   for(const rows of [[],...history.map((_,i)=>history.toSpliced(i,1))])
     assert.equal(check(encode(stamp),rows,pinFor(rows)),false);
 });
@@ -430,15 +434,16 @@ test('proof padding and changed known heads never satisfy the preserved minimum'
 });
 
 test('proof the reviewed history covers unknown builds and exact bytes in order',()=>{
-  const {stamp,check,pinFor}=sample(),build=encode(stamp);
+  const {stamp,check,pinFor,sourceFor}=sample(),build=encode(stamp);
   const extra={head:'c'.repeat(40),deploy:'f'.repeat(24)};
   const history=[...syntheticHistory(),encode(extra)],pin=pinFor(history);
-  assert.equal(check(build,history,pin),true);
+  const source=fixtureSeal(sourceFor(history));
+  assert.equal(check(build,history,pin,source),true);
   for(const changed of [history.slice(0,-1),history.toReversed(),
     history.with(-1,encode({...extra,deploy:'e'.repeat(24)})),
     history.with(-1,Buffer.concat([encode(extra),Buffer.from('\n')]))])
-    assert.equal(check(build,changed,pin),false);
-  assert.equal(check(Buffer.concat([build,Buffer.from(' ')]),history,pin),false);
+    assert.equal(check(build,changed,pin,source),false);
+  assert.equal(check(Buffer.concat([build,Buffer.from(' ')]),history,pin,source),false);
 });
 
 test('proof repeated prior deploys across heads or purposes deny even with a matching pin',()=>{
@@ -487,4 +492,168 @@ test('proof an exact pin never excuses duplicate fields or invalid build records
     const history=[...syntheticHistory(),extra];
     assert.equal(check(encode(stamp),history,pinFor(history)),false);
   }
+});
+
+// Capture the independent source first. Re-pin each submitted inventory
+// after modification so the separate comparison must carry the denial.
+function coverage(){
+  const {stamp,check,pinFor,sourceFor}=sample();
+  const extra={deploy:'c'.repeat(24),head:stamp.head,proofRun:randomUUID()};
+  const ordinary={deploy:'d'.repeat(24),head:stamp.head};
+  const history=[...syntheticHistory(),encode(ordinary),encode(extra)];
+  const source=sourceFor(history);
+  const run=(rows=history,evidence=fixtureSeal(source))=>
+    check(encode(stamp),rows,pinFor(rows),evidence);
+  return {stamp,history,source,run,extra,ordinary};
+}
+
+test('proof inventory alone gives no coverage even with the correct prior digest',()=>{
+  const {run}=coverage();
+  assert.equal(run(undefined,[]),false);
+});
+
+test('proof coverage accepts distinct deployments on the same commit and unbuilt retired IDs',()=>{
+  const {source,run}=coverage();
+  source.exercises.records.push({deploy:null,proofRun:randomUUID()});
+  source.exercises.total++;
+  source.deployments.records.reverse();
+  source.exercises.records.reverse();
+  assert.equal(run(),true);
+});
+
+test('proof coverage bytes and their separate digest must both match exactly',()=>{
+  const {run,source}=coverage(),[bytes,pin]=fixtureSeal(source);
+  for(const evidence of [[bytes],[source,pin],[bytes,[pin]],[bytes,pin.toUpperCase()],
+    [bytes,'0'.repeat(64)],[Buffer.concat([bytes,Buffer.from('\n')]),pin]])
+    assert.equal(run(undefined,evidence),false);
+});
+
+test('proof the independent source rejects ambiguous original bytes despite matching hashes',()=>{
+  const {source,run}=coverage();
+  const raw=JSON.stringify(source);
+  for(const candidate of ['\ufeff'+raw,raw.replace('"pr":456','"pr":456,"pr":456'),
+    raw.replace('"complete":true','"complete":false,"compl\\u0065te":true'),
+    raw.replace('"version":1','"version":1.0'),raw+' '.repeat(32769),raw.slice(0,-1)])
+    assert.equal(run(undefined,fixtureSeal(Buffer.from(candidate))),false);
+});
+
+for(const [field,drift] of Object.entries({version:2,repository:'other/repository',branch:'main',
+  pr:457,site:randomUUID(),context:'production',project:'other',build_sha256:'a'.repeat(64),review_sha256:'b'.repeat(64)})){
+  test('proof source alignment requires the reviewed '+field,()=>{
+    const {source,run}=coverage();
+    source[field]=drift;
+    assert.equal(run(),false);
+    delete source[field];
+    assert.equal(run(),false);
+  });
+}
+
+test('proof inventory cutoff must cover even the last cold stop observation',()=>{
+  const {source,run}=coverage();
+  source.through=time(9400);
+  assert.equal(run(),true);
+  for(const invalid of [time(9399),time(9100),time(600001),null,'2000-01-01T00:00:09.4Z']){
+    source.through=invalid;
+    assert.equal(run(),false);
+  }
+});
+
+for(const kind of ['deployments','exercises']){
+  test('proof source denies incomplete or paginated '+kind,()=>{
+    const {run,source}=coverage(),ledger=source[kind];
+    for(const patch of [{complete:false},{complete:'true'},{complete:undefined},
+        {next:'another-page'},{next:undefined},{next:''},{total:ledger.total+1},
+        {total:String(ledger.total)},{records:{}},{partial:true}]){
+      source[kind]={...ledger,...patch};
+      assert.equal(run(),false);
+    }
+  });
+  test('proof missing '+kind+' cannot disappear by adjusting the reported total',()=>{
+    const {run,source}=coverage(),ledger=source[kind];
+    for(const i of [0,ledger.total-1]){
+      source[kind]={...ledger,records:ledger.records.toSpliced(i,1),total:ledger.total-1};
+      assert.equal(run(),false);
+    }
+  });
+  test('proof duplicate entries cannot pad '+kind+' back to the declared total',()=>{
+    const {run,source}=coverage(),ledger=source[kind];
+    ledger.records[0]=ledger.records.at(-1);
+    assert.equal(run(),false);
+  });
+}
+
+test('proof a prior exercise with no stamp cannot reuse the new exercise ID',()=>{
+  const {stamp,run,source}=coverage();
+  source.exercises.records.push({deploy:null,proofRun:stamp.proofRun});
+  source.exercises.total++;
+  assert.equal(run(),false);
+});
+
+test('proof a retired exercise may not be assigned to the wrong historical deployment',()=>{
+  const {ordinary,run,source}=coverage();
+  source.exercises.records[0].deploy=ordinary.deploy;
+  assert.equal(run(),false);
+});
+
+test('proof invalid reservation identifiers cannot be treated as unassigned history',()=>{
+  const {run,source}=coverage();
+  const r={deploy:null,proofRun:randomUUID()};
+  source.exercises.records.push(r);
+  source.exercises.total++;
+  for(const id of [null,'',undefined,'00000000-0000-0000-0000-000000000000',[randomUUID()]]){
+    r.proofRun=id;
+    assert.equal(run(),false);
+  }
+});
+
+test('proof a retired disposable build cannot be reclassified as ordinary',()=>{
+  const {run,history,extra}=coverage();
+  assert.equal(run(history.with(-1,encode({head:extra.head,deploy:extra.deploy}))),false);
+});
+
+test('proof dropping a same-head rebuild fails even when the submitted list is freshly pinned',()=>{
+  const {run,history}=coverage();
+  assert.equal(run(history.toSpliced(-2,1)),false);
+});
+
+test('proof changing an unknown deployment or commit fails even with a new inventory pin',()=>{
+  const {history,ordinary,run}=coverage();
+  for(const drift of [{head:'e'.repeat(40)},{deploy:'e'.repeat(24)},{proofRun:randomUUID()}])
+    assert.equal(run(history.with(-2,encode({...ordinary,...drift}))),false);
+});
+
+test('proof a source cannot conceal a second deployment of an exercise',()=>{
+  const {source,extra,ordinary,run}=coverage();
+  source.deployments.records.find(r=>r.deploy===ordinary.deploy).proofRun=extra.proofRun;
+  assert.equal(run(),false);
+});
+
+test('proof an extra stamp without a corresponding deployment is inconclusive',()=>{
+  const {history,run,ordinary}=coverage();
+  assert.equal(run([...history,encode({...ordinary,deploy:'e'.repeat(24)})]),false);
+});
+
+test('proof deployment metadata must explicitly distinguish ordinary and disposable roles',()=>{
+  const {source,run}=coverage();
+  const row=source.deployments.records[0];
+  for(const proofRun of [undefined,'',false,'ordinary']){
+    row.proofRun=proofRun;
+    assert.equal(run(),false);
+  }
+});
+
+test('proof coverage rejects a published or ambiguous source row even on the current build',()=>{
+  for(const index of [0,-1]){
+    const {source,run}=coverage();
+    const row=source.deployments.records.at(index);
+    for(const published_at of [time(3000),undefined,false]){
+      row.published_at=published_at;
+      assert.equal(run(),false);
+    }
+  }
+});
+
+test('proof a source for another exercise cannot be transplanted onto this review',()=>{
+  const first=coverage(),second=coverage();
+  assert.equal(second.run(undefined,fixtureSeal(first.source)),false);
 });

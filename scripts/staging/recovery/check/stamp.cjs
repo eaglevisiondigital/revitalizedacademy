@@ -1,14 +1,16 @@
 'use strict';
 const assert=require('node:assert/strict');
-// Known ordinary #456 builds are a minimum, not an exhaustive deployment log.
+// Minimum set of known ordinary #456 builds. Earlier failed, retired or
+// unlisted builds still need independent coverage at evidence review.
 const preserved456=Object.freeze(require('./preserved-456.json'));
 // Independent event and reporting previews on the same site.
 const sibling=deploy=>deploy==='6b2fbe8d091ca018ddc808d3' || deploy==='6b2fd57a59d534f6b7b62718';
+const exerciseId=run=>typeof run==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(run) &&
+  /[1-9a-f]/.test(run);
 function disposable(run,deploy,head) {
   return typeof head==='string' && /^[a-f0-9]{40}$/.test(head) && /[1-9a-f]/.test(head) &&
     typeof deploy==='string' && /^[a-f0-9]{24}$/.test(deploy) && /[1-9a-f]/.test(deploy) &&
-    typeof run==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(run) &&
-    /[1-9a-f]/.test(run) && !Object.hasOwn(preserved456,deploy) && !sibling(deploy);
+    exerciseId(run) && !Object.hasOwn(preserved456,deploy) && !sibling(deploy);
 }
 // Read only the named build fields. Inherited values, getters and implicit
 // string conversion must never supply an identity or opt into a proof.
@@ -36,9 +38,11 @@ function buildStamp(e) {
     field(e,'SITE_ID')==='ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06' &&
     /^[0-9a-f]{40}$/.test(head) && /^[0-9a-f]{24}$/.test(deploy));
   const proofRun=field(e,'RVA_RECOVERY456_DISPOSABLE_RUN');
+  assert(!sibling(deploy) && (!Object.hasOwn(preserved456,deploy) || preserved456[deploy]===head),
+    'Conflicting preview identity');
   if(proofRun===undefined) return Object.freeze({head,deploy});
   assert((source===undefined || source===branch) && (fallback===undefined || fallback===branch),
     'Inconsistent disposable preview branch');
   return proofStamp({head,deploy,proofRun});
 }
-module.exports={buildStamp,disposable,proofStamp,preserved456,sibling};
+module.exports={buildStamp,disposable,proofStamp,preserved456,sibling,exerciseId};

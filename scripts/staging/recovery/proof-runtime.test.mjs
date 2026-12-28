@@ -7,7 +7,7 @@ import {authority,base,site,uuid} from './authority.mjs';
 import {alias} from './mail.mjs';
 import {decisionURL,offlineReader} from './check/offline-policy.mjs';
 import {verifyProof,verifyProofRecords,verifyProofUse} from './check/proof-evidence.mjs';
-import {syntheticHistory,fixturePin} from './check/history-fixture.mjs';
+import {syntheticHistory,fixturePin,fixtureSource,fixtureSeal} from './check/history-fixture.mjs';
 
 const digest=s=>hash('sha256',s);
 // Synthetic clock and transaction model only. No data files, platform
@@ -918,7 +918,8 @@ test('proof a disconnected rotation and stop match their own build exactly once 
   const responses=Object.fromEntries(Object.entries(stages).map(([k,v])=>[k,encode(v)]));
   const prior=syntheticHistory();
   const pin=fixturePin(encode(build),encode(review),prior);
-  const matches=history=>verifyProofUse(responses,encode(commit),encode(review),encode(build),history,pin);
+  const source=fixtureSeal(fixtureSource(build,review,prior));
+  const matches=history=>verifyProofUse(responses,encode(commit),encode(review),encode(build),history,pin,...source);
   assert.equal(matches(prior),true);
   assert.equal(matches([...prior,encode(build)]),false);
   responses.cold=responses.warm;

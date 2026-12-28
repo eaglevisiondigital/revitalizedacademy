@@ -44,12 +44,13 @@ function readRecord(bytes) {
   return uniqueProofObject(raw);
 }
 
-function matchesRecords(responses,commitBytes,review) {
+function matchesRecords(responses,commitBytes,review,through) {
   const names=Object.keys(stages);
   if (!shape(responses,names)) return false;
   const transcript={commit:readRecord(commitBytes)};
   for (const name of names) transcript[name]=readRecord(responses[name]);
-  return verifyProof(transcript,review);
+  return verifyProof(transcript,review) &&
+    (through===undefined || transcript.cold.body.reads[0].observed_at<=through);
 }
 
 export function verifyProofRecords(responses,commitBytes,reviewBytes) {
@@ -68,11 +69,52 @@ function snapshot(bytes) {
   return Buffer.from(bytes);
 }
 
-function matchesInventory(build,history,buildHash,reviewHash,pin) {
+function complete(ledger){
+  return shape(ledger,['complete','next','total','records']) && ledger.complete===true &&
+    ledger.next===null && Array.isArray(ledger.records) && ledger.records.length===ledger.total;
+}
+
+// These are two independent lists from the review, not assertions on the
+// submitted stamps. Include abandoned reservations even without a deploy.
+function matchesCoverage(source,deploys){
+  const {deployments,exercises}=source;
+  if(deployments.total!==deploys.size) return false;
+  const reservations=new Map();
+  for(const row of exercises.records){
+    if(!shape(row,['proofRun','deploy']) || !stamp.exerciseId(row.proofRun) ||
+        reservations.has(row.proofRun)) return false;
+    if(row.deploy!==null && deploys.get(row.deploy)?.proofRun!==row.proofRun) return false;
+    reservations.set(row.proofRun,row.deploy);
+  }
+  // Consume each exact deployment once. Distinct rebuilds may share a head.
+  for(const row of deployments.records){
+    if(!shape(row,['head','deploy','proofRun','published_at']) || row.published_at!==null) return false;
+    const expected=deploys.get(row.deploy);
+    if(!expected || row.head!==expected.head || row.proofRun!==expected.proofRun ||
+        (row.proofRun!==null && reservations.get(row.proofRun)!==row.deploy)) return false;
+    deploys.delete(row.deploy);
+  }
+  return deploys.size===0;
+}
+
+function scopedSource(source,buildHash,reviewHash,review){
+  return shape(source,['version','repository','pr','branch','site','context','project',
+    'build_sha256','review_sha256','through','deployments','exercises']) &&
+    source.version===1 && source.repository==='eaglevisiondigital/revitalizedacademy' &&
+    source.pr===456 && source.branch==='codex/rva-recovery-test-20261226' &&
+    source.site==='ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06' && source.context==='deploy-preview' &&
+    source.project==='nqijwrtgnivvkocwqkmh' &&
+    source.build_sha256===buildHash && source.review_sha256===reviewHash &&
+    utc(source.through) && source.through<=review.expires_at &&
+    complete(source.deployments) && complete(source.exercises);
+}
+
+function matchesInventory(build,history,source,pin) {
   const required=new Set(Object.keys(stamp.preserved456));
   if(!Array.isArray(history) || Object.getPrototypeOf(history)!==Array.prototype ||
+     history.length>=32768 ||
      history.length<required.size || Reflect.ownKeys(history).length!==history.length+1) return false;
-  const deploys=new Set([build.deploy]),exercises=new Set([build.proofRun]),digests=[];
+  const deploys=new Map([[build.deploy,build]]),exercises=new Set([build.proofRun]),digests=[];
   const count=history.length;
   for(let i=0;i<count;i++){
     const d=Object.getOwnPropertyDescriptor(history,i);
@@ -82,31 +124,38 @@ function matchesInventory(build,history,buildHash,reviewHash,pin) {
     const {head,deploy}=prior;
     if(!hex(head,40) || !/[1-9a-f]/.test(head) || !hex(deploy,24) || !/[1-9a-f]/.test(deploy) ||
        stamp.sibling(deploy) || deploys.has(deploy)) return false;
-    deploys.add(deploy);
     if(required.delete(deploy) && stamp.preserved456[deploy]!==head) return false;
+    let proofRun=null;
     if(!shape(prior,['head','deploy'])){
-      const {proofRun}=stamp.proofStamp(prior);
+      proofRun=stamp.proofStamp(prior).proofRun;
       if(exercises.has(proofRun)) return false;
       exercises.add(proofRun);
     }
+    deploys.set(deploy,{head,proofRun});
     digests.push(sha(bytes));
   }
   return required.size===0 &&
-    pin===sha(JSON.stringify(['rva456-history-v1',buildHash,reviewHash,count,digests]));
+    pin===sha(JSON.stringify(['rva456-history-v1',source.build_sha256,source.review_sha256,count,digests])) &&
+    matchesCoverage(source,deploys);
 }
 
 // Disconnected comparison only. This does not reserve an exercise, prove
 // that the source archive was complete or authorize a hosted operation.
-export function verifyProofUse(responses,commitBytes,reviewBytes,buildBytes,priorBuilds,inventoryPin) {
+export function verifyProofUse(responses,commitBytes,reviewBytes,buildBytes,priorBuilds,inventoryPin,
+    coverageBytes,coveragePin) {
   try {
-    if(!hex(inventoryPin,64)) return false;
+    if(!hex(inventoryPin,64) || !hex(coveragePin,64)) return false;
+    const coverage=snapshot(coverageBytes);
+    if(sha(coverage)!==coveragePin) return false;
+    const source=readRecord(coverage);
     const current=snapshot(buildBytes),plan=snapshot(reviewBytes);
     const build=stamp.proofStamp(readRecord(current));
     const review=readRecord(plan);
     if(build.deploy!==review.deploy || build.head!==review.head ||
        build.proofRun!==review.exercise_id) return false;
-    return matchesInventory(build,priorBuilds,sha(current),sha(plan),inventoryPin) &&
-      matchesRecords(responses,commitBytes,review);
+    return scopedSource(source,sha(current),sha(plan),review) &&
+      matchesInventory(build,priorBuilds,source,inventoryPin) &&
+      matchesRecords(responses,commitBytes,review,source.through);
   } catch {
     return false;
   }

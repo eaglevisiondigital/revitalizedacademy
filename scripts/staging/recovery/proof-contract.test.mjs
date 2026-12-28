@@ -63,9 +63,9 @@ test('proof terminal source has no stop-time surrogate, approval payload or bill
 
 test('proof the previous ordinary preview is excluded and the build cannot supply runtime reader evidence',()=>{
   const DEPLOY_ID='6b31568fe07c6a56efb02878';
-  const settings={...meta,DEPLOY_ID,RVA_RECOVERY456_POLICY_READER:'offline.reader.synthetic',
+  const settings={...meta,DEPLOY_ID,COMMIT_REF:stamp.preserved456[DEPLOY_ID],RVA_RECOVERY456_POLICY_READER:'offline.reader.synthetic',
     RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY:'synthetic'};
-  assert.deepEqual(stamp.buildStamp(settings),{head:meta.COMMIT_REF,deploy:DEPLOY_ID});
+  assert.deepEqual(stamp.buildStamp(settings),{head:settings.COMMIT_REF,deploy:DEPLOY_ID});
   assert.throws(()=>stamp.buildStamp({...settings,RVA_RECOVERY456_DISPOSABLE_RUN:randomUUID()}));
   const entry=readFileSync(new URL('./functions/recovery.mjs',import.meta.url),'utf8');
   assert.ok(entry.includes('handler(request,context,Netlify.env)'));
@@ -163,4 +163,37 @@ test('proof the ordinary d84fb54 preview stays protected in both build and runti
   const normal=stamp.buildStamp(cfg);
   assert.throws(()=>stamp.buildStamp({...cfg,RVA_RECOVERY456_DISPOSABLE_RUN:randomUUID()}));
   assert.throws(()=>bindingFor({...normal,proofRun:randomUUID()}));
+});
+
+// Independently compared with Netlify metadata and the GitHub check and
+// status histories for all 22 commits through b2d6a61. Never infer that
+// this subset covers deleted, unlisted or subsequent previews.
+test('proof the protected deployment to commit mapping matches the reviewed minimum',()=>{
+  const pairs=Object.entries(stamp.preserved456).sort();
+  assert.equal(hash('sha256',JSON.stringify(pairs)),'614bb26cdb506216f4cb2bea3c386049322b6f3e68214e2d32712c77f1af2b27');
+  assert.equal(pairs.length,22);
+});
+
+for(const [label,DEPLOY_ID] of [
+  ['the first PR commit','6b2fac1883d1475b518541ca'],['the pre-hardening head','6b2fdbdbfcd8b4b6157234a8'],
+  ['the accepted b2d6a61 preview','6b31aa9fd09ff967a8de737c'],
+]){
+  test('proof disposable use excludes '+label+' even under another commit',()=>{
+    const proofRun=randomUUID();
+    assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID,RVA_RECOVERY456_DISPOSABLE_RUN:proofRun}));
+    assert.throws(()=>bindingFor({head:meta.COMMIT_REF,deploy:DEPLOY_ID,proofRun}));
+  });
+}
+
+test('proof all protected previews are ordinary only at their recorded heads',()=>{
+  for(const [DEPLOY_ID,COMMIT_REF] of Object.entries(stamp.preserved456)){
+    assert.deepEqual(stamp.buildStamp({...meta,DEPLOY_ID,COMMIT_REF}),{deploy:DEPLOY_ID,head:COMMIT_REF});
+    assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID,COMMIT_REF,RVA_RECOVERY456_DISPOSABLE_RUN:randomUUID()}));
+    assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID}));
+  }
+});
+
+test('proof an ordinary stamp cannot borrow an event or reporting deployment',()=>{
+  for(const DEPLOY_ID of ['6b2fbe8d091ca018ddc808d3','6b2fd57a59d534f6b7b62718'])
+    assert.throws(()=>stamp.buildStamp({...meta,DEPLOY_ID}));
 });
