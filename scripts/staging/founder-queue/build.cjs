@@ -65,7 +65,9 @@ function addMatrixPages(assets, config) {
       .replace(/<head>/i, '<head>\n<script src="/runtime-config.js"></script>\n<script src="/js/environment.js"></script>')
       .replace('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js', '/js/supabase.min.js')
       .replace(/\s(?:data-netlify|netlify)(?:="true")?(?=\s|>)/g, '');
-    assets.set(file, html);
+    // The site's permanent /webinar redirect stays intact. Keep this legacy
+    // layout available for artwork review under a TEST-only URL.
+    assets.set(file === 'webinar.html' ? 'matrix-webinar.html' : file, html);
     for (const [, src] of html.matchAll(/\b(?:src|href|poster)="([^"]+)"/g)) {
       if (src.startsWith('data:')) continue;
       const url = new URL(src, config.appOrigin + '/' + file);

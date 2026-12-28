@@ -113,6 +113,7 @@ test('the Matrix preview uses the pinned TEST queue, local SDK and authenticated
   assert.equal(build(env,output).projectRef,'ferlxtisjxdvkjkgkqiy');
   const built=name=>fs.readFileSync(path.join(output,name),'utf8');
   assert.match(built('index.html'),/longevity-matrix-mk11.svg/);
+  assert.match(built('matrix-webinar.html'),/longevity-matrix-mk11.svg/);
   assert.equal(built(art),read(art));
   assert.match(built('runtime-config.js'),/"paymentMode":"synthetic"/);
   assert.match(built('portal/v3-founder-review/founder.js'),/v4Answers/);

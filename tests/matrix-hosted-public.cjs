@@ -35,9 +35,10 @@ async function run(commit,executablePath) {
       const request=route.request(),url=new URL(request.url());
       return url.origin===origin && request.method()==='GET' ? route.continue() : route.abort();
     });
-    for(const path of ['/','/webinar.html','/member/roadmap/','/portal/']) {
+    for(const path of ['/','/matrix-webinar.html','/families.html','/member/roadmap/','/portal/']) {
       const res=await page.goto(origin+path,{waitUntil:'domcontentloaded'});
-      assert(res.ok() && new URL(page.url()).origin===origin);
+      assert(res.ok() && new URL(page.url()).origin===origin, path+' HTTP '+res.status());
+      console.log('Preview route',path,res.status());
       assert(await page.evaluate(ref=>window.RVA_ENV?.projectRef===ref &&
         window.RVA_ENV.environment==='staging' && window.RVA_ENV.paymentMode==='synthetic',projectRef));
       if(path==='/portal/') {
@@ -46,6 +47,9 @@ async function run(commit,executablePath) {
       } else if(path==='/member/roadmap/') {
         await page.getByText('Sign in through your account to continue.',{exact:true}).waitFor();
         assert(!await page.locator('.roadmap-matrix').count());
+      } else if(path==='/families.html') {
+        assert.deepEqual(await page.locator('#family-matrix strong').allTextContents(),
+          ['Cellular Hydration','Cellular Detoxification','Cellular Nourishment','Cellular Regeneration']);
       } else {
         const section=page.locator('.matrix-approved-layout,.wf-matrix-grid');
         await section.locator('img[src$="mk11.svg"]').evaluate(img=>img.decode());

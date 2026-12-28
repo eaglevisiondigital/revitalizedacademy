@@ -82,7 +82,7 @@ module.exports = async function walk({browser,origin,accounts,receipt,proof}) {
         assert(!await page.locator('[data-v4-viewer],[data-v4-body],[data-v4-answers]').count());
         await proof('member',matrix);
         receipt.memberOrder=principles;
-        for(const [path,section] of [['/','.matrix-approved-layout'],['/webinar.html','.wf-matrix-grid']]) {
+        for(const [path,section] of [['/','.matrix-approved-layout'],['/matrix-webinar.html','.wf-matrix-grid']]) {
           stage('Matrix '+path);
           await visit(path);
           await image(page.locator(section+' img[src$="mk11.svg"]'));
