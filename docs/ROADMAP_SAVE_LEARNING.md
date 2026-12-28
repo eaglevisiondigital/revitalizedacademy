@@ -15,7 +15,17 @@ The staff save service accepts subsequent text edits. Any eventual serving integ
 
 The default test command includes synthetic output, Founder viewer and public route checks. For full generator and private worker regressions, set `RVA_FEEDBACK_DIR` to the private directory with the two pinned attachments and verified question receipt, then run `npm run test:roadmap-outputs`. The private-input exercises use fictional responses. Never commit the attachments, intake, held reports or private job receipts.
 
+### Driver chart
+
+In the Founder review Overview, select a numbered sector or a Driver name to open its card. The chart follows the MK11 artwork clockwise. Energized is at the top, Refined at the right, Athletic at the bottom and Organized at the left. The numbers match the assessment, so Drivers 07 to 09 appear on the right and 04 to 06 at the bottom.
+
+The chart uses the [Founder workbook’s proposed Driver colors](../VITALITY-ROADMAP-FOUNDER-SCORING-WORKBOOK.md) for display only. Red covers 0 to 49, amber 50 to 79 and green 80 to 100. A zero keeps its colored marker with no filled bar. The chart reads the saved scores, including the overall score. It assigns no health stages and recalculates no scores.
+
 ### Driver source answers
+
+In Founder Roadmap review, choose **12 Drivers**, open a Driver and select **Source answers**. Select it again to hide the list. Each list starts closed and works independently. **Open in Overview** goes to that Driver's copy in the Founder notes. For older versions that only have answers in the notes, the card shows those saved rows. Opening a list makes no request and saves no change.
+
+Run `node --test tests/founder-queue.cjs` to check all 12 controls against 144 fictional answer rows without loading a private document. The test also opens two lists at once, closes each separately and checks that the original text is intact.
 
 Give `HeldReview` the complete active Adult questionnaire as a mapping from field IDs to ordered lists of submitted values. Bind it to the same verified submission used for scoring. An integer response such as zero keeps its original value in the input digest and displays as a number. A list of selected citations is insufficient. Supply the coaching text, 12 clean cards and Founder notes without any answer lists. The generator owns those lists. Historical one-case scripts that hand-wrote lists must use their archived code for historical reproduction.
 

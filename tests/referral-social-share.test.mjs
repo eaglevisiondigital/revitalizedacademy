@@ -201,9 +201,9 @@ test("allows browser redirects, touch attribution, and first-touch retention to 
   assert.equal(touches.size, 1);
 });
 
-test("all advertised share images match the supplied 1254×1254 PNGs", async () => {
+test("all advertised share images match the MK11 invitation and original campaign PNGs", async () => {
   const hashes = {
-    website: "75eb7e23a11c2ab74b79b9581367651766711de98c66edec0924b3a1e93cbce3",
+    website: "ea03d8a5e922d4046257290bc505d5793a929c11d197d999038aaddecfb646f0",
     "health-hope-live": "3aa85d3042585f4f29dd536a5a10461b5cd765d5806d36b801f6f2912bd57507",
     "vitality-roadmap": "5230c82fa48dd667bcbc72a3662304ea175f25923b4e96f177a6b2dcc3c908b5",
   };

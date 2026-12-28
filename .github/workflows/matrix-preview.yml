@@ -1,0 +1,32 @@
+name: MK11 public preview and signed-out gates
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: >-
+      github.repository == 'eaglevisiondigital/revitalizedacademy' &&
+      github.event.pull_request.number == 461 &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'codex/rva-matrix-chart-dropdown-20261227'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --prefix "$RUNNER_TEMP/public-browser" --ignore-scripts --no-package-lock --no-save playwright-core@1.56.1
+      - name: Compare the hosted assets and check the public website in Chrome
+        run: NODE_PATH="$RUNNER_TEMP/public-browser/node_modules" node tests/matrix-hosted-public.cjs "${{ github.event.pull_request.head.sha }}" "$(command -v google-chrome)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: matrix-public-check
+          path: matrix-public-check
+          if-no-files-found: error
+          retention-days: 14

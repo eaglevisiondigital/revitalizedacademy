@@ -170,7 +170,21 @@
       card.append(empty(document, 'No Roadmap journey is recorded for your account.'));
       journeys.append(card);
     }
-    body.append(overview, journeys);
+    // Public educational artwork only. This does not read a report or any scores.
+    const matrix = element(document, 'section', 'roadmap-card roadmap-matrix');
+    const caption = element(document, 'div');
+    caption.append(heading(document, 'h2', 'The Longevity Matrix'));
+    const principles = element(document, 'ol');
+    for (const name of ['Cellular Hydration', 'Cellular Detoxification', 'Cellular Nourishment', 'Cellular Regeneration']) {
+      principles.append(element(document, 'li', '', name));
+    }
+    caption.append(principles);
+    const diagram = element(document, 'img');
+    diagram.src = '/assets/images/longevity-matrix-mk11.svg';
+    diagram.alt = 'Clockwise from the top. Energized, Refined, Athletic and Organized.';
+    diagram.width = diagram.height = 1000;
+    matrix.append(caption, diagram);
+    body.append(overview, journeys, matrix);
     roadmap.append(header, body);
     target.replaceChildren(roadmap);
   }

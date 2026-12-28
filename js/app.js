@@ -72,70 +72,10 @@ const matrixData = {
         ]
       },
       {
-        title: 'Electrobiology Rhythms',
+        title: 'Electrobiology Regulation',
         icon: 'habits',
         points: [
           'Align your body electrically to support restorative sleep and healthy hormone balance.'
-        ]
-      }
-    ]
-  },
-  organized: {
-    theme: 'organized',
-    name: 'Organized',
-    tagline: 'Living healthy is easy and fun',
-    focusIcon: 'organized',
-    summary: 'Create simple systems for money, mindset, and momentum so healthy living becomes practical, repeatable, and sustainable.',
-    sections: [
-      {
-        title: 'Wise Budgeting',
-        icon: 'budgeting',
-        points: [
-          'Create peace of mind with a thoughtful health budget planned for your family’s unique needs.'
-        ]
-      },
-      {
-        title: 'Mentality Realignment',
-        icon: 'mindset',
-        points: [
-          'Get proactive with your health education so that you can become self-reliant with your family’s health and not at the mercy of online marketing.'
-        ]
-      },
-      {
-        title: 'Momentum Regimens',
-        icon: 'momentum',
-        points: [
-          'Take back control over the direction of your health by implementing holistic practices into your lifestyle so health becomes natural and effective.'
-        ]
-      }
-    ]
-  },
-  athletic: {
-    theme: 'athletic',
-    name: 'Athletic',
-    tagline: 'Move dynamically without pain',
-    focusIcon: 'athletic',
-    summary: 'Support a body that moves well, recovers well, and keeps the physical capacity to perform for the long haul.',
-    sections: [
-      {
-        title: 'A Living Diet',
-        icon: 'diet',
-        points: [
-          'Create a whole food diet that fully nourishes your body while still tasting delicious and not trapping you in the kitchen.'
-        ]
-      },
-      {
-        title: 'Functional Training',
-        icon: 'training',
-        points: [
-          'Use functional exercises aligned to your body’s natural movement to build lean muscle, get stronger, and move more dynamically.'
-        ]
-      },
-      {
-        title: 'Holistic Recovery',
-        icon: 'recovery',
-        points: [
-          'Support your body to recover faster and more effectively from physical activity to get past aches and pains.'
         ]
       }
     ]
@@ -166,6 +106,66 @@ const matrixData = {
         icon: 'neural',
         points: [
           'Train your brain to think faster and remember better as you learn to manage stress and regulate brain chemicals.'
+        ]
+      }
+    ]
+  },
+  athletic: {
+    theme: 'athletic',
+    name: 'Athletic',
+    tagline: 'Move dynamically without pain',
+    focusIcon: 'athletic',
+    summary: 'Support a body that moves well, recovers well, and keeps the physical capacity to perform for the long haul.',
+    sections: [
+      {
+        title: 'Living Diet',
+        icon: 'diet',
+        points: [
+          'Create a whole food diet that fully nourishes your body while still tasting delicious and not trapping you in the kitchen.'
+        ]
+      },
+      {
+        title: 'Functional Training',
+        icon: 'training',
+        points: [
+          'Use functional exercises aligned to your body’s natural movement to build lean muscle, get stronger, and move more dynamically.'
+        ]
+      },
+      {
+        title: 'Holistic Recovery',
+        icon: 'recovery',
+        points: [
+          'Support your body to recover faster and more effectively from physical activity to get past aches and pains.'
+        ]
+      }
+    ]
+  },
+  organized: {
+    theme: 'organized',
+    name: 'Organized',
+    tagline: 'Living healthy is easy and fun',
+    focusIcon: 'organized',
+    summary: 'Create simple systems for money, mindset, and momentum so healthy living becomes practical, repeatable, and sustainable.',
+    sections: [
+      {
+        title: 'Momentum Regimens',
+        icon: 'momentum',
+        points: [
+          'Take back control over the direction of your health by implementing holistic practices into your lifestyle so health becomes natural and effective.'
+        ]
+      },
+      {
+        title: 'Mentality Realignment',
+        icon: 'mindset',
+        points: [
+          'Get proactive with your health education so that you can become self-reliant with your family’s health and not at the mercy of online marketing.'
+        ]
+      },
+      {
+        title: 'Wise Budgeting',
+        icon: 'budgeting',
+        points: [
+          'Create peace of mind with a thoughtful health budget planned for your family’s unique needs.'
         ]
       }
     ]
@@ -221,21 +221,25 @@ if (matrixNodes.length) {
     accordionHost.innerHTML = data.sections.map(buildAccordion).join('');
   };
 
-  const openModal = (key) => {
-    setModal(key);
+  let activeFocus;
+  const openModal = (node) => {
+    activeFocus = node;
+    setModal(node.dataset.matrixTarget);
     modal.classList.add('is-open');
     modal.setAttribute('aria-hidden', 'false');
     document.body.classList.add('matrix-modal-open');
+    card.querySelector('[data-matrix-close]').focus();
   };
 
   const closeModal = () => {
+    activeFocus?.focus();
     modal.classList.remove('is-open');
     modal.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('matrix-modal-open');
   };
 
   matrixNodes.forEach((node) => {
-    const activate = () => openModal(node.dataset.matrixTarget);
+    const activate = () => openModal(node);
     node.addEventListener('click', activate);
     node.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' || event.key === ' ') {

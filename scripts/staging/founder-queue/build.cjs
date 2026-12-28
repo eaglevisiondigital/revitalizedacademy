@@ -12,14 +12,21 @@ const suffix = '--revitalizedacademy.netlify.app';
 const reviewDir = 'portal/v3-founder-review/';
 const receiptName = 'founder-queue-build.json';
 
+const matrixBranch = 'codex/rva-matrix-chart-dropdown-20261227';
+
 function previewConfig(env) {
   assert.equal(env.NETLIFY, 'true');
   assert.equal(env.CONTEXT, 'deploy-preview');
   assert.equal(env.SITE_ID, 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06');
   const refs = ['codex/rva-founder-queue-v4-20261223', 'pull/432/head', 'refs/pull/432/head'];
-  assert([env.HEAD, env.BRANCH].some(ref => refs.includes(ref)));
+  if (env.HEAD === matrixBranch) {
+    assert.equal(env.REVIEW_ID, '461');
+    assert(!refs.includes(env.BRANCH));
+  } else {
+    assert([env.HEAD, env.BRANCH].some(ref => refs.includes(ref)));
+    assert.equal(env.REVIEW_ID, '432');
+  }
   assert.match(env.COMMIT_REF, /^[a-f0-9]{40}$/);
-  assert.equal(env.REVIEW_ID, '432');
   assert.match(env.DEPLOY_URL, /^https:\/\/[a-f0-9]{24}--revitalizedacademy\.netlify\.app$/);
   assert.equal(env.DEPLOY_PRIME_URL, 'https://deploy-preview-' + env.REVIEW_ID + suffix);
   if (env.DEPLOY_ID) assert.equal(env.DEPLOY_URL, 'https://' + env.DEPLOY_ID + suffix);
@@ -40,12 +47,51 @@ function read(file) {
   return fs.readFileSync(source);
 }
 
+// Add only the web pages, member entry and Roadmap needed for the MK11 walk.
+// The staff queue stays on its existing transport. No reports ship in the build.
+function addMatrixPages(assets, config) {
+  const pages = ['index.html', 'families.html', 'webinar.html', 'vitality-next.html',
+    'member/index.html', 'member/roadmap/index.html', 'brand-guide/index.html'];
+  const files = new Set(['member/app/pending-agreement.js', 'assets/images/longevity-matrix-mk11.svg',
+    'assets/social-share/website.png', 'assets/images/vitality-roadmap-results-sample-v2.svg',
+    'assets/data/transformation-stories.json','assets/data/social-proof-mini.json',
+    'css/header-glass.css','css/coaching76-base.css','css/coaching99-brand-layers.css',
+    'css/home-programs-banner89.css','css/story-video95.css',
+    ...[...manifest].filter(name => /^assets\/images\/(icon-|revitalized-shield|story-|coaching76\/|coaching99\/|family-health77\/)/.test(name))]);
+  for (const file of pages) {
+    assert(manifest.has(file) || file === 'brand-guide/index.html');
+    const html = read(file).toString()
+      .replace(/<script src="\/(?:runtime-config|js\/environment)\.js"><\/script>/g, '')
+      .replace(/<head>/i, '<head>\n<script src="/runtime-config.js"></script>\n<script src="/js/environment.js"></script>')
+      .replace('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js', '/js/supabase.min.js')
+      .replace(/\s(?:data-netlify|netlify)(?:="true")?(?=\s|>)/g, '');
+    // The site's permanent /webinar redirect stays intact. Keep this legacy
+    // layout available for artwork review under a TEST-only URL.
+    assets.set(file === 'webinar.html' ? 'matrix-webinar.html' : file, html);
+    for (const [, src] of html.matchAll(/\b(?:src|href|poster)="([^"]+)"/g)) {
+      if (src.startsWith('data:')) continue;
+      const url = new URL(src, config.appOrigin + '/' + file);
+      if (url.origin !== config.appOrigin || !/\.(?:css|js|png|jpe?g|webp|svg)$/.test(url.pathname)) continue;
+      files.add(url.pathname.slice(1));
+    }
+  }
+  for (const file of files) {
+    if (assets.has(file)) continue;
+    assert(manifest.has(file), 'Unlisted Matrix asset ' + file);
+    const data = read(file);
+    assets.set(file, file === 'js/revitalized-data.js'
+      ? data.toString().replace(/const productionOrigins\s*=\s*\[[^\]]+\];/, 'const productionOrigins = [];')
+        .replaceAll(production.supabaseUrl, config.supabaseUrl).replaceAll(production.supabaseKey, config.supabaseKey)
+      : data);
+  }
+}
+
 function build(env, output) {
   const config = previewConfig(env);
   const target = path.resolve(output);
   const assets = new Map();
   // Keep the normal staff sign-in, session checks, People menu and review queue.
-  // Other portal tools, payment code and the member application are not packaged.
+  // Other portal tools and payment code are not packaged.
   const files = [
     'portal/index.html', 'portal/affiliate-office/shell.css', 'js/environment.js', 'css/review-standard.css',
     'assets/fonts/noto-sans/noto-sans-latin-wght-normal.woff2',
@@ -99,7 +145,10 @@ function build(env, output) {
   ].join('; ');
   assets.set('_headers', '/*\n  Content-Security-Policy: ' + policy +
     '\n  Cache-Control: private, no-store\n  Referrer-Policy: no-referrer\n  X-Robots-Tag: noindex, nofollow, noarchive\n');
-  assets.set('_redirects', '/ /portal/ 302\n/login /portal/ 302\n');
+  if (env.HEAD === matrixBranch) {
+    addMatrixPages(assets, config);
+    assets.set('_redirects', '/login /portal/ 302\n/css/assets/images/revitalized-shield.png /assets/images/revitalized-shield.png 200\n');
+  } else assets.set('_redirects', '/ /portal/ 302\n/login /portal/ 302\n');
   const receipt = { commit: env.COMMIT_REF, projectRef };
   assets.set(receiptName, JSON.stringify(receipt) + '\n');
 
@@ -107,7 +156,7 @@ function build(env, output) {
   if (fs.existsSync(target)) {
     assert.equal(fs.realpathSync(target), target);
     if (fs.readdirSync(target).length) {
-      assert.equal(target, path.join(root, 'queue-review-dist'));
+      assert.equal(target, path.join(root, env.HEAD === matrixBranch ? 'dist' : 'queue-review-dist'));
       const previous = path.join(target, receiptName);
       assert(fs.lstatSync(previous).isFile());
       assert.equal(JSON.parse(fs.readFileSync(previous)).projectRef, projectRef);

@@ -12,8 +12,8 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 const report = JSON.parse(read('BUILD79-CHECKS.json'));
 const html = read('families.html').toString();
 
-test('removing only Build 79 additions restores byte-identical current-main source', () => {
- let restored = html
+test('removing Build 79 additions and the MK11 reorder restores the original source', () => {
+ let restored = require('./family-original-cards.cjs')(html)
   .replace('  <link rel="stylesheet" href="css/family-health79.css?v=79">\n','')
   .replace('  <script src="js/family-health79.js?v=79" defer></script>\n','')
   .replace(/\n      <!-- BUILD 79: Existing client videos,[\s\S]*?<!-- END BUILD 79 family stories -->\n/,'')
@@ -31,7 +31,7 @@ test('all four age-group cards and their wording are unchanged',()=>{
 });
 test('header, approved hero, pillar cards, footer and final CTA remain identical',()=>{
  for(const [name,spec] of Object.entries(report.preserved_markup)){
-  const match=html.match(new RegExp(spec.regex));assert.ok(match,name);
+  const match=require('./family-original-cards.cjs')(html).match(new RegExp(spec.regex));assert.ok(match,name);
   assert.equal(sha(Buffer.from(match[0])),spec.sha256,name);
  }
 });
