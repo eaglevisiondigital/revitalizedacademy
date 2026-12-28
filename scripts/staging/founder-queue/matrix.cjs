@@ -16,7 +16,7 @@ module.exports = async function run({env,utils,constants,launch}) {
     config=previewConfig(env);
     assert(env.REVIEW_ID==='461' && env.HEAD==='codex/rva-matrix-chart-dropdown-20261227');
     assert(config.fallbackOrigins.includes(origin));
-    spec=JSON.parse(env.RVA_MATRIX_461_WALK);
+    spec=JSON.parse(env.RVA_MATRIX_461_WALK_B83D734C);
     assert(spec.commit===commit && spec.expires>Date.now() && spec.expires<Date.now()+3600000);
     assert(/^\/object\/upload\/sign\/review-338-private\/matrix-461-[a-f0-9]{24}\/receipt\.json\?token=[\w.-]+$/.test(spec.upload));
     for(const role of ['owner','member']) {
