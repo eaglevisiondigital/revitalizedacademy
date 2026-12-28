@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {hash,randomUUID} from 'node:crypto';
 import {verifyProof,verifyProofRecords,verifyProofUse} from './check/proof-evidence.mjs';
-import {syntheticHistory,fixturePin,fixtureSource,fixtureSeal} from './check/history-fixture.mjs';
+import {syntheticHistory,fixturePin,fixtureSource,fixtureSeal,fixtureRegister} from './check/history-fixture.mjs';
 
 // Purely fictional records on a fixed clock.
 const time=ms=>new Date(ms).toISOString();
@@ -326,9 +326,10 @@ function sample(adjust){
   const originals=Object.fromEntries(Object.entries(responses).map(([name,r])=>[name,encode(r)]));
   const pinFor=(history,build=encode(stamp),plan=encode(review),unbuilt=[])=>fixturePin(build,plan,history,unbuilt);
   const sourceFor=(rows=syntheticHistory())=>fixtureSource(stamp,review,rows);
-  const check=(build,history,pin,source=fixtureSeal(sourceFor()))=>
-    verifyProofUse(originals,encode(commit),encode(review),build,history,pin,...source);
-  return {stamp,check,pinFor,review,sourceFor};
+  const priorFor=(rows=syntheticHistory(),unbuilt=[])=>fixtureSeal(fixtureRegister(review,rows,unbuilt));
+  const check=(build,history,pin,source=fixtureSeal(sourceFor()),before=priorFor())=>
+    verifyProofUse(originals,encode(commit),encode(review),build,history,pin,...source,...before);
+  return {stamp,check,pinFor,review,sourceFor,priorFor};
 }
 
 test('proof the independently supplied build must be disposable and match the entire review',()=>{
@@ -359,10 +360,10 @@ test('proof an exercise cannot be reused on a different deploy even without prio
 });
 
 test('proof the same source can have distinct ordinary and disposable builds',()=>{
-  const {stamp,check,pinFor,sourceFor}=sample();
+  const {stamp,check,pinFor,sourceFor,priorFor}=sample();
   const earlier=[...syntheticHistory(),encode({head:stamp.head,deploy:'f'.repeat(24)}),
     encode({...stamp,deploy:'e'.repeat(24),proofRun:randomUUID()})];
-  assert.equal(check(encode(stamp),earlier,pinFor(earlier),fixtureSeal(sourceFor(earlier))),true);
+  assert.equal(check(encode(stamp),earlier,pinFor(earlier),fixtureSeal(sourceFor(earlier)),priorFor(earlier)),true);
   const reused=[...earlier,encode(stamp)];
   assert.equal(check(encode(stamp),reused,pinFor(reused)),false);
 });
@@ -435,16 +436,16 @@ test('proof padding and changed known heads never satisfy the preserved minimum'
 });
 
 test('proof the reviewed history covers unknown builds and exact bytes in order',()=>{
-  const {stamp,check,pinFor,sourceFor}=sample(),build=encode(stamp);
+  const {stamp,check,pinFor,sourceFor,priorFor}=sample(),build=encode(stamp);
   const extra={head:'c'.repeat(40),deploy:'f'.repeat(24)};
   const history=[...syntheticHistory(),encode(extra)],pin=pinFor(history);
-  const source=fixtureSeal(sourceFor(history));
-  assert.equal(check(build,history,pin,source),true);
+  const source=fixtureSeal(sourceFor(history)),before=priorFor(history);
+  assert.equal(check(build,history,pin,source,before),true);
   for(const changed of [history.slice(0,-1),history.toReversed(),
     history.with(-1,encode({...extra,deploy:'e'.repeat(24)})),
     history.with(-1,Buffer.concat([encode(extra),Buffer.from('\n')]))])
-    assert.equal(check(build,changed,pin,source),false);
-  assert.equal(check(Buffer.concat([build,Buffer.from(' ')]),history,pin,source),false);
+    assert.equal(check(build,changed,pin,source,before),false);
+  assert.equal(check(Buffer.concat([build,Buffer.from(' ')]),history,pin,source,before),false);
 });
 
 test('proof repeated prior deploys across heads or purposes deny even with a matching pin',()=>{
@@ -498,13 +499,13 @@ test('proof an exact pin never excuses duplicate fields or invalid build records
 // Capture the independent source first. Re-pin each submitted inventory
 // after modification so the separate comparison must carry the denial.
 function coverage(unbuilt=[]){
-  const {stamp,check,pinFor,sourceFor}=sample();
+  const {stamp,check,pinFor,sourceFor,priorFor}=sample();
   const extra={deploy:'c'.repeat(24),head:stamp.head,proofRun:randomUUID()};
   const ordinary={deploy:'d'.repeat(24),head:stamp.head};
   const history=[...syntheticHistory(),encode(ordinary),encode(extra)];
-  const source=sourceFor(history);
+  const source=sourceFor(history),before=priorFor(history,unbuilt);
   const run=(rows=history,evidence=fixtureSeal(source))=>
-    check(encode(stamp),rows,pinFor(rows,undefined,undefined,unbuilt),evidence);
+    check(encode(stamp),rows,pinFor(rows,undefined,undefined,unbuilt),evidence,before);
   return {stamp,history,source,run,extra,ordinary};
 }
 
@@ -663,14 +664,14 @@ test('proof a source for another exercise cannot be transplanted onto this revie
 // The independent review inventory also covers reservations that never
 // produced a build. Seal it once, then change only the later source.
 function checkpoint(retired=[randomUUID(),randomUUID()]){
-  const {stamp,review,pinFor,sourceFor,check}=sample();
+  const {stamp,review,pinFor,sourceFor,check,priorFor}=sample();
   const history=syntheticHistory();
   const source=sourceFor(history);
   for(const proofRun of retired) source.exercises.records.push({deploy:null,proofRun});
-  const pin=pinFor(history,undefined,undefined,retired);
+  const pin=pinFor(history,undefined,undefined,retired),before=priorFor(history,retired);
   function compare(){
     source.exercises.total=source.exercises.records.length;
-    return check(encode(stamp),history,pin,fixtureSeal(source));
+    return check(encode(stamp),history,pin,fixtureSeal(source),before);
   }
   return {stamp,review,history,source,retired,compare,check};
 }
@@ -737,7 +738,7 @@ for(const [label,change] of [
   for(const assigned of [false,true]){
     test('proof '+(assigned?'prior deployed':'unbuilt')+' exercise IDs cannot supply fresh '+label+' evidence',()=>{
       const retired=randomUUID();
-      const {stamp,check,pinFor,sourceFor}=sample(responses=>change(responses,retired));
+      const {stamp,check,pinFor,sourceFor,priorFor}=sample(responses=>change(responses,retired));
       const history=syntheticHistory();
       if(assigned) history.push(encode({head:stamp.head,deploy:'f'.repeat(24),proofRun:retired}));
       const source=sourceFor(history);
@@ -746,7 +747,99 @@ for(const [label,change] of [
         source.exercises.total++;
       }
       const pin=pinFor(history,undefined,undefined,assigned?[]:[retired]);
-      assert.equal(check(encode(stamp),history,pin,fixtureSeal(source)),false);
+      assert.equal(check(encode(stamp),history,pin,fixtureSeal(source),priorFor(history,assigned?[]:[retired])),false);
     });
   }
+}
+
+// Preserve a separate earlier register, then independently regenerate both
+// later inputs. New matching hashes must not erase the earlier observations.
+function lineage(){
+  const {stamp,review,check,sourceFor,pinFor}=sample();
+  const retired=randomUUID();
+  const normal={head:stamp.head,deploy:'c'.repeat(24)};
+  const used={head:stamp.head,deploy:'d'.repeat(24),proofRun:randomUUID()};
+  const prior=[...syntheticHistory(),encode(normal),encode(used)];
+  const register=fixtureRegister(review,prior,[retired]);
+  const before=fixtureSeal(register);
+  function compare(rows=prior,unused=[retired],earlier=before){
+    const source=sourceFor(rows);
+    for(const proofRun of unused) source.exercises.records.push({deploy:null,proofRun});
+    source.exercises.total=source.exercises.records.length;
+    return check(encode(stamp),rows,pinFor(rows,undefined,undefined,unused),fixtureSeal(source),earlier);
+  }
+  return {register,before,stamp,normal,used,prior,retired,compare};
+}
+
+test('proof earlier register permits an independent export order and same-commit rebuilds',()=>{
+  const {register,compare}=lineage();
+  assert.equal(compare(),true);
+  register.records.reverse();
+  assert.equal(compare(undefined,undefined,fixtureSeal(register)),true);
+});
+
+test('proof earlier register is mandatory even with two matching later digests',()=>{
+  const {compare,before:[bytes,pin]}=lineage();
+  for(const invalid of [[],[bytes],[null,pin],[bytes,pin.toUpperCase()],[bytes,[pin]],
+    [Buffer.concat([bytes,Buffer.from(' ')]),pin],[bytes,'0'.repeat(64)]])
+    assert.equal(compare(undefined,undefined,invalid),false);
+});
+
+for(const [name,patch] of [
+  ['partial export',{complete:false}],['unfinished page',{next:'more'}],
+  ['different site',{site:randomUUID()}],['sibling review',{pr:458}],
+  ['wrong project',{project:'different'}],['hosted branch',{branch:'main'}],
+  ['unexpected context',{context:'branch-deploy'}],['unrelated repository',{repository:'other/app'}],
+  ['future version',{version:2}],['extra field',{overrides:true}],
+  ['equal cutoff',{through:time(0)}],['later cutoff',{through:time(1)}],
+  ['ambiguous cutoff',{through:'1969-12-31T23:59:59Z'}],['incorrect count',{total:1}],
+]){
+  test('proof earlier register denies '+name+' despite a matching digest',()=>{
+    const {register,compare}=lineage();
+    assert.equal(compare(undefined,undefined,fixtureSeal({...register,...patch})),false);
+  });
+}
+
+test('proof earlier register requires unique bounded UTF-8 records before matching',()=>{
+  const {register,compare}=lineage();
+  const raw=JSON.stringify(register);
+  for(const text of [raw.replace('"pr":456','"pr":457,"pr":456'),raw.replace('"version":1','"version":1.0'),
+      '\ufeff'+raw,raw.slice(0,-1),raw+' '.repeat(32769)])
+    assert.equal(compare(undefined,undefined,fixtureSeal(Buffer.from(text))),false);
+});
+
+for(const [name,mutate] of [
+  ['a published preview',r=>r.records[0].published_at=time(-5)],
+  ['a duplicated row',r=>r.records.push(r.records[0])],
+  ['a duplicated retired reservation',r=>r.records.push(r.records.at(-1))],
+  ['a missing reservation',r=>r.records.pop()],
+  ['an unexpected row field',r=>r.records[0].extra=true],
+  ['an unassigned reservation with a commit',r=>r.records.at(-1).head='e'.repeat(40)],
+  ['the proposed deploy in prior use',(r,s)=>r.records.push({...s,published_at:null})],
+  ['the proposed ID already reserved',(r,s)=>r.records.at(-1).proofRun=s.proofRun],
+]){
+  test('proof earlier register denies '+name,()=>{
+    const {register,stamp,compare}=lineage();
+    mutate(register,stamp);
+    register.total=register.records.length;
+    assert.equal(compare(undefined,undefined,fixtureSeal(register)),false);
+  });
+}
+
+for(const [name,revise] of [
+  ['a missing same-commit rebuild',f=>[f.prior.toSpliced(-2,1)]],
+  ['a reassigned commit',f=>[f.prior.with(-1,encode({...f.used,head:'f'.repeat(40)}))]],
+  ['a replaced preview ID',f=>[f.prior.with(-2,encode({...f.normal,deploy:'f'.repeat(24)}))]],
+  ['an omitted disposable build',f=>[f.prior.slice(0,-1)]],
+  ['a retired run relabelled ordinary',f=>[f.prior.with(-1,encode({head:f.used.head,deploy:f.used.deploy}))]],
+  ['a reassigned exercise',f=>[f.prior.with(-1,encode({...f.used,proofRun:randomUUID()}))]],
+  ['a retired ID attached to another build',f=>[f.prior.with(-2,encode({...f.normal,proofRun:f.retired})),[]]],
+  ['an extra unreviewed prior build',f=>[[...f.prior,encode({...f.normal,deploy:'f'.repeat(24)})]]],
+  ['a missing unbuilt reservation',f=>[f.prior,[]]],
+  ['a swapped unbuilt reservation',f=>[f.prior,[randomUUID()]]],
+]){
+  test('proof earlier register rejects jointly revised coverage with '+name,()=>{
+    const f=lineage();
+    assert.equal(f.compare(...revise(f)),false);
+  });
 }

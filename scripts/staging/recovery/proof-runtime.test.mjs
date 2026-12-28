@@ -7,7 +7,7 @@ import {authority,base,site,uuid} from './authority.mjs';
 import {alias} from './mail.mjs';
 import {decisionURL,offlineReader} from './check/offline-policy.mjs';
 import {verifyProof,verifyProofRecords,verifyProofUse} from './check/proof-evidence.mjs';
-import {syntheticHistory,fixturePin,fixtureSource,fixtureSeal} from './check/history-fixture.mjs';
+import {syntheticHistory,fixturePin,fixtureSource,fixtureSeal,fixtureRegister} from './check/history-fixture.mjs';
 
 const digest=s=>hash('sha256',s);
 // Synthetic clock and transaction model only. No data files, platform
@@ -88,8 +88,8 @@ function setup(t){
   }
   const create=()=>reviewHandler({build,transport,providerFactory:()=>trip('provider')});
   const warm=create();
-  async function request(handler=warm,caller=operator,input='{}',headers={}){
-    const req=new Request(alias+'/api/recovery/proof',{method:'POST',body:input,duplex:'half',
+  async function request(handler=warm,caller=operator,input='{}',headers={},route='proof'){
+    const req=new Request(alias+'/api/recovery/'+route,{method:'POST',body:input,duplex:'half',
       headers:{'Content-Type':'application/json',authorization:'Bearer '+caller,...headers}});
     const res=await handler(req,context,env);
     assert.match(res.headers.get('cache-control'),/no-store/);
@@ -919,7 +919,8 @@ test('proof a disconnected rotation and stop match their own build exactly once 
   const prior=syntheticHistory();
   const pin=fixturePin(encode(build),encode(review),prior);
   const source=fixtureSeal(fixtureSource(build,review,prior));
-  const matches=history=>verifyProofUse(responses,encode(commit),encode(review),encode(build),history,pin,...source);
+  const before=fixtureSeal(fixtureRegister(review,prior));
+  const matches=history=>verifyProofUse(responses,encode(commit),encode(review),encode(build),history,pin,...source,...before);
   assert.equal(matches(prior),true);
   assert.equal(matches([...prior,encode(build)]),false);
   responses.cold=responses.warm;
@@ -1125,5 +1126,62 @@ test('proof rejected headers alone leave a pending decision and its bound worker
   assert.equal(other.status,403);
   assert.equal(pending.status,200);
   assert.equal((await f.request()).status,200);
+  assert.equal(f.calls.length,4);
+});
+
+// A disposable handler is shared by all recovery paths. No other path
+// may start a transport, register a reader or obscure a trusted stop.
+for(const [label,route] of [
+  ['readiness','ready'],['unknown route','unknown'],['scheduled route','tick'],
+  ['member route','status'],['empty route',''],
+]){
+  for(const [name,key,value] of [
+    ['a local stop','RVA_RECOVERY456_STOP','true'],
+    ['a changed reader','RVA_RECOVERY456_POLICY_READER','different.reader.synthetic'],
+    ['lost project access','RVA_BILLING_PREVIEW_SUPABASE_URL',undefined],
+    ['a replaced exercise','RVA_RECOVERY456_DISPOSABLE_RUN',randomUUID()],
+  ]){
+    test('proof shared worker retains '+name+' observed on the '+label,async t=>{
+      const f=setup(t);
+      f.publish(1);f.state.enabled=true;
+      const resume=await f.pauseSecondRead();
+      f.changes.set(key,value);
+      const rejected=await f.request(undefined,'bad','{}',{},route);
+      f.changes.clear();
+      const pending=await resume();
+      assert.ok(rejected.status>=400);
+      assert.deepEqual(pending,denied);
+      assert.deepEqual(await f.request(),denied);
+      assert.equal(f.calls.length,2);
+    });
+  }
+}
+
+test('proof shared worker with healthy inputs retains its pending grant across unrelated requests',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  const resume=await f.pauseSecondRead();
+  for(const route of ['ready','tick','status','other','proof/']){
+    const rejected=await f.request(undefined,'bad','{}',{},route);
+    assert.ok(rejected.status>=400);
+  }
+  assert.equal((await resume()).status,200);
+  assert.equal(f.calls.length,2);
+});
+
+test('proof shared worker denies unrelated routes before parsing their bodies',async t=>{
+  const f=setup(t);
+  f.publish(1);f.state.enabled=true;
+  assert.equal((await f.request()).status,200);
+  let consumed=0;
+  const handler=f.create();
+  assert.equal((await f.request(handler)).status,200);
+  for(const route of ['tick','deliver','identity','status','ready']){
+    const req=new Request(alias+'/api/recovery/'+route,{method:'POST',body:'{}',
+      headers:{'Content-Type':'application/json',...(['status','ready'].includes(route)?{origin:alias}:{})}});
+    Object.defineProperty(req,'text',{value:async()=>{consumed++;return '{}';}});
+    assert.ok((await handler(req,f.context,f.env)).status>=400);
+  }
+  assert.equal(consumed,0);
   assert.equal(f.calls.length,4);
 });

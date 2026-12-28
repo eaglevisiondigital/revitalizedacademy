@@ -32,3 +32,18 @@ export function fixtureSeal(source){
   const bytes=Buffer.isBuffer(source)?source:Buffer.from(JSON.stringify(source));
   return [bytes,hash('sha256',bytes)];
 }
+
+// Synthetic earlier register, captured before the proposed deployment.
+// The real comparison requires a retained source independent of later rows.
+export function fixtureRegister(review,prior,unbuilt=[]){
+  const records=prior.map(bytes=>{
+    const {head,deploy,proofRun=null}=JSON.parse(bytes);
+    return {head,deploy,proofRun,published_at:null};
+  });
+  for(const proofRun of unbuilt) records.push({head:null,deploy:null,proofRun,published_at:null});
+  return {version:1,repository:'eaglevisiondigital/revitalizedacademy',pr:456,
+    branch:'codex/rva-recovery-test-20261226',site:'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
+    context:'deploy-preview',project:'nqijwrtgnivvkocwqkmh',
+    through:new Date(Date.parse(review.starts_at)-1).toISOString(),
+    complete:true,next:null,total:records.length,records};
+}

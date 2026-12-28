@@ -157,6 +157,13 @@ export function reviewHandler({transport=fetch,providerFactory=testGateway,build
     try{
       const {origin,pathname,search}=new URL(request.url), deploy=context?.deploy;
       const op=pathname.split('/').at(-1);
+      // All recovery paths share this worker. A disposable build has no
+      // other route. Observe trusted drift before rejecting without reading
+      // the body. An unrelated request cannot establish a reader binding.
+      if(op!=='proof' && (observeProof.hasReader() || (build && Object.hasOwn(build,'proofRun')))){
+        if(observeProof.hasReader()) recheckProofInputs(env,context,build,observeProof);
+        throw new AuthorityHeld();
+      }
       const machine=['identity','webhook','tick','deliver','proof'].includes(op);
       const inspect=origin==='https://'+deploy?.id+'--revitalizedacademy.netlify.app'&&
         ['ready','status','retry','resend','fields',...academyOperations,...checks].includes(op)&&!request.headers.has('authorization');

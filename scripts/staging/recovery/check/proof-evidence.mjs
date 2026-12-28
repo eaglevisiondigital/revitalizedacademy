@@ -97,19 +97,45 @@ function matchesCoverage(source,deploys){
   return deploys.size===0;
 }
 
-function scopedSource(source,buildHash,reviewHash,review){
-  return shape(source,['version','repository','pr','branch','site','context','project',
-    'build_sha256','review_sha256','through','deployments','exercises']) &&
+function scoped(source,fields){
+  return shape(source,['version','repository','pr','branch','site','context','project','through',...fields]) &&
     source.version===1 && source.repository==='eaglevisiondigital/revitalizedacademy' &&
     source.pr===456 && source.branch==='codex/rva-recovery-test-20261226' &&
     source.site==='ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06' && source.context==='deploy-preview' &&
-    source.project==='nqijwrtgnivvkocwqkmh' &&
+    source.project==='nqijwrtgnivvkocwqkmh' && utc(source.through);
+}
+
+function scopedSource(source,buildHash,reviewHash,review){
+  return scoped(source,['build_sha256','review_sha256','deployments','exercises']) &&
     source.build_sha256===buildHash && source.review_sha256===reviewHash &&
-    utc(source.through) && source.through<=review.expires_at &&
+    source.through<=review.expires_at &&
     complete(source.deployments) && complete(source.exercises);
 }
 
-function matchesInventory(build,history,source,pin) {
+// A later export and its inventory may agree with each other while both
+// omit an earlier build. Require the separately retained pre-exercise
+// register to account for the entire history except the new candidate.
+function matchesRegister(register,review,build,deploys,unbuilt){
+  if(!scoped(register,['complete','next','total','records']) ||
+      !utc(review.starts_at) || register.through>=review.starts_at ||
+      register.complete!==true || register.next!==null || !Array.isArray(register.records) ||
+      register.total!==register.records.length || register.total!==deploys.size-1+unbuilt.length) return false;
+  const retired=new Set(unbuilt);
+  deploys.delete(build.deploy);
+  for(const row of register.records){
+    if(!shape(row,['head','deploy','proofRun','published_at']) || row.published_at!==null) return false;
+    if(row.deploy===null){
+      if(row.head!==null || !retired.delete(row.proofRun)) return false;
+    }else{
+      const expected=deploys.get(row.deploy);
+      if(!expected || row.head!==expected.head || row.proofRun!==expected.proofRun) return false;
+      deploys.delete(row.deploy);
+    }
+  }
+  return !deploys.size && !retired.size;
+}
+
+function matchesInventory(build,history,source,pin,register,review) {
   const required=new Set(Object.keys(stamp.preserved456));
   if(!Array.isArray(history) || Object.getPrototypeOf(history)!==Array.prototype ||
      history.length>=32768 ||
@@ -134,30 +160,35 @@ function matchesInventory(build,history,source,pin) {
     deploys.set(deploy,{head,proofRun});
     digests.push(sha(bytes));
   }
-  if(required.size!==0 || !matchesCoverage(source,deploys)) return false;
+  if(required.size!==0 || !matchesCoverage(source,new Map(deploys))) return false;
   // Ordered stamps already commit to every deployed exercise. Reservations
   // without a build must survive a second export, even if its total changes.
   const unbuilt=source.exercises.records.filter(row=>row.deploy===null).map(row=>row.proofRun).sort();
   return pin===sha(JSON.stringify(['rva456-history-v2',source.build_sha256,source.review_sha256,
-    count,digests,unbuilt]));
+    count,digests,unbuilt])) && matchesRegister(register,review,build,deploys,unbuilt);
+}
+
+function pinnedRecord(bytes,pin){
+  const original=snapshot(bytes);
+  if(!hex(pin,64) || sha(original)!==pin) throw new Error('Unverified proof record');
+  return readRecord(original);
 }
 
 // Disconnected comparison only. This does not reserve an exercise, prove
 // that the source archive was complete or authorize a hosted operation.
 export function verifyProofUse(responses,commitBytes,reviewBytes,buildBytes,priorBuilds,inventoryPin,
-    coverageBytes,coveragePin) {
+    coverageBytes,coveragePin,registerBytes,registerPin) {
   try {
-    if(!hex(inventoryPin,64) || !hex(coveragePin,64)) return false;
-    const coverage=snapshot(coverageBytes);
-    if(sha(coverage)!==coveragePin) return false;
-    const source=readRecord(coverage);
+    if(!hex(inventoryPin,64)) return false;
+    const register=pinnedRecord(registerBytes,registerPin);
+    const source=pinnedRecord(coverageBytes,coveragePin);
     const current=snapshot(buildBytes),plan=snapshot(reviewBytes);
     const build=stamp.proofStamp(readRecord(current));
     const review=readRecord(plan);
     if(build.deploy!==review.deploy || build.head!==review.head ||
        build.proofRun!==review.exercise_id) return false;
     return scopedSource(source,sha(current),sha(plan),review) &&
-      matchesInventory(build,priorBuilds,source,inventoryPin) &&
+      matchesInventory(build,priorBuilds,source,inventoryPin,register,review) &&
       matchesRecords(responses,commitBytes,review,source.through,
         source.exercises.records.map(row=>row.proofRun));
   } catch {

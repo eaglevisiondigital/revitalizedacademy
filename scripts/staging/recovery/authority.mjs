@@ -31,9 +31,11 @@ export function sandbox(env){
 // Only the build stamp and constants determine the target. Browser input,
 // the mutable alias alone and a frozen environment cannot grant authority.
 export function bindingFor(build) {
-  if(build && Object.hasOwn(build,'proofRun')) build=stamp.proofStamp(build);
-  insist(typeof build?.head==='string' && /^[a-f0-9]{40}$/.test(build.head) &&
-    typeof build.deploy==='string' && /^[a-f0-9]{24}$/.test(build.deploy));
+  try {
+    build=Object.hasOwn(build,'proofRun')?stamp.proofStamp(build):stamp.ordinaryStamp(build);
+  } catch {
+    throw new AuthorityHeld();
+  }
   const proof=Object.hasOwn(build,'proofRun');
   return Object.freeze({
     repository:'eaglevisiondigital/revitalizedacademy', pr:456, branch:'codex/rva-recovery-test-20261226',

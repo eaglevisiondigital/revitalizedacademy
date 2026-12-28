@@ -166,12 +166,12 @@ test('proof the ordinary d84fb54 preview stays protected in both build and runti
 });
 
 // Independently compared with Netlify metadata and the GitHub check and
-// status histories for all 23 commits through fb2a6b7. Never infer that
+// status histories for all 24 commits through 56f0a87. Never infer that
 // this subset covers deleted, unlisted or subsequent previews.
 test('proof the protected deployment to commit mapping matches the reviewed minimum',()=>{
   const pairs=Object.entries(stamp.preserved456).sort();
-  assert.equal(hash('sha256',JSON.stringify(pairs)),'7ac10bb8a4d3f298193351e25ad6d04f1e5c3fe263a5019608445b8aea158631');
-  assert.equal(pairs.length,23);
+  assert.equal(hash('sha256',JSON.stringify(pairs)),'e8e752fce59c43a8b987fee12946ef8ba7bba10600209674b32441f13488a30b');
+  assert.equal(pairs.length,24);
 });
 
 for(const [label,DEPLOY_ID] of [
@@ -207,4 +207,61 @@ test('proof fb2a6b7 remains an ordinary deployment at the recorded commit alone'
 
 test('proof a new exercise cannot repurpose the fb2a6b7 deployment at runtime',()=>{
   assert.throws(()=>bindingFor({head:meta.COMMIT_REF,deploy:'6b31b39291c6d5c381a68e41',proofRun:randomUUID()}));
+});
+
+const accepted={deploy:'6b31bd9019f67487df1f0781',head:'56f0a875651073c49e0006a9b1ec467375989b25'};
+
+test('proof 56f0a87 stays ordinary at its own commit in the build and reader',()=>{
+  const cfg={...meta,DEPLOY_ID:accepted.deploy,COMMIT_REF:accepted.head};
+  assert.deepEqual(stamp.buildStamp(cfg),accepted);
+  assert.equal(bindingFor(accepted).head,accepted.head);
+  assert.throws(()=>stamp.buildStamp({...cfg,RVA_RECOVERY456_DISPOSABLE_RUN:randomUUID()}));
+  assert.throws(()=>bindingFor({...accepted,proofRun:randomUUID()}));
+});
+
+test('proof ordinary preview head conflicts are rejected even on a direct reader binding',()=>{
+  for(const [deploy,head] of Object.entries(stamp.preserved456)){
+    assert.equal(bindingFor({deploy,head}).head,head);
+    assert.throws(()=>bindingFor({deploy,head:meta.COMMIT_REF}));
+  }
+});
+
+for(const [kind,patch] of [
+  ['event preview',{deploy:'6b2fbe8d091ca018ddc808d3'}],
+  ['reporting preview',{deploy:'6b2fd57a59d534f6b7b62718'}],
+  ['empty deploy identifier',{deploy:'0'.repeat(24)}],
+  ['empty commit identifier',{head:'0'.repeat(40)}],
+]){
+  test('proof ordinary identity rejects '+kind+' consistently before reader selection',()=>{
+    const input={head:meta.COMMIT_REF,deploy:meta.DEPLOY_ID,...patch};
+    assert.throws(()=>bindingFor(input));
+    assert.throws(()=>stamp.buildStamp({...meta,COMMIT_REF:input.head,DEPLOY_ID:input.deploy}));
+  });
+}
+
+for(const key of ['head','deploy']){
+  test('proof ordinary reader ignores computed or inherited '+key+' fields',()=>{
+    let touches=0;
+    const dynamic=Object.defineProperty({...accepted},key,{enumerable:true,
+      get(){touches++;return accepted[key];}});
+    assert.throws(()=>bindingFor(dynamic));
+    assert.equal(touches,0);
+    const inherited=Object.assign(Object.create({[key]:accepted[key]}),accepted);
+    delete inherited[key];
+    assert.throws(()=>bindingFor(inherited));
+    assert.throws(()=>bindingFor(Object.defineProperty({...accepted},key,{enumerable:false})));
+  });
+}
+
+test('proof ordinary reader rejects hidden and inherited exercise switches',()=>{
+  for(const candidate of [Object.assign(Object.create({proofRun:randomUUID()}),accepted),
+      {...accepted,exercise_id:randomUUID()},Object.defineProperty({...accepted},'extra',{value:true}),
+      {...accepted,[Symbol('extra')]:true}]) assert.throws(()=>bindingFor(candidate));
+});
+
+test('proof ordinary and disposable stamps allow distinct same-commit rebuilds',()=>{
+  const another={...accepted,deploy:'d'.repeat(24)};
+  assert.equal(bindingFor(another).deploy,another.deploy);
+  const proofRun=randomUUID();
+  assert.equal(bindingFor({...another,proofRun}).proof_run,proofRun);
 });

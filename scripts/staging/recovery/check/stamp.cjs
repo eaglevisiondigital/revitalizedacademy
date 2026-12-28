@@ -7,10 +7,13 @@ const preserved456=Object.freeze(require('./preserved-456.json'));
 const sibling=deploy=>deploy==='6b2fbe8d091ca018ddc808d3' || deploy==='6b2fd57a59d534f6b7b62718';
 const exerciseId=run=>typeof run==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(run) &&
   /[1-9a-f]/.test(run);
-function disposable(run,deploy,head) {
+function preview(deploy,head) {
   return typeof head==='string' && /^[a-f0-9]{40}$/.test(head) && /[1-9a-f]/.test(head) &&
     typeof deploy==='string' && /^[a-f0-9]{24}$/.test(deploy) && /[1-9a-f]/.test(deploy) &&
-    exerciseId(run) && !Object.hasOwn(preserved456,deploy) && !sibling(deploy);
+    !sibling(deploy);
+}
+function disposable(run,deploy,head) {
+  return preview(deploy,head) && exerciseId(run) && !Object.hasOwn(preserved456,deploy);
 }
 // Read only the named build fields. Inherited values, getters and implicit
 // string conversion must never supply an identity or opt into a proof.
@@ -22,6 +25,14 @@ function field(e,key) {
   }
   assert(d.enumerable && typeof d.value==='string','Invalid preview setting');
   return d.value;
+}
+// Apply the same identity rules to ordinary builds and runtime readers.
+function ordinaryStamp(input) {
+  assert(Reflect.ownKeys(input).length===2 && !('proofRun' in input),'Invalid ordinary stamp fields');
+  const head=field(input,'head'),deploy=field(input,'deploy');
+  assert(preview(deploy,head) && (!Object.hasOwn(preserved456,deploy) || preserved456[deploy]===head),
+    'Conflicting preview identity');
+  return Object.freeze({head,deploy});
 }
 function proofStamp(input) {
   assert(Reflect.ownKeys(input).length===3,'Unexpected proof stamp fields');
@@ -35,14 +46,11 @@ function buildStamp(e) {
   const head=field(e,'COMMIT_REF'),deploy=field(e,'DEPLOY_ID');
   assert(field(e,'CONTEXT')==='deploy-preview' && field(e,'REVIEW_ID')==='456' &&
     (source||fallback)===branch &&
-    field(e,'SITE_ID')==='ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06' &&
-    /^[0-9a-f]{40}$/.test(head) && /^[0-9a-f]{24}$/.test(deploy));
+    field(e,'SITE_ID')==='ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06');
   const proofRun=field(e,'RVA_RECOVERY456_DISPOSABLE_RUN');
-  assert(!sibling(deploy) && (!Object.hasOwn(preserved456,deploy) || preserved456[deploy]===head),
-    'Conflicting preview identity');
-  if(proofRun===undefined) return Object.freeze({head,deploy});
+  if(proofRun===undefined) return ordinaryStamp({head,deploy});
   assert((source===undefined || source===branch) && (fallback===undefined || fallback===branch),
     'Inconsistent disposable preview branch');
   return proofStamp({head,deploy,proofRun});
 }
-module.exports={buildStamp,disposable,proofStamp,preserved456,sibling,exerciseId};
+module.exports={buildStamp,disposable,ordinaryStamp,proofStamp,preserved456,sibling,exerciseId};
