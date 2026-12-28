@@ -57,3 +57,14 @@ test('Chicago results preserve wall time across daylight savings',()=>{
   assert.equal(chicago('2028-02-01T16:30:00Z'),expected('monthly',0,true));
   assert.equal(chicago('2028-03-31T14:00:00Z'),expected('monthly',2));
 });
+
+test('booking requires the assigned TEST coach, a synthetic contact and mail isolation',()=>{
+  const {validSpec}=require('./booking.cjs').guard;
+  const id=crypto.randomUUID();
+  const spec={users:{coach:{id}},codes:{coach:'a'.repeat(64)},
+    fixture:{isolatedMail:true,coach:{id},member:{email:'appointment@example.invalid'}}};
+  assert(validSpec(spec));
+  for(const patch of [{isolatedMail:false},{coach:{id:crypto.randomUUID()}},{member:{email:'appointment@example.org'}}]){
+    assert(!validSpec({...spec,fixture:{...spec.fixture,...patch}}));
+  }
+});
