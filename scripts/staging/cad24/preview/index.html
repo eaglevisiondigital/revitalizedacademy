@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>RVA · CAD payment review</title>
+<link rel="stylesheet" href="./review.css">
+<script type="module" src="./app.mjs"></script>
+</head>
+<body>
+<header><div class="brand"><span class="mark">R</span> ReVitalized Academy</div><span class="test">TEST PREVIEW</span></header>
+<main>
+<p class="overline">BILLING &nbsp; / &nbsp; CANADA</p>
+<h1>Payment review</h1>
+<p class="sub">24 checks · Canadian dollars · Collection disabled</p>
+<p class="notice"><strong>Gateway disconnected.</strong> This preview uses sample records. No money moves and no changes are saved.</p>
+<div class="sections">
+<nav aria-label="Review items" id="items"></nav>
+<section aria-live="polite" aria-atomic="true">
+<div class="meta"><span id="code"></span><span id="kind"></span></div>
+<h2 id="title">Select a check</h2>
+<p id="summary"></p>
+<label hidden id="dates">First due date <input type="date" min="0001-01-01" max="9998-12-31" id="anchor" value="2028-01-31"></label>
+<ul id="details"></ul>
+<div class="need"><h3>Evidence still needed</h3><p id="open"></p></div>
+<div class="bottom"><button id="back" type="button">← Previous</button><span id="counter"></span><button id="next" type="button">Next →</button></div>
+</section>
+</div>
+<noscript>Enable JavaScript to inspect sample terms. Payments are disabled.</noscript>
+</main>
+</body></html>

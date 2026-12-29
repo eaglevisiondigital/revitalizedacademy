@@ -1,0 +1,25 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f6f6f0;color:#173c38;font:16px/1.55 system-ui,sans-serif}
+main,header{max-width:1080px;margin:auto;padding:0 32px}
+header,.meta,.bottom,.brand{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding-block:23px;border-bottom:1px solid #c8d6ce}
+.brand{font-weight:650;letter-spacing:-.02em}.mark{background:#185548;color:white;border-radius:60% 40% 60% 40%;padding:3px 11px;font:italic 26px Georgia}
+.test,.overline,.meta,h3{font-size:12px;letter-spacing:.12em;font-weight:700}
+.test{background:#daeae0;border-radius:4px;padding:6px 12px;color:#245c4c}
+h1,h2{font:normal 54px/1.12 Georgia,serif;letter-spacing:-.03em;margin:8px 0}
+h2{font-size:36px;margin-top:18px}
+.overline{color:#51736d;margin:36px 0 0}.sub{margin:8px 0;color:#45645e}
+.notice,.need{padding:14px 20px;margin:23px 0;border-radius:8px;background:#f6ead1;color:#61451e}
+.sections{display:grid;grid-template-columns:315px 1fr;gap:20px;align-items:start;margin-bottom:44px}
+nav,section{background:#fff;border:1px solid #dbe3df;border-radius:14px}
+nav{padding:9px;display:grid;overflow:auto;max-height:530px;scrollbar-width:thin}
+section{padding:28px 34px;min-width:0}
+button,input{color:inherit;font:inherit;padding:10px 13px;background:transparent;border:0;border-radius:7px;cursor:pointer;text-align:left;font-size:15px}
+nav button span{display:inline-block;min-width:33px;font-variant-numeric:tabular-nums;font-size:13px;opacity:.8}
+button:hover:not(:disabled){background:#e4f1e9}nav button[aria-current=true],nav button[aria-current=true]:hover{background:#175c50;color:white}
+button:focus-visible,input:focus-visible{outline:3px solid #be7b18;outline-offset:-2px}
+.meta{text-transform:uppercase;color:#40756b}#code{padding:4px 10px;background:#e9f2ed;border-radius:5px}
+ul{padding:0;list-style:none}li{border-bottom:1px solid #e5ebe9;padding:8px 0;font-variant-numeric:tabular-nums}
+.need{background:#f0f5f2;color:#284e47;margin-bottom:20px}.need p,h3{margin:3px 0}h3{text-transform:uppercase}
+.bottom button,input{border:1px solid #b9cfc7}.bottom{font-size:13px}button:disabled{opacity:.4;cursor:default}input{margin-left:10px}
+@media(max-width:760px){header,main{padding-inline:16px}.sections{display:block}h1{font-size:42px}h2{font-size:30px}nav{display:flex;white-space:nowrap;margin-bottom:12px}section{padding:20px}.brand{font-size:14px}.test{font-size:10px;white-space:nowrap}.bottom button{font-size:14px;padding:8px}.notice{padding:14px}.overline{margin-top:23px}}
