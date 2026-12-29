@@ -28,6 +28,10 @@ module.exports = async function held(page, origin, dir) {
     if (url.origin===origin && method==='GET' && !url.pathname.startsWith('/.netlify/')) return route.fallback();
     if (url.origin===TEST) {
       if (method==='OPTIONS') return route.fallback();
+      if (method==='GET' && url.pathname==='/rest/v1/staff_directory') {
+        url.searchParams.set('user_id','eq.68141214-0000-4000-8000-000000000001');
+        return route.fallback({url:url.href});
+      }
       if (method==='GET' && ['/auth/v1/user','/rest/v1/my_staff_permissions_view'].includes(url.pathname)) return route.fallback();
       if (method==='POST' && url.pathname==='/rest/v1/rpc/get_my_staff_access') return route.fallback();
       if (url.pathname===RPC) {
@@ -153,10 +157,12 @@ module.exports = async function held(page, origin, dir) {
     const menu=page.locator('#portal-view .menu-toggle');
     const expand=async()=>{if(await menu.isVisible() && await menu.getAttribute('aria-expanded')!=='true')await click(menu);};
     await expand();
-    await click(page.locator('button.ra-nav-item[data-workspace="people"]:not([data-target])'));
+    await click(page.locator('button.ra-nav-item[data-workspace="people"]').filter({hasText:'People'}));
     await expand();
+    reason='The Vitality Assessments navigation did not open.';
     await click(button(page,'Vitality Assessments'));
     const panel=page.locator('#vitality-assessments-panel');
+    reason='The Founder Roadmap review button was unavailable.';
     await click(button(panel,'Founder Roadmap review'));
     const row=panel.locator('[data-founder-queue] article').filter({has:page.getByText(selected.title,{exact:true})});
     await show(row);
@@ -218,7 +224,8 @@ module.exports = async function held(page, origin, dir) {
     check(!unexpected);
     proof.result='PASS';
     reason='Both plan views omit the retired content and retain all 40 days. The original held version and review history are unchanged.';
-  } catch {
+  } catch(error) {
+    proof.line=error?.stack?.match(/held\.cjs:\d+/g)?.slice(-1)[0];
     proof.result='FAIL';
   } finally {
     if (entered) {

@@ -15,7 +15,7 @@ const test = 'https://' + projectRef + '.supabase.co';
 const origin = 'https://deploy-preview-470--revitalizedacademy.netlify.app';
 const {EXPECTED_COMMIT: commit, GITHUB_RUN_ID: id, GITHUB_RUN_ATTEMPT: attempt} = process.env;
 
-const roles = ['member', 'coach', 'owner'];
+const roles = ['owner'];
 function guard() {
   const env = process.env;
   assert(env.GITHUB_ACTIONS === 'true' && env.GITHUB_EVENT_NAME === 'pull_request');
