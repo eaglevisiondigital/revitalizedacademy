@@ -82,7 +82,7 @@ async function member(page,origin,dir) {
   origin = prep(origin,dir);
   const proof={origin,project:TEST,role:'synthetic member',startedAt:stamp(),route:'/member/progress/',requests:[],screenshots:[]};
   const log=(response,label,data)=>proof.requests.push({at:stamp(),label,method:response.request().method(),
-    path:new URL(response.url()).pathname,status:response.status(),...(data?dates(data):{})});
+    path:new URL(response.url()).pathname,httpStatus:response.status(),...(data?dates(data):{})});
   const weekly=page.locator('.rva-progress-weekly');
   const back=weekly.getByRole('button',{name:'Last week',exact:true});
   const receipt=weekly.locator('[data-checkin-receipt]');
@@ -285,6 +285,8 @@ async function coach(page,origin,dir) {
       if(method==='POST' && url.pathname==='/auth/v1/token' && query.get('grant_type')==='refresh_token')return route.fallback();
       if(method==='GET' && url.pathname==='/auth/v1/user')return route.fallback();
       if(method==='POST' && url.pathname==='/rest/v1/rpc/get_my_staff_access')return route.fallback();
+      if(method==='POST' && url.pathname==='/rest/v1/rpc/get_client_health_mission' &&
+        request.postDataJSON()?.p_contact_id===CONTACT)return route.fallback();
       if(method==='GET' && url.pathname.startsWith('/rest/v1/')){
         const table=url.pathname.slice('/rest/v1/'.length);
         if(['my_staff_permissions_view','progress_metric_catalog'].includes(table))return route.fallback();

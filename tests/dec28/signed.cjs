@@ -42,6 +42,37 @@ async function road(page){
   await section.screenshot({path:dir+'/roadmap.png'});
   return {result:'PASS',route,status:response.status(),retiredTextAbsent:true,reportPresent:!!snapshot.report,journeys:snapshot.journeys?.length,sha256:digest(snapshot)};
 }
+async function mission(page){
+  const route='/member/app/';
+  const [r]=await Promise.all([page.waitForResponse(r=>r.url()===test+'/rest/v1/rpc/get_my_health_mission'&&r.request().method()==='POST'),
+    page.goto(origin+route,{waitUntil:'domcontentloaded'})]);
+  assert(r.ok());
+  const data=await r.json();
+  const card=page.locator('#health-mission');
+  const count=[];
+  for(const day of [10,20,30,40]){
+    const item=card.locator('[data-mission-day="'+day+'"]');
+    await item.click();
+    assert.equal(await item.getAttribute('aria-pressed'),'true');
+    const text=await card.innerText();
+    assert(!retired.test(text));
+    assert.equal(await card.locator('.mission-habit').count(),4);
+    count.push(day);
+    if(day===10)await card.screenshot({path:dir+'/member-mission.png'});
+  }
+  return {result:'PASS',route,milestones:count,retiredTextAbsent:true,storedMission:digest(data)};
+}
+async function review(page) {
+  const panel=page.locator('#client-health-mission');
+  await panel.waitFor({timeout:6000});
+  const details=panel.locator('details');
+  if(!await details.evaluate(n=>n.open))await details.locator('summary').click();
+  const values=await panel.locator('textarea').evaluateAll(nodes=>nodes.map(n=>n.value));
+  assert.equal(values.length,20);
+  assert(values.every(v=>v.trim()&&!retired.test(v)));
+  await panel.locator('fieldset').first().screenshot({path:dir+'/coach-mission.png'});
+  return {result:'PASS',retiredTextAbsent:true,fields:values.length,storedText:digest(values)};
+}
 async function exercise(page,role) {
   const fixture=await page.evaluate(role=>{
     const labels=['Prayer','Affirmations','Training','Healthy foods','Supplements','Sleep'];
@@ -57,12 +88,14 @@ async function exercise(page,role) {
       window.RVAClientRoadmap.render(target,input);
       copy=target.textContent;
     }else copy=window.RVARoadmapCopy.copy(input.report.message);
-    return {intact:original===JSON.stringify(input),copy,
+    return {intact:original===JSON.stringify(input),copy,inputBefore:original,inputAfter:JSON.stringify(input),
       controls:['before-control','after-control',...(role==='member'?['independent-control']:[])].every(s=>copy.includes(s)),
       singleHidden:window.RVARoadmapCopy.copy(section)===''};
   },role);
   assert(fixture.intact && fixture.controls && fixture.singleHidden && !retired.test(fixture.copy) && !fixture.copy.includes('retired-fixture'));
-  return {result:'PASS',method:'In-memory legacy fixture on hosted '+role+' page',originalIntact:true,controlsVisible:true,retiredSectionAbsent:true};
+  return {result:'PASS',method:'In-memory legacy fixture on hosted '+role+' page',originalIntact:true,
+    before:digest(fixture.inputBefore),after:digest(fixture.inputAfter),renderedText:fixture.copy,
+    controlsVisible:true,retiredSectionAbsent:true};
 }
 async function visit(browser,role,hash) {
   const context=await browser.newContext({viewport:{width:1250,height:1140},locale:'en-US',timezoneId:'America/Chicago',reducedMotion:'reduce',serviceWorkers:'block'});
@@ -78,7 +111,7 @@ async function visit(browser,role,hash) {
   page.on('response',r=>{
     const u=new URL(r.url());
     if(r.request().method()==='OPTIONS')return;
-    if(u.origin===test && /\/(user|verify|logout|get_my_client_roadmap|client_checkins|get_my_staff_access|[^/]*weekly_progress_checkin)$/.test(u.pathname)){
+    if(u.origin===test && /\/(user|verify|logout|get_my_client_roadmap|get_my_health_mission|get_client_health_mission|client_checkins|get_my_staff_access|[^/]*weekly_progress_checkin)$/.test(u.pathname)){
       report.requests.push({role,path:u.pathname,status:r.status(),request:r.headers()['sb-request-id'],at:now()});
     }
   });
@@ -101,6 +134,7 @@ async function visit(browser,role,hash) {
     if(role==='member'){
       await check('memberRoadmap',()=>road(page));
       await check('memberLegacyFixture',()=>exercise(page,role));
+      await check('memberMission',()=>mission(page));
       await check('memberWeekly',async()=>{
         const proof=await walk.member(page,origin,dir);
         return {result:proof.result,details:'member.json'};
@@ -129,6 +163,7 @@ async function visit(browser,role,hash) {
         assert(!retired.test(await page.locator('body').innerText()));
         return {result:'PASS',retiredTextAbsent:true,role:'coach',route:'/portal/'};
       });
+      await check('coachingMission',()=>review(page));
       await check('portalLegacyFixture',()=>exercise(page,role));
       await check('storedCheckins',async()=>{
         const after=await history();
