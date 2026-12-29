@@ -1,8 +1,8 @@
-## Team Calendar and client records | December 28, 2026
+## Team Calendar and client records | December 29, 2026
 
 The draft adds in-place appointment editing, rescheduling, shared booking notices and coach approval of member time requests. People and Team Calendar names route to a full client record by contact ID. Appointment types remain fixed for linked journey and coaching records. The [walk and data model](docs/engineering/appointment-changes/README.md) cover the synthetic signed-in TEST checks and the scope of the enrollment fixture.
 
-Migration `20261228185445_calendar_changes.sql` has run only in disposable PostgreSQL. External notice delivery and hosted rollout remain unverified. No production or hosted database change. The separate Zoom proof for #434 still needs hosted sign-in and a TEST database with the member conversation view.
+The [TEST compatibility migration and signed-in walk](docs/engineering/appointment-changes/test/README.md) cover the #459 and #460 schema on `ferlxtisjxdvkjkgkqiy`. The ledger gained only `20261229133157_test_calendar_changes_compat`. The local frontend used hosted TEST accounts and data. Edit, Reschedule, both Zoom links and both record routes passed. The standalone `20261228185445_calendar_changes.sql` remains local-only. Keep the two migration paths separate. No production rollout or #434 inbox changes.
 
 ## V4 Driver source answers | Dec 24, 2026
 

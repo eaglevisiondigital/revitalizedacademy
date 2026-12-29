@@ -1,5 +1,7 @@
 # Appointment changes and client records
 
+[December 29 TEST migration and signed-in evidence](test/README.md) cover the branch with #459 and #460 already installed. The original loopback walk below used the standalone migration.
+
 ## Scope
 
 Staff can open **Details** in Team Calendar, then **Edit** or **Reschedule**. The client name opens the full staff record. People keeps the quick contact drawer for clicks elsewhere on a row. Both name links use a contact UUID and return to the originating workspace.
