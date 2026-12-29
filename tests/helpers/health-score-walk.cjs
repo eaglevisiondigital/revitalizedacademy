@@ -12,6 +12,13 @@ module.exports = async function scoreWalk({pages, folder, receipt, origin, loopb
 
   async function visit(page, route, link) {
     const url = origin + route;
+    const responses = [];
+    const endpoint = backend + '/rest/v1/' + (page === paid ? 'wellness_score_snapshots' : 'rpc/justyn_test_member_dashboard');
+    const record = r => {
+      if (r.request().method() !== 'OPTIONS' && r.url().split('?')[0] === endpoint &&
+          r.request().frame().url() === origin + '/member/health-score/') responses.push(r);
+    };
+    page.on('response', record);
     const [response] = await Promise.all([
       page.waitForResponse(r => r.request().isNavigationRequest() && r.url() === url.split('#')[0]),
       link ? link.click() : page.goto(url),
@@ -34,8 +41,61 @@ module.exports = async function scoreWalk({pages, folder, receipt, origin, loopb
     report.screenshots.push({file, bytes:bytes.length});
   }
 
+  // Read the plotted values back from the axis and the line itself. This
+  // catches a chart that loads successfully but disagrees with the records.
+  async function verifyHistory(page, rows, responses, detail) {
+    const records = [];
+    for (const r of responses) {
+      assert(r.ok());
+      const request = r.headers()['sb-request-id'];
+      assert(request);
+      const payload = await r.json();
+      if (page === paid) {
+        assert.equal(new URL(r.url()).searchParams.get('score_type'),'eq.revitalized_health_score');
+        for (const {id,score,calculated_at} of payload) records.push({id,score,at:calculated_at,request});
+      } else if (payload.health_score !== null) {
+        assert.equal(payload.date,r.request().postDataJSON().p_date);
+        records.push({at:payload.date,score:payload.health_score,request});
+      }
+    }
+    records.sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
+    // The TEST migration dashboard carries the last reading forward each day.
+    const source = page === paid ? records : records.filter((r,i)=>r.score!==records[i+1]?.score);
+    assert.deepEqual(source.map(r=>r.score),detail.scores);
+    const values = await rows.evaluateAll(nodes=>nodes.map(n=>Array.from(n.cells,cell=>cell.innerText)));
+    const chart = await page.locator('#score-chart svg').evaluate(svg=>{
+      const marks = Array.from(svg.querySelectorAll('line'), line=>line.y1.baseVal.value);
+      const labels = Array.from(svg.querySelectorAll('text'), el=>el.textContent);
+      const points = Array.from(svg.querySelector('polyline').points, p=>[p.x,p.y]);
+      return {marks,labels,points};
+    });
+    const [top,,bottom] = chart.marks;
+    assert(bottom>top && +chart.labels[0]>+chart.labels[2]);
+    const times=source.map(r=>Date.parse(r.at));
+    assert.equal(chart.points.length,source.length);
+    const format=new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeZone:'UTC'});
+    const plotted=chart.points.map(([x,y],i)=>{
+      const score=Number(chart.labels[0]) + (y-top)/(bottom-top)*(chart.labels[2]-chart.labels[0]);
+      const day=(x-chart.points.at(-1)[0])/(chart.points[0][0]-chart.points.at(-1)[0]);
+      assert(Math.abs(day-(times[i]-times.at(-1))/(times[0]-times.at(-1)))<0.0001);
+      const diff=source[i].score-source[i+1]?.score;
+      assert.deepEqual(values[i],[format.format(times[i]),String(source[i].score),
+        i===source.length-1?'First':(diff>0?'+':'')+diff]);
+      return Math.round(score*100)/100;
+    });
+    assert.deepEqual(plotted,detail.scores);
+    Object.assign(detail,{records:source,plotted,chart});
+  }
+
   async function detail(page, link, name, expected) {
     receipt.stage = 'Health Score via ' + name;
+    const responses = [];
+    const endpoint = backend + '/rest/v1/' + (page === paid ? 'wellness_score_snapshots' : 'rpc/justyn_test_member_dashboard');
+    const record = r => {
+      if (r.request().method() !== 'OPTIONS' && r.url().split('?')[0] === endpoint &&
+          r.request().frame().url() === origin + '/member/health-score/') responses.push(r);
+    };
+    page.on('response', record);
     const [response] = await Promise.all([
       page.waitForResponse(r => r.request().method() === 'POST' &&
         r.url().split('?')[0] === backend + '/rest/v1/rpc/get_my_wave2_score_movement'),
@@ -56,6 +116,8 @@ module.exports = async function scoreWalk({pages, folder, receipt, origin, loopb
     const detail = report[name] = {latest, scores, rows:await rows.allInnerTexts(),
       status:data.status, request:response.headers()['sb-request-id']};
     assert(detail.request);
+    page.off('response',record);
+    await verifyHistory(page,rows,responses,detail);
     const cards = panel.locator('[data-factor]');
     if (data.status === 'ready') {
       assert.equal(data.placeholder, true);
@@ -75,7 +137,9 @@ module.exports = async function scoreWalk({pages, folder, receipt, origin, loopb
         const card = panel.locator('[data-factor="' + row.key + '"]');
         assert(await card.isVisible());
         assert((await card.innerText()).includes(row.label));
-        assert.equal(await card.locator('[data-points]').getAttribute('data-points'), String(row.points));
+        const points = card.locator('[data-points]');
+        assert.equal(await points.getAttribute('data-points'), String(row.points));
+        assert.equal(await points.innerText(), (row.points>0?'+':'')+row.points+(Math.abs(row.points)===1?' pt':' pts'));
         assert.equal(await card.locator('[data-change]').getAttribute('data-change'), String(row.change_points));
       }
       assert.equal(await panel.locator('[data-factor*="detox"]').count(),0);
@@ -112,6 +176,9 @@ module.exports = async function scoreWalk({pages, folder, receipt, origin, loopb
   await expanded.waitFor();
   await capture(paid,'expanded',brief);
   await capture(paid,'overview',paid.locator('.rva-progress-header'));
+  await paid.evaluate(()=>window.scrollTo(0,0));
+  await paid.screenshot({path:path.join(folder,'health-paid-tab.png'),animations:'disabled'});
+  report.screenshots.push({file:'health-paid-tab.png'});
   await detail(paid,expanded,'expanded',recorded);
 
   receipt.stage = 'Health Score in TEST Progress';

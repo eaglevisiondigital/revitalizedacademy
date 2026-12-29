@@ -1,6 +1,6 @@
 ## Member Health Score history | Draft #465 | December 28, 2026
 
-[Health Score](docs/engineering/member-health-score-history.md) opens from Home and both Progress overviews. The page separates recorded scores from the existing TEST lifestyle estimate and shows only the point changes returned by the scoring service. Detox history appears as separate context. The engine has no Detox input. No scoring rules, member records in production or Detox files changed.
+[Health Score](docs/engineering/member-health-score-history.md) opens from Home and both Progress overviews. The page separates recorded scores from the existing TEST lifestyle estimate and shows only the point changes returned by the scoring service. Detox history appears as separate context. The engine has no Detox input. The weekly and member-only preview packages include the score page and its local assets. The signed-in checks compare chart coordinates and table dates with the recorded scores. No scoring rules, member records in production or Detox files changed.
 
 ## Member Detox Markers and food search | Draft #465 | December 28, 2026
 
