@@ -7,25 +7,48 @@ const wait = {timeout: 30000};
 const uuid = /^[a-f0-9-]{36}$/i;
 
 // Each navigation must retain the expected signed-in identity on the TEST preview.
-async function visit({origin, users, run}, role, page, path) {
+async function visit(ctx, role, page, path) {
+  const {origin, run} = ctx;
   assert.equal(origin, preview);
-  assert(/^[a-z0-9_-]{1,50}$/i.test(run));
+  assert(typeof run === 'string' && /^[a-z0-9_-]{1,50}$/i.test(run));
+  assert.equal(new URL(path, origin).origin, preview);
   const options = {waitUntil: 'domcontentloaded', timeout: 45000};
   // goto on the same #groups URL is a fragment navigation with no HTTP response.
   // Force a fresh document when checking that the roster survived a reload.
   const response = page.url() === origin + path
     ? await page.reload(options)
     : await page.goto(origin + path, options);
-  assert(response?.ok() && new URL(page.url()).origin === origin, 'Preview navigation failed');
+  assert(response?.ok() && response.headers()['x-nf-request-id'] &&
+    new URL(page.url()).origin === origin, 'Preview navigation failed');
   await page.waitForFunction(() => !!window.__qa?.auth, null, wait);
+  await verify(ctx, role, page);
+}
+
+async function verify({origin, users}, role, page) {
+  assert.equal(origin, preview);
+  assert.equal(new URL(page.url()).origin, origin);
+  assert(uuid.test(users[role].id));
   const verified = await page.evaluate(async ({test, id}) => {
     const env = window.RVA_ENV;
-    if (env?.supabaseUrl !== test || window.__qa.supabaseUrl !== test ||
+    if (env?.appOrigin !== location.origin || env?.supabaseUrl !== test || window.__qa.supabaseUrl !== test ||
         env.environment !== 'staging' || env.paymentMode !== 'synthetic') return false;
     const {data, error} = await window.__qa.auth.getUser();
     return !error && data.user?.id === id && data.user.email?.endsWith('@example.invalid');
   }, {test, id: users[role].id});
   assert(verified, 'Expected TEST role is not signed in');
+}
+
+// Allow one fresh signed-in document if an interrupted navigation left this
+// page without an authenticated client. Only cleanup is retried, never delivery.
+async function restore(ctx, role, operation) {
+  const page = ctx[role];
+  try {
+    await verify(ctx, role, page);
+    await operation();
+  } catch {
+    await visit(ctx, role, page, '/member/');
+    await operation();
+  }
 }
 
 async function observe(page, method, path, action, status) {
@@ -55,7 +78,8 @@ async function C4(ctx) {
   const comment = thread.locator('.community-comment-list > li').filter({hasText: text});
   const byline = comment.locator('.community-comment-byline');
   const name = (await byline.locator('strong').innerText(wait)).trim();
-  assert(name && (name === users.a.name || users.a.name.startsWith(name + ' ')), 'Wrong first name');
+  assert(name && (users.a.firstName ? name === users.a.firstName :
+    name === users.a.name.split(/\s+/)[0]), 'Wrong first name');
   const img = byline.locator('.community-avatar img');
   await img.scrollIntoViewIfNeeded(wait);
   const matches = await img.evaluate(async (image, {test, postId, text, id, name}) => {
@@ -74,7 +98,7 @@ async function C4(ctx) {
   assert(matches, 'Comment byline or decoded private photo did not match member A');
   await shot(card, 'c4-community-comment');
   note('C4', 'Member A posted a comment (HTTP ' + saved.status() +
-    '). The first name matched the saved comment and the picture decoded from A’s signed profile photo.');
+    '). The first name “' + name + '” matched the saved comment and the picture decoded from A’s signed profile photo.');
 }
 
 async function C5(ctx) {
@@ -125,6 +149,8 @@ async function C5(ctx) {
   await picker.selectOption({value: ctx.groupId}, wait);
   await ready('1 member');
   await remove.waitFor(wait);
+  // Limit the reload capture to the saved group and roster, excluding other candidates.
+  await shot(roster, 'c5-coach-reloaded');
   const confirm = d => d.type() === 'confirm' && d.message().includes(name) && d.message().includes(users.a.name)
     ? d.accept() : d.dismiss();
   coach.once('dialog', confirm);
@@ -190,4 +216,4 @@ async function C6(ctx) {
   }
 }
 
-module.exports = {C4, C5, C6};
+module.exports = {C4, C5, C6, visit, verify, restore, observe};
