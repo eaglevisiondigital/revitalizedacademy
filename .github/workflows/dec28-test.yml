@@ -1,0 +1,56 @@
+name: December 28 TEST
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  routes:
+    if: >-
+      github.repository == 'eaglevisiondigital/revitalizedacademy' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.number == 470 && github.event.pull_request.draft &&
+      github.head_ref == 'codex/rva-founder-items-20261228'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
+      REVIEW_ID: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install the browser driver
+        run: |
+          npm ci --ignore-scripts
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-package-lock --no-save playwright@1.56.1 jose@6.1.3
+          echo "NODE_PATH=$RUNNER_TEMP/browser/node_modules" >> "$GITHUB_ENV"
+          echo "RVA_CHROMIUM_EXECUTABLE=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Check for an operator request for draft 470
+        id: review470
+        env:
+          WALK: '470'
+        run: node tests/dec28/review.cjs
+      - uses: actions/upload-artifact@v4
+        if: steps.review470.outputs.requested == 'true'
+        with:
+          name: request-470-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/review-request.json
+          retention-days: 1
+          if-no-files-found: error
+      - name: Run signed-in acceptance on TEST draft 470
+        if: steps.review470.outputs.requested == 'true'
+        env:
+          WALK: '470'
+        run: node tests/dec28/signed.cjs
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.review470.outputs.requested == 'true'
+        with:
+          name: evidence-470-${{ github.run_attempt }}
+          path: walk-470/
+          retention-days: 7
+          if-no-files-found: error
