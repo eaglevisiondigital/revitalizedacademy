@@ -68,6 +68,11 @@
   width:min(600px,calc(100vw - 26px));max-height:90dvh;overflow:auto;
   border:none;border-radius:18px;padding:22px;margin:auto;box-shadow:0 20px 90px #03291640
 }
+.calendar-booking .team-calendar-actions .coaching-join,.coaching-item-actions .coaching-join{
+  order:-1;flex:1 0 100%;display:flex;align-items:center;justify-content:center;
+  min-height:44px;border-radius:9px;background:#0b5136;color:#fff;font-size:16px;font-weight:700;text-decoration:none
+}
+.coaching-join:focus-visible{outline:3px solid #a35a14;outline-offset:2px}
 .calendar-booking::backdrop{background:rgb(3 38 22 / 62%)}
 .calendar-dialog-title{justify-content:space-between}
 .calendar-dialog-title h3{margin:0;color:#073D27;font-size:21px}

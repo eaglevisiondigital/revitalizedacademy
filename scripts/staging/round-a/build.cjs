@@ -9,8 +9,7 @@ const { restore } = require('../../restore-public-assets.cjs');
 const profileReminder = require('../../profile-reminder.cjs');
 
 const root = path.resolve(__dirname, '../../..');
-const branch = 'codex/rva-round-a-20261222';
-const projectRef = 'ferlxtisjxdvkjkgkqiy';
+const coachingBranch = 'codex/brandy-coaching-message-links';
 const suffix = '--revitalizedacademy.netlify.app';
 const sdk = 'node_modules/@supabase/supabase-js';
 
@@ -18,21 +17,29 @@ function previewConfig(env) {
   assert.equal(env.NETLIFY, 'true');
   assert.equal(env.CONTEXT, 'deploy-preview');
   assert.equal(env.SITE_ID, 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06');
-  assert([env.HEAD, env.BRANCH].includes(branch));
+  assert([env.HEAD, env.BRANCH].some(ref => ['codex/rva-round-a-20261222', coachingBranch].includes(ref)));
   assert.match(env.COMMIT_REF, /^[0-9a-f]{40}$/);
   assert.match(env.REVIEW_ID, /^[1-9]\d*$/);
   assert.match(env.DEPLOY_ID, /^[0-9a-f]{24}$/);
   assert.equal(env.DEPLOY_PRIME_URL, 'https://deploy-preview-' + env.REVIEW_ID + suffix);
   assert.equal(env.DEPLOY_URL, 'https://' + env.DEPLOY_ID + suffix);
-  if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(env.RVA_R12_PREVIEW_PUBLISHABLE_KEY || '')) {
-    throw Error('Round A requires the TEST publishable key');
+  // #434 must never inherit the Round A project or its key, even on a retry.
+  const coaching = [env.HEAD, env.BRANCH].includes(coachingBranch);
+  assert.equal(coaching, env.REVIEW_ID === '434', 'Coaching branch and review must match');
+  const backend = coaching ? require('../../../config/coaching-preview.json') : {
+    supabaseUrl: 'https://ferlxtisjxdvkjkgkqiy.supabase.co',
+    supabaseKey: env.RVA_R12_PREVIEW_PUBLISHABLE_KEY,
+  };
+  if (coaching) assert.equal(backend.supabaseUrl, 'https://nqijwrtgnivvkocwqkmh.supabase.co');
+  if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(backend.supabaseKey || '')) {
+    throw Error('A browser publishable key is required');
   }
   return resolve({
     environment: 'staging',
     appOrigin: env.DEPLOY_PRIME_URL,
     fallbackOrigins: [env.DEPLOY_URL],
-    supabaseUrl: 'https://' + projectRef + '.supabase.co',
-    supabaseKey: env.RVA_R12_PREVIEW_PUBLISHABLE_KEY,
+    supabaseUrl: backend.supabaseUrl,
+    supabaseKey: backend.supabaseKey,
     paymentMode: 'synthetic',
   });
 }
@@ -54,7 +61,15 @@ function memberFiles(inventory) {
   return files;
 }
 
-function memberHtml(file, source) {
+function memberHtml(file, source, files) {
+  if (file === 'portal/index.html') {
+    // Only load scripts and styles that ship in this TEST preview.
+    source = source.replace(/<(?:script [^>]*src|link [^>]*href)="([^"?]+)(?:\?[^"]*)?"[^>]*>(?:<\/script>)?/g, (tag, url) => {
+      const asset = path.posix.resolve('/portal', url).slice(1);
+      return files.has(asset) || url === '/runtime-config.js' ||
+        url === 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js' ? tag : '';
+    });
+  }
   const html = source
     .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2(?:\.\d+\.\d+)?(?:\/dist\/umd\/supabase(?:\.min)?\.js)?(?=["'])/g, '/js/supabase.min.js')
     .replace('/portal/vitality-question-catalog.js', '/js/vitality-question-catalog.js');
@@ -65,11 +80,20 @@ function memberHtml(file, source) {
 
 async function build(env, output) {
   const config = previewConfig(env);
+  const { projectRef } = config;
   const target = path.resolve(output);
   assert.equal(target, path.join(root, 'dist'));
   const rows = require('../../../config/release-338-inventory.json');
   const inventory = verifyInventory(rows.map(([file, size, sha]) => ({ path: '/' + file, size, sha })));
   const files = memberFiles(inventory);
+  const coaching = [env.HEAD, env.BRANCH].includes(coachingBranch);
+  const receiptFile = coaching ? 'coaching-links.json' : 'round-a.json';
+  if (coaching) {
+    files.add('portal/manifest.webmanifest');
+    for (const file of require('../../../config/public-files.json')) {
+      if (/^portal\/(?:[\w-]+\.(?:css|js)|index\.html|affiliate-office\/(?:shell|office)\.css)$/.test(file)) files.add(file);
+    }
+  }
   const missing = new Map();
   for (const file of files) {
     if (fs.existsSync(path.join(root, file))) continue;
@@ -103,7 +127,7 @@ async function build(env, output) {
     write('js/vitality-question-catalog.js', read('portal/vitality-question-catalog.js'));
     for (const file of files) {
       let data = read(file);
-      if (file.endsWith('.html')) data = memberHtml(file, data.toString());
+      if (file.endsWith('.html')) data = memberHtml(file, data.toString(), files);
       if (file === 'member/onboarding/onboarding.js') data = profileReminder(data.toString());
       write(file, data);
     }
@@ -118,13 +142,18 @@ async function build(env, output) {
     write('_headers', '/*\n  Content-Security-Policy: ' + policy.join('; ') +
       '\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Cache-Control: no-store\n');
     const receipt = { commit: env.COMMIT_REF, projectRef };
-    write('round-a.json', JSON.stringify(receipt) + '\n');
+    write(receiptFile, JSON.stringify(receipt) + '\n');
 
-    // Never mix an earlier deploy's files into this preview.
+    // Netlify can restore dist from the previous #434 deploy, including
+    // its obsolete backend receipt. Keep it outside the new publish tree.
+    if (coaching) {
+      replaceCoachingOutput(root, dist);
+      return receipt;
+    }
     if (fs.existsSync(target)) {
       assert.equal(fs.realpathSync(target), target);
       if (fs.readdirSync(target).length) {
-        const previous = path.join(target, 'round-a.json');
+        const previous = path.join(target, receiptFile);
         assert(fs.lstatSync(previous).isFile());
         assert.equal(JSON.parse(fs.readFileSync(previous)).projectRef, projectRef);
       }
@@ -137,4 +166,18 @@ async function build(env, output) {
   }
 }
 
-module.exports = { build };
+function replaceCoachingOutput(base, staged) {
+  const target = path.join(base, 'dist');
+  const old = fs.lstatSync(target, { throwIfNoEntry: false });
+  if (old) {
+    assert(old.isDirectory(), 'Unsafe preview output path');
+    const cache = path.join(base, '.netlify');
+    fs.mkdirSync(cache, { recursive: true });
+    assert(fs.lstatSync(cache).isDirectory(), 'Unsafe preview cache path');
+    const backup = fs.mkdtempSync(path.join(cache, 'previous-434-'));
+    fs.renameSync(target, path.join(backup, 'dist'));
+  }
+  fs.renameSync(staged, target);
+}
+
+module.exports = { build, previewConfig, replaceCoachingOutput };

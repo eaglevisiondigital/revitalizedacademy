@@ -110,8 +110,10 @@ body:has(.messages-dock:not([hidden])) .messages-main { padding-bottom: calc(4.5
 .messages-list { list-style: none; margin: 0; padding: 0 .65rem; }
 .messages-list li + li { border-top: 1px solid var(--line); }
 
-.message-conversation {
+.message-summary {
+  cursor: pointer;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: .25rem;
   width: 100%;
   padding: .75rem;
@@ -124,11 +126,13 @@ body:has(.messages-dock:not([hidden])) .messages-main { padding-bottom: calc(4.5
   background: transparent;
 }
 
-.message-conversation:hover,
-.message-conversation[aria-expanded="true"] { border-color: #c9ded0; background: #edf4e9; }
+.message-conversation { text-align: left; color: inherit; background: transparent; border: 0; padding: 0; }
+.message-summary:hover,
+.message-summary:has([aria-expanded="true"]) { border-color: #c9ded0; background: #edf4e9; }
 .message-conversation-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .65rem; }
 .message-preview, .message-date { color: var(--muted); font-size: .8rem; }
-.message-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.message-preview a, .message-bubble a { color: inherit; text-decoration: underline; overflow-wrap: anywhere; }
+.message-preview:not(:has(a)) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .message-unread { border-radius: 1rem; padding: .15rem .55rem; color: var(--forest); background: #e1eee1; font-size: .75rem; font-weight: 700; white-space: nowrap; }
 .message-unread:empty { display: none; }
 
@@ -193,7 +197,6 @@ body:has(.messages-dock:not([hidden])) .messages-main { padding-bottom: calc(4.5
 .message-content { min-width: 0; }
 .message-bubble { border-radius: .9rem; padding: .6rem .75rem; color: #14231e; background: #f7efe5; box-shadow: 0 .12rem .22rem #58452e20; overflow-wrap: anywhere; white-space: pre-wrap; }
 .message-row.is-mine .message-bubble { color: #fff; background: var(--green); }
-.message-row.is-mine .message-attachments a { color: inherit; }
 .message-row time { display: block; margin-top: .24rem; }
 .message-row.is-mine time { text-align: right; }
 .message-attachments { display: grid; gap: .3rem; margin-top: .45rem; }

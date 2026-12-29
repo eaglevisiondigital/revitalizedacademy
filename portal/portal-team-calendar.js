@@ -202,7 +202,20 @@
     if(!parsed||parsed.protocol!=="https:"||parsed.username||parsed.password)throw new Error("Enter a valid HTTPS meeting link.");
     return value;
   }
-  portal.scheduling={prepare,location};
+  function meetingLink(value){
+    if(!value)return null;
+    let url;
+    try{url=new URL(value);}catch{return null;}
+    if(url.protocol!=="https:"||url.username||url.password)return null;
+    const join=document.createElement("a");
+    join.href=url.href;
+    join.textContent=/(^|\.)zoom\.(us|com)$/i.test(url.hostname)?"Join Zoom meeting":"Join meeting";
+    join.className="coaching-join";
+    join.target="_blank";
+    join.rel="noopener noreferrer";
+    return join;
+  }
+  portal.scheduling={prepare,location,meetingLink};
   for(const [key,field] of Object.entries(fields)){
     field.tasks=portal.createAuthenticatedTaskGuard();
     const select=el(key+"-link-choice"), input=el(field.link);
@@ -437,17 +450,8 @@
     });
     actions.append(open);
 
-    if(row.location_url){
-      try{
-        const url=new URL(row.location_url);
-        if(url.protocol==="https:"&&!url.username&&!url.password){
-          const join=document.createElement("a");
-          join.href=url.href;join.textContent="Meeting link";
-          join.target="_blank";join.rel="noopener noreferrer";
-          actions.append(join);
-        }
-      }catch{}
-    }
+    const join=meetingLink(row.location_url);
+    if(join)actions.append(join);
 
     if((row.status==="scheduled"||row.status==="requested")&&can(row.item_type==="coaching_session"?"coaching.manage":"crm.manage")){
       const complete=document.createElement("button");

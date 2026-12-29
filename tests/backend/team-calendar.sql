@@ -114,6 +114,12 @@ $$;
 
 select set_config('request.jwt.claim.sub','68141214-0000-4000-8000-000000000003',true);
 do $$ begin
+  if exists(select from public.my_coaching_sessions) then raise exception 'Session visible without paid access'; end if;
+  perform set_config('calendar.paid','yes',true);
+  if not exists(select from public.my_coaching_sessions where format='Zoom / video'
+    and scheduled_start='2026-12-15 14:00-06' and location_url='https://zoom.us/j/00000000000') then
+    raise exception 'The member did not receive the meeting link from the coach booking';
+  end if;
   if exists(select from public.staff_zoom_links) then raise exception 'Member saw saved links'; end if;
   begin
     perform public.check_schedule_capacity('68141214-0000-4000-8000-000000000001',now(),null,null);

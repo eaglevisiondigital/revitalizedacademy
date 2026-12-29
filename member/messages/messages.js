@@ -111,8 +111,9 @@
 
   function renderConversations(rows) {
     const authorized = account;
-    const activeButton = list.contains(document.activeElement) ? document.activeElement : null;
-    const buttons = rows.map(row => {
+    const selected = document.activeElement?.closest('#messages-list li')?.querySelector('button');
+    const items = rows.map(row => {
+      const item = element('li', null, 'message-summary');
       const button = element('button', null, 'message-conversation');
       button.type = 'button';
       button.dataset.conversationId = row.conversation_id;
@@ -122,25 +123,31 @@
       const unread = Number(row.unread_count) || 0;
       if (unread > 0) heading.append(element('span', `${unread} unread`, 'message-unread'));
       button.append(heading);
-      if (row.last_message_preview) button.append(element('span', row.last_message_preview, 'message-preview'));
-      const time = dateNode(row.last_message_at);
-      if (time) button.append(time);
-      button.addEventListener('click', () => {
-        if (account === authorized) openConversation(row);
-      });
-      return button;
-    });
-    list.replaceChildren(...buttons.map(button => {
-      const item = element('li');
       item.append(button);
+      // Links must be siblings of the button that opens the conversation.
+      if (row.last_message_preview) {
+        const preview = element('span', null, 'message-preview');
+        if (authorized.migrated) preview.append(window.RVAMessageExcerpt(row.last_message_preview));
+        else void window.RVAMessagePreview(preview, row, client);
+        item.append(preview);
+      }
+      const time = dateNode(row.last_message_at);
+      if (time) item.append(time);
+      item.addEventListener('click', event => {
+        if (!event.target.closest('a') && !button.disabled && account === authorized) openConversation(row);
+      });
       return item;
-    }));
+    });
+    list.replaceChildren(...items);
     const unread = rows.reduce((total, row) => total + (Number(row.unread_count) || 0), 0);
     count.textContent = unread ? `${unread} unread` : '';
     count.hidden = !unread;
     listStatus.textContent = rows.length ? '' : 'Your conversation will appear here when a coach is assigned to you.';
     setListSelection();
-    if (activeButton) buttons.find(button => button.dataset.conversationId === activeButton.dataset.conversationId)?.focus();
+    if (selected) {
+      const id = selected.dataset.conversationId;
+      Array.from(list.querySelectorAll('button')).find(button => button.dataset.conversationId === id)?.focus();
+    }
   }
 
   async function loadTasks(authorized) {
@@ -186,7 +193,7 @@
       conversation_id: 'current-coach',
       title: 'Your coach',
       last_message_at: latest?.created_at,
-      last_message_preview: latest?.body?.slice(0, 220),
+      last_message_preview: latest?.body,
     }]);
   }
 
@@ -353,7 +360,9 @@
       portraits.push({ userId: message.sender_user_id, picture: portrait });
       const bubble = element('article', null, 'message-bubble');
       bubble.append(element('span', mine ? 'You' : message.sender_display_name || 'Coach', 'messages-visually-hidden'));
-      bubble.append(element('p', message.body));
+      const paragraph = element('p');
+      paragraph.append(window.RVAMessageText(message.body));
+      bubble.append(paragraph);
       content.append(bubble);
       if (time) content.append(time);
       row.append(portrait, content);

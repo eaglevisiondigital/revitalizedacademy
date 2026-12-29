@@ -114,7 +114,9 @@
     rows.forEach((row)=>{
       const item=document.createElement("article");
       item.className="staff-inbox-item"+(Number(row.unread_count||0)>0?" unread":"");
-      item.addEventListener("click",()=>openConversation(row));
+      item.addEventListener("click",event=>{
+        if(!event.target.closest("a"))openConversation(row);
+      });
 
       const person=document.createElement("div");
       person.className="staff-inbox-person";
@@ -129,7 +131,8 @@
       const titleEl=document.createElement("strong");
       titleEl.textContent=row.title||"ReVitalized Conversation";
       const preview=document.createElement("span");
-      preview.textContent=row.last_message_preview||"No messages yet.";
+      if(row.last_message_preview)void window.RVAMessagePreview(preview,row,client);
+      else preview.textContent="No messages yet.";
       copy.append(titleEl,preview);
 
       const state=document.createElement("div");
@@ -199,7 +202,7 @@
       const bubble=document.createElement("article");
       bubble.className="staff-message-bubble"+(mine?" mine":"");
       const p=document.createElement("p");
-      p.textContent=message.body;
+      p.append(window.RVAMessageText(message.body));
       const meta=document.createElement("small");
       const author=mine?"You":message.sender_contact_id?"Member":message.message_type==="system"?"System":"Care team";
       meta.textContent=author+" · "+portal.formatDate(message.created_at,true);

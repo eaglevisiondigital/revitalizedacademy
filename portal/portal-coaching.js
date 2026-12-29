@@ -658,6 +658,8 @@
       actions.className = "coaching-item-actions";
 
       if (row.status === "scheduled") {
+        const join = portal.scheduling?.meetingLink?.(row.location_url);
+        if (join) actions.append(join);
         const complete = document.createElement("button");
         complete.type = "button";
         complete.className = "primary";

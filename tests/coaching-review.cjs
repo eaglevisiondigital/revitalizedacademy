@@ -44,6 +44,7 @@ function harness(t,module,query,storage){
   };
   const emit=(type,detail)=>window.document.dispatchEvent(new window.CustomEvent(type,{detail}));
   const open=()=>emit('ra:contact-opened',{contactId:contact,contact:{id:contact,first_name:'Rowan'}});
+  if(module==='member-messaging')window.eval(read('member/messages/links.js'));
   window.eval(read('portal/portal-'+module+'.js'));
   return {$,window,emit,open};
 }
@@ -150,27 +151,40 @@ test('A stale or denied weekly review never completes a task for another contact
 
 test('Coach sees the paginated transcript, not a preview placeholder. Send refreshes both views.',async t=>{
   const messages=Array.from({length:105},(_,i)=>({id:'msg-'+i,sender_user_id:'member',sender_contact_id:contact,body:'Message '+i,created_at:'2026-12-14'}));
-  const row={contact_id:contact,conversation_id:'thread',title:'Conversation',last_message_preview:'Placeholder'};
+  const url='https://zoom.us/j/00000000000?pwd=synthetic&lang=en';
+  messages.at(-1).body='Join at '+url;
+  const row={staff_user_id:coach,contact_id:contact,conversation_id:'thread',title:'Conversation',last_message_preview:messages.at(-1).body};
   const {$,open,emit}=harness(t,'member-messaging',({table,range,insert,filters})=>{
     if(table==='admin_contact_conversations')return {data:row};
     if(table==='admin_staff_inbox')return {data:[row]};
     if(table==='member_messages'){
-      if(insert){messages.push(insert);return {error:null};}
+      if(insert){messages.push(insert);row.last_message_preview=insert.body;return {error:null};}
       assert.equal(filters.conversation_id,row.conversation_id);
       return {data:messages.slice(range[0],range[1]+1)};
     }
     return {data:[]};
   });
+  emit('ra:dashboard-loaded');await settle();
+  const preview=$('.staff-inbox-copy a');
+  assert.equal(preview.href,url);
+  preview.addEventListener('click',event=>event.preventDefault());
+  preview.click();await settle();
+  assert.equal($('#staff-message-thread').childElementCount,0);
   open();await settle();
   assert.equal($('#client-message-preview').childElementCount,105);
   assert.equal($('#client-message-preview p').textContent,'Message 0');
   $('#contact-content [data-coach-action="message"]').click();await settle();
-  $('#staff-message-body').value='Read <strong>this</strong>';
+  const reply='Read <strong>this</strong> http://example.invalid/guide.';
+  $('#staff-message-body').value=reply;
   $('#staff-message-form button[type="submit"]').click();
   await settle();
   assert.equal(messages.length,106);
+  assert.equal($('.staff-inbox-copy a').href,'http://example.invalid/guide');
+  assert.equal($('.staff-inbox-copy span strong'),null);
   for(const panel of ['#staff-message-thread','#client-message-preview']){
-    assert.equal($(panel+' .mine p').textContent,'Read <strong>this</strong>');
+    assert.equal($(panel+' .mine p').textContent,reply);
+    assert.equal($(panel+' .mine p a').href,'http://example.invalid/guide');
+    assert.equal($(panel+' .staff-message-bubble:not(.mine) p a').href,url);
     assert.equal($(panel+' .mine strong'),null);
   }
   emit('ra:staff-access-reset');
@@ -538,6 +552,7 @@ test('Migrated clients use the existing scoped RPCs for the whole conversation a
     clearThread(){},reset(){},setProfile(){},setMember(){},
     avatar:()=>window.document.createElement('span')
   })};
+  window.eval(read('member/messages/links.js'));
   window.eval(read('member/messages/messages.js'));
   signIn('INITIAL_SESSION',session);
   await new Promise(resolve=>window.setTimeout(resolve,10));
@@ -546,10 +561,13 @@ test('Migrated clients use the existing scoped RPCs for the whole conversation a
   assert.equal(window.document.querySelectorAll('#messages-transcript p').length,54);
   assert.equal($('#messages-transcript p').textContent,'Message 0');
   assert.equal($('#messages-file').disabled,true);
-  $('#messages-body').value='My reply';
+  const reply='My reply https://example.invalid/'+'a'.repeat(260);
+  $('#messages-body').value=reply;
   $('#messages-send').click();await settle();
   assert.equal(requests.filter(name=>name==='send_my_client_migration_message').length,1);
-  assert.equal($('#messages-transcript .is-mine p').textContent,'My reply');
+  assert.equal($('#messages-transcript .is-mine p').textContent,reply);
+  assert.equal($('#messages-transcript .is-mine p a').href,reply.slice(9));
+  assert.equal($('#messages-list .message-preview a').href,reply.slice(9));
   assert.equal($('#messages-send-status').textContent,'Message sent.');
   assert.equal(window.document.querySelectorAll('#messages-transcript p').length,55);
   signIn('SIGNED_OUT',null);
