@@ -226,7 +226,7 @@ module.exports = new Map([
   // Use the same runtime configuration and checkout validator on the locked
   // Journey page as on the other pages. Keep the existing environment checks.
   ['journey/index.html', (_source, locked) => replace(locked, '  <script src="journey107.js?v=112" defer></script>',
-    '  <script src="/runtime-config.js"></script>\n  <script src="/js/environment.js?v=nmi-20261214"></script>\n  <script src="journey107.js?v=nmi-20261214" defer></script>')],
+    '  <script src="/runtime-config.js"></script>\n  <script src="/js/environment.js?v=nmi-20261214"></script>\n  <script defer src="/js/roadmap-copy.js?v=20261228"></script>\n  <script src="journey107.js?v=20261228" defer></script>')],
   ['js/environment.js', (source, locked) => preserve(locked, source, [
     ['  function paymentUrl(', '  if (typeof module'],
   ])],

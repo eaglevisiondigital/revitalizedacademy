@@ -80,13 +80,11 @@ class HeldReview:
         self.stage = None
         self.ranked = False
         self.cite('structure', ['J133', 'J135', 'J136', 'J137', 'J174', 'R14',
-                               'R15', 'R16', 'R20', 'P10', 'P16', 'W17', 'W19',
+                               'R15', 'R16', 'R20', 'P10', 'W17', 'W19',
                                'N095', 'N097', 'N098', 'N105', 'N106'])
         self.milestone, self.end = re.findall('Milestone|End Goal', self.rule('J174'))
         self.review_days = [int(n) for n in re.findall(r'\d+', self.rule('W19'))]
-        self.regimen = re.split(',? and |, ', self.rule('P16').removeprefix('Cover ').rstrip('.'))
-        check(self.review_days == [10, 20, 30, 40] and len(self.regimen) == 6,
-              'Review the plan policy')
+        check(self.review_days == [10, 20, 30, 40], 'Review the plan policy')
         check('before selecting' in self.rule('R14') and 'three' in self.rule('N105'),
               'Review the ordering policy')
 
@@ -175,16 +173,13 @@ class HeldReview:
 
         return self.cards[name]
 
-    def plan(self, goal, regimen, tracker, blocks, coach):
-        check(len(regimen) == len(self.regimen) and len(blocks) == len(self.review_days),
-              'Incomplete plan')
+    def plan(self, goal, tracker, blocks, coach):
+        check(len(blocks) == len(self.review_days), 'Incomplete plan')
         check(blocks[0][0] == 'Build the Base' and 'Practice and adjust' in blocks[0][1]
               and all(b[0].startswith('Continue and Review') for b in blocks[1:]),
               'Unexpected plan sequence')
         parts = ['40-DAY REVITALIZATION PLAN', 'Private coaching plan. Client access requires enrollment and approval.',
-                 'END GOAL', goal, 'P.A.T.H.S | DAILY REGIMEN']
-        parts.extend(name[0]+' | '+name+': '+entry for name, entry in zip(self.regimen, regimen))
-        parts.append('Daily tracker: '+tracker)
+                 'END GOAL', goal, 'Daily tracker: '+tracker]
         start = 1
         for index, (last, block) in enumerate(zip(self.review_days, blocks), 1):
             title, coaching, days = block

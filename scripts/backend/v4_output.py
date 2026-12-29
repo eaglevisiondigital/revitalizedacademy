@@ -52,9 +52,12 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def plain_text(text):
+    return ''.join(c for c in unicodedata.normalize('NFKC', text) if unicodedata.category(c) != 'Cf')
+
+
 def normalized(text):
-    return ' '.join(''.join(c for c in unicodedata.normalize('NFKC', text)
-                            if unicodedata.category(c) != 'Cf').casefold().split())
+    return ' '.join(plain_text(text).casefold().split())
 
 
 def answer_text(values, separator):
@@ -170,7 +173,27 @@ def check_medical_push(text):
                 'Routine medical push. Name the specific safety concern or revise the coaching step.')
 
 
+def check_retired_framework(text):
+    # Check authored copy, including edits and saved drafts. Individual topics
+    # and ordinary uses of "paths" are still valid. Source answers stay verbatim.
+    plain = plain_text(text)
+    folded = plain.casefold()
+    acronym = (re.search(r'\bPATHS\b', plain) or
+               re.search(r'\b(?!paths\b)p[\W_]*a[\W_]*t[\W_]*h[\W_]*s\b', folded) or
+               re.search(r'\bpaths[\s_-]+(?:steps?|framework|daily regimen|regimen|checklist|plan)\b', folded))
+    error = 'Remove the retired framework from the coaching text'
+    require(not acronym, error)
+    labels = (r'prayers?', r'affirmations?', 'training', r'healthy[\s_-]*foods?', r'supplements?', 'sleep')
+    # A single old "initial | label: action" row can survive a partial edit.
+    for label in labels:
+        require(not re.search(r'\b' + label[0] + r'\s*\|\s*' + label + r'\s*:', folded), error)
+    # Never combine unrelated topics from different Drivers or different days.
+    for section in re.split(r'(?m)^(?:.+ \| \d{1,3}(?: \| separate planning score)?$|day \d+:)', folded):
+        require(not all(re.search(r'\b' + label + r'\b', section) for label in labels), error)
+
+
 def check_safety(text):
+    check_retired_framework(text)
     # Refuse pointers even if the referenced section happens to exist today.
     # A reviewer can edit or remove that section independently.
     words = re.sub(r'[^\w]+', ' ', normalized(text))

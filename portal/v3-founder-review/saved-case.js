@@ -172,7 +172,7 @@ const reportHeadings=new Map([
   ['PRIORITY DRIVERS','Priority Drivers'],['YOUR PRIMARY HEALTH DRIVERS','Your primary health Drivers'],
   ['HOW YOUR DRIVERS WORK TOGETHER','How your Drivers work together'],
   ['THE TWELVE DRIVERS','The twelve Drivers'],['FOUNDER-ONLY REVIEW NOTES','Founder-only review notes'],
-  ['END GOAL','End goal'],['COACH REVIEW','Coach review'],['P.A.T.H.S','P.A.T.H.S']
+  ['END GOAL','End goal'],['COACH REVIEW','Coach review']
 ]);
 function savedParagraphs(host,lines,level='h3') {
   for(const raw of lines) {
@@ -401,7 +401,7 @@ function savedViewer(c) {
   savedRadial(panels.overview,c.document.scores,key=>{select('drivers');openCard(key);});
   savedParagraphs(panels.overview,overview.slice(split));
   savedNotes(panels,notes,select,openCard);
-  savedPlan(panels.plan,c.document.plan);
+  savedPlan(panels.plan,window.RVARoadmapCopy.copy(c.document.plan));
   return viewer;
 }
 function showSavedText(host,c) {
@@ -416,7 +416,7 @@ function showSavedText(host,c) {
   try { host.append(savedViewer(c)); }
   catch { notice(host,'The interactive view is unavailable. Open the full text below.'); }
   for(const [key,label] of [['body','Full Roadmap'],['plan','40-day plan']]) {
-    const details=n('details'), text=n('pre',c.document[key],'roadmap-source');
+    const details=n('details'), text=n('pre',key==='plan'?window.RVARoadmapCopy.copy(c.document.plan):c.document.body,'roadmap-source');
     text.setAttribute('data-v4-'+key,'');
     details.append(n('summary',label),text);
     host.append(details);

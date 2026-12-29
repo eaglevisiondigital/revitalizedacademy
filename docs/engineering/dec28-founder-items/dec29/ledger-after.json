@@ -1,0 +1,35 @@
+{
+  "project_id": "ferlxtisjxdvkjkgkqiy",
+  "at": "2026-12-29 13:53:58 UTC",
+  "count": 391,
+  "latest": {
+    "version": "20261229135358",
+    "name": "previous_weekly_checkin"
+  },
+  "exact": [
+    {
+      "version": "20261229135358",
+      "name": "previous_weekly_checkin"
+    }
+  ],
+  "weekly": [
+    {
+      "version": "20261217134100",
+      "name": "rva_weekly_checkin"
+    },
+    {
+      "version": "20261217134233",
+      "name": "protect_weekly_answers"
+    },
+    {
+      "version": "20261229135358",
+      "name": "previous_weekly_checkin"
+    }
+  ],
+  "sourceVersion": "20261228201116",
+  "sourceCommit": "aa5c569999b1d65a7caf79cb530612ba744d0c1e",
+  "sourceSha256": "1827e173f46b18cc9d6f1c8c1a977cf89a367e181f0e2500ac11ff7dfb24f749",
+  "applyResult": {
+    "success": true
+  }
+}

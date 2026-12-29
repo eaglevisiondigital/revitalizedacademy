@@ -248,6 +248,7 @@ test('Coach controls use the selected record and clear private results on close.
 test('Roadmap renders only a verified starting score, including zero, never completion percent', t => {
   const w = dom('member/roadmap/index.html');
   t.after(() => w.close());
+  run(w,'js/roadmap-copy.js');
   run(w,'member/roadmap/client-roadmap.js');
   const panel = w.document.querySelector('#client-section-content');
   const snapshot = {assessment:{status:'completed',completion_percent:100}};
@@ -289,6 +290,7 @@ test('Roadmap keeps its overview on score read failure and ignores results after
         return new Promise(resolve=>{finish=resolve;});
       }
     })};
+    run(w,'js/roadmap-copy.js');
     run(w,'member/roadmap/client-roadmap.js');
     run(w,'member/roadmap/route.js');
     await tick();

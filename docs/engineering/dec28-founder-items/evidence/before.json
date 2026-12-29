@@ -1,0 +1,42 @@
+{
+  "test": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "verifiedAt": "2026-12-29T03:40:28.707308+00:00",
+  "scopedTo": "one synthetic member and assigned synthetic coach",
+  "records": {
+    "my_roadmap": {
+      "sha256": "9a96c16553b084c440eb166f01b357f7e5201ffe5789de3e345d57dc7ebb08be",
+      "count": null,
+      "marked": false
+    },
+    "my_mission": {
+      "sha256": "607d0b8f50c86fb86ced0dcafc0c7e7518fea2f880dda44e64a64f353e44c1ea",
+      "count": null,
+      "marked": false
+    },
+    "client_checkins": {
+      "sha256": "1d149563906e04433c45a0f84fb944e2309144de51bc9f4ec9631500a9245cab",
+      "count": 3,
+      "marked": false
+    },
+    "client_habits": {
+      "sha256": "e77a541d5ac62e97e7a8b0b688839f9b1f5ea4976887a8ebb5569814b34e30d1",
+      "count": 2,
+      "marked": false
+    },
+    "contact_journeys": {
+      "sha256": "2c43eb1c2fbc234df78689be8051dc2fafbb4b152016299e84eb3c871699f7e6",
+      "count": 1,
+      "marked": false
+    },
+    "vitality_reports": {
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "count": 0,
+      "marked": false
+    },
+    "coach_mission": {
+      "sha256": "c7f5ab67fbe4f29cf966bda4ffa994b1f6d9ff99bb9001a4ed3441645263b309",
+      "count": null,
+      "marked": false
+    }
+  }
+}

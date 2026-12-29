@@ -196,17 +196,21 @@
       const selected = data.milestones.find(milestone => milestone.day === current.selected)
         || data.milestones.find(milestone => milestone.status === 'active')
         || data.milestones[data.state === 'ended' ? timeline.length - 1 : 0];
+      const { copy } = window.RVARoadmapCopy;
+      const visible = selected.habits.filter(habit => copy(habit.title));
       const progress = element('progress');
       progress.max = 40;
       progress.value = data.current_day;
       progress.setAttribute('aria-label', 'Mission timeline');
       const target = element('div', undefined, 'mission-target');
       const currentMilestone = selected.status === 'active';
-      const count = selected.habits.filter(habit => habit.done_today === true).length;
-      target.append(element('h3', selected.day === 40 ? 'Day 40 end goal' : `Day ${selected.day} target`),
-        element('p', selected.target),
-        element('small', currentMilestone ? `Non-negotiable habits · ${count} of 4 done today` : 'Non-negotiable habits'),
-        habitList(current, selected));
+      const count = visible.filter(habit => habit.done_today === true).length;
+      const text = copy(selected.target);
+      if (text) target.append(element('h3', selected.day === 40 ? 'Day 40 end goal' : `Day ${selected.day} target`),
+        element('p', text));
+      if (visible.length) target.append(
+        element('small', currentMilestone ? `Non-negotiable habits · ${count} of ${visible.length} done today` : 'Non-negotiable habits'),
+        habitList(current, { ...selected, habits: visible.map(habit => ({ ...habit, title: copy(habit.title) })) }));
       content.replaceChildren(position(data), progress, milestoneControls(current, selected), target);
     }
 

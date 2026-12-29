@@ -1,0 +1,134 @@
+{
+  "project": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "started": "2026-12-29T19:31:26.898308+00:00",
+  "phase": "after rollback test",
+  "checkin_id": "912eb5a9-ffe3-4d21-85a0-69b353993f13",
+  "accounts": "original synthetic member and assigned synthetic coach",
+  "calls": [
+    {
+      "as": "member",
+      "path": "/auth/v1/user",
+      "http": 200,
+      "request_id": "01a2c349-43bb-7eaa-856d-d0d64680d1a2"
+    },
+    {
+      "as": "member",
+      "path": "/rest/v1/rpc/member_paid_access_allowed",
+      "http": 200,
+      "request_id": "01a2c349-45b1-7882-9230-76a560e43046"
+    },
+    {
+      "as": "member",
+      "path": "/rest/v1/rpc/get_my_previous_weekly_progress_checkin",
+      "http": 200,
+      "request_id": "01a2c349-4799-7e3e-9b49-747a591b6c6d"
+    },
+    {
+      "as": "member",
+      "path": "/rest/v1/rpc/get_my_weekly_progress_checkin",
+      "http": 200,
+      "request_id": "01a2c349-48b0-75bf-892a-b1a5631352de"
+    },
+    {
+      "as": "member",
+      "path": "/rest/v1/rpc/submit_my_previous_weekly_progress_checkin",
+      "http": 200,
+      "request_id": "01a2c349-4a62-71c7-98eb-efe76e255167"
+    },
+    {
+      "as": "member",
+      "path": "/rest/v1/rpc/submit_my_previous_weekly_progress_checkin",
+      "http": 400,
+      "request_id": "01a2c349-4b61-711a-b4a8-dd6818942bf9"
+    },
+    {
+      "as": "member",
+      "path": "/rest/v1/rpc/submit_my_previous_weekly_progress_checkin",
+      "http": 409,
+      "request_id": "01a2c349-4c69-7d3f-a60e-6a171d8a89c9"
+    },
+    {
+      "as": "member",
+      "path": "/rest/v1/rpc/submit_my_previous_weekly_progress_checkin",
+      "http": 409,
+      "request_id": "01a2c349-4d8a-7fb5-b90f-bd24201adf99"
+    },
+    {
+      "as": "member",
+      "path": "/rest/v1/rpc/get_my_weekly_progress_checkin",
+      "http": 200,
+      "request_id": "01a2c349-4ea7-7952-9ccf-830a5135835e"
+    },
+    {
+      "as": "member",
+      "path": "/rest/v1/rpc/get_my_previous_weekly_progress_checkin",
+      "http": 200,
+      "request_id": "01a2c349-4fbe-7b15-ae37-cb467bac9a28"
+    },
+    {
+      "as": "member",
+      "path": "/auth/v1/logout",
+      "http": 204,
+      "request_id": "01a2c349-50e3-709b-b9b7-600ae85d431f"
+    },
+    {
+      "as": "coach",
+      "path": "/auth/v1/user",
+      "http": 200,
+      "request_id": "01a2c349-54ab-7de2-b538-177563daacdf"
+    },
+    {
+      "as": "coach",
+      "path": "/rest/v1/client_checkins",
+      "http": 200,
+      "request_id": "01a2c349-557f-7aef-9623-3323b0e99369"
+    },
+    {
+      "as": "coach",
+      "path": "/rest/v1/progress_entries",
+      "http": 200,
+      "request_id": "01a2c349-56ba-7120-980a-79d881752a52"
+    },
+    {
+      "as": "coach",
+      "path": "/rest/v1/contact_activity",
+      "http": 200,
+      "request_id": "01a2c349-57d3-7d0d-8686-84b64a48d57c"
+    },
+    {
+      "as": "coach",
+      "path": "/auth/v1/logout",
+      "http": 204,
+      "request_id": "01a2c349-58c0-7725-a0d1-416a259edad5"
+    }
+  ],
+  "previous": "submitted",
+  "current": "not_started",
+  "answerCount": 20,
+  "sameReceiptOnRetry": true,
+  "memberSuppliedMarker": "22023",
+  "twoWeeksBack": "PT409",
+  "changedAnswer": "23505",
+  "client_checkins": {
+    "rows": 4,
+    "nullMarkers": 4,
+    "sha256OriginalColumns": "d1f8abdcc02c9c16a765de9cf014f9496a5ee2191cfadabfc6669feaf91ee688",
+    "matchesGradedRun": true
+  },
+  "progress_entries": {
+    "rows": 10,
+    "sha256": "65f1d2f6b6dde7c2ca275098121f0d14254d41468e2f953e356853d0dbcb3872",
+    "metadataKeys": [
+      "checkin_id"
+    ]
+  },
+  "contact_activity": {
+    "rows": 1,
+    "sha256": "91100e2a31cd204d110acdd521a69757aeeec64fb16550b229e41a37ee4d81f8",
+    "metadataKeys": [
+      "checkin_id"
+    ]
+  },
+  "allHashesUnchanged": true,
+  "finished": "2026-12-29T19:31:33.843853+00:00"
+}

@@ -1,0 +1,248 @@
+{
+  "origin": "https://deploy-preview-470--revitalizedacademy.netlify.app",
+  "test": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "commit": "5b705113f652dbad41772f2804cf0e523d3eec84",
+  "started": "2026-12-29T03:42:28.006Z",
+  "run": "52442995748",
+  "roles": {
+    "member": {
+      "receipt": "01MAZY93EYZJHWA23HACXBMDMB",
+      "signIn": 200,
+      "matchedSyntheticIdentity": true,
+      "endReceipt": "01MAZY99KW3AHFAP5MDTYAWGNF",
+      "signedOut": true
+    },
+    "coach": {
+      "receipt": "01MAZY9A20DR8WQM73S1617S17",
+      "signIn": 200,
+      "matchedSyntheticIdentity": true,
+      "endReceipt": "01MAZY9DMJ6KPW98QB2MZ9PPR7",
+      "signedOut": true
+    }
+  },
+  "requests": [
+    {
+      "role": "member",
+      "path": "/auth/v1/verify",
+      "status": 200,
+      "request": "01a2bfe4-8ffc-79cb-bba4-67afb2763708",
+      "at": "2026-12-29T03:42:37.119Z"
+    },
+    {
+      "role": "member",
+      "path": "/auth/v1/user",
+      "status": 200,
+      "request": "01a2bfe4-929d-72a1-b6c1-4bb2ea367d76",
+      "at": "2026-12-29T03:42:37.791Z"
+    },
+    {
+      "role": "member",
+      "path": "/auth/v1/user",
+      "status": 200,
+      "request": "01a2bfe4-92f0-78c8-8075-68fa96977f88",
+      "at": "2026-12-29T03:42:37.926Z"
+    },
+    {
+      "role": "member",
+      "path": "/rest/v1/rpc/get_my_client_roadmap",
+      "status": 200,
+      "request": "01a2bfe4-94a9-7319-8128-83a6a831d697",
+      "at": "2026-12-29T03:42:38.326Z"
+    },
+    {
+      "role": "member",
+      "path": "/auth/v1/user",
+      "status": 200,
+      "request": "01a2bfe4-97d8-7934-86e8-e0ade1be0c17",
+      "at": "2026-12-29T03:42:39.108Z"
+    },
+    {
+      "role": "member",
+      "path": "/auth/v1/user",
+      "status": 200,
+      "request": "01a2bfe4-980d-7420-bf94-c210402d8933",
+      "at": "2026-12-29T03:42:39.169Z"
+    },
+    {
+      "role": "member",
+      "path": "/rest/v1/rpc/get_my_health_mission",
+      "status": 200,
+      "request": "01a2bfe4-994e-7816-8675-a1b52ccd6766",
+      "at": "2026-12-29T03:42:39.651Z"
+    },
+    {
+      "role": "member",
+      "path": "/auth/v1/user",
+      "status": 200,
+      "request": "01a2bfe4-9e40-783d-9238-74503ac3054e",
+      "at": "2026-12-29T03:42:40.749Z"
+    },
+    {
+      "role": "member",
+      "path": "/auth/v1/user",
+      "status": 200,
+      "request": "01a2bfe4-9e76-79ec-a5f7-d0e8ac1a2272",
+      "at": "2026-12-29T03:42:40.807Z"
+    },
+    {
+      "role": "member",
+      "path": "/rest/v1/rpc/get_my_weekly_progress_checkin",
+      "status": 200,
+      "request": "01a2bfe4-9fc7-75a5-8134-d5f349a8f158",
+      "at": "2026-12-29T03:42:41.430Z"
+    },
+    {
+      "role": "member",
+      "path": "/rest/v1/rpc/get_my_previous_weekly_progress_checkin",
+      "status": 404,
+      "request": "01a2bfe4-a53c-7302-bdc5-f273ee5997d1",
+      "at": "2026-12-29T03:42:42.622Z"
+    },
+    {
+      "role": "member",
+      "path": "/auth/v1/logout",
+      "status": 204,
+      "request": "01a2bfe4-a781-7682-94ac-665f445c6de9",
+      "at": "2026-12-29T03:42:43.152Z"
+    },
+    {
+      "role": "coach",
+      "path": "/auth/v1/verify",
+      "status": 200,
+      "request": "01a2bfe4-a9e6-7af4-bf06-a3337c061bf1",
+      "at": "2026-12-29T03:42:43.747Z"
+    },
+    {
+      "role": "coach",
+      "path": "/rest/v1/client_checkins",
+      "status": 200,
+      "request": "01a2bfe4-aa33-7d14-a5b1-edf4ee820d97",
+      "at": "2026-12-29T03:42:43.859Z"
+    },
+    {
+      "role": "coach",
+      "path": "/rest/v1/rpc/get_my_staff_access",
+      "status": 200,
+      "request": "01a2bfe4-ace0-7477-976b-cb17402af42b",
+      "at": "2026-12-29T03:42:44.516Z"
+    },
+    {
+      "role": "coach",
+      "path": "/auth/v1/user",
+      "status": 200,
+      "request": "01a2bfe4-ae28-7de8-ba86-2168f9bc0a75",
+      "at": "2026-12-29T03:42:44.836Z"
+    },
+    {
+      "role": "coach",
+      "path": "/rest/v1/rpc/get_client_health_mission",
+      "status": 200,
+      "request": "01a2bfe4-af65-73c1-b9c5-e48c267fd364",
+      "at": "2026-12-29T03:42:45.174Z"
+    },
+    {
+      "role": "coach",
+      "path": "/rest/v1/client_checkins",
+      "status": 200,
+      "request": "01a2bfe4-b0c6-78ae-80c0-f96bec366743",
+      "at": "2026-12-29T03:42:45.516Z"
+    },
+    {
+      "role": "coach",
+      "path": "/rest/v1/client_checkins",
+      "status": 200,
+      "request": "01a2bfe4-b63f-722d-b06e-3cdc0ea1ad33",
+      "at": "2026-12-29T03:42:46.910Z"
+    },
+    {
+      "role": "coach",
+      "path": "/auth/v1/logout",
+      "status": 204,
+      "request": "01a2bfe4-b79b-78aa-8987-8be34bbc3459",
+      "at": "2026-12-29T03:42:47.249Z"
+    }
+  ],
+  "checks": {
+    "memberRoadmap": {
+      "result": "PASS",
+      "route": "/member/roadmap/",
+      "status": 200,
+      "retiredTextAbsent": true,
+      "reportPresent": false,
+      "journeys": 0,
+      "sha256": "f9b09f680c1c3c5063ab81b4373a45fea12bfb60b04785a1e3d88c72eb76a0b0"
+    },
+    "memberLegacyFixture": {
+      "result": "PASS",
+      "method": "In-memory legacy fixture on hosted member page",
+      "originalIntact": true,
+      "before": "4c68f13394cbcd1ee690dc7fa1c9b802a4f9dbbadf40d686a75679bfe1c4590d",
+      "after": "4c68f13394cbcd1ee690dc7fa1c9b802a4f9dbbadf40d686a75679bfe1c4590d",
+      "renderedText": "Vitality RoadmapVitality AssessmentNo Vitality Assessment is available for your account.Vitality ReportSentbefore-control\nDaily tracker\nafter-controlJourney stepscontrolindependent-control",
+      "controlsVisible": true,
+      "retiredSectionAbsent": true
+    },
+    "memberMission": {
+      "result": "PASS",
+      "route": "/member/app/",
+      "milestones": [
+        10,
+        20,
+        30,
+        40
+      ],
+      "retiredTextAbsent": true,
+      "storedMission": "db4c77d097449b05fc365411e34caa0f6f134f4e7ea02502b94de9b8f9028c10"
+    },
+    "memberWeekly": {
+      "result": "FAIL",
+      "details": "member.json"
+    },
+    "member": {
+      "result": "PASS"
+    },
+    "coaching": {
+      "result": "PASS",
+      "details": "coach.json",
+      "backfillVerified": false
+    },
+    "portal": {
+      "result": "PASS",
+      "retiredTextAbsent": true,
+      "role": "coach",
+      "route": "/portal/"
+    },
+    "coachingMission": {
+      "result": "PASS",
+      "retiredTextAbsent": true,
+      "fields": 20,
+      "storedText": "0103321e279da0210845727756e6f96378f882c592e723ce93cad6028460075e"
+    },
+    "portalLegacyFixture": {
+      "result": "PASS",
+      "method": "In-memory legacy fixture on hosted coach page",
+      "originalIntact": true,
+      "before": "4c68f13394cbcd1ee690dc7fa1c9b802a4f9dbbadf40d686a75679bfe1c4590d",
+      "after": "4c68f13394cbcd1ee690dc7fa1c9b802a4f9dbbadf40d686a75679bfe1c4590d",
+      "renderedText": "before-control\nDaily tracker\nafter-control",
+      "controlsVisible": true,
+      "retiredSectionAbsent": true
+    },
+    "storedCheckins": {
+      "result": "PASS",
+      "count": 3,
+      "before": "388fca506c035ab789dd17ea926104f74839fb90747b869c2176da00888b577a",
+      "after": "388fca506c035ab789dd17ea926104f74839fb90747b869c2176da00888b577a",
+      "periods": [
+        "2026-11-30",
+        "2026-12-07",
+        "2026-12-14"
+      ]
+    },
+    "coach": {
+      "result": "PASS"
+    }
+  },
+  "receipt": "01MAZY8V9T4DEX3KZJE7QNT59Q",
+  "finished": "2026-12-29T03:42:47.452Z"
+}

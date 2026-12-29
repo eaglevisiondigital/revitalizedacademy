@@ -30,7 +30,7 @@
     const list = document.getElementById("cj-steps");
     list.replaceChildren();
 
-    steps.forEach((step) => {
+    window.RVARoadmapCopy.steps(steps).forEach((step) => {
       const row = document.createElement("div");
       const current = step.status === "in_progress";
       row.className = "cj107-step " + step.status + (current ? " current" : "");
@@ -52,7 +52,10 @@
     const note = document.getElementById("cj-action-note");
     area.replaceChildren();
 
-    const action = data.action || {};
+    const action = { ...data.action };
+    const { copy } = window.RVARoadmapCopy;
+    action.label = copy(action.label);
+    action.note = copy(action.note);
     note.textContent = action.note || "This is the current next step in your ReVitalized journey.";
 
     if (action.type === "link" && action.url) {
@@ -109,10 +112,10 @@
   function render(data) {
     snapshot = data;
     document.getElementById("cj-name").textContent = data.first_name || "there";
-    document.getElementById("cj-journey-name").textContent = data.journey_name || "ReVitalized Journey";
+    document.getElementById("cj-journey-name").textContent = data.journey_name ? window.RVARoadmapCopy.copy(data.journey_name) : "ReVitalized Journey";
     document.getElementById("cj-percent").textContent = Number(data.progress_percent || 0) + "%";
     document.getElementById("cj-bar").style.width = Math.max(0, Math.min(100, Number(data.progress_percent || 0))) + "%";
-    document.getElementById("cj-step-name").textContent = data.current_step_name || "Journey complete";
+    document.getElementById("cj-step-name").textContent = data.current_step_name ? window.RVARoadmapCopy.copy(data.current_step_name) : "Journey complete";
 
     renderAction(data);
     renderSteps(data.steps || [], data.current_step_key);
@@ -139,7 +142,7 @@
     if (data.report?.available && data.report.signed_url) {
       reportSection.classList.remove("hidden");
       document.getElementById("cj-report-message").textContent =
-        data.report.client_message || "Your ReVitalized team has reviewed and sent your Vitality report.";
+        data.report.client_message ? window.RVARoadmapCopy.copy(data.report.client_message) : "Your ReVitalized team has reviewed and sent your Vitality report.";
       document.getElementById("cj-report-link").href = data.report.signed_url;
     } else {
       reportSection.classList.add("hidden");

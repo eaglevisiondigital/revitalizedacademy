@@ -159,8 +159,6 @@ def example(feedback_dir, markers, *, submission=None):
                 for d in range(index * 10, index * 10 + 10)]
         phases.append((title, why, days))
     plan = v.plan('Compare time outdoors during the first and last ten days.',
-                  ['Leave time for reflection.', 'Name one win.', 'Keep walking comfortable.',
-                   'Pack a familiar meal.', 'No change.', 'Keep a regular wake time.'],
                   'Mark each garden visit.', phases, 'Which reminder worked best for you?')
     return v.finish('\n\n'.join(parts), plan, QUESTIONS)
 

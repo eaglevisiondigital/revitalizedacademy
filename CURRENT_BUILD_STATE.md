@@ -4,6 +4,12 @@ The draft adds in-place appointment editing, rescheduling, shared booking notice
 
 The [TEST compatibility migration and signed-in walk](docs/engineering/appointment-changes/test/README.md) cover the #459 and #460 schema on `ferlxtisjxdvkjkgkqiy`. The ledger gained only `20261229133157_test_calendar_changes_compat`. The local frontend used hosted TEST accounts and data. Edit, Reschedule, both Zoom links and both record routes passed. The standalone `20261228185445_calendar_changes.sql` remains local-only. Keep the two migration paths separate. No production rollout or #434 inbox changes.
 
+## Dec 29 hosted TEST acceptance | Draft #470
+
+The shared TEST ledger records `previous_weekly_checkin` as `20261229135358` for the source migration dated `20261228201116`. The member saved one missed week, and retry, date limits and coach history passed. The follow-on migration `20261229192554_weekly_checkin_backfill_marker` passed a [rollback-only TEST check](docs/engineering/dec28-founder-items/dec29-marker/receipt.json). The check-in, all ten linked readings and the submission activity carried the flag. The current-week control and existing history stayed unmarked.
+
+P.A.T.H.S. removal passed on member and coach surfaces and both private Founder plan views. Version 1, the original document and history stayed intact. The synthetic case remains held and its temporary reviewer seat has expired. See the [signed-in evidence and ledger reads](docs/engineering/dec28-founder-items/README.md). No production change or merge.
+
 ## V4 Driver source answers | Dec 24, 2026
 
 Every new private V4 completion builds the 12 answer lists and the Whole Person snapshot from a single submitted questionnaire. Each Driver carries its own answers on the card and in Founder Source answers. Cross-references are separate. The private worker rechecks both copies. The local regression suite compares a fictional submission with the SQL question catalog and opens every card in the existing Founder viewer.

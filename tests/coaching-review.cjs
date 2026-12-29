@@ -55,7 +55,7 @@ function weeklyReview(t,read,write){
     if(table==='client_memberships')return {data:{id:'membership'}};
     if(table==='client_checkins'){
       assert.equal(filters.contact_id,contact);
-      return read();
+      return read(filters);
     }
     if(table==='checkin_template_fields'){
       const fields=[
@@ -125,6 +125,36 @@ test('Weekly review is private and late reads cannot restore revoked access',asy
   assert.equal(list.querySelector('button'),null);
   emit('ra:contact-closed');
   assert.equal(list.textContent,'');
+});
+
+test('Coach review labels late answers by the missed week and keeps reviews attached to their rows',async t=>{
+  const row={template_id:'weekly',status:'submitted'};
+  const rows=[
+    {...row,id:'today',period_start:'2026-12-28',submitted_at:'2026-12-28T12:00:00Z',responses:{best_health:'This week'}},
+    {...row,id:'backfill',period_start:'2026-12-21',submitted_at:'2026-12-29T12:00:00Z',responses:{best_health:'Last week'}}
+  ];
+  const writes=[];
+  const {$,open}=weeklyReview(t,filters=>({data:rows.filter(r=>!filters.status||r.status===filters.status)}),
+    ({table,filters,update})=>{
+      writes.push({table,filters});
+      if(table==='client_checkins')Object.assign(rows.find(r=>r.id===filters.id),update);
+      return {data:{id:filters.id}};
+    });
+  open();await settle();
+  $('#client-manage-coaching').click();await settle();
+  const [current,previous]=$('#coaching-checkin-list').children;
+  assert.match(current.textContent,/Week of 2026-12-28.*This week/);
+  assert.match(previous.textContent,/Week of 2026-12-21.*Last week/);
+  assert.doesNotMatch(previous.textContent,/Week of 2026-12-29/);
+  previous.querySelector('button').click();
+  assert.equal($('#coaching-review-checkin-id').value,'backfill');
+  const submit=$('#coaching-checkin-review-form [type="submit"]');
+  submit.click();await settle();
+  assert.deepEqual(writes,[{table:'client_checkins',filters:{id:'backfill',contact_id:contact,status:'submitted'}}]);
+  $('#coaching-checkin-list button').click();
+  submit.click();await settle();
+  assert.equal(writes[1].filters.id,'today');
+  assert.deepEqual(writes[2],{table:'follow_up_tasks',filters:{contact_id:contact,title:'Review client weekly check-in',status:'open'}});
 });
 
 test('A stale or denied weekly review never completes a task for another contact',async t=>{

@@ -1,0 +1,93 @@
+{
+  "project": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "started": "2026-12-29T19:26:55.577589+00:00",
+  "phase": "before rollback test",
+  "checkin_id": "912eb5a9-ffe3-4d21-85a0-69b353993f13",
+  "accounts": "original synthetic member and assigned synthetic coach",
+  "calls": [
+    {
+      "as": "member",
+      "path": "/auth/v1/user",
+      "http": 200,
+      "request_id": "01a2c345-1fdb-7811-8334-af2d2e6450b8"
+    },
+    {
+      "as": "member",
+      "path": "/rest/v1/rpc/member_paid_access_allowed",
+      "http": 200,
+      "request_id": "01a2c345-2106-7e7a-a292-ac628973f039"
+    },
+    {
+      "as": "member",
+      "path": "/rest/v1/rpc/get_my_previous_weekly_progress_checkin",
+      "http": 200,
+      "request_id": "01a2c345-224e-7a0d-953d-bd756f7e6cb1"
+    },
+    {
+      "as": "member",
+      "path": "/rest/v1/rpc/get_my_weekly_progress_checkin",
+      "http": 200,
+      "request_id": "01a2c345-2405-7a88-b435-888fed2609e0"
+    },
+    {
+      "as": "member",
+      "path": "/auth/v1/logout",
+      "http": 204,
+      "request_id": "01a2c345-2507-755d-8237-dfbd5a03bef4"
+    },
+    {
+      "as": "coach",
+      "path": "/auth/v1/user",
+      "http": 200,
+      "request_id": "01a2c345-295a-7d31-b177-87488be2e79d"
+    },
+    {
+      "as": "coach",
+      "path": "/rest/v1/client_checkins",
+      "http": 200,
+      "request_id": "01a2c345-2a33-75d2-bb1d-60d59a7d0b7d"
+    },
+    {
+      "as": "coach",
+      "path": "/rest/v1/progress_entries",
+      "http": 200,
+      "request_id": "01a2c345-2b41-7413-a0be-bc21adacf93a"
+    },
+    {
+      "as": "coach",
+      "path": "/rest/v1/contact_activity",
+      "http": 200,
+      "request_id": "01a2c345-2c61-7b48-b454-425859c544d4"
+    },
+    {
+      "as": "coach",
+      "path": "/auth/v1/logout",
+      "http": 204,
+      "request_id": "01a2c345-2d63-7381-942e-8786d996e791"
+    }
+  ],
+  "previous": "submitted",
+  "current": "not_started",
+  "answerCount": 20,
+  "client_checkins": {
+    "rows": 4,
+    "nullMarkers": 4,
+    "sha256OriginalColumns": "d1f8abdcc02c9c16a765de9cf014f9496a5ee2191cfadabfc6669feaf91ee688",
+    "matchesGradedRun": true
+  },
+  "progress_entries": {
+    "rows": 10,
+    "sha256": "65f1d2f6b6dde7c2ca275098121f0d14254d41468e2f953e356853d0dbcb3872",
+    "metadataKeys": [
+      "checkin_id"
+    ]
+  },
+  "contact_activity": {
+    "rows": 1,
+    "sha256": "91100e2a31cd204d110acdd521a69757aeeec64fb16550b229e41a37ee4d81f8",
+    "metadataKeys": [
+      "checkin_id"
+    ]
+  },
+  "finished": "2026-12-29T19:27:00.555936+00:00"
+}
