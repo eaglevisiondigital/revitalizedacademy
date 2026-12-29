@@ -48,9 +48,14 @@ function publicFiles(memberOnly) {
     for (const file of ['index.html', 'intake.css', 'intake.js', 'questions.js', 'health-questions.js', 'health-guide.js']) {
       files.add('member/intake/' + file);
     }
-  } else files.add('portal/manifest.webmanifest');
+  } else {
+    files.add('portal/manifest.webmanifest');
+    for (const file of ['index.html', 'route.js', 'client-roadmap.js', 'client-roadmap.css']) {
+      files.add('member/roadmap/' + file);
+    }
+  }
   for (const file of [
-    'js/environment.js', 'js/foundations-pricing.js', 'css/dashboard-splash.css', 'css/review-standard.css',
+    'js/environment.js', 'js/roadmap-copy.js', 'js/foundations-pricing.js', 'css/dashboard-splash.css', 'css/review-standard.css',
     'assets/images/revitalized-icon-approved.png', 'assets/images/revitalized-logo-dark-approved-v69.png',
     'assets/images/revitalized-logo-light-approved.png', 'assets/fonts/noto-sans/ofl.txt',
     'member/index.html', 'member/onboarding/onboarding.css', 'member/onboarding/onboarding.js',
@@ -124,7 +129,7 @@ function build({ commit, publishableKey, origin, immutable }, out) {
 </head><body><main><h1>${title}</h1>
 <a href="/member/">Member sign-in</a><a href="/member/app/">Member Home</a>
 ${memberOnly ? '<a href="/member/progress/?section=program">My Program progress</a>'
-    : '<a href="/member/progress/">Progress and weekly check-in</a><a href="/portal/">Coach portal</a>'}
+    : '<a href="/member/roadmap/">Vitality Roadmap</a><a href="/member/progress/">Progress and weekly check-in</a><a href="/portal/">Coach portal</a>'}
 </main></body></html>\n`, files));
   write('_headers', `/*\n  Content-Security-Policy: ${policy}; frame-ancestors 'none'\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Cache-Control: no-store\n`);
   const receipt = { commit, projectRef };

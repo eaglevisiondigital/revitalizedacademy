@@ -99,26 +99,106 @@ test('RVA weekly submission, history, Progress and coach review', async t => {
   await db.query(migration);
   const guard = readdirSync(dir).find(name => name.endsWith('_protect_weekly_answers.sql'));
   await db.query(readFileSync(dir + '/' + guard, 'utf8'));
+  const backfill = readdirSync(dir).find(name => name.endsWith('_previous_weekly_checkin.sql'));
+  await db.query(readFileSync(dir + '/' + backfill, 'utf8'));
   const actor = (n, client=db) => client.query(`set role authenticated; set request.jwt.claim.sub='${id(n)}'`);
   const query = async (sql, args, client=db) => (await client.query(sql, args)).rows;
   const read = async (zone='UTC') => (await query('select get_my_weekly_progress_checkin($1) as data',[zone]))[0].data;
   const submit = async (values, client=db) => (await query(
     "select submit_my_weekly_progress_checkin($1::jsonb,'UTC') as data",[JSON.stringify(values)], client))[0].data;
+  const previous = async (zone='UTC') => (await query(
+    'select get_my_previous_weekly_progress_checkin($1) as data',[zone]))[0].data;
+  const backdate = async (values, monday, zone='UTC', client=db) => (await query(
+    'select submit_my_previous_weekly_progress_checkin($1::jsonb,$2,$3) as data',
+    [JSON.stringify(values),monday,zone],client))[0].data;
+  const daysBefore = (date, days) => new Date(Date.parse(date)-days*86400000).toISOString().slice(0,10);
 
   await t.test('only an active member can open or submit their own check-in', async () => {
     await db.query('set role anon');
     await assert.rejects(read(), {code:'42501'});
     await assert.rejects(submit(answers), {code:'42501'});
+    await assert.rejects(previous(), {code:'42501'});
+    await assert.rejects(backdate(answers,null), {code:'42501'});
     await actor(3);
     await assert.rejects(read(), {code:'42501'});
     await assert.rejects(submit(answers), {code:'42501'});
+    await assert.rejects(previous(), {code:'42501'});
+    await assert.rejects(backdate(answers,null), {code:'42501'});
     await actor(1);
     await assert.rejects(read('Not/AZone'), {code:'22023'});
+    await assert.rejects(previous('Not/AZone'), {code:'22023'});
     await assert.rejects(query(`insert into client_checkins(contact_id,template_id,responses)
       values ($1,$2,'{"wins":"Old client"}')`,[id(11),id(31)]), {code:'42501'});
   });
 
   const initial = await read();
+  const last = await previous();
+  await t.test('only the previous local Monday is eligible, including at a change of week', async () => {
+    for (const zone of ['America/Chicago','Pacific/Kiritimati','Pacific/Pago_Pago']) {
+      const current = await read(zone);
+      const prior = await previous(zone);
+      assert.equal(prior.period_start,daysBefore(current.period_start,7));
+      assert.equal(prior.period_end,daysBefore(current.period_start,1));
+      assert.deepEqual(prior.fields,current.fields);
+      assert.equal(prior.status,'not_started');
+    }
+    for (const days of [-7,0,1,6,8,14,21]) {
+      await assert.rejects(backdate(answers,daysBefore(initial.period_start,days)), {code:'PT409'});
+    }
+    await assert.rejects(backdate(answers,null), {code:'PT409'});
+    await assert.rejects(backdate({...answers,period_start:initial.period_start},last.period_start), {code:'22023'});
+    await assert.rejects(backdate({...answers,energy:4.5},last.period_start), {code:'22023'});
+    await assert.rejects(backdate({...answers,coach_support:''},last.period_start), {code:'22023'});
+    assert.deepEqual(await previous(),last);
+    assert.deepEqual(await read(),initial);
+  });
+
+  await t.test('backfill before this week leaves the current form open and dates all readings to last week', async () => {
+    const zone = 'America/Chicago';
+    const prior = await previous(zone);
+    const current = await read(zone);
+    await db.query('begin');
+    try {
+      await db.query('reset role');
+      // Both observations fall just outside last week in the member's zone.
+      await db.query(`insert into health_observations
+        (contact_id,membership_id,provider_key,metric_key,unit,value_numeric,observed_at)
+        select $1,$2,'apple_health','sleep_hours','hours',8,instant from (values
+          (($3::date::timestamp at time zone $5) - interval '1 second'),
+          ($4::date::timestamp at time zone $5)) as times(instant)`,
+        [id(11),id(21),prior.period_start,current.period_start,zone]);
+      await actor(1);
+      assert.equal((await previous(zone)).smart_sleep,false);
+      const saved = await backdate(answers,prior.period_start,zone);
+      assert.equal(saved.status,'submitted');
+      assert.equal(saved.period_start,prior.period_start);
+      assert.equal(saved.period_end,prior.period_end);
+      assert.deepEqual(saved.responses,answers);
+      assert.deepEqual(await previous(zone),saved);
+      const after = await read(zone);
+      assert.deepEqual(after.history,[{period_start:prior.period_start,value:9}]);
+      assert.equal(after.status,'not_started');
+      assert.equal(after.checkin_id,null);
+      assert.deepEqual(after.responses,{});
+      await actor(2);
+      assert.deepEqual(await query('select id from client_checkins where id=$1',[saved.checkin_id]),[]);
+      assert.equal((await previous(zone)).status,'not_started');
+      await actor(41);
+      const rows = await query(`select period_start::text,period_end::text,submitted_at=now() as just_sent,
+        responses from client_checkins where id=$1`,[saved.checkin_id]);
+      assert.deepEqual(rows,[{period_start:prior.period_start,period_end:prior.period_end,just_sent:true,responses:answers}]);
+      await db.query('reset role');
+      const metrics = await query(`select (recorded_at at time zone $1)::date::text as day
+        from progress_entries where metadata->>'checkin_id'=$2`,[zone,saved.checkin_id]);
+      assert.equal(metrics.length,10);
+      assert.ok(metrics.every(row => row.day === prior.period_end));
+      assert.deepEqual(await query('select assigned_to,status from follow_up_tasks'),[{assigned_to:id(41),status:'open'}]);
+      assert.deepEqual(await query('select metadata from contact_activity'),[{metadata:{checkin_id:saved.checkin_id}}]);
+    } finally {
+      await db.query('rollback');
+    }
+  });
+
   await t.test('only the new questions and closing fields are offered, with no invented history', async () => {
     assert.equal(initial.version,'rva-weekly-v2');
     assert.deepEqual(initial.fields.map(field => field.field_key), Object.keys(answers));
@@ -157,6 +237,8 @@ test('RVA weekly submission, history, Progress and coach review', async t => {
     await db.query("alter table progress_entries add constraint unavailable check (metric_key <> 'cognitive_clarity')");
     await actor(1);
     await assert.rejects(submit(answers), {code:'23514'});
+    await assert.rejects(backdate(answers,last.period_start), {code:'23514'});
+    assert.deepEqual(await previous(),last);
     assert.deepEqual(await read(), initial);
     await db.query('reset role');
     for (const table of ['progress_entries','follow_up_tasks','contact_activity']) {
@@ -184,6 +266,8 @@ test('RVA weekly submission, history, Progress and coach review', async t => {
   `, [initial.period_start]);
   await actor(1);
   assert.deepEqual((await read()).responses, {});
+  assert.equal((await previous()).status,'reviewed');
+  await assert.rejects(backdate(answers,last.period_start), {code:'23505'});
   await actor(1, retry);
   let receipt;
   await t.test('concurrent submissions and exact retries produce one receipt, dated series and review', async () => {
@@ -239,7 +323,8 @@ test('RVA weekly submission, history, Progress and coach review', async t => {
     await db.query(`
       insert into health_observations(contact_id,membership_id,provider_key,metric_key,unit,value_numeric,observed_at)
       values ('${id(11)}','${id(21)}','apple_health','sleep_hours','hours',7,now()),
-             ('${id(12)}','${id(22)}','apple_health','sleep_hours','hours',8,now()-interval '8 days'),
+             ('${id(12)}','${id(22)}','apple_health','sleep_hours','hours',8,
+              date_trunc('week',timezone('UTC',now())) at time zone 'UTC' - interval '1 second'),
              ('${id(12)}','${id(22)}','apple_health','sleep_hours','hours',8,now()+interval '1 day');
     `);
     await actor(2);
@@ -266,5 +351,34 @@ test('RVA weekly submission, history, Progress and coach review', async t => {
     await actor(1);
     assert.deepEqual((await read()).history.map(item => item.value), [5,8,9]);
     assert.equal((await submit(answers)).checkin_id, receipt);
+  });
+
+  await t.test('a late draft resumes once after this week was submitted, with both weeks in history', async () => {
+    await db.query('reset role');
+    await db.query(`insert into client_checkins(id,contact_id,membership_id,template_id,period_start,status,responses,created_by)
+      values ($1,$2,$3,$4,$5,'draft','{"best_health":"Started last week"}',$6)`,
+      [id(56),id(12),id(22),id(31),last.period_start,id(2)]);
+    await actor(2);
+    await actor(2,retry);
+    const current = await read();
+    const prior = await previous();
+    assert.equal(prior.status,'draft');
+    assert.equal(prior.responses.best_health,'Started last week');
+    assert.equal(prior.smart_sleep,true);
+    await assert.rejects(backdate(answers,prior.period_start), {code:'22023'});
+    const values = {...answers, felt_healthy:7};
+    delete values.sleep_hours;
+    const [first,second] = await Promise.all([backdate(values,prior.period_start),
+      backdate(values,prior.period_start,'UTC',retry)]);
+    assert.equal(first.checkin_id,id(56));
+    assert.deepEqual(first,second);
+    assert.deepEqual(first,await previous());
+    assert.deepEqual(first.responses,values);
+    assert.deepEqual(first.history,[{period_start:prior.period_start,value:7},...current.history]);
+    assert.deepEqual(await read(),{...current,history:first.history});
+    await assert.rejects(backdate({...values,stress:9},prior.period_start), {code:'23505'});
+    await db.query('reset role');
+    assert.equal((await query("select id from progress_entries where metadata->>'checkin_id'=$1",[id(56)])).length,9);
+    assert.equal((await query("select id from contact_activity where metadata->>'checkin_id'=$1",[id(56)])).length,1);
   });
 });

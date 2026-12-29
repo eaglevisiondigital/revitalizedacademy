@@ -180,7 +180,7 @@
   }
   function showSubmissions(report,rows,title){
     detail(title,rows.map(c=>record(report,c.contact_id,
-      [c.submitted_at?portal.formatDate(c.submitted_at,true):"Submitted",
+      [c.submitted_at?"Submitted "+portal.formatDate(c.submitted_at,true):"Submitted",
        c.period_start?"Week of "+portal.formatDate(c.period_start+"T12:00:00"):"",
        c.status==="reviewed"||c.reviewed_at?"Reviewed":"Unreviewed"].filter(Boolean).join(" · "))));
   }
@@ -197,11 +197,8 @@
     panel.append(tag("p","Active members over the past 7 days. Unreviewed submissions include earlier weeks."));
     const actions=tag("div",undefined,"report-heading");
     actions.append(
-      action("Checked in · "+checked.length,()=>detail("Checked in · 7 days",checked.map(id=>{
-        const last=report.recent.find(c=>c.contact_id===id);
-        return record(report,id,portal.formatDate(last.submitted_at,true)+" · "+
-          (last.status==="reviewed"||last.reviewed_at?"Reviewed":"Unreviewed"));
-      }))),
+      action("Checked in · "+checked.length,()=>showSubmissions(report,
+        checked.map(id=>report.recent.find(c=>c.contact_id===id)),"Checked in · 7 days")),
       action("No check-in · "+missing.length,()=>detail("No check-in · 7 days",missing.map(id=>record(report,id,"No submission in the past 7 days")))),
       action("Unreviewed · "+report.unreviewed.length,()=>showSubmissions(report,report.unreviewed,"Unreviewed check-ins"))
     );
