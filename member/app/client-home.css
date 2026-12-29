@@ -24,9 +24,10 @@ button { font: inherit; color: inherit; }
 .member-home { width: min(100%, 34rem); min-height: 100dvh; margin: auto; display: grid; grid-template-rows: auto 1fr; padding-bottom: calc(var(--dock-height) + env(safe-area-inset-bottom)); }
 .masthead { position: relative; display: grid; place-items: center; min-height: 3.75rem; padding-top: env(safe-area-inset-top); border-bottom: 1px solid var(--line); }
 .masthead a { display: grid; place-items: center; min-height: 2.75rem; }
-.masthead img { display: block; width: 8rem; height: auto; }
-.bell { position: absolute; right: .55rem; bottom: .25rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; background: transparent; border: 0; border-radius: .5rem; cursor: pointer; }
-.bell svg, .dock svg { width: 1.23rem; height: 1.23rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.masthead img { display: block; width: min(8rem, 100vw - 12.5rem); height: auto; }
+.messaging, .bell { position: absolute; right: .55rem; bottom: .25rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; background: transparent; border: 0; border-radius: .5rem; cursor: pointer; }
+.messaging { right: 3.3rem; }
+.messaging svg, .bell svg, .dock svg { width: 1.23rem; height: 1.23rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .bell span { position: absolute; top: .55rem; right: .58rem; width: .43rem; height: .43rem; background: var(--green); border: 1px solid var(--paper); border-radius: 50%; }
 .dashboard { padding: 1.36rem 1.08rem 1.2rem; }
 .greeting { display: flex; justify-content: space-between; gap: .9rem; align-items: flex-start; margin: 0 0 1.4rem; }

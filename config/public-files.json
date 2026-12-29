@@ -217,6 +217,8 @@
   "member/coaching/index.html",
   "member/coaching/coaching.css",
   "member/coaching/coaching.js",
+  "member/member-recipes.css",
+  "member/member-recipes.js",
   "member/messages/links.js",
   "member/navigation/local-day.js",
   "member/navigation/member-dock.css",

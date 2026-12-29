@@ -353,7 +353,7 @@
       title.tabIndex = -1;
       step.append(title);
       if (item.description) step.append(el('p', item.description));
-      if (item.photo) step.append(el('p', 'Add this photo in Progress.'));
+      if (item.photo) step.append(el('p', 'Add this photo in Biometrics.'));
       const actions = el('div', '', 'intake-actions');
       if (item.photo) {
         const link = el('a', 'Add ' + item.photo + ' photo', 'intake-link intake-primary');

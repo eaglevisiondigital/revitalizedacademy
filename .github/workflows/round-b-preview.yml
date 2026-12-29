@@ -1,0 +1,44 @@
+name: Round B member navigation
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  routes:
+    if: >-
+      github.repository == 'eaglevisiondigital/revitalizedacademy' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'codex/rva-round-b-20261222'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
+      REVIEW_ID: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install the browser driver and app dependencies
+        run: |
+          npm ci --ignore-scripts
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-package-lock --no-save playwright@1.56.1
+          echo "NODE_PATH=$RUNNER_TEMP/browser/node_modules" >> "$GITHUB_ENV"
+          echo "RVA_CHROMIUM_EXECUTABLE=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Check the hosted TEST build and signed-out screens
+        run: node tests/round-b-hosted.cjs
+      - name: Build the read-only sample from the same commit
+        env:
+          NETLIFY: 'true'
+          CONTEXT: deploy-preview
+          SITE_ID: ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06
+          HEAD: codex/rva-navigation-full-20261221
+          DEPLOY_PRIME_URL: https://deploy-preview-${{ github.event.pull_request.number }}--revitalizedacademy.netlify.app
+          COMMIT_REF: ${{ github.event.pull_request.head.sha }}
+        run: npm run build
+      - name: Walk all five sections in Chrome with sample data
+        run: node --test tests/navigation-shell-browser.cjs

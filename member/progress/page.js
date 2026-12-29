@@ -12,6 +12,11 @@
   const params = new URLSearchParams(window.location.search);
   const initialPhotoView = params.get('view') === 'photos';
   const program = params.get('section') === 'program';
+  const pageName = program ? 'Progress' : 'Biometrics';
+  document.title = pageName + ' | ReVitalized Academy';
+  document.querySelector('.progress-page-header h1').textContent = pageName;
+  search.labels[0].textContent = `Find a ${pageName} view`;
+  toggle.setAttribute('aria-label', search.labels[0].textContent);
   const navTabs = [
     ['Overview', 'Overview weight trend weight history habit history'],
     ['Metrics', 'Metrics measurements height energy cognitive clarity stress healthy history sleep mood body fat muscle mass waist thigh arm neck habits workout nutrition weekly check-in'],
@@ -44,7 +49,7 @@
     });
     if (!matches.length) {
       const empty = document.createElement('p');
-      empty.textContent = 'No Progress views match your search.';
+      empty.textContent = `No ${pageName} views match your search.`;
       matches.push(empty);
     }
     results.replaceChildren(...matches);
@@ -61,7 +66,7 @@
 
   const config = window.RVA_ENV;
   if (!config || !window.supabase || !window.RVAClientProgress) {
-    status.textContent = 'Progress is unavailable. Reload the page to try again.';
+    status.textContent = `${pageName} is unavailable. Reload the page to try again.`;
     return;
   }
 
@@ -101,7 +106,7 @@
       if (run !== attempt) return;
       if (paid.error) throw paid.error;
       if (paid.data !== true) {
-        lock('Progress is available once your membership is active.');
+        lock(`${pageName} is available once your membership is active.`);
         return;
       }
       if (identity === user.id) return;
@@ -123,7 +128,7 @@
         isCurrent:() => view === opened && identity === user.id,
       });
     } catch {
-      if (run === attempt) lock('Progress access could not be checked. Reload the page to try again.');
+      if (run === attempt) lock(`${pageName} access could not be checked. Reload the page to try again.`);
     }
   }
 

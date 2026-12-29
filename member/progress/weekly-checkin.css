@@ -164,7 +164,7 @@
   font-size: 1.35rem;
   line-height: 1;
 }
-.rva-bowel-log button[data-bowel="delete"] { color: #963b2e; }
+.rva-bowel-log button:is([data-bowel="delete"], [data-bowel="remove"]) { color: #963b2e; }
 .rva-bowel-log .rvan-heading, .rva-bowel-log .rvan-diary-item { justify-content: space-between; }
 .rva-bowel-log .rvan-heading > strong { font-size: 1.08rem; }
 .rva-bowel-log small { display: block; margin-top: .8rem; color: var(--rva-progress-muted); }
