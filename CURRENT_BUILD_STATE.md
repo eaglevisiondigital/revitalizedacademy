@@ -1485,3 +1485,13 @@ The original legacy goal/habit RPCs remain present for compatibility.
 Both account entry pages explain when to check the confirmation email and link directly to the public Academy support mailbox. The same guidance appears for every request, including released, invited trials that qualify for a reset before confirming their email. The existing help route returned HTTP 404. A guarded overlay preserves the locked markup and changes the coaching permission error to avoid attributing every SQL permission denial to an incorrect client assignment. Changes do not confirm an address, send mail, grant access or change any enrollment. Test a new confirmed trial, a pending trial and an assigned coach on isolated hosted TEST before release.
 
 Run `node scripts/prepare-access-guidance.cjs INPUT OUTPUT` against the reviewed member and portal tree. Use a new sibling output directory. Run `RVA_ACCESS_INPUT=INPUT RVA_ACCESS_OUTPUT=OUTPUT node --test tests/access-guidance.cjs` for the six overlay checks. An updated account shell or program module requires a fresh review before an overlay can be prepared.
+
+## Supplement search and private recipe edits | January 1, 2027 | Draft #472
+
+The December 30 food search and the supplement catalog now work together. A local Chromium and PostgreSQL check saved, reopened and edited the same private recipe. After reload the half-scoop serving showed 170 kcal and 30.5 g protein. TEST Auth and the database API returned HTTP 522. The new SQL has not been applied. The hosted member edit and coach assignment still need signed-in proof. [Results and request IDs](docs/engineering/nutrition/supplements/round-2/README.md).
+
+## Branded supplements in meals and recipes | December 29, 2026 | Draft #472
+
+Members and coaches can find supplements by brand or product. The starter catalog includes 18 NIH labels. Justyn's exact product list is still needed. A signed-in synthetic member on hosted TEST saved a whey smoothie for Breakfast and Power Greens for Lunch. Both entries and nutrition values survived reload. The test removed its two entries and signed out.
+
+[Search findings, label data and screenshots](docs/engineering/nutrition/supplements/README.md). TEST only. DT grades the draft before any merge. No production changes.

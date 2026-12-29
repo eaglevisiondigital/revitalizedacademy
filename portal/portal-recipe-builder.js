@@ -77,7 +77,21 @@
     modal.querySelector("[data-recipe-builder-close]")?.addEventListener("click",close);
     modal.querySelector(".recipe-builder-close")?.addEventListener("click",close);
     modal.querySelector("#recipe-builder-food")?.addEventListener("change",renderFoodHint);
-    modal.querySelector("#recipe-builder-search")?.addEventListener("click",()=>window.RA_FOOD_DATABASE?.open({methodologyId:activeRecipe.methodology_id,onSelect:async food=>{const token=epoch;await refresh();if(!current(token))return;modal.querySelector('#recipe-builder-food').value=food.id;renderFoodHint();}}));
+    modal.querySelector("#recipe-builder-search")?.addEventListener("click",()=>{
+      const token=epoch;
+      window.RA_FOOD_DATABASE?.open({methodologyId:activeRecipe.methodology_id,onSelect:async food=>{
+        if(!current(token))return;
+        await refresh();
+        if(!current(token))return;
+        // A large library can put this row beyond the first page of results.
+        if(food.data_source==='Supplement label'&&!foods.some(row=>row.id===food.id)){
+          foods.push(food);
+          renderFoodOptions();
+        }
+        modal.querySelector('#recipe-builder-food').value=food.id;
+        renderFoodHint();
+      }});
+    });
     modal.querySelector("#recipe-builder-add")?.addEventListener("click",()=>mutate(addIngredient));
     modal.querySelector("#recipe-builder-recalculate")?.addEventListener("click",event=>{
       if(!event.currentTarget.disabled)mutate(recalculate);
@@ -140,7 +154,8 @@
     foods.forEach((food)=>{
       const option=document.createElement("option");
       option.value=food.id;
-      option.textContent=(food.revitalized_approved?'★ ':'')+(food.brand?food.brand+" · ":"")+food.name+' · '+(window.RA_FOOD_DATABASE?.source(food)||food.data_source||'Custom')+(food.active?"":" · Inactive");
+      const brand=food.brand&&!food.name.startsWith(food.brand+' · ')?food.brand+' · ':'';
+      option.textContent=(food.revitalized_approved?'★ ':'')+brand+food.name+' · '+(window.RA_FOOD_DATABASE?.source(food)||food.data_source||'Custom')+(food.active?"":" · Inactive");
       select.append(option);
     });
     modal.querySelector("#recipe-builder-order").value=String(ingredients.length+1);
@@ -151,13 +166,29 @@
     const food=foods.find((row)=>row.id===modal?.querySelector("#recipe-builder-food")?.value);
     const hint=modal?.querySelector("#recipe-builder-food-hint");
     if(!hint)return;
-    const units=modal.querySelector('#recipe-builder-unit');units.replaceChildren();
+    const units=modal.querySelector('#recipe-builder-unit');
+    const quantity=modal.querySelector('#recipe-builder-quantity');
+    if(units.dataset.labelServing){
+      quantity.value='';
+      delete units.dataset.labelServing;
+    }
+    units.replaceChildren();
     const choices=[['g','Grams'],['oz','Ounces']];
     if(food&&!food.provider){choices.push(['servings','Configured servings']);if(food.serving_unit&&!['g','oz'].includes(food.serving_unit))choices.push([food.serving_unit,food.serving_unit]);}
     for(const p of food?.source_portions||[])choices.push(['portion:'+p.id,p.amount+' '+p.description+' ('+p.gram_weight+' g)']);
     for(const [value,name]of choices){const o=document.createElement('option');o.value=value;o.textContent=name;units.append(o);}
     if(!food){
       hint.textContent="Choose a Food Library item to see its serving basis and nutrition source.";
+      return;
+    }
+    if(food.data_source==='Supplement label'&&window.RVASupplements){
+      // Recipe calculation interprets "servings" as a multiplier, including
+      // products whose label serving consists of several scoops or capsules.
+      units.value='servings';
+      units.dataset.labelServing='true';
+      quantity.value='1';
+      modal.querySelector('#recipe-builder-weight').value='';
+      hint.textContent='Supplement label · '+window.RVASupplements.summary(food);
       return;
     }
     const serving=[

@@ -1,0 +1,87 @@
+{
+  "scope": "RVA TEST only. No database writes or hosted sign-in in this round.",
+  "test_ref": "ferlxtisjxdvkjkgkqiy",
+  "preview": {
+    "id": "6b371796db62d25629473f79",
+    "state": "ready",
+    "review_id": 472,
+    "branch": "codex/rva-nutrition-supplements-20261229",
+    "context": "deploy-preview",
+    "commit_ref": "5d25a5912a7411ebe9ed989de3726119fa41b25a",
+    "deploy_ssl_url": "https://deploy-preview-472--revitalizedacademy.netlify.app",
+    "created_at": "2027-01-01T03:03:50.696Z",
+    "updated_at": "2027-01-01T03:04:11.248Z"
+  },
+  "integration": {
+    "checked_pr": 472,
+    "draft": true,
+    "github_mergeable": true,
+    "prior_pr": 465,
+    "prior_commit": "cb5633798513876e31922793bb6a278bf5939528",
+    "prior_merged_utc": "2026-12-30T22:37:35Z",
+    "main": "9fc13f064aeeaad0d66cca932b6cee7a15b6e0f9",
+    "tree": "e4fa495e99c00008cae396611041af2c1910625d",
+    "merge_tree_exit": 0,
+    "new_merge_commits": 0,
+    "tests": 103,
+    "passed": 103
+  },
+  "schema_read": {
+    "status": "unverified",
+    "error": "Failed to run sql query: Connection terminated due to connection timeout"
+  },
+  "migration_ledger_read": {
+    "status": "unverified",
+    "error": "Failed to list database migrations: Connection terminated due to connection timeout"
+  },
+  "http_checks": [
+    {
+      "at": "2027-01-01T02:41:46.261220+00:00",
+      "origin": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+      "path": "/auth/v1/health",
+      "status": 522,
+      "request": "01a2cf1f-ef91-72e5-837d-326a9845da06",
+      "elapsed": 19.89
+    },
+    {
+      "at": "2027-01-01T02:41:46.262086+00:00",
+      "origin": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+      "path": "/rest/v1/",
+      "status": 401,
+      "request": "01a2cf1f-ef90-7dc0-936a-2a76f4c87fa9",
+      "elapsed": 0.265
+    },
+    {
+      "at": "2027-01-01T03:01:13.358896+00:00",
+      "origin": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+      "path": "/auth/v1/health",
+      "status": 522,
+      "request": "01a2cf31-bec5-723e-9496-e46fc28c6097",
+      "elapsed": 19.987
+    },
+    {
+      "at": "2027-01-01T03:01:13.370850+00:00",
+      "origin": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+      "path": "/rest/v1/recipes?select=id&limit=0",
+      "status": 522,
+      "request": "01a2cf31-beb8-70b4-8a7f-f6c81f474a83",
+      "elapsed": 19.984
+    },
+    {
+      "at": "2027-01-01T03:06:05.092512+00:00",
+      "origin": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+      "path": "/auth/v1/health",
+      "status": 522,
+      "request": "01a2cf36-3228-7455-9a10-1c83eab3b59e",
+      "elapsed": 19.719
+    },
+    {
+      "at": "2027-01-01T03:06:05.104791+00:00",
+      "origin": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+      "path": "/rest/v1/recipes?select=id&limit=0",
+      "status": 522,
+      "request": "01a2cf36-322a-7d09-a930-6f8a9088954c",
+      "elapsed": 19.515
+    }
+  ]
+}

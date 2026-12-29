@@ -41,9 +41,13 @@ function build(env=process.env,output=path.join(root,'dist')){
   const target=path.join(output,file);fs.mkdirSync(path.dirname(target),{recursive:true});
   if(file.endsWith('.html')){
    const environmentScripts = /<script src="\/(?:runtime-config|js\/environment)\.js"><\/script>\s*/g;
-   const text=fs.readFileSync(source,'utf8')
+   let text=fs.readFileSync(source,'utf8')
     .replace(environmentScripts, '')
     .replace(/<head([^>]*)>/i,'<head$1>\n<script src="/runtime-config.js"></script>\n<script src="/js/environment.js"></script>\n');
+   // The draft predates the Meal plan button. Current main already loads this script.
+   if(preview?.name==='supplements' && file==='portal/index.html' && !text.includes('src="portal-coach-meals.js?')) {
+    text=text.replace('  <script defer src="portal-coaching.js?', '  <script defer src="portal-coach-meals.js?v=20261230"></script>\n  <script defer src="portal-coaching.js?');
+   }
    fs.writeFileSync(target,text);
   }else fs.copyFileSync(source,target);
  }

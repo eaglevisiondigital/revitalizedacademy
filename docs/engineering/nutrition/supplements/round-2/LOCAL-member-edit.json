@@ -1,0 +1,343 @@
+{
+  "scope": "LOCAL · Chromium, PGlite and simulated member sign-in",
+  "origin": "https://nutrition.local.invalid",
+  "name": "Chocolate protein smoothie · a0b60015",
+  "steps": [
+    {
+      "step": "Opened the private library with the simulated member session",
+      "at": "2027-01-01T03:01:08.098Z"
+    },
+    {
+      "step": "member-01-ingredients",
+      "at": "2027-01-01T03:01:09.083Z",
+      "file": "LOCAL-member-01-ingredients.png",
+      "text": "Recipe name\nServings made\nPure Protein · 100% Whey, Rich Chocolate\n1 scoop · NIH label #337368 · 41.2 g per serving\nAmount\nUnit\n1 scoop\nGrams\nOunces\nRemove ingredient\nVital Proteins · Collagen Peptides, Chocolate\n4 tbsp · NIH label #323185 · 27 g per serving\nAmount\nUnit\n4 tbsp\nGrams\nOunces\nRemove ingredient\n\nPer serving · Calories 250 kcal · Protein 43 g · Carbohydrates 13 g · Total Fat 3.5 g\n\nWhole recipe and per serving\nSave recipe"
+    },
+    {
+      "step": "Saved to my recipes",
+      "at": "2027-01-01T03:01:09.351Z",
+      "row": {
+        "id": "6bc49a34-a626-461a-8ee6-3b3093a6bfed",
+        "kind": "recipe",
+        "name": "Chocolate protein smoothie · a0b60015",
+        "yield": 1,
+        "coverage": {
+          "fat_g": 2,
+          "fiber_g": 1,
+          "iron_mg": 2,
+          "sugars_g": 1,
+          "protein_g": 2,
+          "sodium_mg": 2,
+          "calcium_mg": 1,
+          "energy_kcal": 2,
+          "potassium_mg": 2,
+          "carbohydrate_g": 2,
+          "cholesterol_mg": 1,
+          "saturated_fat_g": 1
+        },
+        "nutrition": {
+          "fat_g": 3.5,
+          "iron_mg": 5.3,
+          "protein_g": 43,
+          "sodium_mg": 310,
+          "energy_kcal": 250,
+          "potassium_mg": 520,
+          "carbohydrate_g": 13
+        },
+        "ingredients": [
+          {
+            "name": "Pure Protein · 100% Whey, Rich Chocolate",
+            "source": "1 scoop · NIH label #337368",
+            "quantity": 1,
+            "nutrition": {
+              "fat_g": 2.5,
+              "iron_mg": 1.3,
+              "sugars_g": 2,
+              "protein_g": 25,
+              "sodium_mg": 200,
+              "calcium_mg": 200,
+              "energy_kcal": 160,
+              "potassium_mg": 300,
+              "carbohydrate_g": 9,
+              "cholesterol_mg": 85,
+              "saturated_fat_g": 2
+            },
+            "grams_per_serving": 41.2
+          },
+          {
+            "name": "Vital Proteins · Collagen Peptides, Chocolate",
+            "source": "4 tbsp · NIH label #323185",
+            "quantity": 1,
+            "nutrition": {
+              "fat_g": 1,
+              "fiber_g": 2,
+              "iron_mg": 4,
+              "protein_g": 18,
+              "sodium_mg": 110,
+              "energy_kcal": 90,
+              "potassium_mg": 220,
+              "carbohydrate_g": 4
+            },
+            "grams_per_serving": 27
+          }
+        ],
+        "total_nutrition": {
+          "fat_g": 3.5,
+          "iron_mg": 5.3,
+          "protein_g": 43,
+          "sodium_mg": 310,
+          "energy_kcal": 250,
+          "potassium_mg": 520,
+          "carbohydrate_g": 13
+        },
+        "grams_per_serving": 68.2
+      }
+    },
+    {
+      "step": "member-02-saved",
+      "at": "2027-01-01T03:01:09.784Z",
+      "file": "LOCAL-member-02-saved.png",
+      "text": "Chocolate protein smoothie · a0b60015\nCustom recipe · 68.2 g · 250 kcal\nPer serving · 43 g protein · 13 g carbs · 3.5 g fat\nIngredients for 1 serving\n\nPure Protein · 100% Whey, Rich Chocolate · 1 serving\n\n1 scoop · NIH label #337368\n\nVital Proteins · Collagen Peptides, Chocolate · 1 serving\n\n4 tbsp · NIH label #323185\nEdit recipeQuick addAdjust portionFavoriteRemove"
+    },
+    {
+      "step": "member-03-reopened",
+      "at": "2027-01-01T03:01:10.098Z",
+      "file": "LOCAL-member-03-reopened.png",
+      "text": "Recipe name\nServings made\nPure Protein · 100% Whey, Rich Chocolate\n1 scoop · NIH label #337368 · 41.2 g per serving\nAmount\nUnit\n1 scoop\nGrams\nOunces\nRemove ingredient\nVital Proteins · Collagen Peptides, Chocolate\n4 tbsp · NIH label #323185 · 27 g per serving\nAmount\nUnit\n4 tbsp\nGrams\nOunces\nRemove ingredient\n\nPer serving · Calories 250 kcal · Protein 43 g · Carbohydrates 13 g · Total Fat 3.5 g\n\nWhole recipe and per serving\nSave changes"
+    },
+    {
+      "step": "member-04-half-scoop",
+      "at": "2027-01-01T03:01:10.410Z",
+      "file": "LOCAL-member-04-half-scoop.png",
+      "text": "Recipe name\nServings made\nPure Protein · 100% Whey, Rich Chocolate\n1 scoop · NIH label #337368 · 41.2 g per serving\nAmount\nUnit\n1 scoop\nGrams\nOunces\nRemove ingredient\nVital Proteins · Collagen Peptides, Chocolate\n4 tbsp · NIH label #323185 · 27 g per serving\nAmount\nUnit\n4 tbsp\nGrams\nOunces\nRemove ingredient\n\nPer serving · Calories 170 kcal · Protein 30.5 g · Carbohydrates 8.5 g · Total Fat 2.25 g\n\nWhole recipe and per serving\nSave changes"
+    },
+    {
+      "step": "Saved the edit to the same recipe",
+      "at": "2027-01-01T03:01:10.955Z",
+      "row": {
+        "id": "6bc49a34-a626-461a-8ee6-3b3093a6bfed",
+        "kind": "recipe",
+        "name": "Chocolate protein smoothie · a0b60015",
+        "yield": 1,
+        "coverage": {
+          "fat_g": 2,
+          "fiber_g": 1,
+          "iron_mg": 2,
+          "sugars_g": 1,
+          "protein_g": 2,
+          "sodium_mg": 2,
+          "calcium_mg": 1,
+          "energy_kcal": 2,
+          "potassium_mg": 2,
+          "carbohydrate_g": 2,
+          "cholesterol_mg": 1,
+          "saturated_fat_g": 1
+        },
+        "nutrition": {
+          "fat_g": 2.25,
+          "iron_mg": 4.65,
+          "protein_g": 30.5,
+          "sodium_mg": 210,
+          "energy_kcal": 170,
+          "potassium_mg": 370,
+          "carbohydrate_g": 8.5
+        },
+        "ingredients": [
+          {
+            "name": "Pure Protein · 100% Whey, Rich Chocolate",
+            "source": "1 scoop · NIH label #337368",
+            "quantity": 0.5,
+            "nutrition": {
+              "fat_g": 2.5,
+              "iron_mg": 1.3,
+              "sugars_g": 2,
+              "protein_g": 25,
+              "sodium_mg": 200,
+              "calcium_mg": 200,
+              "energy_kcal": 160,
+              "potassium_mg": 300,
+              "carbohydrate_g": 9,
+              "cholesterol_mg": 85,
+              "saturated_fat_g": 2
+            },
+            "grams_per_serving": 41.2
+          },
+          {
+            "name": "Vital Proteins · Collagen Peptides, Chocolate",
+            "source": "4 tbsp · NIH label #323185",
+            "quantity": 1,
+            "nutrition": {
+              "fat_g": 1,
+              "fiber_g": 2,
+              "iron_mg": 4,
+              "protein_g": 18,
+              "sodium_mg": 110,
+              "energy_kcal": 90,
+              "potassium_mg": 220,
+              "carbohydrate_g": 4
+            },
+            "grams_per_serving": 27
+          }
+        ],
+        "total_nutrition": {
+          "fat_g": 2.25,
+          "iron_mg": 4.65,
+          "protein_g": 30.5,
+          "sodium_mg": 210,
+          "energy_kcal": 170,
+          "potassium_mg": 370,
+          "carbohydrate_g": 8.5
+        },
+        "grams_per_serving": 47.6
+      }
+    },
+    {
+      "step": "member-05-after-reload",
+      "at": "2027-01-01T03:01:11.916Z",
+      "file": "LOCAL-member-05-after-reload.png",
+      "text": "Chocolate protein smoothie · a0b60015\nCustom recipe · 47.6 g · 170 kcal\nPer serving · 30.5 g protein · 8.5 g carbs · 2.25 g fat\nIngredients for 1 serving\n\nPure Protein · 100% Whey, Rich Chocolate · 0.5 servings\n\n1 scoop · NIH label #337368\n\nVital Proteins · Collagen Peptides, Chocolate · 1 serving\n\n4 tbsp · NIH label #323185\nEdit recipeQuick addAdjust portionFavoriteRemove"
+    },
+    {
+      "step": "member-06-reopened-after-reload",
+      "at": "2027-01-01T03:01:12.322Z",
+      "file": "LOCAL-member-06-reopened-after-reload.png",
+      "text": "Recipe name\nServings made\nPure Protein · 100% Whey, Rich Chocolate\n1 scoop · NIH label #337368 · 41.2 g per serving\nAmount\nUnit\n1 scoop\nGrams\nOunces\nRemove ingredient\nVital Proteins · Collagen Peptides, Chocolate\n4 tbsp · NIH label #323185 · 27 g per serving\nAmount\nUnit\n4 tbsp\nGrams\nOunces\nRemove ingredient\n\nPer serving · Calories 170 kcal · Protein 30.5 g · Carbohydrates 8.5 g · Total Fat 2.25 g\n\nWhole recipe and per serving\nSave changes"
+    },
+    {
+      "step": "Reopened the edited recipe after a full reload",
+      "at": "2027-01-01T03:01:12.323Z",
+      "row": {
+        "id": "6bc49a34-a626-461a-8ee6-3b3093a6bfed",
+        "kind": "recipe",
+        "name": "Chocolate protein smoothie · a0b60015",
+        "yield": 1,
+        "coverage": {
+          "fat_g": 2,
+          "fiber_g": 1,
+          "iron_mg": 2,
+          "sugars_g": 1,
+          "protein_g": 2,
+          "sodium_mg": 2,
+          "calcium_mg": 1,
+          "energy_kcal": 2,
+          "potassium_mg": 2,
+          "carbohydrate_g": 2,
+          "cholesterol_mg": 1,
+          "saturated_fat_g": 1
+        },
+        "nutrition": {
+          "fat_g": 2.25,
+          "iron_mg": 4.65,
+          "protein_g": 30.5,
+          "sodium_mg": 210,
+          "energy_kcal": 170,
+          "potassium_mg": 370,
+          "carbohydrate_g": 8.5
+        },
+        "ingredients": [
+          {
+            "name": "Pure Protein · 100% Whey, Rich Chocolate",
+            "source": "1 scoop · NIH label #337368",
+            "quantity": 0.5,
+            "nutrition": {
+              "fat_g": 2.5,
+              "iron_mg": 1.3,
+              "sugars_g": 2,
+              "protein_g": 25,
+              "sodium_mg": 200,
+              "calcium_mg": 200,
+              "energy_kcal": 160,
+              "potassium_mg": 300,
+              "carbohydrate_g": 9,
+              "cholesterol_mg": 85,
+              "saturated_fat_g": 2
+            },
+            "grams_per_serving": 41.2
+          },
+          {
+            "name": "Vital Proteins · Collagen Peptides, Chocolate",
+            "source": "4 tbsp · NIH label #323185",
+            "quantity": 1,
+            "nutrition": {
+              "fat_g": 1,
+              "fiber_g": 2,
+              "iron_mg": 4,
+              "protein_g": 18,
+              "sodium_mg": 110,
+              "energy_kcal": 90,
+              "potassium_mg": 220,
+              "carbohydrate_g": 4
+            },
+            "grams_per_serving": 27
+          }
+        ],
+        "total_nutrition": {
+          "fat_g": 2.25,
+          "iron_mg": 4.65,
+          "protein_g": 30.5,
+          "sodium_mg": 210,
+          "energy_kcal": 170,
+          "potassium_mg": 370,
+          "carbohydrate_g": 8.5
+        },
+        "grams_per_serving": 47.6
+      }
+    },
+    {
+      "step": "Checked removal of the new private recipe",
+      "at": "2027-01-01T03:01:12.738Z",
+      "id": "6bc49a34-a626-461a-8ee6-3b3093a6bfed",
+      "removed": true,
+      "cleaned": true
+    }
+  ],
+  "requests": [
+    {
+      "path": "/rest/v1/rpc/get_my_nutrition_library",
+      "status": 200,
+      "at": "2027-01-01T03:01:06.505Z"
+    },
+    {
+      "path": "/rest/v1/rpc/get_my_nutrition_library",
+      "status": 200,
+      "at": "2027-01-01T03:01:07.908Z"
+    },
+    {
+      "path": "/rest/v1/rpc/save_my_personal_food",
+      "status": 200,
+      "at": "2027-01-01T03:01:09.207Z"
+    },
+    {
+      "path": "/rest/v1/rpc/get_my_nutrition_library",
+      "status": 200,
+      "at": "2027-01-01T03:01:09.298Z"
+    },
+    {
+      "path": "/rest/v1/rpc/update_my_personal_recipe",
+      "status": 200,
+      "at": "2027-01-01T03:01:10.678Z"
+    },
+    {
+      "path": "/rest/v1/rpc/get_my_nutrition_library",
+      "status": 200,
+      "at": "2027-01-01T03:01:10.855Z"
+    },
+    {
+      "path": "/rest/v1/rpc/get_my_nutrition_library",
+      "status": 200,
+      "at": "2027-01-01T03:01:11.390Z"
+    },
+    {
+      "path": "/rest/v1/rpc/delete_my_personal_food",
+      "status": 200,
+      "at": "2027-01-01T03:01:12.351Z"
+    },
+    {
+      "path": "/rest/v1/rpc/get_my_nutrition_library",
+      "status": 200,
+      "at": "2027-01-01T03:01:12.671Z"
+    }
+  ],
+  "verified": true,
+  "cleaned": true
+}
