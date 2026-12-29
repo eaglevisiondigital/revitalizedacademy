@@ -1,0 +1,35 @@
+{
+  "observed": "2026-12-29 14:42:22.331383Z",
+  "ledger": "sandbox",
+  "cadVerified": false,
+  "name": "CA_NMI",
+  "currency": "CAD",
+  "paymentEnabled": false,
+  "project": "nqijwrtgnivvkocwqkmh",
+  "plans": [
+    [
+      9900,
+      1
+    ],
+    [
+      10000,
+      1
+    ],
+    [
+      26700,
+      3
+    ],
+    [
+      47400,
+      6
+    ],
+    [
+      82800,
+      12
+    ],
+    [
+      94800,
+      12
+    ]
+  ]
+}
