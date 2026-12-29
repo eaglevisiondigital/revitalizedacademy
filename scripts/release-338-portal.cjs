@@ -74,7 +74,7 @@ function shell(source, locked) {
     if (src?.length !== 1) throw Error('Missing or duplicate pricing script: ' + file);
     result = replace(result, src[0], src[0].slice(0, -1) + '-pricing"');
   }
-  return replace(result, 'portal-people-directory.js?v=146', 'portal-people-directory.js?v=review-20261214');
+  return result;
 }
 
 function programs(source, locked) {

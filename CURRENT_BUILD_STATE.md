@@ -1,3 +1,9 @@
+## Team Calendar and client records | December 29, 2026
+
+The draft adds in-place appointment editing, rescheduling, shared booking notices and coach approval of member time requests. People and Team Calendar names route to a full client record by contact ID. Appointment types remain fixed for linked journey and coaching records. The [walk and data model](docs/engineering/appointment-changes/README.md) cover the synthetic signed-in TEST checks and the scope of the enrollment fixture.
+
+The [TEST compatibility migration and signed-in walk](docs/engineering/appointment-changes/test/README.md) cover the #459 and #460 schema on `ferlxtisjxdvkjkgkqiy`. The ledger gained only `20261229133157_test_calendar_changes_compat`. The local frontend used hosted TEST accounts and data. Edit, Reschedule, both Zoom links and both record routes passed. The standalone `20261228185445_calendar_changes.sql` remains local-only. Keep the two migration paths separate. No production rollout or #434 inbox changes.
+
 ## Dec 29 hosted TEST acceptance | Draft #470
 
 The shared TEST ledger records `previous_weekly_checkin` as `20261229135358` for the source migration dated `20261228201116`. The member saved one missed week, and retry, date limits and coach history passed. The follow-on migration `20261229192554_weekly_checkin_backfill_marker` passed a [rollback-only TEST check](docs/engineering/dec28-founder-items/dec29-marker/receipt.json). The check-in, all ten linked readings and the submission activity carried the flag. The current-week control and existing history stayed unmarked.

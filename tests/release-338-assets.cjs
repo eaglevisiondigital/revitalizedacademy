@@ -60,7 +60,7 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js']);
   assert.deepEqual(release.homepage_hero, ['index.html', 'css/hero54.css', 'css/header-glass.css', 'js/app.js']);
   for (const file of release.homepage_hero) assert.ok(paths.includes(file), file);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 5 + 2 + 1 + 1);
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 5 + 2 + 1 + 4 + 1);
   for (const file of release.foundations_pricing) {
     assert.ok(require('../config/public-files.json').includes(file), file);
     assert.ok(paths.includes(file), file);
@@ -311,7 +311,10 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.match(output('portal/index.html'), /portal-community\.js\?v=wins-2"/);
   assert.match(output('portal/index.html'), /portal-programs\.js\?v=343-articles-2-pricing"/);
   assert.match(output('portal/portal-programs.js'), /\/member\/courses\/\?view=articles/);
-  assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=20261215-event-details"/);
+  for (const file of release.coaching_links) assert.equal(output(file), read(file));
+  assert.match(output('portal/index.html'), /portal-people-directory\.js\?v=20261228-record"/);
+  assert.match(output('portal/portal-people-directory.js'), /clientRecordUrl/);
+  assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=20261228-appointments"/);
   await t.test('the standalone switcher and both profile pages ship their reviewed scripts together', () => {
     const onboarding = 'member/onboarding/onboarding.js';
     assert.ok(receipt.packaged_files.includes(onboarding));

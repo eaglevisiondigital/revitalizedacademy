@@ -4,6 +4,7 @@
 <script src="/runtime-config.js"></script><script defer src="/js/foundations-pricing.js?v=1"></script>
 <script defer src="/member/navigation/local-day.js"></script>
 <script src="/js/environment.js"></script>
+  <meta name="referrer" content="no-referrer">
   <meta name="ra-build" content="183">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -44,7 +45,7 @@
   <link rel="stylesheet" href="portal-staff-access.css?v=154">
   <link rel="stylesheet" href="portal-referrals.css?v=130">
   <link rel="stylesheet" href="portal-family-requests.css?v=159">
-  <link rel="stylesheet" href="portal-team-calendar.css?v=20261215-event-details">
+  <link rel="stylesheet" href="portal-team-calendar.css?v=20261228-appointments">
   <link rel="stylesheet" href="portal-documents.css?v=review-20261214">
   <link rel="stylesheet" href="portal-billing.css?v=137">
   <link rel="stylesheet" href="portal-agreements.css?v=144">
@@ -59,6 +60,10 @@
   <link rel="stylesheet" href="/portal/portal-dashboard-switcher.css">
   <link rel="stylesheet" href="/portal/affiliate-office/shell.css">
   <style>
+    .people-directory-name a { color: var(--green-deep); text-underline-offset: 3px; }
+    .client-record-page { overflow-wrap: anywhere; }
+    .client-record-page > [role="region"] { background: #f8f7f0; border-radius: 20px; padding: clamp(12px, 2vw, 28px); }
+    .client-record-page .contact-actions, .client-record-page .contact-drawer-topbar { flex-wrap: wrap; }
     #account-mfa [data-mfa="inspect"] {
       grid-column: 1 / -1;
       justify-self: start;
@@ -3599,7 +3604,7 @@
   <script defer src="portal-food-database.js?v=101"></script>
   <script defer src="portal-content-sync.js?v=100"></script>
   <script defer src="portal-people.js?v=133"></script>
-  <script defer src="portal-people-directory.js?v=146"></script>
+  <script defer src="portal-people-directory.js?v=20261228-record"></script>
   <script defer src="vitality-question-catalog.js?v=100"></script>
   <script defer src="portal-vitality-assessments.js?v=102"></script>
   <script defer src="portal-staff-access.js?v=183-advocate-onboarding-20261202"></script>
@@ -3607,7 +3612,7 @@
   <script defer src="portal-member-recovery.js?v=1"></script>
   <script defer src="portal-referrals.js?v=166"></script>
   <script defer src="portal-family-requests.js?v=167"></script>
-  <script defer src="portal-team-calendar.js?v=20261215-event-details"></script>
+  <script defer src="portal-team-calendar.js?v=20261228-appointments"></script>
   <script defer src="portal-documents.js?v=review-20261214"></script>
   <script defer src="portal-billing.js?v=20261223-billing"></script>
   <script defer src="portal-client-billing.js?v=20261223-billing"></script>

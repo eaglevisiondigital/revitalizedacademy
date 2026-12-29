@@ -69,3 +69,49 @@ test("People keeps contact searches intact and quotes special characters in filt
   assert.ok(query('TEST")').filter.startsWith('or(first_name.ilike."%TEST\\")%"'));
   assert.equal(query("  ").filter,undefined);
 });
+
+test("People names route by immutable contact id, even for identical names",async t=>{
+  const {el,query}=await directory(t);
+  const ids=["1587cc29-1366-495e-9842-b138eb190df1","4ef0a555-b992-401d-9c65-d53a50bb4cde"];
+  const current=query("Cameron");
+  current.resolve({count:2,data:ids.map(id=>({id,first_name:"Cameron",last_name:"Calendar"}))});
+  await tick();
+  const rows=[...el("contacts-body").querySelectorAll("tr")];
+  const links=rows.map(row=>row.querySelector(".people-directory-name a"));
+  assert.deepEqual(links.map(link=>link.getAttribute("href")),ids.map(id=>"/portal/?record="+id+"#people"));
+  for(const link of links){
+    let bubbled=false;
+    link.closest("tr").addEventListener("click",()=>{bubbled=true;});
+    link.addEventListener("click",event=>event.preventDefault());
+    link.click();
+    assert.equal(bubbled,false);
+  }
+});
+
+test("direct record visits wait for staff permissions and open a single page, never a modal",async t=>{
+  const id="4ef0a555-b992-401d-9c65-d53a50bb4cde";
+  for(const query of ["?record="+id,"?record=bad","?record="+id+"&record="+id,"?record="+id+"&contact="+id]){
+    const {window}=new JSDOM(readFileSync("portal/index.html","utf8"),{runScripts:"outside-only",url:"https://example.invalid/portal/"+query+"#calendar"});
+    t.after(()=>window.close());
+    const opened=[];
+    let granted=false;
+    window.RA_PORTAL={
+      captureStaffSession:()=>({userId:"tester"}),hasPermission:key=>granted&&key==="coaching.view",
+      showStatus(){},createAuthenticatedTaskGuard:()=>({cancel(){}}),openContact:value=>opened.push(value)
+    };
+    window.eval(readFileSync("portal/portal-people-directory.js","utf8"));
+    assert.equal(window.RA_PORTAL.clientRecordUrl(id),"/portal/?record="+id+"#people");
+    assert.equal(window.RA_PORTAL.clientRecordUrl(id,"calendar"),"/portal/?record="+id+"#calendar");
+    const permissions=()=>window.document.dispatchEvent(new window.Event("ra:permissions-loaded"));
+    permissions();
+    assert.deepEqual(opened,[]);
+    granted=true;
+    permissions();permissions();
+    if(query!=="?record="+id){assert.deepEqual(opened,[]);continue;}
+    assert.deepEqual(opened,[id]);
+    const page=window.document.querySelector(".client-record-page");
+    assert.ok(page.querySelector('[role="region"] #contact-content'));
+    assert.equal(page.querySelector(".contact-drawer-panel"),null);
+    assert.equal(page.querySelector("#contact-close").textContent,"Back to Calendar");
+  }
+});
