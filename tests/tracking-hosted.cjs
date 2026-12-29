@@ -11,7 +11,7 @@ const path = require('node:path');
 const {setTimeout:wait} = require('node:timers/promises');
 const {createClient} = require('@supabase/supabase-js');
 const {chromium} = require('playwright');
-const {run,verifyBuild,origin465:origin,projectRef,backend} = require('./helpers/detox-nutrition-test.cjs');
+const {run,health,verifyBuild,origin465:origin,projectRef,backend} = require('./helpers/detox-nutrition-test.cjs');
 const {GITHUB_RUN_ID:id,GITHUB_RUN_ATTEMPT:attempt,EXPECTED_COMMIT:commit} = process.env;
 const audience = 'tracking-465-' + id + '-' + attempt;
 const receipt = {id,attempt,commit,origin,projectRef,started:new Date().toISOString(),stage:'guard',ok:false};
@@ -29,7 +29,9 @@ function guard() {
   const key = git('log','-1','--format=%(trailers:key=Tracking-Review-Key,valueonly)');
   if (!key) return null;
   assert(/^[a-zA-Z0-9_-]{43}$/.test(key));
-  return {key,file:path.join(env.RUNNER_TEMP,'tracking-465.pem')};
+  const walk = git('log','-1','--format=%(trailers:key=Tracking-Review-Walk,valueonly)');
+  assert(!walk || walk === 'health-score');
+  return {key,walk,file:path.join(env.RUNNER_TEMP,'tracking-465.pem')};
 }
 
 async function prepare(review) {
@@ -51,8 +53,12 @@ async function prepare(review) {
       await page.locator('#nutrition-sign-in:visible').waitFor();
       assert(await page.locator('#nutrition-feature').isHidden());
     }
+    const score = await page.goto(origin+'/member/health-score/');
+    assert(score.ok() && score.headers()['x-nf-request-id']);
+    await page.getByText('Sign in to view your Health Score.', {exact:true}).waitFor();
+    assert(await page.locator('#score-content').isHidden());
   } finally { await browser.close(); }
-  console.log('Verified TEST build and both signed-out gates',commit);
+  console.log('Verified TEST build and Detox, nutrition and Health Score signed-out gates',commit);
   if (!review) return;
   const pair = generateKeyPairSync('x25519');
   fs.writeFileSync(review.file,pair.privateKey.export({format:'pem',type:'pkcs8'}),{flag:'wx',mode:0o600});
@@ -110,7 +116,8 @@ async function signed(review) {
   try {
     receipt.stage='browser';
     browser = await chromium.launch({executablePath:process.env.RVA_CHROMIUM_EXECUTABLE});
-    await run({browser,origin,commit,folder,receipt,users});
+    const walk = review.walk === 'health-score' ? health : run;
+    await walk({browser,origin,commit,folder,receipt,users});
   } catch (error) {
     // Playwright traces can contain authentication data. Keep file locations only.
     receipt.failure = (error.stack || '').match(/[\w-]+\.cjs:\d+/g)?.slice(0,4);
@@ -140,6 +147,12 @@ async function signed(review) {
         headers:{apikey,'Content-Type':'application/json'},body,signal:AbortSignal.timeout(30000)});
       assert(result.ok);
     }
+  }
+  if (review.walk === 'health-score') {
+    console.log('Health Score passed from Home and Progress. Two TEST accounts,',
+      receipt.health.home.scores.length, 'recorded scores,',
+      receipt.health.progress.estimate.included.length, 'included factors verified. Both signed out.');
+    return;
   }
   console.log('Paid Progress card and seven daily graph counts matched.',
     receipt.progress.dates, 'Bowel and urine totals', receipt.progress.totals, 'Score', receipt.progress.points);

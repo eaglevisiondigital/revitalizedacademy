@@ -110,8 +110,13 @@ async function build(env, output) {
     assert.equal(JSON.parse(read(sdk + '/package.json')).version, '2.57.4');
     write('js/supabase.min.js', read(sdk + '/dist/umd/supabase.js'));
     write('js/vitality-question-catalog.js', read('portal/vitality-question-catalog.js'));
+    if (trackingPreview) write('js/score-review.js', read('scripts/staging/round-a/score-review.js'));
     for (const file of files) {
       let data = read(file);
+      if (trackingPreview && ['member/progress/index.html', 'member/health-score/index.html'].includes(file)) {
+        data = data.toString().replace('<script defer src="/member/health-score/score.js',
+          '<script defer src="/js/score-review.js"></script>\n  <script defer src="/member/health-score/score.js');
+      }
       if (file.endsWith('.html')) data = memberHtml(file, data.toString());
       if (file === 'member/onboarding/onboarding.js') data = profileReminder(data.toString());
       write(file, data);

@@ -109,3 +109,7 @@ button { font: inherit; color: inherit; }
   .member-home { background: var(--paper); border-inline: 1px solid var(--line); }
   .dashboard { padding-inline: 1.55rem; }
 }
+
+a.score { color: inherit; text-decoration: none; }
+a.score:hover h2, a.score:focus-visible h2 { text-decoration: underline; }
+a.score h2::after { content: ' ›'; color: #526e5d; }

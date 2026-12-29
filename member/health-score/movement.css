@@ -1,0 +1,62 @@
+.score-movement {
+  display: grid;
+  gap: .85rem;
+  color: #123d31;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.score-movement :is(p, h2, h3) { margin: 0; }
+.score-movement h2 { font-size: 1.3rem; letter-spacing: -.025em; }
+.score-movement h3 { font-size: 1rem; font-weight: 700; line-height: 1.25; }
+.score-movement .movement-note {
+  color: #50665e;
+  font-size: .9rem;
+  line-height: 1.5;
+}
+.score-movement .movement-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .25rem .65rem;
+}
+.movement-summary {
+  display: grid;
+  gap: .4rem;
+  border-top: 3px solid #b89854;
+  background: #edf4ed;
+  border-radius: 1rem;
+  padding: 1rem 1.15rem;
+  font-size: .94rem;
+}
+.movement-total { font-size: 1.8rem; line-height: 1.1; letter-spacing: -.04em; }
+.movement-cards {
+  display: grid;
+  gap: .75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+.movement-card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: .5rem;
+  padding: 1rem;
+  background: #fff;
+  border: 1px solid #dae3dc;
+  border-radius: .9rem;
+}
+.movement-card.movement-baseline {
+  background: #fffaf0;
+  border-color: #e5d5b3;
+}
+.movement-value {
+  color: #50655b;
+  white-space: nowrap;
+}
+.movement-value[data-direction="up"] { color: #006640; }
+.movement-value[data-direction="down"] { color: #a03424; }
+.movement-card .movement-change {
+  padding-top: .6rem;
+  border-top: 1px solid #e5ece7;
+  font-size: .84rem;
+  color: #50665e;
+}

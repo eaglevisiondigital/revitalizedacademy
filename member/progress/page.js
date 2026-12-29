@@ -13,7 +13,7 @@
   const initialPhotoView = params.get('view') === 'photos';
   const program = params.get('section') === 'program';
   const navTabs = [
-    ['Overview', 'Overview weight trend weight history habit history'],
+    ['Overview', 'Overview health score weight trend weight history habit history'],
     ['Metrics', 'Metrics measurements height energy cognitive clarity stress healthy history sleep mood body fat muscle mass waist thigh arm neck habits workout nutrition weekly check-in'],
     ['Photos', 'Photos progress photo gallery'],
     ['Bowel log', 'Bowel log bowel movements bowel history Bristol stool digestion'],
@@ -81,6 +81,7 @@
     window.RVAClientProgress.unmount();
     workspace.hidden = true;
     workspace.replaceChildren();
+    access.querySelector('.health-brief')?.remove();
     access.hidden = false;
     status.textContent = message;
   }
@@ -102,6 +103,16 @@
       if (paid.error) throw paid.error;
       if (paid.data !== true) {
         lock('Progress is available once your membership is active.');
+        // Only a separate, TEST-only score summary can appear here. The paid
+        // workspace stays locked, including all Progress reads and actions.
+        if (window.RVAScoreReview) {
+          const review = await window.RVAScoreReview(client);
+          if (run !== attempt || !review) return;
+          const day = window.RVALocalDay?.current().date ||
+            new Intl.DateTimeFormat('sv-SE').format(new Date());
+          status.textContent = 'Your Health Score is available. Other Progress views require an active membership.';
+          access.prepend(window.RVAHealthScore.brief(client, day, () => run === attempt, review));
+        }
         return;
       }
       if (identity === user.id) return;
