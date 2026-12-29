@@ -1,0 +1,74 @@
+{
+  "origin": "https://deploy-preview-470--revitalizedacademy.netlify.app",
+  "project": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "role": "synthetic coach",
+  "startedAt": "2026-12-29T03:42:43.860Z",
+  "route": "/portal/",
+  "requests": [
+    {
+      "at": "2026-12-29T03:42:44.838Z",
+      "label": "Active TEST coach",
+      "method": "POST",
+      "path": "/rest/v1/rpc/get_my_staff_access",
+      "status": 200
+    },
+    {
+      "at": "2026-12-29T03:42:44.838Z",
+      "label": "Coaching and private health access",
+      "method": "GET",
+      "path": "/rest/v1/my_staff_permissions_view",
+      "status": 200
+    },
+    {
+      "at": "2026-12-29T03:42:45.283Z",
+      "label": "Scoped coaching summary",
+      "method": "GET",
+      "path": "/rest/v1/admin_client_coaching_summary",
+      "status": 200
+    },
+    {
+      "at": "2026-12-29T03:42:45.518Z",
+      "label": "Assigned synthetic contact only",
+      "method": "GET",
+      "path": "/rest/v1/client_checkins",
+      "status": 200
+    },
+    {
+      "at": "2026-12-29T03:42:45.518Z",
+      "label": "Weekly review fields",
+      "method": "GET",
+      "path": "/rest/v1/checkin_template_fields",
+      "status": 200
+    }
+  ],
+  "screenshots": [
+    "07-coach-history.png"
+  ],
+  "identityVerified": true,
+  "assignedCoachConfirmed": true,
+  "policy": {
+    "activeCoach": true,
+    "coachingView": true,
+    "privateHealthView": true
+  },
+  "history": [
+    {
+      "period_start": "2026-12-14",
+      "status": "submitted"
+    },
+    {
+      "period_start": "2026-12-07",
+      "status": "reviewed"
+    },
+    {
+      "period_start": "2026-11-30",
+      "status": "reviewed"
+    }
+  ],
+  "retiredTextAbsent": true,
+  "historyRead": "PASS",
+  "backfillVerified": false,
+  "result": "FAIL",
+  "reason": "No new backfill to verify. The member request failed.",
+  "finishedAt": "2026-12-29T03:42:46.186Z"
+}

@@ -1,3 +1,9 @@
+## Dec 28 founder items | Draft #470
+
+Signed-in TEST confirmed the retired regimen was absent from the synthetic member Roadmap, Today, coach review and portal. Stored records matched before and after. The old six-row example ran in memory because this member had no issued report. No replacement steps were added.
+
+The weekly backfill failed on shared TEST. Last week returned HTTP 404 and no submission was made. The ledger still lacks `20261228201116_previous_weekly_checkin`. Keep the draft unmerged and member release held. See the [item results and evidence](docs/engineering/dec28-founder-items/README.md).
+
 ## V4 Driver source answers | Dec 24, 2026
 
 Every new private V4 completion builds the 12 answer lists and the Whole Person snapshot from a single submitted questionnaire. Each Driver carries its own answers on the card and in Founder Source answers. Cross-references are separate. The private worker rechecks both copies. The local regression suite compares a fictional submission with the SQL question catalog and opens every card in the existing Founder viewer.
