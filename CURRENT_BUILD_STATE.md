@@ -1,3 +1,107 @@
+## Draft #456 · Reader continuity across handlers · Dec 28, 2026
+
+Two [metadata captures](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) matched 34 ordinary previews through `aad9939`. Handlers in one module now share denial history per disposable exercise. An offline audit checks independent full inventories and transport observations across workers. Separate runtimes still have separate memory. Hosted reader binding and complete history remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Day 7 requires a separate failure email. Neither overlay changed or was installed. Decisions 01–04, prerequisite B and Phase B remain held.
+
+## Draft #456 · Retained observations across requests and captures · Dec 28, 2026
+
+Two [metadata captures](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) matched 33 ordinary previews through `00e7213`. Offline review compares each retained partial file against the full snapshots. A disposable worker rejects repeated reader IDs across requests and changes to the resource location within a response. Hosted reader binding and complete history remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. A separate day 7 failure email is still missing. Both SQL overlays remain unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B remain held.
+
+## Draft #456 · Independent observations and reader consistency · Dec 28, 2026
+
+The two [metadata comparisons](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) matched 32 ordinary previews through `06aa4ef`. The offline review checks earlier build and reservation observations against the first covering snapshot. Nonbilling reads reject changing response metadata and conflicting transport identifiers. Complete history and the deployed reader binding remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Day 7 still has only a terminal notice. Both SQL overlays remain unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B remain held.
+
+## Draft #456 · Continuity across completed reviews · Dec 28, 2026
+
+Two [metadata captures](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) matched 31 ordinary previews through `60822f2`. Offline checks now retain each completed exercise, unlisted build and abandoned reservation across the supplied records. Proof reads reject conflicting resource locations. Complete history and hosted reader binding remain unproven. [H5](docs/engineering/recovery-held-evidence.md) still lacks a separate day 7 failure event as well as delivery evidence. H7 and H10 remain blocked. Both overlays remain unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B remain held.
+
+## Draft #456 · Retained history and paired reader decisions · Dec 28, 2026
+
+Two [metadata comparisons](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) matched 30 ordinary previews through `abe2823`. Offline review now checks every adjacent pair of retained snapshots and binds the coverage cutoff. The proof reader denies inconsistent observations while retaining a valid rotation or stop. Complete history and the existing hosted reader binding remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Both SQL overlays are unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B remain held.
+
+## Draft #456 · Prior reservations and reader scope · Dec 27, 2026
+
+Two [metadata captures](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) matched 29 known ordinary builds through `0a0a5e7`. The offline comparison now requires an older checkpoint to detect missing builds and abandoned reservations even when later exports agree. The nonbilling reader rejects conflicting project or schema information. Complete history and hosted reader binding remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Both SQL overlays are unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B remain held.
+
+## Draft #456 · Preview records and decision timing · Dec 27, 2026
+
+Two [offline comparisons of preview metadata](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) agreed on 28 known ordinary builds through `d0a7df3`. The reader checks one deployment snapshot at a time and enforces a three-second limit across each decision stream. Complete history and the existing preview reader binding remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Both SQL overlays remain unchanged and uninstalled. Decisions 01–04 and Phase B remain held.
+
+## Draft #456 · Preview ancestry and final reader checks · Dec 27, 2026
+
+The [offline comparison](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) matched 27 ordinary previews through `246c1a1` to the ordered GitHub parent chain. The disposable worker checks trusted inputs on early route failure and verifies expiry again before returning a grant. Complete history and hosted reader binding remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Both SQL overlays are unchanged and uninstalled. All hosted decisions remain held.
+
+## Draft #456 · Preview inventory and partial requests · Dec 27, 2026
+
+The [offline metadata comparison](docs/engineering/recovery-test-20261226.md#ordinary-preview-inventory) matched 26 #456 commits and 26 unpublished previews through `2c3ee46`. A fingerprint covers the ordinary pairs and five excluded sibling IDs. The nonbilling worker checks for a local stop and changes to an existing reader as each request fragment arrives. The offline build requires 569 focused and 41 other checks. Complete history and existing preview reader binding remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Both SQL overlays are unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B remain held for David.
+
+## Draft #456 · Preview ownership and streamed reader decisions · Dec 27, 2026
+
+The [offline reviewer](docs/engineering/recovery-test-20261226.md#offline-authority-and-denial-tests) binds the inventory to the exact earlier register. The verified minimum covers 25 ordinary #456 deployments through `e8e1068` and excludes five known sibling previews. The proof worker rechecks trusted settings as each response arrives. The build requires 486 focused and 41 other offline checks. Complete history and existing preview reader binding remain unproven. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Both SQL files are unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B remain held for David.
+
+## Draft #456 · Preview history and reader checks across routes · Dec 27, 2026
+
+The [offline reviewer](docs/engineering/recovery-test-20261226.md#offline-authority-and-denial-tests) requires an independently retained register from before the proposed exercise. It compares that register with later deployment and reservation records. Ordinary build and runtime identity checks agree on 24 earlier previews through `56f0a87`. A bound proof worker now checks for local reader changes and stops even on unrelated recovery routes. The offline build requires 430 focused and 41 other checks. Complete deployment history and existing reader availability remain unproven. Both SQL overlays are unchanged and uninstalled. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Decisions 01–04, prerequisite B and Phase B remain held for David.
+
+## Draft #456 · Retired exercise IDs and reader continuity · Dec 27, 2026
+
+The [offline comparison](docs/engineering/recovery-test-20261226.md#offline-authority-and-denial-tests) now covers 23 prior ordinary deployments through `fb2a6b7`. Its v2 inventory digest includes reservations that never produced a build. Bound proof workers reject pending grants after an observed local reader or deployment mismatch. The offline build requires 363 focused and 41 other checks. Complete history and reader availability on existing previews remain unproven. Both SQL overlays are unchanged and uninstalled. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Decisions 01–04, prerequisite B and Phase B remain held for David.
+
+## Draft #456 · Preview and exercise history · Dec 27, 2026
+
+GitHub and Netlify metadata agree on 22 ordinary #456 deployment and commit pairs through `b2d6a61`. The [offline reviewer](docs/engineering/recovery-test-20261226.md#offline-authority-and-denial-tests) now requires a separately reviewed record of deployments and proof reservations, including abandoned IDs and same-commit rebuilds. The build requires 315 focused and 41 other checks. The independent records used in tests are synthetic. Complete history and existing reader availability remain unproven. Neither SQL overlay changed or was installed. Decisions 01–04, prerequisite B and Phase B remain held for David. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked.
+
+## Draft #456 · Reviewed preview history and local stop handling · Dec 27, 2026
+
+The nonbilling worker checks the local stop before caller validation, after consuming the request and at response time. It denies conditional requests and ambiguous cache evidence. The [offline comparison](docs/engineering/recovery-test-20261226.md#offline-authority-and-denial-tests) requires the 12 known ordinary #456 deployments through `d84fb54` and a separately reviewed digest of the inventory, proposed build and review. The source history and the existing reader binding remain unproven. The build requires 278 focused and 41 other checks. Both SQL overlays remain unchanged and uninstalled. David’s decisions 01–04, prerequisite B and Phase B remain held. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked.
+
+## Draft #456 · Malformed proof records and preview reuse · Dec 27, 2026
+
+The nonbilling handler now reads the original request bytes and rejects inconsistent framing before a decision read. A deeply nested field or leading byte order mark cannot suppress a unique, matching stop or make its damaged receipt count as evidence. The accepted ordinary preview at `0480983` and the reviewed #457 and #458 previews are excluded from disposable use. The new [offline comparison](docs/engineering/recovery-test-20261226.md#offline-authority-and-denial-tests) checks the independent build stamp and supplied history for reuse. It cannot attest to the completeness of that history. The network-disabled build requires 236 focused and 41 other checks. Both SQL overlays are unchanged and uninstalled. Reader binding remains unproven. Decisions 01–04, prerequisite B and Phase B remain held for David. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked.
+
+## Draft #456 · Stop handling and original evidence records · Dec 27, 2026
+
+The nonbilling worker holds grants on a matching, unambiguous stop even if a numeric field invalidates its receipt. The offline reviewer now checks six original response records, a separate commit record and the independent review before comparing them. The ordinary preview at `ef2ab93` is reserved. The build requires 201 focused and 41 other checks. Both SQL overlays remain unchanged and uninstalled. Reader binding remains unproven. David’s decisions 01–04, prerequisite B and Phase B remain held. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) are still blocked.
+
+## Draft #456 · Stop handling and receipt checks · Dec 27, 2026
+
+The disposable nonbilling worker blocks pending and later grants as soon as the configured reader reports a stop for the matching operation and nonce. An incomplete receipt cannot establish stop evidence. The worker rejects inconsistent timestamps and the offline verifier checks the format of server-generated identifiers. The accepted ordinary preview at `c4b8c85` is reserved. The build requires 178 focused and 41 additional offline checks. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) stay blocked. Existing preview reader binding is unproven. Decisions 01–04, prerequisite B and Phase B stay held for David. Both SQL overlays are unchanged and uninstalled.
+
+## Draft #456 · Offline proof continuity and timing · Dec 27, 2026
+
+The disposable nonbilling worker closes on trusted operator or TEST project interruption. A rejected caller alone cannot close it. The verifier now requires ordered grant observations against both independently reviewed policy windows and the committed stop. The ordinary preview at `fa4e66b` is reserved. The offline build requires 160 focused checks plus 41 recovery and UI checks. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. The existing reader binding is unproven. Both SQL overlays remain unchanged and uninstalled. Decisions 01–04, prerequisite B and Phase B stay held for David.
+
+## Draft #456 · Offline interruption and evidence checks · Dec 27, 2026
+
+The nonbilling worker now holds pending and future proofs after it observes a local stop or reader interruption, including on rejected reads. The offline verifier compares the observations against a separate build, exercise, window and two policy records. The ordinary preview at `383c4f9` is reserved. Eighteen denial cases raise the offline build minimum to 140. [H5, H7 and H10](docs/engineering/recovery-held-evidence.md) remain blocked. Existing preview reader binding is unproven. Neither SQL overlay changed. Decisions 01–04, prerequisite B and Phase B remain held.
+
+## Draft #456 · Offline reader continuity · Dec 27, 2026
+
+The nonbilling proof now denies changed reader inputs across requests on the same worker, clock rollback, stale permissions following an expired rotation, ambiguous numeric fields and inconsistent response framing. It excludes the ordinary preview from `1faec42` and placeholder build identifiers. Fifteen new denial tests raise the offline build minimum to 122. The [held evidence register](docs/engineering/recovery-held-evidence.md) distinguishes the separate delivery and inbox decisions, refund settlement and isolated gift-card proof. Existing preview reader availability remains unproven. Both SQL overlays are unchanged and uninstalled. All hosted decisions and Phase B remain held.
+
+## Draft #456 · Nonbilling reader denials · Dec 27, 2026
+
+Additional offline checks reject mismatched response origins, ambiguous records, contradictory framing and policy windows spanning more than one ten-minute exercise. The [held evidence register](docs/engineering/recovery-held-evidence.md) lists the missing hosted evidence for inbox delivery, refunds and gift cards. Reader binding remains unproven. No overlay, provisioning, hosted exercise, messaging, transaction or release is authorized.
+
+## Draft #456 · Reader checks and proof ordering · Dec 27, 2026
+
+The [decision 02 review pins](docs/engineering/recovery-test-20261226.md#decision-02--offline-source-review-only) now have an offline byte check for both uninstalled overlays. The original approval PDF is superseded. The decision reader verifies unchanged local inputs on both sides of each read. The nonbilling handler rejects stale revisions, conflicting digests and grants following a stop. Fresh workers still need the primary decision source. The ordinary preview’s reader binding remains unproven. No hosted decision, provisioning, overlay installation or Phase B activity is authorized.
+
+## Draft #456 · Nonbilling authority proof · Dec 27, 2026
+
+[Offline proof](docs/engineering/recovery-test-20261226.md#disposable-nonbilling-proof) exercises two policy revisions and a terminal stop on one synthetic build. An ordinary build cannot opt in. The proof cannot obtain a billing decision or change a policy. The proposed runtime SQL fingerprint has changed. Neither overlay is installed. Reader availability, committed stop timestamps and platform behavior remain unverified. All four hosted decisions and Phase B remain held.
+
+## Draft #456 · Runtime authority and emergency stop · Dec 27, 2026
+
+The recovery preview reads a fresh decision for the exact stamped build and operation. A changed decision holds an in-flight request. The proposed private authority advances the revision on stop and retires scheduler tickets on rotation. The old immutable preview stays unpublished. [Offline tests and release limits](docs/engineering/recovery-test-20261226.md#prerequisite-a--offline-implementation-only) cover the server with synthetic decisions and the SQL source by inspection only. Neither overlay is installed. Reader provisioning, hosted proof, prerequisite B and Phase B remain held.
+
+## Draft #456 · Backend regression fixture · Dec 27, 2026
+
+Run 52111219174 stopped before database startup when the RepDB raw download returned an HTTP error. Only the backend gate opts into one fallback to GitHub Contents for the same publisher, file and commit. Both SHA-256 checks and the 609-record schema and unique-ID checks remain mandatory. The build still uses its original source. No dataset is committed. The new offline tests run with `npm test`. Phase B and the SQL overlay remain held.
+
+## Draft #456 · Phase A · TEST recovery controls
+
+The isolated #456 review now builds offline. There is no automatic hosted rehearsal. The server requires an exact build, independent expiring permissions and an exercise with single-use database reservations. Signed callbacks and transaction readbacks must agree before posting. Delivery has its own route and job approval. The [review notes](docs/engineering/recovery-test-20261226.md#phase-a-review) describe the boundaries, offline checks and remaining holds. The SQL overlay is a review artifact only. Nothing is installed or enabled by this change.
+
 ## V4 Driver source answers | Dec 24, 2026
 
 Every new private V4 completion builds the 12 answer lists and the Whole Person snapshot from a single submitted questionnaire. Each Driver carries its own answers on the card and in Founder Source answers. Cross-references are separate. The private worker rechecks both copies. The local regression suite compares a fictional submission with the SQL question catalog and opens every card in the existing Founder viewer.
@@ -1361,3 +1465,9 @@ The original legacy goal/habit RPCs remain present for compatibility.
 Both account entry pages explain when to check the confirmation email and link directly to the public Academy support mailbox. The same guidance appears for every request, including released, invited trials that qualify for a reset before confirming their email. The existing help route returned HTTP 404. A guarded overlay preserves the locked markup and changes the coaching permission error to avoid attributing every SQL permission denial to an incorrect client assignment. Changes do not confirm an address, send mail, grant access or change any enrollment. Test a new confirmed trial, a pending trial and an assigned coach on isolated hosted TEST before release.
 
 Run `node scripts/prepare-access-guidance.cjs INPUT OUTPUT` against the reviewed member and portal tree. Use a new sibling output directory. Run `RVA_ACCESS_INPUT=INPUT RVA_ACCESS_OUTPUT=OUTPUT node --test tests/access-guidance.cjs` for the six overlay checks. An updated account shell or program module requires a fresh review before an overlay can be prepared.
+
+## December 26 · Billing recovery TEST review
+[Comparison and baseline](docs/engineering/recovery-test-20261226.md). Dedicated synthetic recovery review only. Main payments, the approved #350 fixtures and production controls remain unchanged. A draft review is not release authorization.
+
+### December 26 · Hosted #456 rehearsal
+The [isolated rehearsal](scripts/staging/recovery/check/README.md) checks the served billing UI and a private copy of the billing SQL with accelerated, fictional events. Its two review seats are transient. It supplies no evidence of card processing or receipt delivery. The approved collector, account authentication and delivery configuration are unchanged.
