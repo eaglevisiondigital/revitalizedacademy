@@ -1,3 +1,9 @@
+## Team Calendar and client records | December 29, 2026
+
+The draft adds in-place appointment editing, rescheduling, shared booking notices and coach approval of member time requests. People and Team Calendar names route to a full client record by contact ID. Appointment types remain fixed for linked journey and coaching records. The [walk and data model](docs/engineering/appointment-changes/README.md) cover the synthetic signed-in TEST checks and the scope of the enrollment fixture.
+
+The [TEST compatibility migration and signed-in walk](docs/engineering/appointment-changes/test/README.md) cover the #459 and #460 schema on `ferlxtisjxdvkjkgkqiy`. The ledger gained only `20261229133157_test_calendar_changes_compat`. The local frontend used hosted TEST accounts and data. Edit, Reschedule, both Zoom links and both record routes passed. The standalone `20261228185445_calendar_changes.sql` remains local-only. Keep the two migration paths separate. No production rollout or #434 inbox changes.
+
 ## V4 Driver source answers | Dec 24, 2026
 
 Every new private V4 completion builds the 12 answer lists and the Whole Person snapshot from a single submitted questionnaire. Each Driver carries its own answers on the card and in Founder Source answers. Cross-references are separate. The private worker rechecks both copies. The local regression suite compares a fictional submission with the SQL question catalog and opens every card in the existing Founder viewer.
@@ -1368,7 +1374,7 @@ Dashboard opens Today, Biometrics, Coaching and My Files in that order. Messagin
 
 My Program opens Progress, Nutrition, Detox, Workouts and Habits. Progress keeps the seven-day view and meal and habit links at `/member/progress/?section=program`. Bowel log remains there and is still linked from Detox. Nutrition opens Meal Plans or Recipes. Existing recipe links still work. Community, Learn and Advisor keep their buttons.
 
-DT passed B1, B2 and B6 in the signed-in [preview walk](https://github.com/eaglevisiondigital/revitalizedacademy/pull/426). B3 and B4 passed the signed-in retest at `37acae39`. After bringing in main through #466, four targeted local tests checked the question and scale, both Metrics views, cancellation, deletion of the selected entry and restoration of the counts.
+DT passed B1, B2 and B6 in the signed-in [preview walk](https://github.com/eaglevisiondigital/revitalizedacademy/pull/426). B3 and B4 passed the signed-in retest at `37acae39`. After bringing in main through #467, four targeted local tests checked the question and scale, both Metrics views, cancellation, deletion of the selected entry and restoration of the counts.
 
 B5 remains blocked. In the last signed-in TEST walk, Habits worked from both shortcuts and all 15 recipes opened inside Nutrition. Only five showed both ingredients and instructions. The December 29 read-only TEST check found zero ingredient rows and null instructions for the other ten. Six titles have the QA round311208 label and four are meal plan entries. None matched a complete published recipe in TEST. No recipe data or rendering changed.
 
