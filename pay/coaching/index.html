@@ -10,7 +10,7 @@
   <script src="/runtime-config.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
   <script defer src="/pay/nmi-card.js?v=101"></script>
-  <script defer src="/pay/coaching/membership.js?v=101"></script>
+  <script defer src="/pay/coaching/membership.js?v=20261223-consent"></script>
 </head>
 <body>
   <main class="payment-page">
@@ -45,7 +45,8 @@
             <option value="YT">Yukon</option>
           </select>
         </label>
-        <label><input name="consent" type="checkbox" required> I authorize the amount shown today and every month until I cancel. I authorize secure storage of my card for those payments.</label>
+        <label><input name="consent" type="checkbox" required> I authorize the payment shown above today and every month until I cancel.</label>
+        <label><input name="saved_method_consent" type="checkbox" required> I authorize secure storage of my card for these monthly coaching payments.</label>
         <button id="coaching-continue" type="submit">Continue to secure card entry</button>
       </form>
       <div id="coaching-card"></div>
@@ -53,7 +54,7 @@
         <button id="coaching-refresh" type="button">Check payment status</button>
         <button id="coaching-cancel" type="button" hidden>Cancel membership</button>
       </div>
-      <p id="coaching-sign-in" hidden><a href="/member/" target="_blank" rel="noopener noreferrer">Sign in to your member account</a> to cancel online, or contact ReVitalized Academy.</p>
+      <p id="coaching-sign-in" hidden><a href="/member/" target="_blank" rel="noopener noreferrer">Sign in to your verified member account</a>, then return to this page to continue.</p>
     </section>
   </main>
 </body>

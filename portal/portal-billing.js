@@ -125,7 +125,12 @@
     const select=el("billing-plan-program");
     select.innerHTML='<option value="">Any / not tied to one program</option>';
     programs.forEach((row)=>{
-      const o=document.createElement("option");o.value=row.program_code;o.textContent=row.name;select.append(o);
+      const o=document.createElement("option");o.value=row.program_code;o.textContent=row.name;
+      if(row.program_code==="holistic-foundations"){
+        o.disabled=true;
+        o.textContent+=" (fixed prices)";
+      }
+      select.append(o);
     });
 
     el("billing-plan-modal").classList.remove("hidden");
@@ -134,6 +139,11 @@
 
   async function createPlan(event){
     event.preventDefault();
+    if(!portal.hasPermission?.("finance.manage"))return;
+    if(el("billing-plan-program").value==="holistic-foundations"){
+      portal.showStatus(el("billing-plan-status"),"Holistic Foundations uses fixed prices. You cannot create a plan here.","error");
+      return;
+    }
     const amount=Math.round(Number(el("billing-plan-amount").value||0)*100);
     if(!Number.isFinite(amount)||amount<0){portal.showStatus(el("billing-plan-status"),"Enter a valid amount.","error");return;}
 
