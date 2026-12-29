@@ -61,7 +61,7 @@ async function build(env, output) {
   const rows = require('../../../config/release-338-inventory.json');
   const inventory = verifyInventory(rows.map(([file, size, sha]) => ({ path: '/' + file, size, sha })));
   const files = new Set([
-    'css/dashboard-splash.css', 'css/review-standard.css', 'portal/vitality-question-catalog.js',
+    'css/dashboard-splash.css', 'css/review-standard.css', 'css/platform-finish.css', 'portal/vitality-question-catalog.js',
     'portal/index.html', 'portal/portal.css', 'member/onboarding/onboarding.css',
     'assets/images/revitalized-icon-approved.png', 'assets/images/revitalized-logo-dark-approved-v69.png',
     'assets/images/revitalized-logo-light-approved.png', 'assets/images/approved-hero-justyn-elle.png',

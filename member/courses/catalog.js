@@ -206,7 +206,9 @@
       log.href = '/member/progress/?section=program&action=bowel';
       const guides = element('section', null, 'rva-article-feed rva-course-card');
       guides.setAttribute('aria-label', 'Detox guides');
-      region.append(log, guides);
+      const markers = element('a', 'Track detox markers');
+      markers.href = '/member/nutrition/detox/';
+      region.append(log, markers, guides);
       container.replaceChildren(region);
       let run = 0;
       function refreshFeed() {

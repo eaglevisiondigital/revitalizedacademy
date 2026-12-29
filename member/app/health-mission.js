@@ -207,6 +207,9 @@
         element('p', selected.target),
         element('small', currentMilestone ? `Non-negotiable habits · ${count} of 4 done today` : 'Non-negotiable habits'),
         habitList(current, selected));
+      for (const [label, text] of [['Focus areas', selected.focus_areas], ['Recommendations', selected.recommendations]]) {
+        if (typeof text === 'string' && text.trim()) target.append(element('h3', label), element('p', text));
+      }
       content.replaceChildren(position(data), progress, milestoneControls(current, selected), target);
     }
 

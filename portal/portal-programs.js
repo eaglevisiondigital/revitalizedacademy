@@ -116,12 +116,15 @@
     return "Flexible";
   };
 
-  function card(row){
+  function card(saved){
+    const catalogCopy=window.RVAFoundationsPricing?.catalogCopy;
+    const row=catalogCopy&&saved.program_code==="holistic-foundations"
+      ?{...catalogCopy(saved),metadata:catalogCopy({...saved.metadata,program_code:saved.program_code})}:saved;
     const article=document.createElement("article");
     article.className="program-catalog-card"+(row.program_code==="total-wellness-12"?" featured":"");
     // The catalog's weekly and monthly fields do not describe the four enrollment options.
     const foundations=row.program_code==="holistic-foundations";
-    const [amount,note]=foundations?["$99/month","3-month minimum"]:price(row);
+    const [amount,note]=foundations?["$99 a month","3-month minimum"]:price(row);
     const top=document.createElement("div");top.className="program-catalog-card-top";
     const copy=document.createElement("div");copy.className="program-catalog-card-copy";
     const name=document.createElement("strong");name.textContent=row.name;
@@ -145,7 +148,7 @@
       pricing.style.flexWrap="wrap";
       const terms=document.createElement("span");
       terms.style.flexBasis="100%";
-      terms.textContent="$267 for 3 months paid up front, $474 for 6 months or $828 for 12 months.";
+      terms.textContent="Or pay $267 for the first three months up front. Longer plans cost $474 for 6 months or $828 for 12 months.";
       pricing.append(terms);
     }
 
@@ -185,7 +188,7 @@
       edit.className="program-benefit-manage";
       edit.textContent="Edit Program";
       edit.setAttribute("aria-haspopup","dialog");
-      edit.addEventListener("click",()=>openCatalogEditor(row,edit));
+      edit.addEventListener("click",()=>openCatalogEditor(saved,edit));
       article.append(edit);
     }
     return article;
@@ -241,7 +244,7 @@
         </form>
       </section>`;
     if(row.program_code==="holistic-foundations"){
-      modal.querySelector(".program-content-intro").append(" The prices and commitment below are saved catalog values. The Programs card shows the advertised enrollment options.");
+      modal.querySelector(".program-content-intro").append(" The current offer is $99 a month with a 3-month minimum. Or pay $267 for the first three months up front. The fields below show saved catalog values.");
     }
     const form=modal.querySelector("form");
     const fields=form.elements;

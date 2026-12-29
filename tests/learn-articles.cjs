@@ -43,6 +43,7 @@ test('Detox links to the bowel log and shows only the member’s detox resources
   assert.deepEqual(calls.map(c => c.table), ['my_resources']);
   assert.equal(doc.querySelector('#course-workspace h1').textContent, 'Detox');
   assert.equal(doc.querySelector('#course-catalog a').search, '?section=program&action=bowel');
+  assert.ok(doc.querySelector('#course-catalog a[href="/member/nutrition/detox/"]'));
   assert.deepEqual([...doc.querySelectorAll('#course-catalog h3')].map(h => h.textContent), ['Detox plan','Guide','Worksheet']);
   signOut();
   assert.equal(doc.querySelector('#course-catalog h3'), null);

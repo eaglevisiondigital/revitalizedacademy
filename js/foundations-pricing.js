@@ -9,6 +9,32 @@
       /^Holistic Foundations\b/i.test(record.billing_plan_name || record.name || '');
   }
 
+  // Published descriptions and benefit lists can outlive an offer. Keep the
+  // page's own price and fall back to approved copy for any affected field.
+  // Never edit a saved catalog record, an invoice or agreement text.
+  function stalePrice(text) {
+    if (typeof text !== 'string') return false;
+    const normalized = text.normalize('NFKC').replace(/&(?:dollar|#0*36|#x0*24);/gi, '$')
+      .replace(/&nbsp;|\s+/gi, ' ').replace(/eighty[- ]nine/gi, '89');
+    return /(?:\$|\bCAD|\bUSD)\s*89(?!\d|[.,]\d*[1-9])/i.test(normalized) ||
+      /\b89(?:[.,]00)?\s*(?:dollars?\b|CAD\b|USD\b|\$|(?:\/|per |a |each )?\s*(?:month(?:ly)?|mo|mth)\b)/i.test(normalized);
+  }
+
+  function catalogCopy(row) {
+    if (!isFoundations(row) && (row?.program_code || row?.plan_code ||
+        !/^Holistic Foundations\b/i.test(row?.program_name || ''))) return row;
+    const copy = {...row};
+    if (stalePrice(row.name)) copy.name = 'Holistic Foundations';
+    if (stalePrice(row.program_name)) copy.program_name = 'Holistic Foundations';
+    if (stalePrice(row.billing_plan_name)) copy.billing_plan_name = 'Holistic Foundations';
+    if (stalePrice(row.description)) copy.description = null;
+    if (Array.isArray(row.inclusions) && row.inclusions.some(stalePrice)) {
+      const retained = row.inclusions.filter(item => !stalePrice(item));
+      copy.inclusions = retained.length ? retained : null;
+    }
+    return copy;
+  }
+
   // Older member and staff responses label every recurring tier "monthly".
   // The same 3_month code was once used for a smaller monthly installment.
   // Match the actual charge, never a minimum, a deposit or a divided total.
@@ -38,12 +64,12 @@
     if (!isFoundations(record)) return null;
     const current = tier(record);
     if (current) return current.label;
-    if (record.billing_interval === 'weekly' || record.billing_choice === 'weekly' ||
-        (record.amount_cents === 8900 && ['CAD', 'USD'].includes(record.currency))) {
-      return 'Review the saved billing terms.';
+    if ((record.amount_cents ?? record.monthly_amount_cents) === 8900 && ['CAD', 'USD'].includes(record.currency)) {
+      return 'Review the saved billing terms. New memberships cost $99 a month with a 3-month minimum, or $267 for the first three months up front.';
     }
+    if (record.billing_interval === 'weekly' || record.billing_choice === 'weekly') return 'Review the saved billing terms.';
     return null;
   }
 
-  window.RVAFoundationsPricing = Object.freeze({isFoundations, tier, summary});
+  window.RVAFoundationsPricing = Object.freeze({isFoundations, tier, summary, catalogCopy});
 })();

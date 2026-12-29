@@ -619,6 +619,22 @@ test('the enrollment card labels the actual period even when the context only sa
   });
 });
 
+test('old enrollment amounts are flagged separately from current offers and never written back', async t => {
+  const record=Object.freeze({program_code:'holistic-foundations',program_name:'Holistic Foundations CA$ 89/month',
+    amount_cents:8900,currency:'CAD',billing_choice:'monthly',payment_status:'pending'});
+  const f=await member({
+    user:{id:'a',email:'member@example.invalid',email_confirmed_at:'now'},
+    context:async()=>({enrollments:[record],agreements:[]}),
+    packages:async()=>[{program_code:record.program_code,description:'Then CAD 89/month',inclusions:['Family tools','89 per month']}]
+  });
+  t.after(()=>f.close());
+  const card=f.w.document.querySelector('#enrollments article');
+  assert.match(card.textContent,/Family tools/);
+  assert.match(card.textContent,/Review the saved billing terms.*\$99 a month.*\$267 for the first three months/);
+  assert.doesNotMatch(card.textContent,/89/);
+  assert.equal(record.amount_cents,8900);
+});
+
 test('agreement prefill keeps period totals out of both monthly fields and identifies the term', async t => {
   for (const [code, amount_cents, months, label] of foundationsTiers) {
     const plan_code = 'holistic_foundations_'+code;

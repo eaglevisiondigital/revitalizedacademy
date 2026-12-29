@@ -72,7 +72,7 @@ const matrixData = {
         ]
       },
       {
-        title: 'Electrobiology Rhythms',
+        title: 'Electrobiology Regulation',
         icon: 'habits',
         points: [
           'Align your body electrically to support restorative sleep and healthy hormone balance.'
@@ -88,10 +88,10 @@ const matrixData = {
     summary: 'Create simple systems for money, mindset, and momentum so healthy living becomes practical, repeatable, and sustainable.',
     sections: [
       {
-        title: 'Wise Budgeting',
-        icon: 'budgeting',
+        title: 'Momentum Regimens',
+        icon: 'momentum',
         points: [
-          'Create peace of mind with a thoughtful health budget planned for your family’s unique needs.'
+          'Take back control over the direction of your health by implementing holistic practices into your lifestyle so health becomes natural and effective.'
         ]
       },
       {
@@ -102,10 +102,10 @@ const matrixData = {
         ]
       },
       {
-        title: 'Momentum Regimens',
-        icon: 'momentum',
+        title: 'Wise Budgeting',
+        icon: 'budgeting',
         points: [
-          'Take back control over the direction of your health by implementing holistic practices into your lifestyle so health becomes natural and effective.'
+          'Create peace of mind with a thoughtful health budget planned for your family’s unique needs.'
         ]
       }
     ]
@@ -118,7 +118,7 @@ const matrixData = {
     summary: 'Support a body that moves well, recovers well, and keeps the physical capacity to perform for the long haul.',
     sections: [
       {
-        title: 'A Living Diet',
+        title: 'Living Diet',
         icon: 'diet',
         points: [
           'Create a whole food diet that fully nourishes your body while still tasting delicious and not trapping you in the kitchen.'
@@ -202,10 +202,10 @@ if (matrixNodes.length) {
     if (!data) return;
     card.className = `matrix-focus-modal theme-${data.theme}`;
     const approvedFocusImages = {
-      athletic: 'assets/images/icon-athletic-approved.png',
-      energized: 'assets/images/icon-energized-approved.png',
-      refined: 'assets/images/icon-refined-approved.png',
-      organized: 'assets/images/icon-organized-approved.png'
+      athletic: '/assets/images/icon-athletic-approved.png',
+      energized: '/assets/images/icon-energized-approved.png',
+      refined: '/assets/images/icon-refined-approved.png',
+      organized: '/assets/images/icon-organized-approved.png'
     };
     if (approvedFocusImages[data.focusIcon]) {
       focusIcon.innerHTML = `<img class="matrix-focus-icon-image approved-focus-icon" src="${approvedFocusImages[data.focusIcon]}" alt="">`;

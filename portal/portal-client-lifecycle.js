@@ -74,7 +74,8 @@
     return programPlans().find(plan=>plan.plan_code===el('lifecycle-plan').value);
   }
   function appendProgramDetails(target,code,source=options){
-    const program=source?.programs?.find(row=>row.program_code===code);
+    const saved=source?.programs?.find(row=>row.program_code===code);
+    const program=window.RVAFoundationsPricing?.catalogCopy?.(saved)??saved;
     if(!program)return;
     const add=(label,content)=>{
       content.style.overflowWrap='anywhere';
@@ -176,7 +177,7 @@
     // Never infer a program for a new enrollment from the first row or a default.
     const rows=source?(source.programs||(state.enrollment_created&&state.program_code?
       [{program_code:state.program_code,name:state.program_name}]:[])):[];
-    for(const row of rows)programs.add(new Option(row.name,row.program_code));
+    for(const row of rows)programs.add(new Option(window.RVAFoundationsPricing?.catalogCopy?.(row)?.name??row.name,row.program_code));
     programs.disabled=!rows.length;
     if(rows.some(row=>row.program_code===selected))programs.value=selected;
     renderPlans();
@@ -230,10 +231,11 @@
     // Use the saved activation and its snapshot, never the current offer's price.
     const terms=state.plan_code||state.amount_cents!=null||state.enrollment_plan
       ?foundationsTerms({...state.enrollment_plan,...state}):null;
+    const programName=window.RVAFoundationsPricing?.catalogCopy?.(state)?.program_name??state.program_name;
     const planName=terms?.name||saved?.display_name||state.plan_code||'Not selected';
     const billing=terms?.label||(saved?.catalog_only?catalogPrice(saved):state.amount_cents!=null?approvedPrice(state,true):'Not selected');
     const payment=saved?.catalog_only?'Not configured':state.payment_satisfied===true?(state.payment_status==='waived'?'Waived':'Confirmed'):state.enrollment_created?'Awaiting payment':'Not prepared';
-    const values={Recipient:state.email||'Email required',Account:state.account_claimed?'Verified account linked':'Setup not complete',Enrollment:state.enrollment_created?'Saved':'Not started',Program:state.program_name||'Not selected',Plan:planName,Market:state.market_code?`${state.market_code} / ${state.currency}`:options.market_code||'Set client country',Billing:billing,Agreement:agreementState,Invitation:state.invitation?(state.invitation.provider_accepted?'Provider accepted (receipt not verified)':state.invitation.status):'Not sent',Payment:payment,Membership:state.membership_status||'Not prepared',Access:state.member_access||'Not prepared'};
+    const values={Recipient:state.email||'Email required',Account:state.account_claimed?'Verified account linked':'Setup not complete',Enrollment:state.enrollment_created?'Saved':'Not started',Program:programName||'Not selected',Plan:planName,Market:state.market_code?`${state.market_code} / ${state.currency}`:options.market_code||'Set client country',Billing:billing,Agreement:agreementState,Invitation:state.invitation?(state.invitation.provider_accepted?'Provider accepted (receipt not verified)':state.invitation.status):'Not sent',Payment:payment,Membership:state.membership_status||'Not prepared',Access:state.member_access||'Not prepared'};
     const external=state.external_payment;
     if(external){
       const format=cents=>money(cents,external.currency);

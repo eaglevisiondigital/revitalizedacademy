@@ -50,14 +50,16 @@
     const summary=section.querySelector("#client-billing-summary");
     summary.replaceChildren();
 
-    const plan=plans.find(p=>p.id===subscription?.billing_plan_id)||null;
+    const saved=plans.find(p=>p.id===subscription?.billing_plan_id)||null;
+    const plan=window.RVAFoundationsPricing?.catalogCopy?.(saved)??saved;
     const tier=window.RVAFoundationsPricing?.tier(plan);
-    const billingText=window.RVAFoundationsPricing?.summary(plan) ?? (plan
+    const label=window.RVAFoundationsPricing?.summary(plan);
+    const billingText=label ?? (plan
       ?money(plan.amount_cents,plan.currency)+" / "+portal.titleCase(plan.billing_interval)
       :"No billing plan");
 
     [
-      ["Plan",tier ? "Holistic Foundations · "+tier.name : plan?.name||"Not assigned"],
+      ["Plan",tier ? "Holistic Foundations · "+tier.name : label ? "Holistic Foundations" : plan?.name||"Not assigned"],
       ["Billing",billingText],
       ["Next Charge",subscription?.next_charge_at?portal.formatDate(subscription.next_charge_at,true):"Not scheduled"],
       ["Commitment End",subscription?.commitment_ends_at?portal.formatDate(subscription.commitment_ends_at,true):(membership.commitment_ends_at?portal.formatDate(membership.commitment_ends_at,true):"Not set")]
@@ -118,7 +120,8 @@
     const select=el("client-billing-plan");
     select.replaceChildren();
     const blank=document.createElement("option");blank.value="";blank.textContent="Select approved billing plan";select.append(blank);
-    plans.forEach((plan)=>{
+    plans.forEach((saved)=>{
+      const plan=window.RVAFoundationsPricing?.catalogCopy?.(saved)??saved;
       const option=document.createElement("option");
       option.value=plan.id;
       option.disabled=isFoundations(plan);

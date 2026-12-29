@@ -823,3 +823,13 @@
 
 [[context."codex/rva-owner-binding-company-20261224".plugins]]
   package = "./scripts/staging/owner-page"
+
+# PR #459 builds only the read-only Advocate dashboard wrapper.
+[context."codex/rva-dec26-20261226".functions]
+  directory = "office-preview/dec26/functions"
+
+[context."pull/459/head".functions]
+  directory = "office-preview/dec26/functions"
+
+[context."refs/pull/459/head".functions]
+  directory = "office-preview/dec26/functions"

@@ -50,7 +50,7 @@ function publicFiles(memberOnly) {
     }
   } else files.add('portal/manifest.webmanifest');
   for (const file of [
-    'js/environment.js', 'js/foundations-pricing.js', 'css/dashboard-splash.css', 'css/review-standard.css',
+    'js/environment.js', 'js/foundations-pricing.js', 'css/dashboard-splash.css', 'css/review-standard.css', 'css/platform-finish.css',
     'assets/images/revitalized-icon-approved.png', 'assets/images/revitalized-logo-dark-approved-v69.png',
     'assets/images/revitalized-logo-light-approved.png', 'assets/fonts/noto-sans/ofl.txt',
     'member/index.html', 'member/onboarding/onboarding.css', 'member/onboarding/onboarding.js',

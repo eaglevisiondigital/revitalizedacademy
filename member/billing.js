@@ -16,7 +16,8 @@
     return section;
   }
 
-  function planCard(plan) {
+  function planCard(saved) {
+    const plan = window.RVAFoundationsPricing?.catalogCopy?.(saved) ?? saved;
     const section = card('Current plan');
     const label = window.RVAFoundationsPricing?.summary(plan);
     const name = node('p', label ? 'Holistic Foundations' : plan?.name || 'No current plan on file', 'member-billing-plan');

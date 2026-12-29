@@ -64,10 +64,10 @@ async function fixture(t,{readOnly=false,appointments=[]}={}){
   };
 }
 
-test("calendar card and name open the exact appointment without booking or intercepting actions",async t=>{
+test("calendar name opens the client directly and Details opens the right appointment",async t=>{
   const first={item_type:"journey_appointment",item_id:"first",contact_id:"person",person_name:"Sam Example",status:"scheduled",
     scheduled_start:"2026-12-15T18:00:00Z",appointment_type:"consultation",staff_name:"Coach A",location_url:"https://example.invalid/meet"};
-  const second={...first,item_type:"coaching_session",item_id:"second",scheduled_start:"2026-12-15T20:00:00Z",
+  const second={...first,contact_id:"other-person",item_type:"coaching_session",item_id:"second",scheduled_start:"2026-12-15T20:00:00Z",
     appointment_type:"coaching_session",staff_name:"Coach B",location_url:"javascript:alert(1)"};
   for(const readOnly of [false,true]){
     const appointments=[first,second];
@@ -88,8 +88,11 @@ test("calendar card and name open the exact appointment without booking or inter
     assert.equal(details().querySelector("a").href,first.location_url);
     assert.equal(!!details().querySelector(".team-calendar-actions button.primary"),!readOnly);
     details().close();
-    assert.equal(win.document.activeElement,cards()[0].querySelector(".team-calendar-person button"));
+    assert.equal(win.document.activeElement,cards()[0].querySelector('[aria-haspopup="dialog"]'));
     cards()[1].querySelector(".team-calendar-person button").click();
+    assert.equal(actions.at(-1),second.contact_id);
+    assert.equal(details(),null);
+    cards()[1].querySelector('[aria-haspopup="dialog"]').click();
     assert.match(details().textContent,/Coach B/);
     assert.doesNotMatch(details().textContent,/Coach A/);
     assert.equal(details().querySelector("a"),null);
@@ -193,4 +196,72 @@ test("read-only staff cannot launch the editor or manage saved meetings",async t
   await click("calendar-create");
   assert.equal(el("calendar-booking").open,false);
   assert.equal(checks.length,0);
+});
+
+test("edit keeps the client, link, duration and booking ID and never schedules a duplicate",async t=>{
+  const row={item_type:"coaching_session",item_id:"session",contact_id:"person",person_name:"Sam Example",
+    status:"scheduled",scheduled_start:"2034-08-01T10:00:00Z",scheduled_end:"2034-08-01T10:30:00Z",
+    staff_user_id:"staff-a",appointment_type:"coaching_session",staff_name:"Coach A",
+    format:"Phone",location_url:"https://example.invalid/meet",updated_at:"2026-12-10T10:00:00Z"};
+  const {win,el,change,submit,click}=await fixture(t,{appointments:[row]});
+  const writes=[],capacity=[];
+  win.RA_PORTAL.authClient.rpc=async(name,args)=>{
+    if(name==="check_schedule_capacity"){capacity.push(args);return {data:{}};}
+    writes.push({name,args});
+    return writes.length===1?{error:{code:"PT409",message:"Refresh first"}}:{data:row.item_id};
+  };
+  const edit=Array.from(el("team-calendar-list").querySelectorAll("button")).find(b=>b.textContent==="Edit or reschedule");
+  edit.click();await settle();
+  assert.equal(el("calendar-contact").value,"person");
+  assert.equal(el("calendar-contact").disabled,true);
+  assert.equal(el("calendar-staff").disabled,true);
+  assert.equal(el("calendar-link").value,row.location_url);
+  change("calendar-start","2034-08-02T17:30");
+  assert.equal(el("calendar-end").value,"2034-08-02T18:00");
+  assert.equal(capacity.at(-1).p_exclude_id,row.item_id);
+  change("calendar-format","In person");
+  submit();await settle();
+  assert.equal(el("calendar-booking").open,true);
+  assert.match(el("calendar-booking-status").textContent,/Refresh first/);
+  submit();await settle();
+  assert.equal(writes.length,2);
+  assert.ok(writes.every(w=>w.name==="edit_calendar_appointment"&&w.args.p_id==="session"&&w.args.p_version===row.updated_at));
+  assert.equal(writes[0].args.p_format,"In person");
+  assert.equal(el("calendar-booking").open,false);
+  await click("calendar-create");
+  assert.equal(el("calendar-contact").disabled,false);
+  assert.equal(el("calendar-staff").disabled,false);
+  assert.equal(capacity.at(-1).p_exclude_id,null);
+});
+
+test("share and remove an exact staff pair, show the delegated team as plain text, clear on sign-out",async t=>{
+  const {win,el,change,signOut}=await fixture(t);
+  const grants=[],writes=[];
+  win.confirm=()=>true;
+  win.RA_PORTAL.authClient.rpc=async(name,args)=>{
+    if(name==="shared_coach_teams")return {data:{manager:true,grants,teams:[
+      {coach:"Coach B",roster:["<b>Member</b>"],appointments:[{name:"Example member",start:"10:00",type:"consultation"}]}
+    ]}};
+    assert.equal(name,"set_coach_team_share");
+    writes.push(args);
+    if(args.p_enabled)grants.push({coach:"Coach B",staff:"Owner A",coach_id:args.p_coach,staff_id:args.p_staff});
+    else grants.pop();
+    return {data:true};
+  };
+  el("calendar-shared").open=true;
+  el("calendar-shared").dispatchEvent(new win.Event("toggle"));
+  await settle();
+  assert.match(el("calendar-rosters").textContent,/Example member/);
+  assert.equal(el("calendar-rosters").querySelector("b"),null);
+  change("calendar-share-coach","staff-b");
+  change("calendar-share-staff","staff-a");
+  el("calendar-share-form").requestSubmit();
+  await settle();
+  el("calendar-grants").querySelector("button").click();
+  await settle();
+  assert.deepEqual(writes.map(row=>[row.p_coach,row.p_staff,row.p_enabled]),[["staff-b","staff-a",true],["staff-b","staff-a",false]]);
+  assert.equal(el("calendar-grants").textContent,"");
+  signOut();
+  assert.equal(el("calendar-rosters").textContent,"");
+  assert.equal(el("calendar-share-coach").options.length,0);
 });

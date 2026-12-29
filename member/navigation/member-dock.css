@@ -721,3 +721,18 @@ dialog.shell-panel :is(a:not([aria-current]),button):hover, header .shell-toggle
   #shell-menu[open] { animation: shell-open .17s ease-out; }
   @keyframes shell-open { from { transform: translateX(-100%); } }
 }
+
+/* Other member screens inherit only the palette and heading face.
+   Leave the navigation, charts and dark-field text colors in place. */
+body:has([data-rva-dock]):not(:has(#client-workspace)) {
+  --rva-cream: #faf7ef;
+  --rva-title: #083d2c;
+  --rva-paper: #fff;
+  --rva-muted: #506358;
+}
+body:has([data-rva-dock]):not(:has(#client-workspace)) :is(header h1, main > h1, .program-library h2,
+  .habit-panel h2, .rva-progress-card-heading h2, .rvan-panel h2, .rva-client-files-card h2,
+  .walk-card h2, .rva-course-featured h3, .rvan-quick > h3, .messages-card-header h2,
+  .client-workouts-section h2, .client-workouts-featured h2) {
+  font-family: Georgia, "Times New Roman", serif;
+}

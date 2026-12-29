@@ -67,6 +67,7 @@ function reviewedPaths() {
     }
     paths.push(...files);
   }
+  addReviewedFiles(release.platform_finish, ['css/platform-finish.css']);
   addReviewedFiles(release.local_day, ['member/navigation/local-day.js', 'member/challenges/index.html']);
   const corrections = release.acceptance_corrections;
   // Check the existing groups without adding duplicate entries to the overlay.
@@ -76,6 +77,12 @@ function reviewedPaths() {
   addReviewedFiles(corrections.added, ['member/profile-preferences.js']);
   addReviewedFiles(release.meal_capture, ['member/client-meal-photo.js']);
   if (release.nutrition_logging) addReviewedFiles(release.nutrition_logging, [
+    'member/nutrition/detox/index.html',
+    'member/nutrition/detox/markers.css',
+    'member/nutrition/detox/markers.js',
+    'member/nutrition/detox/checkin.js',
+    'member/nutrition/food-search.css',
+    'member/nutrition/food-search.js',
     'member/nutrition/bowel-logging.js',
     'member/nutrition/personal-foods.js', 'portal/portal-coach-meals.js', 'portal/portal-nutrition-review.js',
   ]);
@@ -121,7 +128,7 @@ function reviewedPaths() {
   ]);
   // Keep the live tier selector and the locked staff modules' independent changes.
   addReviewedFiles(release.foundations_pricing, [
-    'enroll.html', 'js/foundations-pricing.js', 'portal/portal-client-foundation.js',
+    'enroll.html', 'js/foundations-pricing.js', 'js/program-package.js', 'portal/portal-client-foundation.js',
     'portal/portal-client-lifecycle.js', 'portal/portal-agreements.js',
   ]);
   // These exact replacements are outside the original review. Do not relax

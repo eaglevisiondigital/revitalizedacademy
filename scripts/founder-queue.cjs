@@ -34,12 +34,26 @@ function compose(source, { preview = false } = {}) {
     set(n, parts.join(value));
   }
   if (preview) {
+    // The staff shell can refresh permissions while the reviewer is opening
+    // the queue. Authorization must not supersede a list, read or save.
+    set(6,at(6)+'\n const launchGuard=portal.createAuthenticatedTaskGuard();');
+    replace(13,'function reset(){close();','function reset(){launchGuard.cancel();initTask=null;close();');
+    set(144,`  if(initTask&&launchGuard.current(initTask))return;
+  const task=launchGuard.begin();
+  if(!task)return;
+  initTask=task;
+  try{
+    const r=await api('authorize',null,{},task,launchGuard);
+    if(launchGuard.current(task))launch.hidden=!r?.authorized;
+  }catch{
+    if(launchGuard.current(task))launch.hidden=true;
+  }`);
     set(4, " if(!env || !['staging','local'].includes(env.environment) || env.projectRef!=='ferlxtisjxdvkjkgkqiy' || !env.allowedOrigins.includes(location.origin) || !portal?.authClient || !view)return;");
   } else {
     lines[16] = lines[16].replace('function api(', 'function previousApi(');
   }
   const adapter = fs.readFileSync(__dirname+'/../portal/v3-founder-review/saved-case.js','utf8');
-  set(10,at(10)+'\n'+adapter);
+  set(10,at(10)+'\n'+(preview ? require('./staging/founder-queue/preview.cjs')(adapter) : adapter));
   replace(159,'if(c.registry_fingerprint', 'if(!savedV4(c) && (c.registry_fingerprint');
   replace(159,"'version_label_only')throw", "'version_label_only'))throw");
   replace(187,'canonicalSelectors(c){', "canonicalSelectors(c){if(savedV4(c))return savedSelectors(c);");

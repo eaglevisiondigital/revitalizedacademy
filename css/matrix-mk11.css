@@ -1,0 +1,19 @@
+/* MK11 focus labels match the four arcs clockwise, starting at the top. */
+.mk11-key{display:grid;gap:.45rem;max-width:32rem;margin:1.25rem 0}
+.mk11-key button{display:grid;grid-template-columns:2rem 1fr auto;gap:.7rem;align-items:center;min-height:48px;width:100%;border-radius:.8rem;border:1px solid #d3dfd7;background:#fffefa;color:#154734;font:650 1rem/1.35 system-ui,sans-serif;text-align:left;padding:.55rem .8rem;cursor:pointer}
+.mk11-key b{display:grid;place-items:center;width:2rem;height:2rem;border-radius:50%;color:#17372a}
+[data-matrix-target=energized] b{background:#fff598}
+[data-matrix-target=refined] b{background:#f6b4b8}
+[data-matrix-target=athletic] b{background:#a7e4f6}
+[data-matrix-target=organized] b{background:#d9bce2}
+.mk11-key span{font-weight:500;font-size:.9rem}
+.mk11-key button:hover{border-color:#154734;background:#f2f7f4}
+.mk11-key button:focus-visible{outline:3px solid #154734;outline-offset:2px}
+svg.mk11-zones [data-matrix-target]{pointer-events:all;fill:transparent;cursor:pointer}
+svg.mk11-zones [data-matrix-target]:is(:hover,:focus-visible){fill:#ffffff26;stroke:#154734;stroke-width:4;outline:none}
+.family-blueprint-card .mk11-principle{font-weight:700;font-size:.95rem;color:#154734;padding-bottom:.5rem}
+@media(max-width:520px){
+ .mk11-key button{grid-template-columns:2rem 1fr;gap:.1rem .65rem}
+ .mk11-key b{grid-row:span 2}
+ .mk11-key span{font-size:.8rem}
+}

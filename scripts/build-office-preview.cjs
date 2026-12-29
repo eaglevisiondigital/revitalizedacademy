@@ -185,7 +185,7 @@ function buildPreview(input) {
   // The signed-in emerald field and the actual type metrics are part of the visual fixture.
   const visualReview = c.workspaceFixture && c.repositorySource;
   const fonts = visualReview ? ['assets/fonts/noto-sans/noto-sans-latin-wght-normal.woff2', 'assets/fonts/noto-sans/ofl.txt'] : [];
-  const selectedStyles = visualReview ? [...new Set([...styles, 'css/review-standard.css',
+  const selectedStyles = visualReview ? [...new Set([...styles, 'css/review-standard.css', 'css/platform-finish.css',
     ...require('../config/public-files.json').filter(file => /^portal\/[\w-]+\.css$/.test(file))])] : styles;
   const selected = ['portal/index.html', HEALTH_HOPE_PAGE, ...scripts, ...selectedStyles, ...OFFICE_FILES, QR_ENCODER, ...IMAGES, ...fonts];
   const scriptSource = c.workspaceFixture ? "'self'" : "'self' " + SDK;

@@ -75,6 +75,7 @@
     }
   </style>
   <link rel="stylesheet" href="/css/review-standard.css?v=338">
+  <link rel="stylesheet" href="/css/platform-finish.css?v=1">
 </head>
 <body>
   <main id="shared-portal-page" class="portal-page">
@@ -1480,7 +1481,7 @@
               <div><span>COACH OWNERSHIP</span><strong>Primary coach</strong></div>
             </div>
             <div class="coaching-inline-row">
-              <select id="coaching-primary-coach"></select>
+              <select id="coaching-primary-coach" aria-label="Primary coach"></select>
               <button id="coaching-save-coach" class="primary-button compact-action" type="button">Save Coach</button>
             </div>
             <p id="coaching-coach-status" class="form-status" aria-live="polite"></p>
@@ -3059,6 +3060,19 @@
             <strong id="calendar-range"></strong>
             <button id="calendar-create" class="primary-button hidden" type="button">+ New appointment</button>
           </div>
+          <details id="calendar-shared" class="calendar-zoom-settings">
+            <summary>Shared calendars and teams</summary>
+            <p>Choose a date or range above to see appointments shared with you.</p>
+            <form id="calendar-share-form" class="calendar-fields" hidden>
+              <label>Coach<select id="calendar-share-coach" required></select></label>
+              <label>Share with<select id="calendar-share-staff" required></select></label>
+              <p>Share scheduled times, appointment types and client names. This lets staff read the calendar and team list without opening private records.</p>
+              <button type="submit" class="primary-button">Share calendar and team</button>
+            </form>
+            <div id="calendar-grants"></div>
+            <p id="calendar-share-status" class="form-status" role="status"></p>
+            <div id="calendar-rosters"></div>
+          </details>
           <div id="team-calendar-summary" class="team-calendar-summary"></div>
           <p id="calendar-result" role="status" class="form-status"></p>
           <p id="calendar-guide" class="panel-note"></p>

@@ -476,7 +476,7 @@ test('Program descriptions and ordered inclusions follow the selection without r
   const {open, options, el, select, calls, emit} = drawer(t);
   const hfCopy = 'TEST Foundations <b>description</b>';
   const inclusions = ['TEST coaching', '<img src=x>', 'TEST classes'];
-  Object.assign(options.programs[0], {description: hfCopy, inclusions});
+  Object.assign(options.programs[0], {description: hfCopy, inclusions:[...inclusions,'CA$ 89 a month']});
   Object.assign(options.programs[1], {description: 'TEST group sessions', inclusions: ['TEST group support']});
   Object.assign(options.programs[2], {description: '  ', inclusions: ['', '  ', null]});
   options.plans[0].description = 'TEST three-month billing terms at $89/month';

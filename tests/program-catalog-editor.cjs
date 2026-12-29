@@ -29,6 +29,7 @@ async function fixture(t, manage = true) {
   ].map(([program_code, name, program_type, default_commitment_months, pricing, metadata]) => ({
     program_code, name, program_type, default_commitment_months, pricing, metadata, updated_at: timestamp, active: true
   }));
+  window.eval(fs.readFileSync('js/foundations-pricing.js', 'utf8'));
   window.eval(read('portal-programs.js'));
   await tick();
   const open = index => {
@@ -44,7 +45,7 @@ test('Holistic Foundations shows enrollment options while the editor retains sav
   const cards = doc.querySelectorAll('.program-catalog-card');
   const card = cards[0];
   assert.deepEqual([...card.querySelector('.program-catalog-price').children].map(el => el.textContent), [
-    '$99/month', '3-month minimum', '$267 for 3 months paid up front, $474 for 6 months or $828 for 12 months.'
+    '$99 a month', '3-month minimum', 'Or pay $267 for the first three months up front. Longer plans cost $474 for 6 months or $828 for 12 months.'
   ]);
   assert.doesNotMatch(card.textContent, /week|\$89|6-month membership/i);
   assert.doesNotMatch(card.querySelector('.program-catalog-meta').textContent, /6 Months/);
@@ -99,6 +100,24 @@ test('all five TEST catalog entries retain their existing fields when opened and
     form.querySelector('[data-catalog-close]').click();
   }
   assert.equal(writes().length, 0);
+});
+
+test('the program card keeps the approved offer when the catalog still contains old price text',async t=>{
+  const {state,doc,emit,open,writes}=await fixture(t);
+  const row=state.tables.program_catalog[0];
+  row.name='Holistic Foundations · CAD 89/month';
+  row.metadata.description='Pay 89 dollars monthly';
+  row.metadata.inclusions=['Keep the exercise library','USD 89.00/mo'];
+  emit('ra:permissions-loaded');
+  await tick();
+  const card=doc.querySelector('.program-catalog-card');
+  assert.match(card.textContent,/Keep the exercise library/);
+  assert.match(card.textContent,/\$99 a month.*\$267 for the first three months/);
+  assert.doesNotMatch(card.textContent,/89/);
+  const form=open(0);
+  assert.equal(form.elements.description.value,row.metadata.description);
+  assert.equal(form.elements.inclusions.value,row.metadata.inclusions.join('\n'));
+  assert.deepEqual(writes(),[]);
 });
 
 test('Program currency is optional, chosen explicitly for a one-time price and read-only once set', async t => {

@@ -94,7 +94,13 @@ function verify(doc, document) {
     const answerHeading = headings.at(-1);
     const notice = answerHeading.nextElementSibling;
     assert(text(notice).startsWith('Founder review only'), label + ' staff notice missing');
-    const answers = [...card.querySelectorAll('h4:last-of-type ~ p')].slice(1);
+    const disclosure = card.querySelector('[data-v4-answers]');
+    assert.equal(disclosure.open,false);
+    assert.equal(disclosure.dataset.v4Answers,key);
+    assert.equal(disclosure.querySelector('summary').textContent,'Source answers');
+    disclosure.querySelector('summary').click();
+    assert.equal(disclosure.open,true);
+    const answers = [...disclosure.querySelectorAll('h4:last-of-type ~ p')].slice(1);
     assert(answers.length > 0 && answers.every(p => !p.hidden && !p.children.length), label);
     const inline = answers.map(text);
     assert.deepEqual(inline, expected.get(label));
@@ -105,6 +111,8 @@ function verify(doc, document) {
     counts[label] = fields.length;
     if (primary.includes(devices)) deviceCards.push(label);
 
+    disclosure.querySelector('summary').click();
+    assert.equal(disclosure.open,false);
     card.querySelector('button').click();
     const evidence = overview.querySelector('[data-v4-evidence="' + key + '"]');
     assert.equal(overview.hidden, false);
