@@ -100,7 +100,7 @@
       then(resolve) { resolve(session ? { data: rows, count: rows.length } : denied); },
       insert: () => denied, update: () => denied, upsert: () => denied, delete: () => denied,
     };
-    for (const method of ['select', 'order', 'limit', 'range', 'in', 'neq', 'is', 'not', 'gte', 'lte']) {
+    for (const method of ['select', 'order', 'limit', 'range', 'in', 'neq', 'is', 'not', 'or', 'gte', 'lte']) {
       query[method] = () => query;
     }
     return query;
