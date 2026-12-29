@@ -1,9 +1,11 @@
 """Fictional V4 results only. No live case, reader, credential or publication."""
+from collections import defaultdict
 import json
 import os
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts' / 'backend'))
 import v4_output as rules
@@ -82,6 +84,55 @@ def fixture():
 
 
 class Outputs(unittest.TestCase):
+    def test_plan_keeps_tracker_and_all_days_without_the_retired_section(self):
+        book = defaultdict(lambda: {'scope': 'review', 'instruction': 'Synthetic rule.'})
+        for key, text in [('J174', 'Milestone, End Goal'), ('W19', '10, 20, 30, 40'),
+                          ('R14', 'before selecting'), ('N105', 'three')]:
+            book[key]['instruction'] = text
+        scores = {k: 50 for k in ('Overall Health Score', *rules.DRIVERS)}
+        with patch('v4_feedback.load_feedback', return_value=book):
+            review = HeldReview([], scores, GOALS)
+        self.assertNotIn('P16', review.used)
+        driver = rules.DRIVERS[0]
+        review.citations[driver] = {'rules': ['D01']}
+        blocks = [('Build the Base' if i == 0 else 'Continue and Review', 'Practice and adjust.',
+                   [(driver, 'Sample task.') for _ in range(10)]) for i in range(4)]
+        plan = review.plan('Sample goal.', 'Sample tracker.', blocks, 'Sample review.')
+        self.assertIn('END GOAL\n\nSample goal.\n\nDaily tracker: Sample tracker.\n\nDAYS 1', plan)
+        self.assertEqual(plan.count('Sample task.'), 40)
+        self.assertTrue(plan.endswith('COACH REVIEW\n\nSample review.'))
+        with self.assertRaisesRegex(ValueError, 'retired framework'):
+            review.plan('Sample goal.', 'P.A.T.H.S. steps', blocks, 'Sample review.')
+
+    def test_retired_steps_cannot_return_in_saved_coaching_copy(self):
+        doc = fixture()
+        for obsolete in ('Keep these P.A.T.H.S. steps gentle this week', 'PATHS', 'P A T H S',
+                         'p.a.t.h.s | DAILY REGIMEN', 'Paths framework', 'P\u200bATHS', 'H | Healthy foods: 4',
+                         'Prayer, Affirmations, Training, Healthy foods, Supplements, Sleep',
+                         'P | Prayer: 1\nA | Affirmations: 2\nT | Training: 3\n'
+                         'H | Healthy foods: 4\nS | Supplements: 5\nS | Sleep: 6'):
+            for field, before in [('plan', 'Private task 1.'), ('body', 'Private finding'),
+                                  ('body', 'Pick a convenient break.')]:
+                with self.subTest(field=field, before=before, text=obsolete):
+                    edited = dict(doc)
+                    edited[field] = doc[field].replace(before, obsolete, 1)
+                    with self.assertRaisesRegex(ValueError, 'retired framework'):
+                        rules.output_checks(edited)
+
+    def test_unrelated_topics_and_private_responses_are_preserved(self):
+        topics = ('Sleep', 'Prayer', 'Affirmations', 'Training', 'Healthy foods', 'Supplements')
+        for step in ('Walk on level paths.', *topics):
+            rules.check_steps([step])
+        doc = fixture()
+        expected = rules.lead_preview(doc)
+        for day, topic in enumerate(topics, 1):
+            doc['plan'] = doc['plan'].replace(f'Private task {day}.', topic)
+            doc['body'] = doc['body'].replace('Private finding', topic, 1)
+        doc['body'] = doc['body'].replace('Private answer.', 'P.A.T.H.S.')
+        doc['body'] = doc['body'].replace(GOALS['ninety_day_goal'][0], 'PATHS')
+        self.assertEqual(rules.lead_preview(doc), expected)
+        self.assertEqual(doc['body'].count('P.A.T.H.S.'), 24)
+
     def test_only_names_and_numbered_choices(self):
         doc = fixture()
         result = rules.lead_preview(doc)
@@ -244,8 +295,7 @@ class Generator(unittest.TestCase):
 
         def plan_review(review):
             plan = review.plan
-            review.plan = lambda goal, regimen, tracker, blocks, coach: plan(
-                goal, regimen, tracker, blocks, ROUTINE[2])
+            review.plan = lambda goal, tracker, blocks, coach: plan(goal, tracker, blocks, ROUTINE[2])
 
         for hook in (overview, plan_review):
             with self.subTest(location=hook.__name__), self.assertRaisesRegex(ValueError, 'medical push'):

@@ -17,7 +17,7 @@ test('the pinned TEST queue excludes external transports and fails on drift',()=
 });
 
 const settle = () => new Promise(resolve=>setImmediate(resolve));
-async function portal(t,{role='owner',authorized=true,held=true}={}) {
+async function portal(t,{role='owner',authorized=true,held=true,planIntro=''}={}) {
   const {window:w}=new JSDOM('<section id="vitality-assessments-panel"></section>',{runScripts:'outside-only',url:'http://localhost:4455/'});
   t.after(()=>w.close());
   w.HTMLElement.prototype.scrollIntoView=()=>{};
@@ -33,7 +33,7 @@ async function portal(t,{role='owner',authorized=true,held=true}={}) {
   const draft={...row,member_release:held?'held':'sent',document_hash:'base',version:1,review_revision:1,
     expires_at:new Date(Date.now()+60000).toISOString(),title:row.label,seat:'Test founder 1',proof:true,approvals:[],history:[],
     document:{scores,stage:'',q92:'',q123:'',body:'<textarea>Private text</textarea>'.repeat(4),
-      plan:Array.from({length:40},(_,i)=>'Day '+(i+1)+': walk').join('\n')}};
+      plan:planIntro+Array.from({length:40},(_,i)=>'Day '+(i+1)+': walk').join('\n')}};
   let active=0;
   w.RA_PORTAL={
     currentStaffRole:()=>role,captureStaffSession:()=>({userId:'test'}),hasPermission:()=>true,
@@ -77,4 +77,23 @@ test('existing queue controls render held data and clear on staff reset',async t
   p.doc.dispatchEvent(new p.w.Event('ra:staff-access-reset'));
   assert(p.launch.hidden);
   assert(!p.doc.querySelector('.roadmap-dialog,[data-founder-queue]'));
+});
+
+test('old saved plan loses the regimen in the viewer and plain text without changing the private version',async t=>{
+  const planIntro = ['END GOAL','Original goal','P.A.T.H.S | DAILY REGIMEN',
+    'P | Prayer: TEST OLD ROW','A | Affirmations: TEST OLD ROW','T | Training: TEST OLD ROW',
+    'H | Healthy foods: TEST OLD ROW','S | Supplements: TEST OLD ROW','S | Sleep: TEST OLD ROW',
+    'Daily tracker: Original tracker',''].join('\n\n');
+  const p=await portal(t,{planIntro});
+  await p.open();
+  for(const selector of ['[data-v4-panel="plan"]','[data-v4-plan]']) {
+    const text=p.doc.querySelector(selector).textContent;
+    assert.doesNotMatch(text,/P.A.T.H.S|REGIMEN|TEST OLD ROW/);
+    assert.match(text,/Original goal/);
+    assert.match(text,/Original tracker/);
+    assert.match(text,/Day 40/);
+  }
+  assert.equal(p.doc.querySelectorAll('[data-v4-day]').length,40);
+  assert([...p.doc.querySelectorAll('textarea')].some(field=>field.value.startsWith(planIntro)));
+  assert.deepEqual(p.calls.map(x=>x.p_action),['authorize','list','read']);
 });

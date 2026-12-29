@@ -31,7 +31,7 @@ test('reviewed static assets and executable payment code exclude other gateways 
   }
   if (built) {
     const files = fs.readdirSync(site, {recursive:true}).filter(f => fs.statSync(path.join(site,f)).isFile());
-    assert.equal(files.length,727);
+    assert.equal(files.length,728);
     for (const file of overlay) assert.ok(files.includes(file),file);
     scan(site,files);
   }
@@ -58,6 +58,7 @@ test('invoice history and Journey offer only private checkout links on the confi
     };
     window.eval(read('js/environment.js'));
     window.fetch = async () => ({ok:true,json:async()=>({action:{type:'enrollment',payment_url}})});
+    window.eval(read('js/roadmap-copy.js'));
     window.eval(read('journey/journey107.js'));
     await new Promise(resolve=>setImmediate(resolve));
     assert.equal(window.document.getElementById('cj-content').classList.contains('hidden'),false);

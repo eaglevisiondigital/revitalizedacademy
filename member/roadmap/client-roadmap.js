@@ -109,7 +109,9 @@
       return card;
     }
     appendDates(document, card, [['Sent on', report.sent_at]]);
-    const message = storedText(report.message);
+    const original = storedText(report.message);
+    const message = window.RVARoadmapCopy.copy(original);
+    if (original && !message) return card;
     card.append(message
       ? element(document, 'p', 'roadmap-report-message', message)
       : empty(document, 'No message was included with this report.'));
@@ -133,10 +135,10 @@
 
   function journeyCard(document, journey) {
     const card = element(document, 'section', 'roadmap-card');
-    card.append(heading(document, 'h3', storedText(journey.name), journey.status));
+    card.append(heading(document, 'h3', window.RVARoadmapCopy.copy(journey.name).trim(), journey.status));
     const meter = progress(document, journey.progress_percent, 'Journey completion');
     if (meter) card.append(meter);
-    const steps = Array.isArray(journey.steps) ? journey.steps.filter(step => storedText(step?.name)) : [];
+    const steps = window.RVARoadmapCopy.steps(journey.steps);
     if (!steps.length) {
       card.append(empty(document, 'No client-facing steps are available for this journey.'));
       return card;
@@ -162,7 +164,7 @@
 
     const journeys = element(document, 'section', 'roadmap-journeys');
     journeys.append(element(document, 'h2', '', 'Journey steps'));
-    const records = Array.isArray(snapshot?.journeys) ? snapshot.journeys.filter(journey => storedText(journey?.name)) : [];
+    const records = Array.isArray(snapshot?.journeys) ? snapshot.journeys.filter(journey => window.RVARoadmapCopy.copy(journey?.name).trim()) : [];
     if (records.length) {
       journeys.append(...records.map(journey => journeyCard(document, journey)));
     } else {
