@@ -1,6 +1,6 @@
 ## Dec 29 hosted TEST acceptance | Draft #470
 
-The shared TEST ledger records `previous_weekly_checkin` as `20261229135358` for the source migration dated `20261228201116`. The member saved one missed week, and retry, date limits and coach history passed. The explicit backfill stamp was absent, so this item failed the Dec 29 criteria.
+The shared TEST ledger records `previous_weekly_checkin` as `20261229135358` for the source migration dated `20261228201116`. The member saved one missed week, and retry, date limits and coach history passed. The follow-on migration `20261229192554_weekly_checkin_backfill_marker` passed a [rollback-only TEST check](docs/engineering/dec28-founder-items/dec29-marker/receipt.json). The check-in, all ten linked readings and the submission activity carried the flag. The current-week control and existing history stayed unmarked.
 
 P.A.T.H.S. removal passed on member and coach surfaces and both private Founder plan views. Version 1, the original document and history stayed intact. The synthetic case remains held and its temporary reviewer seat has expired. See the [signed-in evidence and ledger reads](docs/engineering/dec28-founder-items/README.md). No production change or merge.
 

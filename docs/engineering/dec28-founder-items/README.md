@@ -2,10 +2,10 @@
 
 | Acceptance item | Result | Finding |
 | --- | --- | --- |
-| Previous-week check-in | **FAIL** | The save, dates, history, one-week limit and duplicate protection passed. No explicit backfill stamp was present. |
+| Previous-week check-in | **PASS** | The missed week saved once. [TEST verification](dec29-marker/receipt.json) found the marker on the check-in, all ten progress entries and the submission activity. |
 | P.A.T.H.S. removal | **PASS** | The member, coach and private Founder checks passed. The original six-row synthetic plan and its history stayed intact. |
 
-[PR #470](https://github.com/eaglevisiondigital/revitalizedacademy/pull/470) remains a draft. All sign-ins used synthetic accounts on the [hosted preview](https://deploy-preview-470--revitalizedacademy.netlify.app/) with synthetic payments and shared TEST project `ferlxtisjxdvkjkgkqiy`. No production change, merge or member release. The application and migration match the graded revision `aa5c5699`. The times below are UTC. The member's calendar used America/Chicago.
+[PR #470](https://github.com/eaglevisiondigital/revitalizedacademy/pull/470) remains a draft. The [hosted preview](https://deploy-preview-470--revitalizedacademy.netlify.app/) and the marker checks used synthetic accounts on RVA TEST `ferlxtisjxdvkjkgkqiy`. The only behavior change since `147fd370` is the database marker. No production change, merge or member release. The times below are UTC. The member's calendar used America/Chicago.
 
 ## Installation verified
 
@@ -15,7 +15,7 @@ Supabase applied the file under the name `previous_weekly_checkin`. It assigned 
 
 ## 1. Missed weekly check-in
 
-[Member requests and row checks](dec29/member.json) · [Coach verification](dec29/coach.json) · [Record and metadata inspection](dec29/stamp.json)
+[Member requests and row checks](dec29/member.json) · [Coach verification](dec29/coach.json) · [Original inspection before the marker](dec29/stamp.json)
 
 | Check | Observed result |
 | --- | --- |
@@ -24,9 +24,24 @@ Supabase applied the file under the name `previous_weekly_checkin`. It assigned 
 | Duplicate protection | An identical retry returned the same ID. A changed answer returned HTTP 409 with `23505`. Neither request changed any row. The [receipt after reload](dec29/05-last-week-after-reload.png) had no submit form. |
 | Hard limit | A request for Dec 14, two Mondays back, returned HTTP 409 with `PT409`. Other weeks stayed unchanged and the current form remained open. |
 | History | [Member history](dec29/06-weekly-ratings.png) showed one Dec 21 rating of 8/10. [Coach review](dec29/07-coach-review.png) showed the same ID, week and all 20 answers. |
-| Backfill stamp | **FAIL.** The row stores the week and real submission time. The check-in, linked activity and ten linked progress records had no explicit late or backfill marker. The activity and progress metadata carried only `checkin_id`. |
+| Backfill stamp | The [new TEST receipt](dec29-marker/receipt.json) shows `client_checkins.is_backfill = true` and `metadata.is_backfill = true` on every linked progress entry and the activity. |
 
-The saved row was `912eb5a9-ffe3-4d21-85a0-69b353993f13`. Its period was Dec 21 to 27 and its actual submission time was Dec 29 at 15:15:28 UTC. All ten readings were dated Dec 27 at noon Chicago time. Those dates establish a late submission. I treated “stamped as backfill” as requiring an explicit stored marker. The browser's weekly flow passed and separately recorded `explicitBackfillField: false`. That missing marker determines the overall FAIL. No manual stamp or extra schema change was made.
+### Explicit marker on RVA TEST
+
+The [marker migration](../../../supabase/environment-migrations/member-app/20261229191001_weekly_checkin_backfill_marker.sql) sets the flag when the server submits a new or draft check-in. The two writers keep the existing `checkin_id` link. The [ledger before installation](dec29-marker/ledger-before.json) had 391 entries and no marker migration. The [after read](dec29-marker/ledger-after.json) and [final check](dec29-marker/ledger-final.json) had 392 entries and one `20261229192554_weekly_checkin_backfill_marker`. The source file starts with `20261229191001`. Its SHA-256 is `d192bd5021349465ece99a2eaf0cbeba27f4d8db0ffbe67f5d2a3d0071cac955`.
+
+The original browser submission, `912eb5a9-ffe3-4d21-85a0-69b353993f13`, predates the marker. TEST permits only that synthetic member to use the weekly form. To leave the original receipt and the open current week intact, the [hosted SQL test](dec29-marker/hosted.sql) moved that receipt four weeks earlier inside a rollback-only transaction. It used the authenticated role with the original member and assigned coach identities. The member called the public submission functions with the original 20 synthetic answers. The coach read the resulting rows before rollback. These are database observations, separate from the earlier browser run.
+
+| [Rows observed in the transaction](dec29-marker/receipt.json) | Missed week, Dec 21 to 27 | Current week, Dec 28 to Jan 3 |
+| --- | --- | --- |
+| Check-in | `482bd073-af36-482e-aeca-41f4a625c14e`, flag true | `27684b04-53a7-46fc-ab6e-1e59f7bab8ab`, flag false |
+| Progress | 10 of 10 marked, all dated Dec 27 at noon Chicago time | 10 entries, no marker in metadata |
+| Submission activity | One `weekly_checkin_submitted`, marked | One activity, no marker in metadata |
+| Retry | Same receipt and links. Changed answers rejected with `23505`. | Same result. |
+
+The transaction restored the original receipt and verified that neither test submission nor its links remained. Signed-in API checks [before](dec29-marker/signed-before.json) and [after](dec29-marker/signed-after.json) matched the [graded run](dec29/after.json) on all four original check-ins, comparing the original columns. The ten linked readings and activity also matched across both reads. Earlier check-ins retain a null flag for unknown history. Retrying the original submission left it unchanged. The member could not supply a flag in the answers (HTTP 400), change answers or go back two weeks (both HTTP 409). The current week stayed open. Both sessions signed out after each check.
+
+[Local tests](dec29-marker/tests.txt) passed 13 database checks on PostgreSQL 17 and 32 member and coach checks. Coverage includes draft submission, review, retries and rollback.
 
 ## 2. P.A.T.H.S. removal
 

@@ -101,6 +101,8 @@ test('RVA weekly submission, history, Progress and coach review', async t => {
   await db.query(readFileSync(dir + '/' + guard, 'utf8'));
   const backfill = readdirSync(dir).find(name => name.endsWith('_previous_weekly_checkin.sql'));
   await db.query(readFileSync(dir + '/' + backfill, 'utf8'));
+  const marker = readdirSync(dir).find(name => name.endsWith('_weekly_checkin_backfill_marker.sql'));
+  await db.query(readFileSync(dir + '/' + marker, 'utf8'));
   const actor = (n, client=db) => client.query(`set role authenticated; set request.jwt.claim.sub='${id(n)}'`);
   const query = async (sql, args, client=db) => (await client.query(sql, args)).rows;
   const read = async (zone='UTC') => (await query('select get_my_weekly_progress_checkin($1) as data',[zone]))[0].data;
@@ -112,6 +114,17 @@ test('RVA weekly submission, history, Progress and coach review', async t => {
     'select submit_my_previous_weekly_progress_checkin($1::jsonb,$2,$3) as data',
     [JSON.stringify(values),monday,zone],client))[0].data;
   const daysBefore = (date, days) => new Date(Date.parse(date)-days*86400000).toISOString().slice(0,10);
+  async function checkMarker(checkinId, isBackfill, metricCount) {
+    assert.deepEqual(await query('select is_backfill from client_checkins where id=$1',[checkinId]),
+      [{is_backfill:isBackfill}]);
+    const metadata = {checkin_id:checkinId};
+    if (isBackfill) metadata.is_backfill = true;
+    const metrics = await query("select metadata from progress_entries where metadata->>'checkin_id'=$1",[checkinId]);
+    assert.equal(metrics.length,metricCount);
+    for (const row of metrics) assert.deepEqual(row.metadata,metadata);
+    assert.deepEqual(await query("select metadata from contact_activity where metadata->>'checkin_id'=$1",[checkinId]),
+      [{metadata}]);
+  }
 
   await t.test('only an active member can open or submit their own check-in', async () => {
     await db.query('set role anon');
@@ -133,6 +146,35 @@ test('RVA weekly submission, history, Progress and coach review', async t => {
 
   const initial = await read();
   const last = await previous();
+  await t.test('the server owns the marker and rejects attempts to set it in answers', async () => {
+    for (const is_backfill of [true,false,null]) {
+      await assert.rejects(submit({...answers,is_backfill}), {code:'22023'});
+      await assert.rejects(backdate({...answers,is_backfill},last.period_start), {code:'22023'});
+    }
+    assert.deepEqual(await read(),initial);
+    assert.deepEqual(await previous(),last);
+  });
+
+  await t.test('retrying a check-in originally submitted on time last week never relabels it', async () => {
+    await db.query('begin');
+    try {
+      await db.query('reset role');
+      // Model a week that closed after an on-time submission. The original
+      // submission trigger produces the four baseline ratings and activity.
+      await db.query(`insert into client_checkins
+        (id,contact_id,membership_id,template_id,period_start,period_end,status,responses,submitted_at,created_by)
+        values ($1,$2,$3,$4,$5,$6,'submitted',$7,$5::date + time '12:00',$8)`,
+        [id(57),id(11),id(21),id(31),last.period_start,last.period_end,answers,id(1)]);
+      await checkMarker(id(57),false,4);
+      await actor(1);
+      assert.equal((await backdate(answers,last.period_start)).checkin_id,id(57));
+      await db.query('reset role');
+      await checkMarker(id(57),false,4);
+    } finally {
+      await db.query('rollback');
+    }
+  });
+
   await t.test('only the previous local Monday is eligible, including at a change of week', async () => {
     for (const zone of ['America/Chicago','Pacific/Kiritimati','Pacific/Pago_Pago']) {
       const current = await read(zone);
@@ -185,15 +227,26 @@ test('RVA weekly submission, history, Progress and coach review', async t => {
       assert.equal((await previous(zone)).status,'not_started');
       await actor(41);
       const rows = await query(`select period_start::text,period_end::text,submitted_at=now() as just_sent,
-        responses from client_checkins where id=$1`,[saved.checkin_id]);
-      assert.deepEqual(rows,[{period_start:prior.period_start,period_end:prior.period_end,just_sent:true,responses:answers}]);
+        responses,is_backfill from client_checkins where id=$1`,[saved.checkin_id]);
+      assert.deepEqual(rows,[{period_start:prior.period_start,period_end:prior.period_end,just_sent:true,
+        responses:answers,is_backfill:true}]);
+      await db.query('savepoint coach_edit');
+      await assert.rejects(query(`update client_checkins set status='reviewed',reviewed_by=auth.uid(),
+        reviewed_at=now(),is_backfill=false where id=$1`,[saved.checkin_id]), {code:'42501'});
+      await db.query('rollback to savepoint coach_edit');
+      await db.query(`update client_checkins set status='reviewed',reviewed_by=auth.uid(),
+        reviewed_at=now() where id=$1`,[saved.checkin_id]);
+      await actor(1);
+      assert.equal((await backdate(answers,prior.period_start,zone)).status,'reviewed');
       await db.query('reset role');
+      await checkMarker(saved.checkin_id,true,10);
       const metrics = await query(`select (recorded_at at time zone $1)::date::text as day
         from progress_entries where metadata->>'checkin_id'=$2`,[zone,saved.checkin_id]);
       assert.equal(metrics.length,10);
       assert.ok(metrics.every(row => row.day === prior.period_end));
       assert.deepEqual(await query('select assigned_to,status from follow_up_tasks'),[{assigned_to:id(41),status:'open'}]);
-      assert.deepEqual(await query('select metadata from contact_activity'),[{metadata:{checkin_id:saved.checkin_id}}]);
+      assert.deepEqual(await query('select metadata from contact_activity'),
+        [{metadata:{checkin_id:saved.checkin_id,is_backfill:true}}]);
     } finally {
       await db.query('rollback');
     }
@@ -284,6 +337,7 @@ test('RVA weekly submission, history, Progress and coach review', async t => {
     await assert.rejects(submit({...answers, stress:6}), {code:'23505'});
 
     await db.query('reset role');
+    await checkMarker(receipt,false,10);
     const metrics = await query(`select metric_key,value_numeric::float as value from progress_entries
       where contact_id=$1 and membership_id=$2 and metadata->>'checkin_id'=$3`, [id(11),id(21),receipt]);
     const expected = ['energy','mood','sleep_hours','cognitive_clarity','stress','weight','waist','thigh','arm','neck'];
@@ -307,7 +361,7 @@ test('RVA weekly submission, history, Progress and coach review', async t => {
     await actor(1);
     assert.deepEqual(await review(), []);
     await actor(41);
-    for (const change of ["responses='{}'", "template_id=null", "period_start=period_start-7", "reviewed_by=null"]) {
+    for (const change of ["responses='{}'", "template_id=null", "period_start=period_start-7", "reviewed_by=null", "is_backfill=true"]) {
       const reviewer = change.startsWith('reviewed_by') ? '' : 'reviewed_by=auth.uid(),';
       await assert.rejects(query(`update client_checkins set status='reviewed', reviewed_at=now(),
         ${reviewer} ${change} where id=$1`, [receipt]), {code:'42501'});
@@ -316,6 +370,8 @@ test('RVA weekly submission, history, Progress and coach review', async t => {
     assert.deepEqual(await review(), [{id:receipt}]);
     await actor(1);
     assert.equal((await submit(answers)).status, 'reviewed');
+    await db.query('reset role');
+    await checkMarker(receipt,false,10);
   });
 
   await t.test('smart sleep is scoped to the member and week, and optional measurements are omittable', async () => {
@@ -348,6 +404,8 @@ test('RVA weekly submission, history, Progress and coach review', async t => {
     assert.equal(saved.checkin_id, id(55));
     assert.deepEqual(saved.responses, values);
     assert.deepEqual(saved.history.map(item => item.value), [4]);
+    await db.query('reset role');
+    await checkMarker(id(55),false,5);
     await actor(1);
     assert.deepEqual((await read()).history.map(item => item.value), [5,8,9]);
     assert.equal((await submit(answers)).checkin_id, receipt);
@@ -378,6 +436,8 @@ test('RVA weekly submission, history, Progress and coach review', async t => {
     assert.deepEqual(await read(),{...current,history:first.history});
     await assert.rejects(backdate({...values,stress:9},prior.period_start), {code:'23505'});
     await db.query('reset role');
+    await checkMarker(id(55),false,5);
+    await checkMarker(id(56),true,9);
     assert.equal((await query("select id from progress_entries where metadata->>'checkin_id'=$1",[id(56)])).length,9);
     assert.equal((await query("select id from contact_activity where metadata->>'checkin_id'=$1",[id(56)])).length,1);
   });
