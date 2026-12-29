@@ -1,0 +1,305 @@
+{
+  "origin": "https://deploy-preview-470--revitalizedacademy.netlify.app",
+  "project": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "role": "synthetic member",
+  "startedAt": "2026-12-29T15:15:25.171Z",
+  "route": "/member/progress/",
+  "requests": [
+    {
+      "at": "2026-12-29T15:15:26.707Z",
+      "label": "TEST verified the synthetic member",
+      "method": "GET",
+      "path": "/auth/v1/user",
+      "httpStatus": 200
+    },
+    {
+      "at": "2026-12-29T15:15:26.707Z",
+      "label": "Synthetic member contact matched",
+      "method": "GET",
+      "path": "/rest/v1/my_member_dashboard",
+      "httpStatus": 200
+    },
+    {
+      "at": "2026-12-29T15:15:26.708Z",
+      "label": "Current week before submission",
+      "method": "POST",
+      "path": "/rest/v1/rpc/get_my_weekly_progress_checkin",
+      "httpStatus": 200,
+      "period_start": "2026-12-28",
+      "period_end": "2027-01-03",
+      "status": "not_started",
+      "checkin_id": null
+    },
+    {
+      "at": "2026-12-29T15:15:27.475Z",
+      "label": "Last week before this run",
+      "method": "POST",
+      "path": "/rest/v1/rpc/get_my_previous_weekly_progress_checkin",
+      "httpStatus": 200,
+      "period_start": "2026-12-21",
+      "period_end": "2026-12-27",
+      "status": "not_started",
+      "checkin_id": null
+    },
+    {
+      "at": "2026-12-29T15:15:27.701Z",
+      "label": "Member rows before submission",
+      "method": "GET",
+      "path": "/rest/v1/client_checkins",
+      "httpStatus": 200,
+      "code": null
+    },
+    {
+      "at": "2026-12-29T15:15:28.505Z",
+      "label": "Previous week saved",
+      "method": "POST",
+      "path": "/rest/v1/rpc/submit_my_previous_weekly_progress_checkin",
+      "httpStatus": 200,
+      "period_start": "2026-12-21",
+      "period_end": "2026-12-27",
+      "status": "submitted",
+      "checkin_id": "912eb5a9-ffe3-4d21-85a0-69b353993f13"
+    },
+    {
+      "at": "2026-12-29T15:15:29.571Z",
+      "label": "Member rows after one save",
+      "method": "GET",
+      "path": "/rest/v1/client_checkins",
+      "httpStatus": 200,
+      "code": null
+    },
+    {
+      "at": "2026-12-29T15:15:29.767Z",
+      "label": "Identical retry returned the same record",
+      "path": "/rest/v1/rpc/submit_my_previous_weekly_progress_checkin",
+      "method": "POST",
+      "period_start": "2026-12-21",
+      "httpStatus": 200,
+      "code": null,
+      "checkin_id": "912eb5a9-ffe3-4d21-85a0-69b353993f13"
+    },
+    {
+      "at": "2026-12-29T15:15:29.933Z",
+      "label": "Changed answer refused",
+      "path": "/rest/v1/rpc/submit_my_previous_weekly_progress_checkin",
+      "method": "POST",
+      "period_start": "2026-12-21",
+      "httpStatus": 409,
+      "code": "23505",
+      "checkin_id": null
+    },
+    {
+      "at": "2026-12-29T15:15:30.115Z",
+      "label": "Two weeks ago refused",
+      "path": "/rest/v1/rpc/submit_my_previous_weekly_progress_checkin",
+      "method": "POST",
+      "period_start": "2026-12-14",
+      "httpStatus": 409,
+      "code": "PT409",
+      "checkin_id": null
+    },
+    {
+      "at": "2026-12-29T15:15:30.261Z",
+      "label": "Member rows after the three RPC checks",
+      "method": "GET",
+      "path": "/rest/v1/client_checkins",
+      "httpStatus": 200,
+      "code": null
+    },
+    {
+      "at": "2026-12-29T15:15:31.239Z",
+      "label": "TEST verified the synthetic member",
+      "method": "GET",
+      "path": "/auth/v1/user",
+      "httpStatus": 200
+    },
+    {
+      "at": "2026-12-29T15:15:31.239Z",
+      "label": "Synthetic member contact matched",
+      "method": "GET",
+      "path": "/rest/v1/my_member_dashboard",
+      "httpStatus": 200
+    },
+    {
+      "at": "2026-12-29T15:15:31.240Z",
+      "label": "Current week after reload",
+      "method": "POST",
+      "path": "/rest/v1/rpc/get_my_weekly_progress_checkin",
+      "httpStatus": 200,
+      "period_start": "2026-12-28",
+      "period_end": "2027-01-03",
+      "status": "not_started",
+      "checkin_id": null
+    },
+    {
+      "at": "2026-12-29T15:15:31.780Z",
+      "label": "Last week after reload",
+      "method": "POST",
+      "path": "/rest/v1/rpc/get_my_previous_weekly_progress_checkin",
+      "httpStatus": 200,
+      "period_start": "2026-12-21",
+      "period_end": "2026-12-27",
+      "status": "submitted",
+      "checkin_id": "912eb5a9-ffe3-4d21-85a0-69b353993f13"
+    }
+  ],
+  "screenshots": [
+    "00-current-week.png",
+    "01-week-toggle.png",
+    "01-missed-week.png",
+    "02-completed-week.png",
+    "03-last-week-receipt.png",
+    "04-current-after-reload.png",
+    "05-last-week-after-reload.png",
+    "06-weekly-ratings.png"
+  ],
+  "identityVerified": true,
+  "timeZone": "America/Chicago",
+  "currentBefore": {
+    "period_start": "2026-12-28",
+    "period_end": "2027-01-03",
+    "status": "not_started",
+    "checkin_id": null
+  },
+  "requestedPreviousWeek": {
+    "period_start": "2026-12-21",
+    "period_end": "2026-12-27"
+  },
+  "olderPeriod": "2026-12-14",
+  "choices": [
+    "This week",
+    "Last week"
+  ],
+  "previousBefore": {
+    "period_start": "2026-12-21",
+    "period_end": "2026-12-27",
+    "status": "not_started",
+    "checkin_id": null,
+    "answerCount": 0
+  },
+  "beforeRows": [
+    {
+      "checkin_id": "3e163e54-7902-46e8-8766-0e29b19101d6",
+      "status": "submitted",
+      "period_start": "2026-12-14",
+      "period_end": "2026-12-20",
+      "created_at": "2026-12-17T14:17:28.701124+00:00",
+      "submitted_at": "2026-12-17T14:17:28.701124+00:00",
+      "submittedLocalDate": "2026-12-17",
+      "backfillFields": {},
+      "submittedAfterPeriod": false
+    }
+  ],
+  "missedWeek": true,
+  "eligible": true,
+  "savedThroughUi": {
+    "period_start": "2026-12-21",
+    "period_end": "2026-12-27",
+    "status": "submitted",
+    "checkin_id": "912eb5a9-ffe3-4d21-85a0-69b353993f13",
+    "at": "2026-12-29T15:15:28.506Z",
+    "httpStatus": 200,
+    "requestId": "01a2c25e-e3c8-7dcd-8000-a9bbb4da4d9c"
+  },
+  "noFormAfterSubmit": true,
+  "stored": {
+    "checkin_id": "912eb5a9-ffe3-4d21-85a0-69b353993f13",
+    "status": "submitted",
+    "period_start": "2026-12-21",
+    "period_end": "2026-12-27",
+    "created_at": "2026-12-29T15:15:28.351215+00:00",
+    "submitted_at": "2026-12-29T15:15:28.351215+00:00",
+    "submittedLocalDate": "2026-12-29",
+    "backfillFields": {},
+    "submittedAfterPeriod": true
+  },
+  "identicalRetry": {
+    "at": "2026-12-29T15:15:29.767Z",
+    "label": "Identical retry returned the same record",
+    "path": "/rest/v1/rpc/submit_my_previous_weekly_progress_checkin",
+    "method": "POST",
+    "period_start": "2026-12-21",
+    "httpStatus": 200,
+    "code": null,
+    "checkin_id": "912eb5a9-ffe3-4d21-85a0-69b353993f13",
+    "result": "PASS"
+  },
+  "changedAnswer": {
+    "at": "2026-12-29T15:15:29.933Z",
+    "label": "Changed answer refused",
+    "path": "/rest/v1/rpc/submit_my_previous_weekly_progress_checkin",
+    "method": "POST",
+    "period_start": "2026-12-21",
+    "httpStatus": 409,
+    "code": "23505",
+    "checkin_id": null,
+    "result": "PASS",
+    "field": "energy",
+    "attemptedValue": 5
+  },
+  "olderAttempt": {
+    "at": "2026-12-29T15:15:30.115Z",
+    "label": "Two weeks ago refused",
+    "path": "/rest/v1/rpc/submit_my_previous_weekly_progress_checkin",
+    "method": "POST",
+    "period_start": "2026-12-14",
+    "httpStatus": 409,
+    "code": "PT409",
+    "checkin_id": null,
+    "result": "PASS"
+  },
+  "previousRowCount": 1,
+  "storedUnchangedAcrossRetries": true,
+  "olderPeriodUnchanged": true,
+  "afterRows": [
+    {
+      "checkin_id": "3e163e54-7902-46e8-8766-0e29b19101d6",
+      "status": "submitted",
+      "period_start": "2026-12-14",
+      "period_end": "2026-12-20",
+      "created_at": "2026-12-17T14:17:28.701124+00:00",
+      "submitted_at": "2026-12-17T14:17:28.701124+00:00",
+      "submittedLocalDate": "2026-12-17",
+      "backfillFields": {},
+      "submittedAfterPeriod": false
+    },
+    {
+      "checkin_id": "912eb5a9-ffe3-4d21-85a0-69b353993f13",
+      "status": "submitted",
+      "period_start": "2026-12-21",
+      "period_end": "2026-12-27",
+      "created_at": "2026-12-29T15:15:28.351215+00:00",
+      "submitted_at": "2026-12-29T15:15:28.351215+00:00",
+      "submittedLocalDate": "2026-12-29",
+      "backfillFields": {},
+      "submittedAfterPeriod": true
+    }
+  ],
+  "newRows": 1,
+  "currentAfter": {
+    "period_start": "2026-12-28",
+    "period_end": "2027-01-03",
+    "status": "not_started",
+    "checkin_id": null
+  },
+  "currentUnchanged": true,
+  "noFormAfterReload": true,
+  "retiredTextAbsent": true,
+  "result": "PASS",
+  "previousAfter": {
+    "period_start": "2026-12-21",
+    "period_end": "2026-12-27",
+    "status": "submitted",
+    "checkin_id": "912eb5a9-ffe3-4d21-85a0-69b353993f13"
+  },
+  "question10": {
+    "period_start": "2026-12-21",
+    "value": 8,
+    "rows": 1
+  },
+  "answersMatched": 20,
+  "writeRequestsThisRun": 4,
+  "uiSubmissions": 1,
+  "additionalRpcChecks": 3,
+  "finishedAt": "2026-12-29T15:15:32.001Z"
+}

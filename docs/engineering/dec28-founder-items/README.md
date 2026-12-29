@@ -1,29 +1,45 @@
-# Dec 28 founder items | Draft #470
+# PR #470 | Dec 29 signed-in TEST results
 
-[Hosted TEST preview](https://deploy-preview-470--revitalizedacademy.netlify.app/) · [Browser run](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/52442995748) · [Receipts and individual results](evidence/run.json)
+| Acceptance item | Result | Finding |
+| --- | --- | --- |
+| Previous-week check-in | **FAIL** | The save, dates, history, one-week limit and duplicate protection passed. No explicit backfill stamp was present. |
+| P.A.T.H.S. removal | **PASS** | The member, coach and private Founder checks passed. The original six-row synthetic plan and its history stayed intact. |
 
-The browser verified the preview commit `5b705113f652dbad41772f2804cf0e523d3eec84`, staging project `ferlxtisjxdvkjkgkqiy` and synthetic payments. The application and SQL match the graded commit `aa5c5699`. Two separate browser contexts signed in with confirmed synthetic identities and signed out. The run took place on Dec 28 at 9:42 pm Chicago time. Its overall result is red because the previous week did not load.
+[PR #470](https://github.com/eaglevisiondigital/revitalizedacademy/pull/470) remains a draft. All sign-ins used synthetic accounts on the [hosted preview](https://deploy-preview-470--revitalizedacademy.netlify.app/) with synthetic payments and shared TEST project `ferlxtisjxdvkjkgkqiy`. No production change, merge or member release. The application and migration match the graded revision `aa5c5699`. The times below are UTC. The member's calendar used America/Chicago.
 
-## Missed weekly check-in | FAIL on shared TEST
+## Installation verified
 
-The synthetic member had no Dec 21 to 27 check-in. The current form for Dec 28 to Jan 3 opened with status `not_started`. The [only two choices](evidence/01-week-toggle.png) were This week and Last week. Selecting Last week called `get_my_previous_weekly_progress_checkin` and returned HTTP 404, `PGRST202`, request `01a2bfe4-a53c-7302-bdc5-f273ee5997d1`. [The error appeared on the selected week](evidence/02-last-week-unavailable.png). The current form still opened. There were zero submission requests. The coach saw only the existing Nov 30, Dec 7 and Dec 14 records. See the [member log](evidence/member.json) and [coach log](evidence/coach.json).
+The [before read](dec29/ledger-before.json) at 13:29 found 389 entries and no match by name or source version. The [source SQL](../../../supabase/environment-migrations/member-app/20261228201116_previous_weekly_checkin.sql) came from `aa5c5699`. Its SHA-256 was `1827e173f46b18cc9d6f1c8c1a977cf89a367e181f0e2500ac11ff7dfb24f749`.
 
-The Supabase installation request did not complete. An independent [migration ledger read](evidence/ledger.json) found neither version `20261228201116` nor a migration named `previous_weekly_checkin`. Both prior weekly migrations were present. No ledger row was inserted manually. The pending [migration](../../../supabase/environment-migrations/member-app/20261228201116_previous_weekly_checkin.sql) has SHA-256 `1827e173f46b18cc9d6f1c8c1a977cf89a367e181f0e2500ac11ff7dfb24f749`.
+Supabase applied the file under the name `previous_weekly_checkin`. It assigned ledger version **`20261229135358`**. The filename starts with `20261228201116`. The [after read](dec29/ledger-after.json) at 13:53 and [independent recheck](dec29/ledger-final.json) at 15:18 found exactly one matching migration. An unrelated calendar migration landed between the first two reads, accounting for the other entry in the new total of 391. Do not replay the SQL solely because the timestamps differ.
 
-To finish on shared TEST, check the ledger again before installing this one migration. Verify the recorded version and name, then repeat the signed-in submission and reload. Confirm the same entry appears in member history and coach review under the prior Monday, that the current week remains open, and that dates two weeks back are rejected. Keep the draft unmerged and member release held.
+## 1. Missed weekly check-in
 
-### What passed in isolation
+[Member requests and row checks](dec29/member.json) · [Coach verification](dec29/coach.json) · [Record and metadata inspection](dec29/stamp.json)
 
-[All 11 PostgreSQL checks](evidence/db-final.txt) passed on the disposable local cluster. The server calculates the previous Monday by member time zone. It rejects stale dates and dates outside that week, protects existing answers and handles retries. The late entry keeps its actual submission time. Its linked readings use noon on the prior Sunday in the member time zone so the readings appear in that week. Member and coach checks confirmed the previous dates, answers, history and one review task. These checks cannot establish a shared TEST save.
+| Check | Observed result |
+| --- | --- |
+| Eligibility | Dec 21 to 27 was `not_started` with zero answers, no ID and no matching stored row. Dec 28 to Jan 3 was also open. Only [This week and Last week](dec29/01-week-toggle.png) were available. |
+| Submission | The member opened [the missed week](dec29/01-missed-week.png), filled [20 answers](dec29/02-completed-week.png), switched weeks and returned without losing the draft. One click returned HTTP 200 and created one row. |
+| Duplicate protection | An identical retry returned the same ID. A changed answer returned HTTP 409 with `23505`. Neither request changed any row. The [receipt after reload](dec29/05-last-week-after-reload.png) had no submit form. |
+| Hard limit | A request for Dec 14, two Mondays back, returned HTTP 409 with `PT409`. Other weeks stayed unchanged and the current form remained open. |
+| History | [Member history](dec29/06-weekly-ratings.png) showed one Dec 21 rating of 8/10. [Coach review](dec29/07-coach-review.png) showed the same ID, week and all 20 answers. |
+| Backfill stamp | **FAIL.** The row stores the week and real submission time. The check-in, linked activity and ten linked progress records had no explicit late or backfill marker. The activity and progress metadata carried only `checkin_id`. |
 
-## P.A.T.H.S. removal | PASS on the signed-in surfaces tested
+The saved row was `912eb5a9-ffe3-4d21-85a0-69b353993f13`. Its period was Dec 21 to 27 and its actual submission time was Dec 29 at 15:15:28 UTC. All ten readings were dated Dec 27 at noon Chicago time. Those dates establish a late submission. I treated “stamped as backfill” as requiring an explicit stored marker. The browser's weekly flow passed and separately recorded `explicitBackfillField: false`. That missing marker determines the overall FAIL. No manual stamp or extra schema change was made.
 
-- [Member Roadmap](evidence/roadmap.png) loaded with HTTP 200. This account had no released report or visible journey. [Member Today](evidence/member-mission.png) displayed the existing 40-day mission. All four milestones were opened, including 16 saved habits.
-- The assigned coach opened the [three-week coaching review](evidence/07-coach-history.png) and [portal mission](evidence/coach-mission.png). All 20 stored mission fields were checked. Neither the member surfaces nor the visible coach portal contained the retired heading or group of steps.
-- Separate in-memory checks on the signed-in pages passed a marked six-row legacy example through the hosted member renderer and the portal copy filter. The heading and six rows disappeared. The tracker, unrelated text and independent step stayed. A card containing only the retired section returned empty. The input hash stayed identical. See `memberLegacyFixture` and `portalLegacyFixture` in the [run results](evidence/run.json).
-- The [before](evidence/before.json) and [after](evidence/after.json) snapshots compare SHA-256 of sorted-key JSON from the same authenticated member and assigned coach. All seven results matched, including three saved check-ins, two habit records, one contact journey and the mission. The runner separately checked the full check-in rows in browser order. No report, approval or release was written.
+## 2. P.A.T.H.S. removal
 
-The legacy example was synthetic and loaded in memory. There was no live old report on this account. The synthetic owner lacked an active private Founder case grant. The restricted version editor and both plan views were checked with [a held local fixture](../../../tests/founder-queue.cjs). The original plan stayed in the editor, the interactive and plain-text views omitted the regimen, and all 40 days remained. No private Founder case was opened on shared TEST.
+- The signed-in [member Roadmap](dec29/roadmap.png), [four Today milestones](dec29/member-mission.png), [coaching review](dec29/07-coach-review.png), visible portal and [20 coach mission fields](dec29/coach-mission.png) showed no retired regimen. The member had no issued report. A separate in-memory six-row example tested the signed-in member renderer and portal filter with unrelated text on both sides. [Browser results](dec29/run.json) include both input hashes and the retained text.
+- The [private Founder check](dec29/founder.json) used a new, stored, synthetic proof case with release held. The source had the retired heading, six labelled rows and 40 days. The authorized owner opened the interactive and plain-text plans. Both contained zero retired rows and retained all 40 days and the surrounding control text. No replacement steps were added.
+- Before and after reads matched for the original plan, full document, history, approval count and revision. The [final database check](dec29/case-check.json) confirmed a single original event, version 1, zero approvals, the original document hash and a held release. The temporary seat was expired and another owner sign-in confirmed the case was no longer accessible. The evidence excludes private plan text and screenshots.
+- [Before](dec29/before.json) and [after](dec29/after.json) hashes matched for the original three check-ins, mission, habits, contact journey and Roadmap. The sole new weekly row increased the total from three to four.
+
+### Run history
+
+The [member and coach run](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/52549978348) verified preview `e871ed8`. Its first Founder attempt failed before reading a case because the test blocked the owner's own staff directory row. The [Founder-only rerun](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/52550433658) verified preview `779e818` and allowed only that owner's directory row. The private check passed. All sessions signed out. The [one-time browser scripts](https://github.com/eaglevisiondigital/revitalizedacademy/tree/779e81854801358552623a51fa1d79eafcbb922a/tests/dec28) are preserved at the tested revision. The temporary workflow was removed after the run.
+
+The [Dec 28 records](evidence/) document the earlier missing endpoint and are superseded by these Dec 29 results.
 
 ### P.A.T.H.S. inventory
 
@@ -43,9 +59,3 @@ The exact screenshot heading was absent from the source and seeds on `a102882`. 
 | Vitality Advisor and the public assessment sample | No framework found. The Advisor on this branch shows saved questions with answer generation inactive. The public sample uses a fixed illustration. |
 | `outreach.html` and `webinar.html` | The Prayer link and general list of health topics are unrelated to the six-step card. Both stay. |
 | Separate [draft #424](https://github.com/eaglevisiondigital/revitalizedacademy/pull/424) | Its private TEST generator still requests the six entries in `v4-openai.cjs`, requires them in `v4-daily-plan.cjs` and displays them in `v4-founder-presentation.cjs`. Those files are absent from this branch. Remove that code before reusing the draft. |
-
-### Verification scope
-
-The [hosted runner at the tested revision](https://github.com/eaglevisiondigital/revitalizedacademy/tree/5b705113f652dbad41772f2804cf0e523d3eec84/tests/dec28) checked the preview receipt before and after each role. The temporary job was limited to this draft and used one-use synthetic sign-ins. No sign-in material is included here.
-
-The [regression gate](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/52440222810) passed. The focused run passed 103 tests across member Roadmap, Today, weekly check-in, coach review, Founder queue, reports and preview configuration. A separate optional logout test still flags the pre-existing `portal.js` cache version mismatch on base `a102882`. This draft leaves that unrelated script and its cache key unchanged.

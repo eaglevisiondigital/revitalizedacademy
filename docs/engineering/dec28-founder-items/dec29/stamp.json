@@ -1,0 +1,53 @@
+{
+  "project": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "observed": "2026-12-29T15:17:20.802170+00:00",
+  "periodStart": "2026-12-21",
+  "checkin_id": "912eb5a9-ffe3-4d21-85a0-69b353993f13",
+  "checks": {
+    "client_checkins": {
+      "rows": 1,
+      "metadataKeys": [],
+      "backfillOrLateMarker": false,
+      "columns": [
+        "coach_response",
+        "contact_id",
+        "created_at",
+        "created_by",
+        "id",
+        "membership_id",
+        "period_end",
+        "period_start",
+        "responses",
+        "reviewed_at",
+        "reviewed_by",
+        "status",
+        "submitted_at",
+        "template_id",
+        "updated_at"
+      ],
+      "submittedAt": "2026-12-29T15:15:28.351215+00:00"
+    },
+    "contact_activity": {
+      "rows": 1,
+      "metadataKeys": [
+        "checkin_id"
+      ],
+      "backfillOrLateMarker": false
+    },
+    "progress_entries": {
+      "rows": 10,
+      "metadataKeys": [
+        "checkin_id"
+      ],
+      "backfillOrLateMarker": false,
+      "recordedTimes": [
+        "2026-12-27T18:00:00+00:00"
+      ]
+    },
+    "follow_up_tasks": {
+      "rows": 0,
+      "metadataKeys": [],
+      "backfillOrLateMarker": false
+    }
+  }
+}
