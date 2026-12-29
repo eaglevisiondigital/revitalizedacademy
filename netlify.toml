@@ -823,3 +823,20 @@
 
 [[context."codex/rva-owner-binding-company-20261224".plugins]]
   package = "./scripts/staging/owner-page"
+
+# Isolated TEST report. No public or production bundle includes these assets.
+[context."codex/rva-founder-revenue-test-20261226"]
+  command = '(test -f node_modules/jsdom/package.json || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && env -i PATH="$PATH" node scripts/staging/revenue/build.mjs "$COMMIT_REF" "$DEPLOY_ID" "$CONTEXT" "$REVIEW_ID" "${HEAD:-$BRANCH}" "$SITE_ID"'
+  publish = "dist/revenue26"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-founder-revenue-test-20261226".environment]
+  NODE_VERSION = "24"
+  NPM_FLAGS = "--include=dev"
+
+[context."codex/rva-founder-revenue-test-20261226".functions]
+  directory = "scripts/staging/revenue/functions"
+  node_bundler = "esbuild"
+
+[[context."codex/rva-founder-revenue-test-20261226".plugins]]
+  package = "./scripts/staging/revenue/check"
