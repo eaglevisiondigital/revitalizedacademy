@@ -372,6 +372,168 @@
     return card;
   }
 
+  // Diary dates are local calendar days. Fetch only counts and Bristol types,
+  // never notes. A coach may also have a member account, so filter both IDs.
+  async function detoxHistory(client, contactId, userId, start, end, isCurrent) {
+    const first = dateStamp(start);
+    const last = dateStamp(end);
+    if (!(first <= last) || last - first > 29 * 86400000) return null;
+    const days = new Map();
+    let total = 0;
+    while (isCurrent()) {
+      const { data, error, count } = await client.from('bowel_entries')
+        .select('contact_id,created_by,log_date,bristol_type', { count: 'exact' })
+        .eq('contact_id', contactId).eq('created_by', userId).gte('log_date', start).lte('log_date', end)
+        .order('log_date', { ascending: false }).order('log_time').order('id').range(total, total + 199);
+      if (error || !Array.isArray(data) || !validCount(count)) return null;
+      for (const row of data) {
+        const date = dateStamp(row?.log_date);
+        const type = row?.bristol_type;
+        if (row?.contact_id !== contactId || row?.created_by !== userId || !(date >= first && date <= last) ||
+            !(type === null || (Number.isInteger(type) && type >= 1 && type <= 7))) return null;
+        if (!days.has(date)) days.set(date, { count: 0, types: [] });
+        const day = days.get(date);
+        day.count++;
+        if (type !== null) day.types.push(type);
+      }
+      total += data.length;
+      if (total === count) return { total, days };
+      if (!data.length || total > count) return null;
+    }
+  }
+
+  function diaryCards(document, nutrition, headingTag, loadDetox, isCurrent) {
+    const meal = nutritionCard(document, nutrition, headingTag);
+    if (!loadDetox) return meal;
+    const pair = element(document, 'div', 'rva-progress-grid rva-progress-diary');
+    const card = element(document, 'section', 'rva-progress-card rva-progress-detox');
+    cardHeading(document, card, headingTag, 'Detox history');
+    const status = element(document, 'p', 'rva-progress-note', 'Loading your bowel log…');
+    status.setAttribute('role', 'status');
+    card.append(status);
+    pair.append(meal, card);
+    loadDetox().catch(() => null).then(history => {
+      if (!isCurrent() || !card.isConnected) return;
+      if (!history || !history.total) {
+        status.textContent = history ? 'No bowel movements logged for this period.' : 'Couldn’t load your bowel log.';
+        return;
+      }
+      const { total, days } = history;
+      status.before(element(document, 'strong', 'rva-progress-stat', total));
+      status.textContent = `Bowel ${total === 1 ? 'movement' : 'movements'} logged on ${days.size} ${days.size === 1 ? 'day' : 'days'}`;
+      const list = element(document, 'dl', 'rva-progress-nutrition-counts');
+      for (const [date, { count, types }] of days) {
+        const entry = element(document, 'div');
+        const value = element(document, 'dd', '', count === 1 ? '1 entry' : `${count} entries`);
+        if (types.length) value.append(element(document, 'span', '', `Bristol ${types.length === 1 ? 'type' : 'types'} ${types.join(', ')}`));
+        entry.append(element(document, 'dt', '', shortDate.format(date)), value);
+        list.append(entry);
+      }
+      card.append(list);
+      if (days.size > 3) {
+        const details = element(document, 'details', 'rva-progress-details');
+        const more = element(document, 'dl', 'rva-progress-nutrition-counts');
+        more.append(...Array.from(list.children).slice(3));
+        details.append(element(document, 'summary', '', 'Earlier days'), more);
+        card.append(details);
+      }
+    });
+    return pair;
+  }
+
+  // The adult Roadmap's 12 driver names, in assessment order. The issued
+  // chart may contain just a subset. Never match by its array position.
+  const driverNames = [
+    'Cellular Hydration', 'Systemic Detoxification', 'Electrobiology Rhythms',
+    'The Living Diet', 'Functional Training', 'Holistic Recovery',
+    'G.I. Renovation', 'Hormone Balancing', 'Neural Repatterning',
+    'Momentum Regimens', 'Mentality Realignment', 'Wise Budgeting'
+  ];
+  function driverKey(label) {
+    const key = label.trim().toLowerCase().replaceAll(' ', '_');
+    // Founder V4 uses these display labels alongside the stable driver IDs.
+    if (key === 'g.i._renovation') return 'gastrointestinal_renovation';
+    if (key === 'electrobiology_regulation') return 'electrobiology_rhythms';
+    if (key === 'hormonal_balancing') return 'hormone_balancing';
+    return key;
+  }
+
+  function mainScore(value) {
+    if (typeof value === 'string' && value.trim()) value = Number(value);
+    return Number.isFinite(value) && value >= 0 && value <= 100 ? Math.round(value) : null;
+  }
+
+  async function biometrics(client, date, isCurrent) {
+    // Same current score and starting-score fallback as Today. Only an
+    // absent RPC permits the older profile read, never a permissions error.
+    async function profile() {
+      let result = await client.rpc('member_health_questions', { op: 'summary' });
+      if (result.error?.code === 'PGRST202' && isCurrent()) {
+        result = await client.rpc('review_member_profile', { op: 'summary' });
+      }
+      return !result.error && result.data?.items ? result.data : null;
+    }
+    const [dashboard, summary] = await Promise.all([
+      read(client.rpc('get_my_client_dashboard', { p_date: date })), profile().catch(() => null)
+    ]);
+    const current = mainScore(dashboard?.health_score);
+    const overall = current ?? mainScore(summary?.starting_score);
+    const scores = new Map();
+    if (Array.isArray(summary?.calibrated_driver_scores)) {
+      for (const entry of summary.calibrated_driver_scores) {
+        if (typeof entry?.label !== 'string') continue;
+        const key = driverKey(entry.label);
+        // Treat conflicting or invalid driver results as missing, including
+        // numeric strings. Zero is a valid issued score.
+        const valid = !scores.has(key) && Number.isFinite(entry.score) && entry.score >= 0 && entry.score <= 100;
+        scores.set(key, valid ? entry.score : null);
+      }
+    }
+    return { overall, starting: current === null && overall !== null, scores };
+  }
+
+  function driversCard(document, values, headingTag) {
+    const card = element(document, 'section', 'rva-progress-card rva-progress-drivers');
+    const ring = element(document, 'div', 'rva-driver-ring');
+    const svg = svgElement(document, 'svg', { viewBox: '0 0 240 240', 'aria-hidden': 'true' });
+    const info = element(document, 'div');
+    cardHeading(document, info, headingTag, '12 drivers of health');
+    const results = element(document, 'dl', 'rva-progress-nutrition-counts');
+    for (const [index, label] of driverNames.entries()) {
+      const angle = index * 30;
+      const score = values?.scores.get(driverKey(label));
+      const segment = svgElement(document, 'circle', {
+        cx: 120, cy: 120, r: 95, fill: 'none', 'stroke-width': 40,
+        pathLength: 360, 'stroke-dasharray': '27 333', transform: `rotate(${angle - 88.5} 120 120)`,
+        'data-driver': driverKey(label)
+      });
+      svg.append(segment);
+      if (!Number.isFinite(score)) continue;
+      segment.setAttribute('class', 'rva-driver-scored');
+      const radians = (angle + 15) * Math.PI / 180;
+      const number = svgElement(document, 'text', {
+        x: 120 + 95 * Math.sin(radians), y: 120 - 95 * Math.cos(radians),
+        'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': Math.min(17, 57 / String(score).length)
+      });
+      number.textContent = score;
+      svg.append(number);
+      const item = element(document, 'div');
+      item.append(element(document, 'dt', '', label), element(document, 'dd', '', score));
+      results.append(item);
+    }
+    const center = element(document, 'div');
+    center.append(element(document, 'span', '', 'Health Score'));
+    if (values?.overall != null) {
+      center.append(element(document, 'strong', '', values.overall));
+      if (values.starting) center.append(element(document, 'small', '', 'Starting score'));
+    } else center.append(element(document, 'small', '', 'Unavailable'));
+    ring.append(svg, center);
+    if (results.childElementCount) info.append(results);
+    else info.append(element(document, 'p', 'rva-progress-note', 'Each segment fills in when your Roadmap includes a score for that driver.'));
+    card.append(ring, info);
+    return card;
+  }
+
   function metricGrid(document, rows, headingTag, showDate) {
     const grid = element(document, 'div', 'rva-progress-grid rva-progress-metrics');
     for (const [index, definition] of metricDefinitions.entries()) {
@@ -771,12 +933,14 @@
     return card;
   }
 
+  const healthQuestion = 'How healthy did you feel this week?';
+
   function healthHistoryCard(document, history, headingTag) {
     const card = element(document, 'section', 'rva-progress-card rva-progress-health-history');
     const rows = Array.isArray(history) ? history.map(item => ({
       date: dateStamp(item?.period_start), value: item?.value
     })).sort((a, b) => a.date - b.date) : null;
-    cardHeading(document, card, headingTag, 'How healthy did you feel?');
+    cardHeading(document, card, headingTag, healthQuestion);
     if (!rows || rows.some(row => !Number.isFinite(row.date) || !Number.isInteger(row.value) || row.value < 1 || row.value > 10)) {
       card.append(empty(document, 'Weekly rating history is unavailable.'));
       return card;
@@ -847,7 +1011,7 @@
         const written = field.field_type === 'textarea' || field.field_type === 'text';
         const rating = field.field_type === 'rating';
         const label = element(document, 'label', written ? 'rva-checkin-written' : '');
-        const prompt = element(document, 'span', 'rva-checkin-prompt', field.label);
+        const prompt = element(document, 'span', 'rva-checkin-prompt', key === 'felt_healthy' ? healthQuestion : field.label);
         prompt.id = `rva-checkin-${instance}-${key}`;
         if (keys === weeklyQuestions) {
           const number = element(document, 'span', 'rva-checkin-number', String(index + 1));
@@ -870,7 +1034,7 @@
           input.min = field.minimum_value ?? (rating ? 1 : measurementFields.get(key)?.min);
           input.max = field.maximum_value ?? (rating ? 10 : measurementFields.get(key)?.max ?? '');
           input.step = rating ? 1 : 0.01;
-          const unit = rating ? (key === 'mood' ? '1–10' : '') : measurementFields.get(key)?.unit;
+          const unit = rating ? (key === 'mood' || key === 'felt_healthy' ? '1–10' : '') : measurementFields.get(key)?.unit;
           if (unit) {
             const hint = element(document, 'span', 'rva-checkin-unit', unit);
             hint.id = prompt.id + '-unit';
@@ -952,7 +1116,7 @@
     return nav;
   }
 
-  function programWeek(document, habits, nutrition, first, last) {
+  function programWeek(document, habits, nutrition, first, last, loadDetox, isCurrent) {
     const week = element(document, 'section', 'rva-program-week');
     const title = element(document, 'h2', '', 'Last 7 days');
     if (Number.isFinite(first) && Number.isFinite(last) && first <= last) {
@@ -964,14 +1128,14 @@
       summary.querySelector('a').before(element(document, 'p', 'rva-progress-note',
         `You finished all your habits on ${complete} of ${habits.length} scheduled days.`));
     }
-    week.append(title, summary, nutritionCard(document, nutrition, 'h3'));
+    week.append(title, summary, diaryCards(document, nutrition, 'h3', loadDetox, isCurrent));
     return week;
   }
 
   function render(target, data, {
     headingLevel = 2, usesPageHeader = false, loadPhotos, uploadPhoto, initialPhotoView = false,
     recordMeasurement, measurementSaved = false, submitCheckin, checkinSaved = false, initialTab = 0,
-    program = false, initialBowelView = false, openBowelLog, loadHeight, loadHistory, pending, isCurrent
+    program = false, initialBowelView = false, openBowelLog, onTabsChanged, loadHeight, loadHistory, loadDetox, pending, isCurrent
   } = {}) {
     const document = target.ownerDocument;
     const heading = `h${headingLevel}`;
@@ -992,22 +1156,41 @@
 
     const tabs = element(document, 'div', 'rva-progress-tabs');
     tabs.setAttribute('role', 'tablist');
-    tabs.setAttribute('aria-label', 'Progress views');
+    tabs.setAttribute('aria-label', usesPageHeader && !program ? 'Biometrics views' : 'Progress views');
     const panel = element(document, 'div', 'rva-progress-panel');
     panel.setAttribute('role', 'tabpanel');
     panel.tabIndex = 0;
     panel.id = `rva-progress-panel-${++instance}`;
-    const views = ['Overview', 'Metrics', 'Photos'];
-    if (openBowelLog) views.push('Bowel log');
-    const buttons = views.map((name, index) => {
+    const buttons = [];
+    function addTab(name) {
+      const index = buttons.length;
       const button = element(document, 'button', '', name);
       button.type = 'button';
       button.id = `${panel.id}-tab-${index}`;
       button.setAttribute('role', 'tab');
       button.setAttribute('aria-controls', panel.id);
+      button.tabIndex = -1;
+      button.setAttribute('aria-selected', 'false');
+      button.addEventListener('click', () => select(index));
+      button.addEventListener('keydown', (event) => {
+        const destination = {
+          ArrowLeft: (index + buttons.length - 1) % buttons.length,
+          ArrowRight: (index + 1) % buttons.length,
+          Home: 0,
+          End: buttons.length - 1
+        }[event.key];
+        if (destination === undefined) return;
+        event.preventDefault();
+        select(destination);
+        buttons[destination].focus();
+      });
+      buttons.push(button);
       tabs.append(button);
       return button;
-    });
+    }
+    ['Overview', 'Metrics', 'Photos'].forEach(addTab);
+    if (openBowelLog) addTab('Bowel log');
+    let openCycle;
     // Each extra read fills its own slot. The summary, tabs and measurement
     // form stay usable while it loads, including when a member switches tabs.
     for (const [key, request] of Object.entries(pending || {})) {
@@ -1032,6 +1215,7 @@
     }
 
     function select(index) {
+      if (!buttons[index]) return;
       buttons.forEach((button, position) => {
         button.tabIndex = position === index ? 0 : -1;
         button.setAttribute('aria-selected', String(position === index));
@@ -1041,9 +1225,10 @@
       if (index === 0) {
         const weightTrend = weightCard(document, weight, cardHeadingTag, true, loadHistory);
         if (program) {
-          panel.replaceChildren(quickTrack(document), programWeek(document, habits, data?.nutrition, first, last), weightTrend);
+          panel.replaceChildren(quickTrack(document), programWeek(document, habits, data?.nutrition, first, last, loadDetox, isCurrent), weightTrend);
         } else {
           panel.replaceChildren(weightTrend, habitCard(document, habits, cardHeadingTag, true));
+          if (usesPageHeader) panel.prepend(whenReady('biometrics', value => driversCard(document, value, cardHeadingTag)));
         }
         panel.append(whenReady('metrics', rows => metricGrid(document, rows, cardHeadingTag, false)));
         if (recordMeasurement) panel.append(measurementCard(document, (key, value) => recordMeasurement(key, value, 0), measurementSaved));
@@ -1058,7 +1243,8 @@
         }
         if (loadHeight) loadHeight().then(value => { if (grid.isConnected) showHeight(value); });
         else showHeight(data?.height_cm);
-        grid.append(habitCard(document, habits, cardHeadingTag), nutritionCard(document, data?.nutrition, cardHeadingTag));
+        grid.append(habitCard(document, habits, cardHeadingTag),
+          diaryCards(document, data?.nutrition, cardHeadingTag, loadDetox, isCurrent));
         grid.append(whenReady('workout_count', value => {
           if (!Number.isSafeInteger(value) || value < 0) return document.createDocumentFragment();
           const workouts = element(document, 'section', 'rva-progress-card');
@@ -1075,6 +1261,8 @@
           panel.append(whenReady('additionalMeasurements', rows => additionalMeasurementsCard(document, rows, cardHeadingTag)));
         }
         if (submitCheckin) panel.append(whenReady('checkin', checkin));
+      } else if (index === 4 && openCycle) {
+        panel.replaceChildren(openCycle());
       } else if (index === 3) {
         panel.replaceChildren(openBowelLog());
       } else {
@@ -1095,26 +1283,25 @@
       if (index < 2 && loadHistory) appendHistory(document, panel.querySelector('.rva-progress-habits'), 'habit', loadHistory);
     }
 
-    buttons.forEach((button, index) => {
-      button.addEventListener('click', () => select(index));
-      button.addEventListener('keydown', (event) => {
-        const destination = {
-          ArrowLeft: (index + buttons.length - 1) % buttons.length,
-          ArrowRight: (index + 1) % buttons.length,
-          Home: 0,
-          End: buttons.length - 1
-        }[event.key];
-        if (destination === undefined) return;
-        event.preventDefault();
-        select(destination);
-        buttons[destination].focus();
-      });
-    });
-    select(initialPhotoView ? 2 : initialBowelView ? 3 : initialTab);
+    select(initialPhotoView ? 2 : initialBowelView ? 3 : buttons[initialTab] ? initialTab : 0);
     header.append(tabs);
     root.append(header, panel);
     target.replaceChildren(root);
     if (initialBowelView) buttons[3].focus();
+
+    // A failed or pending access check leaves no tab or search result.
+    return function setCycle(open) {
+      if (Boolean(open) === Boolean(openCycle)) return;
+      openCycle = open;
+      if (open) {
+        addTab('Cycle').dataset.cycleTab = '';
+      } else {
+        const tab = buttons.pop();
+        tab.remove();
+        if (tab.getAttribute('aria-selected') === 'true') select(0);
+      }
+      onTabsChanged?.();
+    };
   }
 
   // The pinned release supplies this route's HTML. Optional loading keeps
@@ -1139,8 +1326,8 @@
     return { dates, snapshot: read(client.rpc('get_my_client_progress', { p_days: program ? 7 : 30, ...dates })) };
   }
 
-  function mount({ root, client, contactId, isCurrent: sessionCurrent, usesPageHeader, initialPhotoView = false, photoIntake = false,
-    program = false, initialBowelView = false, overview = summary(client, program) },
+  function mount({ root, client, contactId, userId, isCurrent: sessionCurrent, usesPageHeader, initialPhotoView = false, photoIntake = false,
+    program = false, initialBowelView = false, onTabsChanged, overview = summary(client, program) },
     { measurementSaved = false, checkinSaved = false, initialTab = 0, bowelDay, bowelReceipt } = {}) {
     unmount();
     const document = root.ownerDocument;
@@ -1177,8 +1364,9 @@
       additionalMeasurements: read(optionalReadings).then(rows => Array.isArray(rows) ? rows : null),
       checkin: read(client.rpc('get_my_weekly_progress_checkin', { p_time_zone: dates.p_time_zone }))
     };
-    const pageOptions = { root, client, contactId, isCurrent: sessionCurrent, usesPageHeader, photoIntake, program };
+    const pageOptions = { root, client, contactId, userId, isCurrent: sessionCurrent, usesPageHeader, photoIntake, program, onTabsChanged };
     const isCurrent = () => currentProgress?.refresh === refresh && sessionCurrent();
+    if (usesPageHeader && !program) pending.biometrics = biometrics(client, day, isCurrent).catch(() => null);
     // Intake is optional on TEST. Only Metrics uses height, once per member view.
     let heightRequest;
     async function loadHeight() {
@@ -1208,7 +1396,21 @@
       });
       return true;
     }
-    currentProgress = { refresh, clear: () => bowel?.clear?.() };
+    let setCycle;
+    let cycleCheck = 0;
+    function hideCycle() {
+      cycleCheck++;
+      setCycle?.(null);
+    }
+    async function checkCycle() {
+      if (!usesPageHeader || !window.RVAMemberCycle || !setCycle || !isCurrent()) return;
+      const check = ++cycleCheck;
+      const allowed = await read(client.rpc('my_cycle_available', { p_expected_contact_id: contactId }));
+      if (!isCurrent() || check !== cycleCheck) return;
+      if (allowed !== true) return hideCycle();
+      setCycle(() => window.RVAMemberCycle.open({ document, client, contactId, today: day, isCurrent, hideCycle }));
+    }
+    currentProgress = { refresh, checkCycle, hideCycle, clear: () => bowel?.clear?.() };
     async function recordMeasurement(metricKey, value, activeTab) {
       if (!isCurrent() || !measurementFields.has(metricKey)) return 'inactive';
       try {
@@ -1250,8 +1452,9 @@
 
     snapshot.then(data => {
       if (!isCurrent()) return;
-      render(root, { ...data }, {
-        pending, isCurrent, loadHistory,
+      setCycle = render(root, { ...data }, {
+        pending, isCurrent, loadHistory, onTabsChanged,
+        loadDetox: userId ? () => detoxHistory(client, contactId, userId, data?.start_date, data?.end_date, isCurrent) : undefined,
         headingLevel: usesPageHeader ? 1 : 2, usesPageHeader, measurementSaved, recordMeasurement, submitCheckin, checkinSaved, initialTab,
         initialPhotoView, program, initialBowelView, loadHeight,
         openBowelLog() {
@@ -1266,6 +1469,7 @@
         loadPhotos: card => showPhotos(card, client, contactId, isCurrent),
         uploadPhoto: photoIntake ? (body, requestId) => sendIntakePhoto(client, isCurrent, body, requestId) : undefined
       });
+      void checkCycle();
       root.querySelector('.rva-progress')?.addEventListener('input', event => {
         if (!bowel?.card.contains(event.target) && event.target.closest('form') && event.target.type !== 'file') draft = true;
       });
@@ -1279,5 +1483,9 @@
     });
   }
 
-  window.RVAClientProgress = Object.freeze({ render, mount, unmount, summary });
+  window.RVAClientProgress = Object.freeze({
+    render, mount, unmount, summary,
+    checkCycle: () => currentProgress?.checkCycle(),
+    hideCycle: () => currentProgress?.hideCycle()
+  });
 })();

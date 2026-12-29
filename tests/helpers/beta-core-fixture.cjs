@@ -19,7 +19,7 @@ function installBetaFixture(w){
  },seq:0};
  function query(table){
   const call={table,op:'select',filters:[],payload:null,single:false};
-  const q={select(){return q;},eq(k,v){call.filters.push([k,v]);return q;},ilike(k,v){call.filters.push([k,v.replace(/\\([\\%_])/g,'$1')]);return q;},not(){return q;},in(){return q;},order(){return q;},limit(){return q;},is(){return q;},gte(){return q;},lte(){return q;},single(){call.single=true;return q;},maybeSingle(){call.single=true;return q;},insert(p){call.op='insert';call.payload=p;return q;},upsert(p){call.op='upsert';call.payload=p;return q;},update(p){call.op='update';call.payload=p;return q;},delete(){call.op='delete';return q;},then(resolve,reject){
+  const q={select(){return q;},eq(k,v){call.filters.push([k,v]);return q;},ilike(k,v){call.filters.push([k,v.replace(/\\([\\%_])/g,'$1')]);return q;},not(){return q;},in(){return q;},order(){return q;},limit(){return q;},range(start,end){call.range=[start,end];return q;},is(){return q;},gte(){return q;},lte(){return q;},single(){call.single=true;return q;},maybeSingle(){call.single=true;return q;},insert(p){call.op='insert';call.payload=p;return q;},upsert(p){call.op='upsert';call.payload=p;return q;},update(p){call.op='update';call.payload=p;return q;},delete(){call.op='delete';return q;},then(resolve,reject){
    state.calls.push(clone(call));
    const run=()=>{
     if(state.overrides[table])return typeof state.overrides[table]==='function'?state.overrides[table](clone(call)):state.overrides[table];
@@ -27,6 +27,7 @@ function installBetaFixture(w){
     if(['insert','upsert'].includes(call.op)){rows=(Array.isArray(call.payload)?call.payload:[call.payload]).map(p=>({id:'synthetic-'+(++state.seq),updated_at:stamp,...clone(p)}));state.tables[table]=[...stored,...rows];}
     if(call.op==='update')rows.forEach(row=>Object.assign(row,clone(call.payload)));
     if(call.op==='delete')state.tables[table]=stored.filter(row=>!matches(row));
+    if(call.range)rows=rows.slice(call.range[0],call.range[1]+1);
     return {data:clone(call.single?rows[0]||null:rows),error:null};
    };return Promise.resolve().then(run).then(resolve,reject);
   }};return q;

@@ -1,7 +1,7 @@
 import { element, notice, start, tabs } from '../walkthrough-display/page.mjs';
-import { renderFeed, renderGroups } from './feed-groups.mjs?v=4';
+import { renderFeed, renderGroups } from './feed-groups.mjs?v=5';
 import { loadChallengeCards, showChallengeCards } from './challenges.mjs';
-import { canPublish, ownLikes, postComposer } from './actions.mjs?v=2';
+import { canPublish, ownLikes, postComposer, readVisiblePhotos } from './actions.mjs?v=3';
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const feedColumns = 'post_id,space_id,title,body,pinned,created_at,author_user_id,author_name,space_name,post_type,reaction_count,comment_count';
@@ -44,16 +44,6 @@ async function mediaForPosts(client, rows) {
   const links = new Map((challenge.error ? [] : challenge.data || []).filter(row => uuid.test(row.enrollment_id))
     .map(row => [row.challenge_id, '/member/challenges/?' + new URLSearchParams({ enrollment: row.enrollment_id })]));
   return { details, links };
-}
-
-async function readVisiblePhotos(client, authorIds) {
-  // The photo service independently checks every author. A Community roster
-  // entry or a visible post on its own never grants access to a private photo.
-  try {
-    return await window.RVAProfilePhoto?.getVisible(client, authorIds) ?? new Map();
-  } catch {
-    return new Map();
-  }
 }
 
 async function enrichGroups(client, rows) {

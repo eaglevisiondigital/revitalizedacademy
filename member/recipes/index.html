@@ -14,7 +14,7 @@
   <script defer src="/member/navigation/member-dock.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
   <script defer src="/member/recipe-photography.js?v=4"></script>
-  <script defer src="/member/member-recipes.js?v=method-20261215"></script>
+  <script defer src="/member/member-recipes.js?v=nutrition-20261222"></script>
   <link rel="stylesheet" href="/member/navigation/member-dock.css">
 </head>
 <body class="rva-client rm-recipes-page">
@@ -32,32 +32,7 @@
     <a id="recipes-sign-in" href="/member/" hidden>Go to member sign-in</a>
     <button type="button" id="recipes-access-retry" hidden>Try again</button>
 
-    <section id="rm-recipes-card" class="rm-recipes-card" aria-labelledby="rm-recipes-title" hidden>
-      <div class="rm-recipes-toolbar">
-        <div class="rm-recipes-searchbox">
-          <input id="rm-recipes-search" type="search" placeholder="Search recipes…" aria-label="Search recipes">
-        </div>
-        <div id="rm-recipes-filter" class="rm-recipes-filters" role="group" aria-label="Filter recipes by meal type">
-          <button type="button" aria-pressed="true" data-meal-type="all">All</button>
-          <button type="button" aria-pressed="false" data-meal-type="breakfast">Breakfast</button>
-          <button type="button" aria-pressed="false" data-meal-type="lunch">Lunch</button>
-          <button type="button" aria-pressed="false" data-meal-type="dinner">Dinner</button>
-        </div>
-      </div>
-      <p id="rm-recipes-status" class="rm-recipes-status" role="status"></p>
-      <div id="rm-recipes-list" class="rm-recipes-list"></div>
-      <button id="rm-recipes-refresh" class="rm-recipes-refresh" type="button" hidden>Refresh recipes</button>
-    </section>
-
-    <div id="rm-recipe-detail-shade" class="rm-recipe-detail-shade" aria-hidden="true" hidden></div>
-    <dialog id="rm-recipe-detail-modal" class="rm-recipe-detail-dialog" aria-labelledby="rm-recipe-detail-title">
-      <div class="rm-recipe-detail-head">
-        <h2 id="rm-recipe-detail-title" tabindex="-1">Recipe</h2>
-        <button type="button" class="rm-recipe-detail-close" data-recipe-detail-close aria-label="Close recipe" autofocus>×</button>
-      </div>
-      <p id="rm-recipe-detail-status" class="rm-recipes-status" role="status"></p>
-      <div id="rm-recipe-detail-content" class="rm-recipe-detail-content"></div>
-    </dialog>
+    <section id="rm-recipes-card" class="rm-recipes-card" aria-labelledby="rm-recipes-title" hidden></section>
   </main>
   <nav class="rva-client-nav" aria-label="Member navigation" data-rva-dock="more"></nav>
   <dialog id="recipe-sections" aria-labelledby="recipe-sections-title">

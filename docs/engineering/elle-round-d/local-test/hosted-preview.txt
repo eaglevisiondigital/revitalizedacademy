@@ -1,0 +1,14 @@
+Hosted preview · BLOCKED
+
+DT requested one new confirmation on this round. The requested restricted host list contained only deploy-preview-428--revitalizedacademy.netlify.app, app.netlify.com and api.netlify.com, with no presets. There was no further grant request.
+
+The tool returned the following message while waiting for that single request.
+
+“The exec runtime was replaced. Stored values and running cells were lost. Prior external tool operations may have completed; inspect their results before retrying. You may continue with a fresh exec call.”
+
+That message did not confirm approval or rejection. The running computer still reported an enforced network policy at revision 1, with the preview hostname absent. A direct connection check from that computer to https://deploy-preview-428--revitalizedacademy.netlify.app/portal/ returned
+
+curl: (56) CONNECT tunnel failed, response 403
+HTTP 000
+
+The proxy rejected the connection before the application could return an HTTP response. No hosted sign-in or hosted screenshot was possible. The earlier browser error was “net::ERR_TUNNEL_CONNECTION_FAILED”. The two prior confirmation attempts each returned “The confirmation did not complete. No settings changed.” Those previous messages are distinct from this round’s interrupted confirmation.

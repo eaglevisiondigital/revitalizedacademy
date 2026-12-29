@@ -162,3 +162,31 @@ test('Article authoring rejects empty text and loses write access on permission 
   assert.match(find('#program-content-list').textContent,/permission is required/);
   assert.equal(find('#program-content-list button'),null);
 });
+
+test('Core Content shows tagged posts and articles privately alongside assigned resources', async t => {
+  const rows = Array.from({length:11}, (_,i) => ({
+    id:i, tagged_at:article(i).published_at,
+    ...(i ? {article_id:article(i).id,title:article(i).title} : {post_body:'<b>Meet at 9</b>'}),
+  }));
+  const {doc,calls,signOut} = await learn(t, {
+    query:'?view=resources',readArticles:({table,range})=>table==='my_resources'
+      ? {data:[{title:'Class notes',resource_url:'https://example.invalid/notes'}]}
+      : {data:rows.slice(range[0],range[1]+1)}
+  });
+  const feed = doc.querySelector('#coach-content-feed');
+  assert.deepEqual(calls.map(c=>c.table),['my_coach_content','my_resources']);
+  assert.deepEqual(calls[0].order,[['tagged_at',false],['id',false]]);
+  assert.match(doc.querySelector('#course-catalog').textContent,/Class notes/);
+  assert.equal(feed.querySelector('.coach-post-body').textContent,rows[0].post_body);
+  assert.equal(feed.querySelector('b'),null);
+  assert.equal(feed.querySelector('a').href,route+'?view=articles&article='+article(1).id);
+  assert.equal(feed.querySelectorAll('article').length,10);
+  feed.querySelector('button').click();
+  await tick();
+  assert.equal(feed.querySelectorAll('article').length,11);
+  signOut();
+  assert.equal(doc.querySelector('#coach-content-feed'),null);
+  const trial = await learn(t,{trial:true,query:'?view=resources'});
+  assert.equal(trial.doc.querySelector('#coach-content-feed'),null);
+  assert.deepEqual(trial.calls,[]);
+});

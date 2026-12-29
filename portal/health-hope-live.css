@@ -548,7 +548,12 @@
 #hhl-groups label {display: grid; min-width: 0; gap: 6px; font-weight: 700; font-size: 13px}
 #hhl-groups .field {width: 100%; margin: 0; min-height: 40px; font-size: 14px; font-weight: 400}
 #hhl-create-group {padding-bottom: 16px; border-bottom: 1px solid var(--line); margin-bottom: 16px}
-#hhl-group-links {color: var(--muted); margin: 6px 0 14px}
+#hhl-groups #hhl-create-group:has(label + label:not([hidden])) {
+  grid-template-columns: repeat(2, minmax(0,1fr)) auto;
+}
+#hhl-group-links {margin: 14px 0; font-size: 13px}
+#hhl-group-links p {color: var(--muted); margin: 0}
+#hhl-group-links > div {border-left: 3px solid var(--green); padding-left: 10px; margin-top: 8px}
 .hhl-group-lists {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -572,6 +577,7 @@
   #hhl-groups .dialog-inner {padding: 12px}
   #hhl-groups .field {font-size: 16px}
   #hhl-create-group {margin-bottom: 8px; padding-bottom: 8px}
+  #hhl-groups #hhl-create-group:has(label + label:not([hidden])) {grid-template-columns: minmax(0,1fr)}
   #hhl-groups p {margin-block: 8px}
   .hhl-group-lists, #hhl-class-group {grid-template-columns: minmax(0,1fr); gap: 8px}
   .hhl-group-lists {margin-top: 8px}

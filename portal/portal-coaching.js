@@ -68,6 +68,7 @@
   }
 
   function closeModal() {
+    resetDelivery();
     clearHabitCheckins();
     clearWeeklyCheckins();
     if (habitEdit) resetHabitForm();
@@ -190,7 +191,7 @@
       client.from("client_assignments").select("*").eq("contact_id", contactId).order("created_at", { ascending: false }),
       client.from("progress_entries").select("*").eq("contact_id", contactId).order("recorded_at", { ascending: false }).limit(20),
       client.from("progress_metric_catalog").select("*").eq("active", true).order("display_order"),
-      client.from("coaching_sessions").select("*").eq("contact_id", contactId).order("scheduled_start", { ascending: false }).limit(15),
+      client.from("staff_coaching_sessions").select("*").eq("contact_id", contactId).order("scheduled_start", { ascending: false }).limit(15),
       client.from("coaching_session_notes").select("*").eq("contact_id", contactId).order("created_at", { ascending: false }).limit(20),
       client.from("admin_coach_capacity").select("*")
     ]);
@@ -648,6 +649,12 @@
       ].filter(Boolean).join(" · ");
       item.append(meta);
 
+      if (row.secondary_email) {
+        const email = document.createElement("p");
+        email.textContent = "Second email: " + row.secondary_email;
+        item.append(email);
+      }
+
       if (row.client_agenda) {
         const p = document.createElement("p");
         p.textContent = row.client_agenda;
@@ -724,8 +731,117 @@
     });
   }
 
+  let deliveryVersion = 0;
+  let contentRequest = 0;
+  let searchTimer;
+
+  function canDeliver() {
+    return !permissionsRefreshing && contact?.id && access?.status === "active" &&
+      membership?.status === "active" && !access.needs_onboarding_claim &&
+      portal.hasPermission("coaching.view") && portal.hasPermission("coaching.manage");
+  }
+
+  function resetDelivery() {
+    deliveryVersion++;
+    clearTimeout(searchTimer);
+    el("coach-delivery").classList.add("hidden");
+    el("coach-ping-form").reset();
+    el("coach-content-form").reset();
+    el("coach-content-item").replaceChildren();
+    el("coach-ping-recipient").textContent = "";
+    el("coach-content-recipient").textContent = "";
+    el("coach-ping-submit").disabled = false;
+    el("coach-content-submit").disabled = true;
+    el("coach-content-search").disabled = false;
+    el("coach-content-item").disabled = false;
+    el("coach-ping-message").disabled = false;
+    setStatus("coach-ping-status", "");
+    setStatus("coach-content-status", "");
+  }
+
+  function deliveryCurrent() {
+    const version = deliveryVersion;
+    const current = captureContact();
+    return () => version === deliveryVersion && current() && canDeliver();
+  }
+
+  function findContent(delay = 0) {
+    if (!canDeliver()) return;
+    clearTimeout(searchTimer);
+    const current = deliveryCurrent();
+    const request = ++contentRequest;
+    const select = el("coach-content-item");
+    select.replaceChildren(new Option("Loading…", ""));
+    el("coach-content-submit").disabled = true;
+    setStatus("coach-content-status", "");
+    searchTimer = setTimeout(async () => {
+      if (!current() || request !== contentRequest) return;
+      try {
+        const { data, error } = await client.rpc("coach_core_content", {
+          p_contact_id: contact.id, p_search: el("coach-content-search").value.trim()
+        });
+        if (!current() || request !== contentRequest) return;
+        if (error || !Array.isArray(data)) throw Error();
+        select.replaceChildren(new Option(data.length ? "Choose a post or article" : "No matches", ""));
+        for (const row of data) {
+          const label = row.kind === "post" ? "Post" : "Article";
+          select.append(new Option(label + " · " + row.title + " · " + portal.formatDate(row.published_at), row.kind + ":" + row.item_id));
+        }
+        if (data.length === 100) setStatus("coach-content-status", "Showing 100 matches. Enter a title to narrow the list.");
+        el("coach-content-submit").disabled = !data.length;
+      } catch {
+        if (!current() || request !== contentRequest) return;
+        select.replaceChildren(new Option("Unavailable", ""));
+        setStatus("coach-content-status", "Could not load posts and articles. Search again to retry.", "error");
+      }
+    }, delay);
+  }
+
+  function showDelivery() {
+    if (!canDeliver()) return resetDelivery();
+    if (!el("coach-delivery").classList.contains("hidden")) return;
+    const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ") || "this client";
+    el("coach-ping-recipient").textContent = "Send a reminder to " + name;
+    el("coach-content-recipient").textContent = "Tag " + name;
+    el("coach-delivery").classList.remove("hidden");
+    findContent();
+  }
+
+  async function deliver(event) {
+    event.preventDefault();
+    const ping = event.currentTarget.id === "coach-ping-form";
+    const prefix = ping ? "coach-ping-" : "coach-content-";
+    const submit = el(prefix + "submit");
+    if (!canDeliver() || submit.disabled) return;
+    const message = el("coach-ping-message").value.trim();
+    const [kind, id] = el("coach-content-item").value.split(":");
+    if (ping ? !message : !id) {
+      setStatus(prefix + "status", ping ? "Enter a message." : "Choose a post or article.", "error");
+      return;
+    }
+    const current = deliveryCurrent();
+    const controls = Array.from(event.currentTarget.elements);
+    controls.forEach(control => { control.disabled = true; });
+    setStatus(prefix + "status", "Saving…");
+    try {
+      const result = ping
+        ? await client.rpc("send_coach_ping", {p_contact_id: contact.id, p_message: message})
+        : await client.rpc("tag_core_content", {p_contact_id: contact.id, p_kind: kind, p_item_id: id});
+      if (!current()) return;
+      if (result.error) throw result.error;
+      if (ping) el("coach-ping-message").value = "";
+      setStatus(prefix + "status", ping ? "Ping sent." : "Added to Core Content.", "success");
+    } catch {
+      if (current()) setStatus(prefix + "status", "Could not confirm the save. Check this client’s access and try again.", "error");
+    } finally {
+      if (current()) controls.forEach(control => { control.disabled = false; });
+    }
+  }
+
   function renderManager() {
     if (!membership) return;
+
+    showDelivery();
 
     el("coaching-habit-form").classList.toggle("hidden", !portal.hasPermission("coaching.manage"));
     populateCoachSelect(el("coaching-primary-coach"), membership.assigned_coach_id || "");
@@ -1007,11 +1123,14 @@
     }
   }
 
-  async function saveSession(row, retry, current) {
+  async function saveSession(row, secondary, retry, current) {
     // A write may commit even if its HTTP response never arrives. Reserve the
     // last 3s of the 15s deadline for one read, never a second insert.
-    const result = await bookingRequest(12000, signal =>
-      client.from("coaching_sessions").insert(row).select().abortSignal(signal).single()
+    const result = await bookingRequest(12000, signal => secondary
+      ? client.rpc("save_contact_appointment", {
+          p_item_type: "coaching_session", p_booking: row, p_secondary_email: secondary
+        }).abortSignal(signal)
+      : client.from("coaching_sessions").insert(row).select().abortSignal(signal).single()
     ).catch(() => null);
     if (result?.data?.id === row.id && !result.error) return result;
     if (result?.error?.code && !(retry && result.error.code === "23505")) return result;
@@ -1019,13 +1138,13 @@
 
     setStatus("coaching-session-status", "Checking whether this session was saved…");
     const { data, error } = await bookingRequest(3000, signal =>
-      client.from("coaching_sessions").select("*")
+      client.from(secondary ? "staff_coaching_sessions" : "coaching_sessions").select("*")
         .eq("id", row.id).eq("contact_id", row.contact_id).eq("created_by", row.created_by)
         .abortSignal(signal).maybeSingle()
     );
     if (error || data?.id !== row.id || data.status !== "scheduled" ||
         data.contact_id !== row.contact_id || data.created_by !== row.created_by ||
-        data.coach_user_id !== row.coach_user_id ||
+        data.coach_user_id !== row.coach_user_id || (secondary && data.secondary_email !== secondary) ||
         Date.parse(data.scheduled_start) !== Date.parse(row.scheduled_start)) {
       throw new Error("No matching session confirmation");
     }
@@ -1046,9 +1165,10 @@
       return;
     }
 
-    let meeting;
+    let meeting, secondary;
     try {
       meeting = portal.scheduling.location("coaching");
+      secondary = portal.scheduling.secondaryEmail("coaching", contact.email);
     } catch (error) {
       setStatus("coaching-session-status", error.message, "error");
       return;
@@ -1075,7 +1195,7 @@
       client_agenda: el("coaching-session-agenda").value.trim() || null,
       created_by: portal.currentUserId()
     };
-    const key = JSON.stringify(fields);
+    const key = JSON.stringify([fields, secondary]);
     const retry = pendingSession?.key === key;
     if (!retry) pendingSession = { key, id: crypto.randomUUID() };
     const id = pendingSession.id;
@@ -1083,7 +1203,7 @@
     setStatus("coaching-session-status", "Scheduling session...");
     let saved = false;
     try {
-      const { data, error } = await saveSession({ ...fields, id }, retry, current);
+      const { data, error } = await saveSession({ ...fields, id }, secondary, retry, current);
       if (!current() || !portal.hasPermission("coaching.view")) return;
       if (error?.code && error.code !== "23505") {
         const message = error.code === "23P01" ? "This coach already has a booking at that time."
@@ -1177,6 +1297,7 @@
     notes = [];
     coachCapacity = [];
     el("coaching-session-form").reset();
+    el("coaching-session-list").replaceChildren();
     el("coaching-session-form").querySelector("button[type=submit]").disabled = false;
     setStatus("coaching-session-status", "");
     el("coaching-habit-list").replaceChildren();
@@ -1199,6 +1320,7 @@
   document.addEventListener("ra:contact-closed", resetContact);
   function pauseCheckinReview() {
     permissionsRefreshing = true;
+    resetDelivery();
     clearHabitCheckins();
     clearWeeklyCheckins();
     el("coaching-habit-checkin-section").classList.add("hidden");
@@ -1213,6 +1335,7 @@
       closeModal();
       return;
     }
+    showDelivery();
     el("coaching-habit-form").classList.toggle("hidden", !portal.hasPermission("coaching.manage"));
     if (!portal.hasPermission("coaching.manage")) resetHabitForm();
     renderHabits();
@@ -1226,6 +1349,10 @@
   document.querySelectorAll("[data-coaching-close]").forEach((node) => node.addEventListener("click", closeModal));
 
   el("coaching-save-coach").addEventListener("click", saveCoach);
+  el("coach-ping-form").addEventListener("submit", deliver);
+  el("coach-content-form").addEventListener("submit", deliver);
+  el("coach-content-search").addEventListener("input", () => findContent(250));
+  el("coach-content-item").addEventListener("change", () => setStatus("coach-content-status", ""));
   el("coaching-goal-form").addEventListener("submit", addGoal);
   el("coaching-habit-form").addEventListener("submit", addHabit);
   el("coaching-habit-frequency").addEventListener("change", habitScheduleLabel);

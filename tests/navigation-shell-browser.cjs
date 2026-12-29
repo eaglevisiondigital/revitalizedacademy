@@ -17,10 +17,9 @@ const policy = headers.match(/Content-Security-Policy: (.*)/)[1];
 const sections = {
   Dashboard: [
     ['Today', 'app/', '.greeting p:text-is("Info for Today")'],
+    ['Biometrics', 'progress/', '#progress-workspace .rva-progress-weight'],
     ['Coaching', 'coaching/', '#workspace :text-is("Next Appointment")'],
-    ['Progress', 'progress/', '#progress-workspace .rva-progress-habits'],
     ['My Files', 'files/', '#rva-files-list-title'],
-    ['Messaging', 'messages/', '#messages-inbox-title'],
   ],
   'My Program': [
     ['Progress', 'progress/?section=program', '.rva-program-week .rva-progress-habits'],
@@ -28,7 +27,6 @@ const sections = {
     ['Detox', 'courses/?view=detox', '#course-workspace h1:text-is("Detox")'],
     ['Workouts', 'workouts/', '.client-workouts-featured button[data-workout-id]'],
     ['Habits', 'habits/', '#habit-list :text("Walk after lunch")'],
-    ['Recipes', 'recipes/', '#rm-recipes-list :text("Berry yogurt bowl")'],
   ],
   Community: [
     ['Feed', 'community/', '[data-walk-body] :text("walk together")'],
@@ -119,7 +117,7 @@ test('member navigation and access boundaries', async t => {
   };
   const links = new Set();
   const collect = async () => {
-    for (const href of await page.locator('#shell-menu a, .shell-dock a, #shell-more a')
+    for (const href of await page.locator('#shell-menu a, .shell-dock a, #shell-more a, .masthead .messaging, #nutrition-views a')
       .evaluateAll(as => as.map(a => a.getAttribute('href')))) links.add(href);
   };
   const viewport = width => page.setViewportSize({ width, height: width === 320 ? 568 : width === 390 ? 844 : 900 });
@@ -142,27 +140,39 @@ test('member navigation and access boundaries', async t => {
     await page.mouse.click(width - 5, 200);
     await drawer.waitFor({ state: 'hidden' });
 
+    const message = page.getByRole('link', { name: 'Messaging', exact: true });
+    const box = await message.boundingBox();
+    const bell = await page.locator('.masthead .bell').boundingBox();
+    const logo = await page.locator('.masthead img').boundingBox();
+    assert(box.width >= 44 && box.height >= 44 && logo.x + logo.width <= box.x);
+    assert(box.x + box.width <= bell.x && box.y === bell.y && bell.x + bell.width <= width);
+    if (width === 390) await capture('dashboard');
+    await collect();
+    await message.click();
+    await page.locator('#messages-inbox-title').waitFor();
+    assert.equal(page.url(), origin + '/member/messages/');
     for (const [name, actions] of Object.entries(sections)) {
       await open(name);
       await collect();
       const labels = actions.map(([label]) => label);
-      assert.deepEqual(await bar.locator(':scope > a').allTextContents(), labels.slice(0, 4));
-      assert.equal(await bar.getByRole('button').count(), Number(labels.length > 4));
+      const visible = name === 'Community' ? 4 : labels.length;
+      assert.deepEqual(await bar.locator(':scope > a').allTextContents(), labels.slice(0, visible));
+      assert.equal(await bar.getByRole('button').count(), Number(labels.length > visible));
       assert.match(await bar.innerText(), /Sample account/);
       await page.evaluate(() => document.fonts.ready);
       assert(await bar.evaluate(nav => [...nav.querySelectorAll(':scope > a, :scope > button')].every(el =>
         el.clientHeight >= 44 && el.clientWidth >= 44 && el.scrollWidth <= el.clientWidth + 1 &&
         el.scrollHeight <= el.clientHeight + 1)), name + ' controls at ' + width);
       if (width === 390 && name === 'My Program') await capture('program');
-      if (labels.length > 4) {
+      if (labels.length > visible) {
         await bar.getByRole('button', { name: 'More' }).click();
         assert.deepEqual(await more.getByRole('link').allTextContents(), labels.slice(4));
-        if (width === 390 && name === 'My Program') await capture('overflow');
+        if (width === 390) await capture('overflow');
         await page.keyboard.press('Escape');
         await more.waitFor({ state: 'hidden' });
         assert(await bar.getByRole('button').evaluate(el => el === document.activeElement));
       } else assert.equal(await more.count(), 0);
-      t.diagnostic(width + 'px · ' + name + ' → ' + labels[0] + ' · pass');
+      t.diagnostic(width + 'px · ' + name + ' → ' + labels.join(', ') + ' · pass');
     }
   }
 
@@ -172,10 +182,43 @@ test('member navigation and access boundaries', async t => {
   for (const [name, actions] of Object.entries(sections)) {
     await open(name);
     for (const [index, action] of actions.entries()) {
-      if (index >= 4) await bar.getByRole('button', { name: 'More' }).click();
-      await (index >= 4 ? more : bar).getByRole('link', { name: action[0], exact: true }).click();
+      const overflow = name === 'Community' && index >= 4;
+      if (overflow) await bar.getByRole('button', { name: 'More' }).click();
+      await (overflow ? more : bar).getByRole('link', { name: action[0], exact: true }).click();
       await ready(name, action);
       if (name === 'Dashboard') assert.equal(await page.locator('.rva-quick-track').count(), 0);
+      if (action[0] === 'Biometrics') {
+        assert.equal(await page.locator('.progress-page-header h1').textContent(), 'Biometrics');
+        await page.locator('.rva-progress-weight details').waitFor();
+        await page.getByRole('tab', { name: 'Metrics' }).click();
+        const heading = page.locator('.rva-progress-health-history .rva-progress-card-heading h2');
+        assert.equal(await heading.textContent(), 'How healthy did you feel this week?');
+      }
+      if (action[0] === 'Progress') {
+        assert.equal(await page.locator('.progress-page-header h1').textContent(), 'Progress');
+        await page.locator('.rva-quick-track a[href="/member/nutrition/?action=meal"]').waitFor();
+        await page.locator('.rva-program-week a[href="/member/habits/"]').waitFor();
+      }
+      if (action[0] === 'Nutrition') {
+        assert.equal(await page.locator('[data-nutrition=bowel], [data-bowel]').count(), 0);
+        assert.doesNotMatch(await page.locator('main').innerText(), /bowel movement/i);
+        await collect();
+        await page.locator('#nutrition-views').getByRole('link', { name: 'Recipes' }).click();
+        await ready(name, ['Nutrition', 'nutrition/?view=recipes', '#rm-recipes-list :text("Berry yogurt bowl")']);
+        if (proof) await capture('recipes');
+        await page.getByRole('link', { name: 'View recipe: Berry yogurt bowl' }).click();
+        const dialog = page.locator('#rm-recipe-detail-modal[open]');
+        await dialog.waitFor();
+        await page.locator('#rm-recipe-detail-content > *').first().waitFor();
+        await viewport(320);
+        const recipeBox = await dialog.boundingBox();
+        assert(recipeBox.y + recipeBox.height <= (await bar.boundingBox()).y, 'recipe above dock');
+        await viewport(390);
+        await page.getByRole('button', { name: 'Close recipe' }).click();
+        await page.waitForURL(origin + '/member/nutrition/?view=recipes');
+        await page.locator('#nutrition-views').getByRole('link', { name: 'Meal Plans' }).click();
+        await ready(name, action);
+      }
       t.diagnostic(name + ' → ' + action[0] + ' · ' + action[1] + ' · pass');
     }
     await open(name);
@@ -216,9 +259,11 @@ test('member navigation and access boundaries', async t => {
 
   // Preserve all original dock destinations, including their hashes/filters.
   for (const route of ['app/', 'community/', 'events/', 'program-library/', 'ai-coach/', 'courses/?view=mine',
-    'coaching/', 'refuel/', 'nutrition/', 'recipes/', 'workouts/', 'courses/', 'progress/', 'habits/', 'challenges/',
+    'coaching/', 'refuel/', 'nutrition/', 'nutrition/?view=recipes', 'workouts/', 'courses/', 'progress/', 'habits/', 'challenges/',
     'roadmap/', 'messages/', 'files/', 'ambassador/', 'share-graphics/', 'family/', 'account/#notifications',
     'account/#billing', 'help/', '']) assert(links.has('/member/' + route), route);
+  await page.goto(origin + '/member/recipes/');
+  await ready('My Program', ['Nutrition', 'recipes/', '#rm-recipes-list :text("Berry yogurt bowl")']);
   assert(links.has('/portal/'));
   for (const href of links) {
     const url = new URL(href, origin);

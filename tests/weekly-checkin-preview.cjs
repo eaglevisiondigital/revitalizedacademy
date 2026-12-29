@@ -178,3 +178,140 @@ test('draft 420 builds only the TEST member preview and accepts only its own two
   }
   for (const file of ['portal', 'scripts', 'netlify', 'supabase']) assert(!fs.existsSync(path.join(out, file)));
 });
+
+test('Round B keeps the member review on its own TEST hosts and out of production', async t => {
+  const { build: site } = require('../scripts/build-site.cjs');
+  const { previewConfig, receiptFile } = require('../scripts/staging/round-preview/build.cjs');
+  const env = {
+    NETLIFY: 'true', CONTEXT: 'deploy-preview', SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
+    HEAD: 'codex/rva-round-b-20261222', REVIEW_ID: '9999', COMMIT_REF: config.commit,
+    DEPLOY_PRIME_URL: 'https://deploy-preview-9999--revitalizedacademy.netlify.app',
+    DEPLOY_ID: 'a'.repeat(24), DEPLOY_URL: draft, RVA_R12_PREVIEW_PUBLISHABLE_KEY: config.publishableKey,
+  };
+  assert.equal(receiptFile(env), 'round-b.json');
+  assert.equal(receiptFile({ BRANCH: 'codex/rva-round-a-20261222' }), 'round-a.json');
+  const c = previewConfig(env);
+  assert.equal(c.projectRef, projectRef);
+  assert.equal(c.environment, 'staging');
+  assert.equal(c.paymentMode, 'synthetic');
+  assert.deepEqual(c.allowedOrigins, [env.DEPLOY_PRIME_URL, draft]);
+  for (const change of [{ HEAD: 'main' }, { CONTEXT: 'production' }, { SITE_ID: '' }, { REVIEW_ID: '425' },
+    { COMMIT_REF: '' }, { DEPLOY_URL: invalidHosts[0] }, { DEPLOY_PRIME_URL: invalidHosts[0] },
+    { RVA_R12_PREVIEW_PUBLISHABLE_KEY: 'sb_secret_fixture' }]) {
+    assert.throws(() => previewConfig({ ...env, ...change }));
+  }
+  const out = output(t);
+  await assert.rejects(site({ ...env, RVA_R12_PREVIEW_PUBLISHABLE_KEY: '' }, out), /TEST publishable key/);
+  assert(!fs.existsSync(out));
+});
+
+const originalD = 'codex/rva-elle-round-d-20261222';
+const successorD = 'codex/rva-elle-test-followup-20261227';
+const rounds = [[originalD, '428'], [successorD, '9102'], [successorD, '9103']];
+const previewOrigin = number => 'https://deploy-preview-' + number + '--revitalizedacademy.netlify.app';
+
+test('Round D previews accept only the original and follow-up PRs in isolated TEST', async t => {
+  const { build: site } = require('../scripts/build-site.cjs');
+  const { previewConfig, receiptFile } = require('../scripts/staging/round-preview/build.cjs');
+  const out = output(t);
+  for (const [branch, review] of rounds) {
+    const env = {
+      NETLIFY:'true', CONTEXT:'deploy-preview', SITE_ID:'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
+      PULL_REQUEST:'true', HEAD:branch, BRANCH:'pull/' + review + '/head', REVIEW_ID:review,
+      COMMIT_REF:config.commit, DEPLOY_PRIME_URL:previewOrigin(review), DEPLOY_ID:'a'.repeat(24),
+      DEPLOY_URL:draft, RVA_R12_PREVIEW_PUBLISHABLE_KEY:config.publishableKey
+    };
+    for (const refs of [{}, {HEAD:undefined, BRANCH:branch}, {HEAD:branch, BRANCH:branch}]) {
+      const input = {...env,...refs};
+      assert.equal(receiptFile(input), 'round-d.json');
+      const c = previewConfig(input);
+      assert.equal(c.environment, 'staging');
+      assert.equal(c.projectRef, projectRef);
+      assert.equal(c.paymentMode, 'synthetic');
+      assert.deepEqual(c.allowedOrigins, [env.DEPLOY_PRIME_URL, draft]);
+    }
+    const wrong = branch === originalD ? '9102' : '428';
+    for (const change of [
+      {NETLIFY:'false'}, {PULL_REQUEST:'false'}, {PULL_REQUEST:undefined}, {CONTEXT:'production'},
+      {CONTEXT:'branch-deploy'}, {HEAD:'main',BRANCH:branch}, {BRANCH:'pull/9999/head'}, {SITE_ID:''},
+      {REVIEW_ID:wrong,BRANCH:branch,DEPLOY_PRIME_URL:previewOrigin(wrong)},
+      {REVIEW_ID:'0'}, {COMMIT_REF:''}, {DEPLOY_URL:'https://revitalizedacademy.com'},
+      {DEPLOY_PRIME_URL:previewOrigin('9999')}, {RVA_R12_PREVIEW_PUBLISHABLE_KEY:'sb_secret_fixture'}
+    ]) {
+      const denied = {...env,...change};
+      assert.throws(() => previewConfig(denied));
+      await assert.rejects(site(denied,out));
+      assert(!fs.existsSync(out));
+    }
+  }
+  assert.equal(receiptFile({HEAD:successorD + '-other'}), undefined);
+});
+
+test('Round D browser jobs require a same-repository open draft against Round C at the event SHA', () => {
+  const { checkDraft } = require('../scripts/staging/round-preview/round-d.cjs');
+  const repo = {full_name:'eaglevisiondigital/revitalizedacademy'};
+  const base = {repo,ref:'codex/rva-round-c-20261222'};
+  for (const [branch, review] of rounds) {
+    const env = {
+      GITHUB_ACTIONS:'true', GITHUB_EVENT_NAME:'pull_request', GITHUB_REPOSITORY:repo.full_name,
+      REVIEW_ID:review, EXPECTED_COMMIT:config.commit
+    };
+    const head = {repo,ref:branch,sha:config.commit};
+    const pr = {draft:true,state:'open',number:Number(review),base,head};
+    checkDraft(env,pr);
+    for (const patch of [
+      {draft:false}, {state:'closed'}, {base:{...base,ref:'main'}}, {head:{...head,repo:{full_name:'fork'}}},
+      {head:{...head,sha:'a'.repeat(40)}}, {head:{...head,ref:'main'}}, {number:9000},
+      {head:{...head,ref:branch === originalD ? successorD : originalD}}
+    ]) assert.throws(() => checkDraft(env,{...pr,...patch}));
+    for (const patch of [{GITHUB_ACTIONS:'false'}, {GITHUB_EVENT_NAME:'push'}, {GITHUB_REPOSITORY:'fork'}]) {
+      assert.throws(() => checkDraft({...env,...patch},pr));
+    }
+  }
+});
+
+test('Round D smoke assets stay local and match the reviewed browser sources', t => {
+  const {smokeBuild, localOrigin} = require('../scripts/staging/round-preview/round-d-check.cjs');
+  const files = smokeBuild(config.commit);
+  t.after(files.close);
+  const asset = file => files.asset(new URL(file,localOrigin));
+  const receipt = JSON.parse(fs.readFileSync(asset('/weekly-build.json'),'utf8'));
+  assert.deepEqual(receipt, {commit:config.commit,projectRef});
+  assert.match(fs.readFileSync(asset('/portal/'),'utf8'), /id="calendar-frequency"/);
+  assert.match(fs.readFileSync(asset('/member/progress/?section=program'),'utf8'), /progress\/cycle\.js/);
+  for (const file of ['portal/portal-team-calendar.js','portal/portal-coaching.js',
+    'member/progress/cycle.js','member/progress/page.js','member/progress/progress.js']) {
+    assert(fs.readFileSync(asset('/'+file)).equals(fs.readFileSync(path.join(__dirname,'..',file))));
+  }
+  for (const route of ['/round-d.json','/supabase/functions/notification-delivery/index.ts',
+    '/../../package.json',previewOrigin('428')+'/portal/','https://revitalizedacademy.com/portal/']) {
+    assert.equal(asset(route), null);
+  }
+});
+
+test('Round D labels a missing preview and rejects a stale, redirected or mismatched build', async () => {
+  const {previewAvailable} = require('../scripts/staging/round-preview/round-d-check.cjs');
+  const repo = {full_name:'eaglevisiondigital/revitalizedacademy'};
+  const env = {GITHUB_ACTIONS:'true', GITHUB_EVENT_NAME:'pull_request', GITHUB_REPOSITORY:repo.full_name,
+    REVIEW_ID:'9102', EXPECTED_COMMIT:config.commit};
+  const event = {pull_request:{draft:true,state:'open',number:9102,
+    base:{repo,ref:'codex/rva-round-c-20261222'},head:{repo,ref:successorD,sha:config.commit}}};
+  let calls = 0;
+  async function probe(response) {
+    calls = 0;
+    return previewAvailable(env,event,async (url,options) => {
+      assert.equal(url,previewOrigin(env.REVIEW_ID)+'/round-d.json');
+      assert.equal(options.redirect,'error');
+      calls++;
+      return response(calls);
+    },async()=>{});
+  }
+  const missing = () => new Response(null,{status:404});
+  assert.equal(await probe(missing),false);
+  assert.equal(calls,10);
+  assert.equal(await probe(n => n<3?missing():Response.json({commit:config.commit,projectRef})),true);
+  assert.equal(calls,3);
+  await assert.rejects(probe(()=>Response.json({commit:'0'.repeat(40),projectRef})),/matching deployment/);
+  await assert.rejects(probe(()=>Response.json({commit:config.commit,projectRef:'other'})),/Unexpected Round D/);
+  for(const status of [301,403,500]) await assert.rejects(probe(()=>new Response(null,{status})));
+});

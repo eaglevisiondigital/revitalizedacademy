@@ -1,0 +1,474 @@
+{
+  "label": "LOCAL DRAFT ONLY. Real Supabase TEST sign-in. Draft data executed by a local test adapter against disposable PostgreSQL.",
+  "started": "2026-12-26T20:14:08.605Z",
+  "origin": "http://127.0.0.1:4199",
+  "project": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "commit": "2a5de4b82db55472800f7b30d44a15f03aa73589",
+  "sourceChecks": [
+    "portal/portal-team-calendar.js",
+    "portal/portal-team-calendar.css",
+    "portal/portal.js",
+    "member/progress/cycle.js",
+    "member/progress/page.js",
+    "member/progress/progress.js",
+    "member/progress/weekly-checkin.css"
+  ],
+  "coach": {
+    "role": "coach",
+    "started": "2026-12-26T20:14:11.761Z",
+    "auth": [
+      [
+        "2026-12-26T20:14:16.696Z",
+        "POST",
+        "/auth/v1/verify",
+        200
+      ],
+      [
+        "2026-12-26T20:14:16.826Z",
+        "GET",
+        "/auth/v1/user",
+        200
+      ],
+      [
+        "2026-12-26T20:14:27.358Z",
+        "POST",
+        "/auth/v1/logout",
+        204
+      ]
+    ],
+    "checks": {
+      "staffBadge": "Coach",
+      "invalidAndDuplicateEmailRejected": true,
+      "dailyInclusiveEndDate": "2028-05-12",
+      "weeklyInclusiveEndDate": "2028-06-21",
+      "biweeklyInclusiveEndDate": "2028-08-02",
+      "saved": [
+        {
+          "frequency": "daily",
+          "n": 1,
+          "starts": "2028-05-10 10:00",
+          "second_email": true
+        },
+        {
+          "frequency": "daily",
+          "n": 2,
+          "starts": "2028-05-11 10:00",
+          "second_email": true
+        },
+        {
+          "frequency": "daily",
+          "n": 3,
+          "starts": "2028-05-12 10:00",
+          "second_email": true
+        },
+        {
+          "frequency": "weekly",
+          "n": 1,
+          "starts": "2028-06-07 10:00",
+          "second_email": false
+        },
+        {
+          "frequency": "weekly",
+          "n": 2,
+          "starts": "2028-06-14 10:00",
+          "second_email": false
+        },
+        {
+          "frequency": "weekly",
+          "n": 3,
+          "starts": "2028-06-21 10:00",
+          "second_email": false
+        },
+        {
+          "frequency": "biweekly",
+          "n": 1,
+          "starts": "2028-07-05 10:00",
+          "second_email": true
+        },
+        {
+          "frequency": "biweekly",
+          "n": 2,
+          "starts": "2028-07-19 10:00",
+          "second_email": true
+        },
+        {
+          "frequency": "biweekly",
+          "n": 3,
+          "starts": "2028-08-02 10:00",
+          "second_email": true
+        }
+      ],
+      "queue": {
+        "original_emails": 9,
+        "partner_copies": 6,
+        "matched_pairs": 6
+      },
+      "accessToFemaleMemberCycleDeniedByDatabase": true
+    },
+    "draft": [
+      [
+        "2026-12-26T20:14:18.628Z",
+        "staff_directory",
+        200,
+        1
+      ],
+      [
+        "2026-12-26T20:14:19.468Z",
+        "admin_team_calendar",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:14:19.543Z",
+        "admin_schedule_conflicts",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:14:19.613Z",
+        "admin_schedule_availability_issues",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:14:19.642Z",
+        "admin_team_calendar",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:14:19.692Z",
+        "admin_schedule_conflicts",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:14:19.707Z",
+        "admin_schedule_availability_issues",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:14:19.758Z",
+        "check_schedule_capacity",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:14:19.777Z",
+        "staff_zoom_links",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:14:19.827Z",
+        "check_schedule_capacity",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:14:19.859Z",
+        "check_schedule_capacity",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:14:19.962Z",
+        "contacts",
+        200,
+        1
+      ],
+      [
+        "2026-12-26T20:14:20.296Z",
+        "check_schedule_capacity",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:14:20.348Z",
+        "check_schedule_capacity",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:14:21.281Z",
+        "check_schedule_capacity",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:14:21.767Z",
+        "schedule_calendar_appointment",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:14:21.858Z",
+        "admin_team_calendar",
+        200,
+        1
+      ],
+      [
+        "2026-12-26T20:14:21.906Z",
+        "admin_schedule_conflicts",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:14:21.965Z",
+        "admin_schedule_availability_issues",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:14:21.995Z",
+        "admin_team_calendar",
+        200,
+        1
+      ],
+      [
+        "2026-12-26T20:14:22.013Z",
+        "admin_schedule_conflicts",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:14:22.033Z",
+        "admin_schedule_availability_issues",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:14:22.727Z",
+        "check_schedule_capacity",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:14:22.737Z",
+        "staff_zoom_links",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:14:22.760Z",
+        "check_schedule_capacity",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:14:22.796Z",
+        "check_schedule_capacity",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:14:23.050Z",
+        "contacts",
+        200,
+        1
+      ],
+      [
+        "2026-12-26T20:14:23.307Z",
+        "check_schedule_capacity",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:14:23.449Z",
+        "check_schedule_capacity",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:14:23.966Z",
+        "schedule_calendar_appointment",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:14:24.142Z",
+        "admin_team_calendar",
+        200,
+        1
+      ],
+      [
+        "2026-12-26T20:14:24.214Z",
+        "admin_schedule_conflicts",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:14:24.289Z",
+        "admin_schedule_availability_issues",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:14:24.310Z",
+        "admin_team_calendar",
+        200,
+        1
+      ],
+      [
+        "2026-12-26T20:14:24.361Z",
+        "admin_schedule_conflicts",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:14:24.391Z",
+        "admin_schedule_availability_issues",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:14:25.006Z",
+        "check_schedule_capacity",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:14:25.010Z",
+        "staff_zoom_links",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:14:25.085Z",
+        "check_schedule_capacity",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:14:25.116Z",
+        "check_schedule_capacity",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:14:25.365Z",
+        "contacts",
+        200,
+        1
+      ],
+      [
+        "2026-12-26T20:14:25.613Z",
+        "check_schedule_capacity",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:14:25.660Z",
+        "check_schedule_capacity",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:14:26.068Z",
+        "schedule_calendar_appointment",
+        200,
+        "ok"
+      ],
+      [
+        "2026-12-26T20:14:26.235Z",
+        "admin_team_calendar",
+        200,
+        1
+      ],
+      [
+        "2026-12-26T20:14:26.361Z",
+        "admin_schedule_conflicts",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:14:26.426Z",
+        "admin_schedule_availability_issues",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:14:26.460Z",
+        "admin_team_calendar",
+        200,
+        1
+      ],
+      [
+        "2026-12-26T20:14:26.550Z",
+        "admin_schedule_conflicts",
+        200,
+        0
+      ],
+      [
+        "2026-12-26T20:14:26.599Z",
+        "admin_schedule_availability_issues",
+        200,
+        0
+      ]
+    ],
+    "screenshots": [
+      {
+        "name": "14-duplicate",
+        "description": "The coach tried the primary address in the second field. The form stayed open and asked for a different address.",
+        "at": "2026-12-26T20:14:21.604Z",
+        "route": "/portal/#calendar",
+        "sha256": "0ee9ca35817ad1bb0c040f465601f4221bd595eca5c00d1e609cc73045171285"
+      },
+      {
+        "name": "11-daily",
+        "description": "The last of three daily appointments falls on the selected end date (2028-05-12). Both email addresses are present.",
+        "at": "2026-12-26T20:14:22.521Z",
+        "route": "/portal/#calendar",
+        "sha256": "17515c6dce59fc2131b1e288a1aefd44ec1572f8347035d351bd1941d3539026"
+      },
+      {
+        "name": "12-weekly",
+        "description": "The last of three weekly appointments falls on the selected end date (2028-06-21). The coach left the second address blank.",
+        "at": "2026-12-26T20:14:24.806Z",
+        "route": "/portal/#calendar",
+        "sha256": "a87f1e82635bfc16b13652c3867eb96fd148054cac7dbed4510faba7135ed1eb"
+      },
+      {
+        "name": "13-biweekly",
+        "description": "The last of three biweekly appointments falls on the selected end date (2028-08-02). Both email addresses are present.",
+        "at": "2026-12-26T20:14:27.006Z",
+        "route": "/portal/#calendar",
+        "sha256": "b02a0119f96b97f3e07d18374106c400f4f4ece350454342fca37aabc051a7ce"
+      }
+    ],
+    "testIdentityMatched": true,
+    "testChecks": [
+      [
+        "2026-12-26T20:14:18.250Z",
+        "get_my_staff_access",
+        200
+      ],
+      [
+        "2026-12-26T20:14:18.631Z",
+        "my_staff_permissions_view",
+        200
+      ],
+      [
+        "2026-12-26T20:14:18.933Z",
+        "my_staff_permissions_view",
+        200
+      ],
+      [
+        "2026-12-26T20:14:19.528Z",
+        "my_staff_permissions_view",
+        200
+      ]
+    ],
+    "testIssuerConfirmed": true,
+    "complete": true,
+    "signedOut": true,
+    "finished": "2026-12-26T20:14:27.398Z"
+  },
+  "rollback": {
+    "cycle_days": 0,
+    "appointments": 0,
+    "local_accounts": 0
+  },
+  "finished": "2026-12-26T20:14:27.536Z"
+}

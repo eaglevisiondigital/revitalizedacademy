@@ -13,13 +13,14 @@
   <script src="/js/environment.js"></script>
   <script defer src="/member/navigation/member-dock.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
-  <script defer src="/member/recipe-photography.js?v=1"></script>
+  <script defer src="/member/recipe-photography.js?v=4"></script>
   <script defer src="/member/client-meal-photo.js?v=5"></script>
   <script defer src="/member/nutrition/personal-foods.js?v=1"></script>
-  <script defer src="/member/nutrition/bowel-logging.js?v=1"></script>
-  <script defer src="/member/nutrition/diary.js?v=15"></script>
-  <script defer src="/member/nutrition/nutrition.js?v=5"></script>
-  <link rel="stylesheet" href="/member/nutrition/meal-plans.css?v=7">
+  <script defer src="/member/nutrition/diary.js?v=16"></script>
+  <script defer src="/member/nutrition/nutrition.js?v=6"></script>
+  <script defer src="/member/member-recipes.js?v=nutrition-20261222"></script>
+  <link rel="stylesheet" href="/member/member-recipes.css?v=method-20261215">
+  <link rel="stylesheet" href="/member/nutrition/meal-plans.css?v=8">
   <link rel="stylesheet" href="/member/navigation/member-dock.css">
   <link rel="stylesheet" href="/css/review-standard.css?v=338">
 </head>
@@ -33,10 +34,15 @@
     </div>
   </header>
   <main class="rvan-shell rvan-main">
+    <nav id="nutrition-views" class="rvan-week-tabs" aria-label="Nutrition" hidden>
+      <a href="/member/nutrition/" aria-current="page">Meal Plans</a>
+      <a href="/member/nutrition/?view=recipes" id="nutrition-recipes">Recipes</a>
+    </nav>
     <p id="nutrition-access-status" role="status">Checking your account access…</p>
     <a id="nutrition-sign-in" href="/member/" hidden>Go to member sign-in</a>
     <button type="button" id="nutrition-access-retry" hidden>Try again</button>
     <div id="nutrition-feature" hidden></div>
+    <section id="rm-recipes-card" class="rm-recipes-card" aria-labelledby="nutrition-recipes" hidden></section>
     <button type="button" id="nutrition-sign-out" hidden>Sign out</button>
   </main>
   <nav class="rvan-member-dock" id="nutrition-dock" aria-label="Member navigation" hidden data-rva-dock="more"></nav>

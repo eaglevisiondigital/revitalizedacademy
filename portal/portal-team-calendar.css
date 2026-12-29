@@ -72,6 +72,11 @@
 .calendar-dialog-title{justify-content:space-between}
 .calendar-dialog-title h3{margin:0;color:#073D27;font-size:21px}
 .calendar-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;font-size:13px}
+#calendar-booking-form fieldset{margin:0;padding:0;border:0;min-width:0}
+#calendar-booking-form,#calendar-booking-form fieldset{gap:9px}
+#calendar-repeat-note{align-self:end;font-size:12px}
+#calendar-reschedule-summary,.team-calendar-person,#coaching-session-list .coaching-item{overflow-wrap:anywhere}
+.team-calendar-person .calendar-recipients{font-size:11px;color:#42574c}
 .calendar-fields .calendar-span,#calendar-booking-status{grid-column:1/-1}
 .calendar-fields label{display:grid;gap:5px;min-width:0;color:#073D27;font-weight:650}
 .calendar-fields input,.calendar-fields select{

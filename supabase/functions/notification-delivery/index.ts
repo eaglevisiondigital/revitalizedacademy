@@ -1,5 +1,6 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
+
+import { assertNotification } from "../_shared/environment.ts";
 
 const allowedOrigins=new Set([
   "https://revitalizedacademy.com",
@@ -140,17 +141,24 @@ Deno.serve(async(req:Request)=>{
 
     const results:any[]=[];
 
-    for(const job of jobs||[]){
+    for(const pending of jobs||[]){
+      // A move, recipient correction or another worker may have changed the
+      // queue since the initial read. Send only the row we actually claimed.
       const now=new Date().toISOString();
-      await admin.from("notification_delivery_jobs").update({
+      const {data:job,error:claimError}=await admin.from("notification_delivery_jobs").update({
         status:"processing",
-        attempt_count:Number(job.attempt_count||0)+1,
+        attempt_count:Number(pending.attempt_count||0)+1,
         last_attempt_at:now,
         updated_at:now
-      }).eq("id",job.id);
+      }).eq("id",pending.id).eq("status","queued")
+        .is("client_agreement_id",null).is("signer_invitation_id",null)
+        .lte("scheduled_for",now).select("*").maybeSingle();
+      if(claimError)throw claimError;
+      if(!job)continue;
 
       let result:any;
       try{
+        assertNotification(job);
         result=job.channel==="email"?await sendResend(job):await sendTwilio(job);
       }catch(error){
         result={ok:false,reason:error instanceof Error?error.message:"provider_exception"};

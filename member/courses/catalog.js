@@ -148,6 +148,64 @@
     }
   }
 
+  async function showCoachContent(panel, client, current, offset = 0) {
+    const loading = element('p', 'Loading posts and articles…');
+    loading.setAttribute('role', 'status');
+    panel.append(loading);
+    try {
+      const rows = await result(client.from('my_coach_content')
+        .select('id,tagged_at,article_id,title,description,post_body')
+        .order('tagged_at', {ascending:false}).order('id', {ascending:false})
+        .range(offset, offset + pageSize));
+      if (!current()) return;
+      loading.remove();
+      if (!rows.length && !offset) {
+        panel.append(element('p', 'Your coach hasn’t tagged you in any posts or articles yet.'));
+      }
+      let first;
+      for (const row of rows.slice(0, pageSize)) {
+        const card = element('article', null, 'rva-article-card');
+        const meta = element('div', row.article_id ? 'Article · ' : 'Post · ', 'coach-tag-info');
+        meta.append(articleDate(row.tagged_at));
+        card.append(meta);
+        if (row.article_id) {
+          const heading = element('h3');
+          const link = element('a', row.title);
+          link.href = '/member/courses/?view=articles&article=' + encodeURIComponent(row.article_id);
+          heading.append(link);
+          card.append(heading);
+          if (row.description) card.append(element('p', row.description));
+          card.append(chevron());
+        } else {
+          if (row.title) card.append(element('h3', row.title));
+          card.append(element('div', row.post_body, 'coach-post-body'));
+        }
+        first ||= card;
+        panel.append(card);
+      }
+      if (offset && first) {
+        first.tabIndex = -1;
+        first.focus();
+      }
+      if (rows.length > pageSize) {
+        const more = button('More from your coach', () => {
+          more.remove();
+          void showCoachContent(panel, client, current, offset + pageSize);
+        });
+        panel.append(more);
+      }
+    } catch {
+      if (!current()) return;
+      loading.textContent = 'Could not load posts and articles from your coach.';
+      const retry = button('Retry posts and articles', () => {
+        loading.remove();
+        retry.remove();
+        void showCoachContent(panel, client, current, offset);
+      });
+      panel.append(retry);
+    }
+  }
+
   async function showResources(panel, client, current, detox = false) {
     status(panel, 'Loading resources…');
     try {
@@ -223,7 +281,7 @@
     const myCourses = button('My Courses', () => showView('mine'));
     switcher.append(library, myCourses);
     const articles = button('Articles', () => showView('articles'));
-    const resources = button('Resources', () => showView('resources'));
+    const resources = button('Core Content', () => showView('resources'));
     if (fullAccess) switcher.append(articles, resources);
     const reading = element('section', null, 'rva-article-feed rva-course-card');
     reading.setAttribute('aria-label','Articles');
@@ -266,7 +324,7 @@
       view = value;
       const run = ++articleRun;
       reading.hidden = view!=='articles' && view!=='resources';
-      reading.setAttribute('aria-label',view==='resources'?'Resources':'Articles');
+      reading.setAttribute('aria-label',view==='resources'?'Core Content':'Articles');
       listing.hidden = !reading.hidden;
       reading.replaceChildren();
       articles.setAttribute('aria-pressed', String(view === 'articles'));
@@ -280,7 +338,14 @@
         history.replaceState(history.state,'',url);
       }
       if (view==='resources') {
-        void showResources(reading,client,() => isCurrent() && run===articleRun);
+        const current = () => isCurrent() && run === articleRun;
+        const feed = element('section');
+        feed.id = 'coach-content-feed';
+        feed.append(element('h2', 'From your coach'));
+        const guides = element('section');
+        reading.append(feed, guides);
+        void showCoachContent(feed, client, current);
+        void showResources(guides, client, current);
       } else if (view==='articles') {
         if (!articleId) reading.append(element('h2','Latest articles'));
         void showArticles(reading, client, () => isCurrent() && run===articleRun, articleId);

@@ -1,0 +1,37 @@
+{
+  "at": "2026-12-26T14:42:27.328Z",
+  "browser": "156.0.8078.79",
+  "origin": "https://deploy-preview-427--revitalizedacademy.netlify.app",
+  "results": {
+    "/round-c.json": {
+      "error": "page.goto: net::ERR_TUNNEL_CONNECTION_FAILED at https://deploy-preview-427--revitalizedacademy.netlify.app/round-c.json"
+    },
+    "/member/": {
+      "error": "page.goto: net::ERR_TUNNEL_CONNECTION_FAILED at https://deploy-preview-427--revitalizedacademy.netlify.app/member/"
+    },
+    "/member/progress/?section=program": {
+      "error": "page.goto: net::ERR_TUNNEL_CONNECTION_FAILED at https://deploy-preview-427--revitalizedacademy.netlify.app/member/progress/?section=program"
+    },
+    "/member/progress/": {
+      "error": "page.goto: net::ERR_TUNNEL_CONNECTION_FAILED at https://deploy-preview-427--revitalizedacademy.netlify.app/member/progress/"
+    },
+    "/portal/#people": {
+      "error": "page.goto: net::ERR_TUNNEL_CONNECTION_FAILED at https://deploy-preview-427--revitalizedacademy.netlify.app/portal/#people"
+    },
+    "/member/app/": {
+      "error": "page.goto: net::ERR_TUNNEL_CONNECTION_FAILED at https://deploy-preview-427--revitalizedacademy.netlify.app/member/app/"
+    },
+    "/member/community/": {
+      "error": "page.goto: net::ERR_TUNNEL_CONNECTION_FAILED at https://deploy-preview-427--revitalizedacademy.netlify.app/member/community/"
+    },
+    "/portal/health-hope-live#groups": {
+      "error": "page.goto: net::ERR_TUNNEL_CONNECTION_FAILED at https://deploy-preview-427--revitalizedacademy.netlify.app/portal/health-hope-live#groups"
+    },
+    "/member/courses/?view=resources": {
+      "error": "page.goto: net::ERR_TUNNEL_CONNECTION_FAILED at https://deploy-preview-427--revitalizedacademy.netlify.app/member/courses/?view=resources"
+    },
+    "https://ferlxtisjxdvkjkgkqiy.supabase.co/auth/v1/health": {
+      "status": 401
+    }
+  }
+}
