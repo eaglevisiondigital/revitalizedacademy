@@ -1,0 +1,43 @@
+name: Verify signed-in Round B on TEST
+on:
+  push:
+    branches: [codex/rva-426-verify-37acae3]
+permissions:
+  contents: read
+jobs:
+  hosted:
+    if: github.repository == 'eaglevisiondigital/revitalizedacademy' && github.ref == 'refs/heads/codex/rva-426-verify-37acae3'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPECTED_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install locked app dependencies and prepare the TEST browser
+        run: |
+          npm ci --ignore-scripts
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-package-lock --no-save playwright@1.56.1 jose@6.1.3
+          echo "NODE_PATH=$RUNNER_TEMP/browser/node_modules" >> "$GITHUB_ENV"
+          echo "RVA_CHROMIUM_EXECUTABLE=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Request a one-time synthetic review for the pinned #426 preview
+        run: node tests/round-b-verification/review.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: request-426-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/review-request-426.json
+          retention-days: 1
+          if-no-files-found: error
+      - name: Check B3, B4 and B5 on the hosted TEST preview
+        run: node tests/round-b-verification/roundb.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidence-426-${{ github.run_attempt }}
+          path: walk-426/
+          retention-days: 7
+          if-no-files-found: error
