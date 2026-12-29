@@ -178,3 +178,24 @@ test('draft 420 builds only the TEST member preview and accepts only its own two
   }
   for (const file of ['portal', 'scripts', 'netlify', 'supabase']) assert(!fs.existsSync(path.join(out, file)));
 });
+
+test('draft 470 uses the shared TEST project and packages member, coach and held Founder views', t => {
+  const { build: site } = require('../scripts/build-site.cjs');
+  const origin = 'https://deploy-preview-470--revitalizedacademy.netlify.app';
+  const env = { NETLIFY:'true', CONTEXT:'deploy-preview', REVIEW_ID:'470', HEAD:'codex/rva-founder-items-20261228',
+    SITE_ID:'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06', COMMIT_REF:config.commit,
+    DEPLOY_PRIME_URL:origin, DEPLOY_URL:draft, DEPLOY_ID:'a'.repeat(24), RVA_R12_PREVIEW_PUBLISHABLE_KEY:config.publishableKey };
+  const out = output(t);
+  for (const patch of [{ HEAD:'main' }, { REVIEW_ID:'420' }, { DEPLOY_PRIME_URL:local }, { DEPLOY_ID:'b'.repeat(24) }]) {
+    assert.throws(() => site({...env, ...patch}, out), /isolated/);
+  }
+  site(env,out);
+  for (const host of [origin,draft]) assert.equal(runtime(out,host).projectRef,projectRef);
+  assert.throws(()=>runtime(out,local), /preview origin/);
+  for (const file of ['member/roadmap/client-roadmap.js','js/roadmap-copy.js','portal/portal-coaching.js','member/progress/progress.js']) {
+    assert.equal(read(out,file),read(path.resolve(__dirname,'..'),file));
+  }
+  assert.match(read(out,'member/roadmap/index.html'),/roadmap-copy\.js[\s\S]*client-roadmap\.js/);
+  assert.match(read(out,'portal/index.html'),/v3-founder-review\/founder\.js/);
+  assert.match(read(out,'portal/v3-founder-review/founder.js'), /RVARoadmapCopy\.copy/);
+});

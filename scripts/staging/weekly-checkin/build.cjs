@@ -14,12 +14,13 @@ const supabaseUrl = 'https://' + projectRef + '.supabase.co';
 const draftOrigin = /^https:\/\/[a-f0-9]{24}--revitalizedacademy\.netlify\.app$/;
 const review = 'https://deploy-preview-393--revitalizedacademy.netlify.app';
 const progressReview = 'https://deploy-preview-420--revitalizedacademy.netlify.app';
+const founderReview = 'https://deploy-preview-470--revitalizedacademy.netlify.app';
 const loopback = /^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/;
 const sdk = 'node_modules/@supabase/supabase-js/dist/umd/supabase.js';
 const policy = `default-src 'self'; connect-src 'self' ${supabaseUrl}; img-src 'self' data: blob: ${supabaseUrl}; style-src 'self' 'unsafe-inline'; form-action 'self'; object-src 'none'; base-uri 'self'; worker-src 'none'`;
 
 function runtimeConfig(origin, publishableKey, immutable) {
-  const reviewOrigin = origin === review || origin === progressReview;
+  const reviewOrigin = [review, progressReview, founderReview].includes(origin);
   if (typeof origin !== 'string' || !(reviewOrigin || origin === 'draft' || draftOrigin.test(origin) || loopback.test(origin))) {
     throw Error('Use an immutable RVA draft or a loopback preview');
   }
@@ -96,6 +97,12 @@ function build({ commit, publishableKey, origin, immutable }, out) {
   const runtime = runtimeConfig(origin, publishableKey, immutable);
   const memberOnly = origin === progressReview;
   const files = publicFiles(memberOnly);
+  const queue = 'portal/v3-founder-review/';
+  if (origin === founderReview) {
+    for (const name of ['workspace.css','vitality-roadmap-view.js','v3-numeric-review.js','founder.js']) {
+      files.add(queue + name);
+    }
+  }
   const target = path.resolve(out);
   if (fs.existsSync(target)) throw Error('Build into a fresh output directory');
   fs.mkdirSync(target);
@@ -110,7 +117,9 @@ function build({ commit, publishableKey, origin, immutable }, out) {
     return fs.readFileSync(src);
   }
   for (const file of files) {
-    const source = read(file);
+    const source = file === queue + 'founder.js'
+      ? require('../../founder-queue.cjs').compose(read('scripts/staging/founder-queue/founder.source').toString(), { preview:true })
+      : read(file);
     write(file, file.endsWith('.html') ? html(file, source.toString(), files) : source);
   }
   // Intake shares a public question catalog. Keep the staff portal out of the member preview.
@@ -139,10 +148,12 @@ ${memberOnly ? '<a href="/member/progress/?section=program">My Program progress<
 
 function buildReview(env, out) {
   const progress = env.REVIEW_ID === '420';
-  const origin = progress ? progressReview : review;
-  const refs = progress ? ['codex/rva-bowel-history-20261221', 'pull/420/head', 'refs/pull/420/head']
+  const founder = env.REVIEW_ID === '470';
+  const origin = founder ? founderReview : progress ? progressReview : review;
+  const refs = founder ? ['codex/rva-founder-items-20261228', 'pull/470/head', 'refs/pull/470/head']
+    : progress ? ['codex/rva-bowel-history-20261221', 'pull/420/head', 'refs/pull/420/head']
     : ['codex/rva-weekly-checkin-20261217', 'pull/393/head', 'refs/pull/393/head'];
-  if (env.NETLIFY !== 'true' || env.CONTEXT !== 'deploy-preview' || !['393', '420'].includes(env.REVIEW_ID) ||
+  if (env.NETLIFY !== 'true' || env.CONTEXT !== 'deploy-preview' || !['393', '420', '470'].includes(env.REVIEW_ID) ||
       env.SITE_ID !== 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06' || env.DEPLOY_PRIME_URL !== origin ||
       ![env.HEAD, env.BRANCH].some(ref => refs.includes(ref)) || !draftOrigin.test(env.DEPLOY_URL) ||
       (env.DEPLOY_ID && env.DEPLOY_URL !== 'https://' + env.DEPLOY_ID + '--revitalizedacademy.netlify.app')) {
