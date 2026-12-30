@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import {strict as assert} from 'node:assert';
 import run from './functions/foundations-471.mjs';
-import {stamp,css} from './generated.mjs';
+import {stamp,css} from './functions/_private/generated.mjs';
 import {route} from './issuer.mjs';
 import {sample} from './sample.mjs';
 import {assess} from './product.mjs';

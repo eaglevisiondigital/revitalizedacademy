@@ -826,7 +826,7 @@
 
 # Isolated CAD review with a synthetic checkout for draft #471 only.
 [context."codex/rva-cad24-1373228-preview-20261229"]
-  command = 'env -i PATH="$PATH" node scripts/staging/cad24/build.mjs "$COMMIT_REF" "$DEPLOY_ID" "$CONTEXT" "$REVIEW_ID" "${HEAD:-$BRANCH}" "$SITE_ID" && env -i PATH="$PATH" node scripts/staging/cad24/foundations/build.mjs "$COMMIT_REF" "$DEPLOY_ID" "$CONTEXT" "$REVIEW_ID" "${HEAD:-$BRANCH}" "$SITE_ID"'
+  command = 'env -i PATH="$PATH" node scripts/staging/cad24/foundations/build.mjs "$COMMIT_REF" "$DEPLOY_ID" "$CONTEXT" "$REVIEW_ID" "${HEAD:-$BRANCH}" "$SITE_ID"'
   publish = "dist/cad24"
   edge_functions = "scripts/staging/library-preview/empty"
 
