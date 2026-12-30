@@ -902,3 +902,6 @@
 
 [[context."refs/pull/462/head".plugins]]
   package = "./scripts/staging/mission-editor"
+
+[context."codex/rva-nutrition-priorities-20261230".functions]
+  directory = "netlify/nutrition-preview-functions"

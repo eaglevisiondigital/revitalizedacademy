@@ -1,3 +1,9 @@
+## Coach nutrition tools and the member Diary | December 30, 2026
+
+Assigned coaches can set targets, plan meals and choose which nutrients appear first in a client's Diary. Members can log water, a meal, a food or a supplement from the top of the page. Each meal has a plus button for recipes. Recipes with measured ingredients also let members add the ingredients separately.
+
+The [nutrient audit](docs/engineering/nutrition/nutrient-coverage.md) lists the source corrections. Existing TEST foods still need a reviewed repair. The Diary preferences migration is included for review. Until it runs on TEST, the isolated preview stores only the synthetic member's ordered nutrient keys for that deploy. Nothing in this draft publishes the site.
+
 ## Member Detox Markers and food search | Draft #465 | December 28, 2026
 
 The [founder review](docs/engineering/nutrition/detox-tracking.md#justyn-olivers-detox-material) covers the two +1 buttons, repeatable seven-section check-in, guidance by color, supplement logging and Progress history. My Program opens tracking directly. Assigned guides retain their existing access rules.

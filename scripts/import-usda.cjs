@@ -7,21 +7,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { createInterface } = require("node:readline");
 const { parseArgs } = require("node:util");
-const { normalize, convert } = require("../netlify/lib/fooddata.cjs");
-
-// Additional IDs from USDA nutrient.csv with exact equivalents in RVA's
-// current catalog. Never infer total omega-3/6 from a subset of fatty acids.
-// Generic PUFA 18:2, 18:3 and 20:4 do not establish the specific isomers.
-const additional = [
-  [1082, "soluble_fiber_g", "g"], [1084, "insoluble_fiber_g", "g"],
-  [1086, "sugar_alcohol_g", "g"], [1096, "chromium_ug", "ug"],
-  [1100, "iodine_ug", "ug"], [1102, "molybdenum_ug", "ug"], [1176, "biotin_ug", "ug"],
-  [1228, "hydroxyproline_g", "g"], [1234, "taurine_g", "g"], [1235, "added_sugars_g", "g"],
-  [1285, "stigmasterol_mg", "mg"], [1286, "campesterol_mg", "mg"], [1288, "beta_sitosterol_mg", "mg"],
-  [1316, "omega6_la_g", "g"], [1408, "omega6_aa_g", "g"],
-  [2033, "fiber_g", "g"], [2034, "insoluble_fiber_g", "g"], [2035, "soluble_fiber_g", "g"],
-];
-const mappedIds = new Set(additional.map(([id]) => id));
+const { normalize, additional } = require("../netlify/lib/fooddata.cjs");
 
 function profile(food, catalog, archive, stats) {
   if (!food.description?.trim()) { stats.missingName++; return; }
@@ -34,7 +20,8 @@ function profile(food, catalog, archive, stats) {
     // Negative nutrient-by-difference results are unknown, never zero.
     if (amount < 0) { stats.negativeAmounts++; excluded.push([id, amount]); continue; }
     const ceiling = { g: 100, mg: 100000, ug: 100000000, kcal: 1000, kj: 4184 };
-    if (amount > (ceiling[catalog[id].unitName.toLowerCase()] ?? 1e9)) {
+    const unit = catalog[id].unitName.trim().toLowerCase().replace(/[µμ]/g, "u").replace(/^mcg$/, "ug");
+    if (amount > (ceiling[unit] ?? 1e9)) {
       stats.outOfRange++; excluded.push([id, amount]); continue;
     }
     if (measurements.has(id) && measurements.get(id).amount !== amount) {
@@ -43,21 +30,14 @@ function profile(food, catalog, archive, stats) {
     measurements.set(id, { nutrient: catalog[id], amount });
   }
   const servingSizeUnit = /^(?:g|grm|gm|grams?)$/i.test(food.servingSizeUnit) ? "g" : food.servingSizeUnit;
-  const record = normalize({ ...food, servingSizeUnit, foodNutrients: [...measurements.values()] });
-  for (const [id, key, unit] of additional) {
-    const value = measurements.get(id);
-    if (value && !Object.hasOwn(record.nutrition, key)) {
-      record.nutrition[key] = convert(value.amount, value.nutrient.unitName, unit);
-    }
-  }
+  const record = normalize({ ...food, servingSizeUnit, foodNutrients: [...measurements.values()] }, { archive: true });
   if (!Object.keys(record.nutrition).length) { stats.noMappedNutrients++; return; }
   const meta = record.source_metadata;
   if (excluded.length) meta.excluded_nutrient_amounts = excluded;
   if (food.dataType === "Branded") meta.label_serving = {
     size: food.servingSize, unit: food.servingSizeUnit, household: food.householdServingFullText,
   };
-  meta.unmapped_nutrient_ids = meta.unmapped_nutrient_ids.filter(id => !mappedIds.has(id));
-  meta.mapping_version = 2;
+  meta.mapping_version = Math.max(2, meta.mapping_version);
   meta.archive = archive.name;
   meta.archive_sha256 = archive.sha256;
   meta.dataset_version = archive.version;

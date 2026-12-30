@@ -87,6 +87,9 @@ function reviewedPaths() {
     'member/detox/checkin.js',
     'member/nutrition/food-search.css',
     'member/nutrition/food-search.js',
+    'js/diary-preferences.js',
+    'member/nutrition/highlights.css',
+    'member/nutrition/highlights.js',
     'member/nutrition/bowel-logging.js',
     'member/nutrition/personal-foods.js', 'portal/portal-coach-meals.js', 'portal/portal-nutrition-review.js',
   ]);
