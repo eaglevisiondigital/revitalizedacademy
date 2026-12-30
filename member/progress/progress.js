@@ -1016,7 +1016,7 @@
   function render(target, data, {
     headingLevel = 2, usesPageHeader = false, loadPhotos, uploadPhoto, initialPhotoView = false,
     recordMeasurement, measurementSaved = false, submitCheckin, checkinSaved = false, initialTab = 0,
-    program = false, initialBowelView = false, openBowelLog, loadHeight, loadHistory, loadDetox, healthScore, pending, isCurrent
+    program = false, initialBowelView = false, openBowelLog, loadHeight, loadHistory, loadDetox, pending, isCurrent
   } = {}) {
     const document = target.ownerDocument;
     const heading = `h${headingLevel}`;
@@ -1090,7 +1090,6 @@
         } else {
           panel.replaceChildren(weightTrend, habitCard(document, habits, cardHeadingTag, true));
         }
-        if (healthScore) panel.prepend(healthScore);
         panel.append(whenReady('metrics', rows => metricGrid(document, rows, cardHeadingTag, false)));
         if (recordMeasurement) panel.append(measurementCard(document, (key, value) => recordMeasurement(key, value, 0), measurementSaved));
         if (submitCheckin) panel.append(whenReady('checkin', checkin));
@@ -1305,7 +1304,6 @@
       if (!isCurrent()) return;
       render(root, { ...data }, {
         pending, isCurrent, loadHistory,
-        healthScore: usesPageHeader && window.RVAHealthScore?.brief(client, day, isCurrent),
         loadDetox: async () => isCurrent() ? detoxWeek(client, data?.end_date ?? day) : null,
         headingLevel: usesPageHeader ? 1 : 2, usesPageHeader, measurementSaved, recordMeasurement, submitCheckin, checkinSaved, initialTab,
         initialPhotoView, program, initialBowelView, loadHeight,

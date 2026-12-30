@@ -76,12 +76,6 @@ function reviewedPaths() {
   addReviewedFiles(corrections.added, ['member/profile-preferences.js']);
   addReviewedFiles(release.meal_capture, ['member/client-meal-photo.js']);
   if (release.nutrition_logging) addReviewedFiles(release.nutrition_logging, [
-    'member/health-score/index.html',
-    'member/health-score/score.js',
-    'member/health-score/score.css',
-    'member/health-score/movement.js',
-    'member/health-score/movement.css',
-    'member/health-score/detail.js',
     'member/detox/index.html',
     'member/detox/markers.css',
     'member/detox/markers.js',

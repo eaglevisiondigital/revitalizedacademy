@@ -42,11 +42,8 @@ window.RVA_PUBLIC_CONFIG = { ...${JSON.stringify(config)}, appOrigin: location.o
 }
 
 function publicFiles(memberOnly) {
-  // Home and Progress both open the full score page. Include its reviewed
-  // assets in both builds without pulling in the #465 review adapter.
-  const files = new Set(require('../../../config/public-files.json').filter(file =>
-    file.startsWith('member/health-score/') ||
-    (!memberOnly && /^portal\/(?:[\w-]+\.(?:css|js)|index\.html|affiliate-office\/shell\.css)$/.test(file))));
+  const files = new Set(memberOnly ? [] : require('../../../config/public-files.json').filter(file =>
+    /^portal\/(?:[\w-]+\.(?:css|js)|index\.html|affiliate-office\/shell\.css)$/.test(file)));
   if (memberOnly) {
     for (const file of ['index.html', 'intake.css', 'intake.js', 'questions.js', 'health-questions.js', 'health-guide.js']) {
       files.add('member/intake/' + file);

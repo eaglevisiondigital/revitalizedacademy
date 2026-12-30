@@ -53,7 +53,7 @@ test('weekly preview includes the real member and coach application code with an
     assert.equal(read(out, file), read(path.resolve(__dirname, '..'), file));
   }
   assert.equal(read(out, 'js/supabase.min.js'), read(path.resolve(__dirname, '..'), 'node_modules/@supabase/supabase-js/dist/umd/supabase.js'));
-  for (const file of ['index.html', 'member/index.html', 'member/app/index.html', 'member/progress/index.html', 'member/health-score/index.html', 'portal/index.html']) {
+  for (const file of ['index.html', 'member/index.html', 'member/app/index.html', 'member/progress/index.html', 'portal/index.html']) {
     const { window } = new JSDOM(read(out, file), { url: local + '/' + file });
     const { document } = window;
     const csp = document.querySelector('meta[http-equiv="Content-Security-Policy"]').content;
@@ -66,8 +66,6 @@ test('weekly preview includes the real member and coach application code with an
     }
     window.close();
   }
-  assert.match(read(out, 'member/app/index.html'), /href="\/member\/health-score\/"/);
-  assert(!fs.existsSync(path.join(out, 'js/score-review.js')));
   assert.match(read(out, 'portal/index.html'), /portal-coaching\.js/);
   assert.match(read(out, 'member/progress/index.html'), /weekly-checkin\.css/);
   assert.match(read(out, '_headers'), /X-Robots-Tag: noindex/);
@@ -170,14 +168,6 @@ test('draft 420 builds only the TEST member preview and accepts only its own two
     assert.equal(url.origin, env.DEPLOY_PRIME_URL);
     assert.ok(fs.existsSync(path.join(out, url.pathname)), url.pathname);
   }
-  const score = new JSDOM(read(out, 'member/health-score/index.html'), { url: env.DEPLOY_PRIME_URL + '/member/health-score/' });
-  t.after(() => score.window.close());
-  for (const asset of score.window.document.querySelectorAll('script[src],link[href]')) {
-    const url = new URL(asset.src || asset.href);
-    assert.equal(url.origin, env.DEPLOY_PRIME_URL);
-    assert.ok(fs.existsSync(path.join(out, url.pathname)), url.pathname);
-  }
-  assert(!fs.existsSync(path.join(out, 'js/score-review.js')));
   for (const name of ['intake.js', 'questions.js', 'health-questions.js', 'health-guide.js', 'intake.css']) {
     const file = 'member/intake/' + name;
     assert.equal(read(out, file), read(path.resolve(__dirname, '..'), file));
