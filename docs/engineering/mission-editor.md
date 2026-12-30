@@ -2,9 +2,13 @@
 
 ## 40 Day Health Mission
 
-From People, open the assigned client, choose Manage Coaching and expand 40 Day Health Mission. The current ten-day milestone has four non-negotiable habits, Focus areas and Recommendations. Save Health Mission keeps the dates, progress and habit identities. The member sees the saved text on the same dashboard card. Empty notes take no space.
+From People, open the assigned client, choose Manage Coaching and expand 40 Day Health Mission. While the mission is active, a coach can change the start date and the targets for Days 10, 20, 30 and 40. Day 40 is the end goal. The current ten-day milestone also has four non-negotiable habits, Focus areas and Recommendations. An elapsed milestone allows target corrections only.
 
-The active editor depends on the existing TEST migration `20261227180520_active_health_mission`. Do not replay it. The existing staff RPC checks assignments, current membership, coaching and private access, locks the same mission and compares its revision. The browser submits all four milestones with the original revision. A conflict requires reopening the client. Upcoming missions use the existing payload. Members keep their check-in controls.
+Changing the start date previews the new day before saving. Day 40 falls 39 calendar days after the start. A date outside the active window can move the mission to Upcoming or Ended. An ended mission is locked. An upcoming mission with saved check-ins retains its date lock until Day 1. Check-ins stay with the same habit and calendar date, even if the new dates move the member into a different milestone. The member dashboard shows the start date and the selected target. Members keep the current habit check-in controls.
+
+The member app migration `20261230090009_health_mission_schedule_targets.sql` checks both private function bodies against the existing TEST migration `20261227180520_active_health_mission`. Do not replay the earlier migration. The existing staff RPC checks assignments, current membership, coaching and private access. The browser submits all four milestones at one revision. The server checks that revision under the mission lock, including for date-only saves, and checks stage access against the original schedule. Reopen the client after a conflict.
+
+The private edit log records the previous start date against the original current milestone and records the prior content for each changed target. Target-only writes leave habit rows alone. Dates, targets and history commit together. Upcoming missions keep their existing payload.
 
 ## Held V4 Roadmap
 
@@ -18,7 +22,21 @@ Remove the frontend entry point first if the feature must be paused. Retain the 
 
 Run `node --test tests/mission-editor-preview.cjs tests/health-mission.cjs tests/founder-queue.cjs tests/release-338-assets.cjs`. The standalone PostgreSQL tests in `tests/backend/held-roadmap-sections.cjs` describe their isolated PGlite setup. The TEST builder in `scripts/staging/mission-editor` packages only the review and member routes plus dependencies. Supply the TEST publishable key through the environment. Keep credentials, private text and account evidence outside the repository.
 
+Run `node --test tests/backend/mission-schedule-targets.cjs` with the same PGlite setup for the active mission migration. The isolated fixture includes the preceding private function bodies, synthetic enrollment and staff permissions. Tests exercise each target independently, date-only and combined saves, stale revisions, rollback, access restrictions and preserved check-ins.
+
 See [editable preview scope](mission-editor-preview.md).
+
+## Mission verification, December 30 UTC
+
+Supabase TEST recorded the member app migration as `20261230094516_health_mission_schedule_targets`. The Cloud proxy returned 403 for the Netlify preview host. Chromium served the branch build on loopback and authenticated the assigned coach and member in separate sessions against hosted TEST. Both synthetic sessions signed out.
+
+1. The coach saved just the start date, moving November 27 to December 9, 2026. Both roles reloaded the same mission. Day 34 became Day 22 and Day 40 moved to January 17, 2027.
+2. The coach saved four distinct targets in one submission. Both roles reloaded and displayed the same four values. Days 10 and 20 were past, Day 30 was current and the Day 40 end goal was still ahead.
+3. The member had zero editing controls. Separate member calls with a valid revision attempted a date change and target changes. Both received HTTP 403 with SQLSTATE `42501`. After each denial both roles reloaded the unchanged mission and the coach revision stayed fixed.
+
+Ten reads include the baseline pair. All sixteen habit identities, titles, notes and completion counts matched throughout. The two prior check-ins retained their original dates and timestamps. The database showed one new date entry and four target entries, all from the assigned coach.
+
+All 40 focused UI and packaging tests, 28 overlapping local-day and UI tests, 13 mission database tests and 12 isolated section tests passed. The main suite passed 328 tests after pretests of 9, 7 and 15. Syntax checks passed on 248 files. The native PostgreSQL 17.12 suite passed 588 tests across 46 files with pgvector 0.8.2. Chromium also passed at 390 and 1440 pixels with native and fallback field sizing. No V4 record or production data was changed.
 
 ## Verification record, December 28 UTC
 

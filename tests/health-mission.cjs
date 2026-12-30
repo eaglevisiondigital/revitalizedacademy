@@ -239,9 +239,115 @@ test('started mission saves four milestones at one revision and preserves comple
   assert.doesNotMatch(card.textContent, /Focus areas|Recommendations|Walk after lunch/);
 });
 
+test('a coach can save only the start date, then all four targets without reopening past habits or notes', async t => {
+  const data = started();
+  data.can_edit_start = true;
+  for (const row of data.milestones) row.can_edit_target = true;
+  const original = structuredClone(data);
+  const writes = [];
+  const { open, form, panel, fill, fire } = editor(t, async (name, args) => {
+    if (name === 'get_client_health_mission') return { data: structuredClone(data) };
+    writes.push([name, JSON.parse(JSON.stringify(args))]);
+    data.starts_on = args.p_starts_on;
+    data.current_day = 11;
+    data.milestones.forEach((row, index) => { row.target = args.p_milestones[index].target; });
+    data.revision = 'revision' + (writes.length + 1);
+    return { data: structuredClone(data) };
+  });
+  await open();
+  const date = form.querySelector('input[type=date]');
+  const targets = () => Array.from(form.querySelectorAll('fieldset'), group => group.querySelector('textarea'));
+  const past = () => Array.from(form.querySelector('fieldset').querySelectorAll('textarea')).slice(1);
+  assert.equal(date.disabled, false);
+  assert.equal(targets().length, 4);
+  assert.ok(targets().every(input => !input.matches(':disabled')));
+  assert.equal(past().length, 6);
+  assert.ok(past().every(input => input.matches(':disabled')));
+  const hint = form.querySelector('#mission-date-hint');
+  fill(date, '2026-10-10');
+  assert.match(hint.textContent, /end the mission and lock/);
+  fill(date, '2027-01-01');
+  assert.match(hint.textContent, /Upcoming/);
+  fill(date, '2026-12-02');
+  assert.match(hint.textContent, /Day 11 of 40/);
+  form.requestSubmit();
+  assert.ok(date.disabled && targets().every(input => input.matches(':disabled')));
+  await settle();
+  assert.equal(panel.querySelector('[role=status]').textContent, 'Health Mission saved.');
+  assert.equal(date.value, '2026-12-02');
+  assert.ok(hint.hidden);
+  assert.ok(past().every(input => input.matches(':disabled')));
+  const updated = data.milestones.map(row => `Updated target for Day ${row.day}.`);
+  targets().forEach((target, i) => fill(target, updated[i]));
+  past().forEach(input => fill(input, 'Should never be sent'));
+  form.requestSubmit();
+  await settle();
+  assert.deepEqual(writes, [1, 2].map(number => ['set_client_health_mission', {
+    p_contact_id: 'fixture', p_starts_on: '2026-12-02',
+    p_milestones: original.milestones.map((row, index) => ({
+      day: row.day, revision: 'revision' + number, target: number === 1 ? row.target : updated[index],
+      focus_areas: row.focus_areas, recommendations: row.recommendations, habits: row.habits.map(h => h.title),
+    })),
+  }]));
+  fire('ra:contact-closed');
+  await open();
+  assert.deepEqual(targets().map(input => input.value), updated);
+  assert.equal(date.value, '2026-12-02');
+  assert.match(form.textContent, /1 of 10 days completed/);
+
+  const { window } = new JSDOM(read('member/app/index.html'), { runScripts: 'outside-only' });
+  t.after(() => window.close());
+  window.RVALocalDay = { current: () => ({ date: data.today, zone: 'America/Chicago' }) };
+  window.eval(read('member/app/health-mission.js'));
+  let snapshot = original;
+  const mission = window.RVAHealthMission.connect({ rpc: async () => ({ data: snapshot }) });
+  const card = window.document.getElementById('health-mission');
+  const start = () => card.querySelector('.health-mission-position time[data-mission-start]');
+  await mission.load('member');
+  assert.equal(start().dateTime, original.starts_on);
+  card.querySelector('[data-mission-day="40"]').click();
+  snapshot = data;
+  await mission.load('member');
+  assert.equal(start().dateTime, data.starts_on);
+  assert.equal(start().textContent, new Intl.DateTimeFormat(undefined, {
+    year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC',
+  }).format(Date.UTC(2026, 11, 2)));
+  assert.match(card.textContent, /Day 11 of 40/);
+  assert.equal(card.querySelector('[data-mission-habit="20-0"]').getAttribute('aria-pressed'), 'true');
+  data.milestones.forEach((row, index) => {
+    card.querySelector(`[data-mission-day="${row.day}"]`).click();
+    assert.equal(card.querySelector('.mission-target p').textContent, updated[index]);
+    assert.equal(card.querySelectorAll('textarea, input, [contenteditable]').length, 0);
+  });
+});
+
+test('missing date or target changes in the returned revision never show a successful save', async t => {
+  const data = started();
+  data.can_edit_start = true;
+  data.milestones[0].can_edit_target = true;
+  const { open, form, panel, fill } = editor(t, async name => ({
+    data: name === 'get_client_health_mission' ? data : { ...data, revision: 'revision2' },
+  }));
+  await open();
+  const date = form.querySelector('input[type=date]');
+  fill(date, '2026-12-02');
+  form.requestSubmit();
+  await settle();
+  assert.match(panel.querySelector('[role=status]').textContent, /couldn’t save/);
+  assert.equal(date.value, '2026-12-02');
+  fill(date, data.starts_on);
+  fill(form.querySelector('textarea'), 'Revised target');
+  form.requestSubmit();
+  await settle();
+  assert.match(panel.querySelector('[role=status]').textContent, /couldn’t save/);
+  assert.equal(form.querySelector('textarea').value, 'Revised target');
+});
+
 test('read-only scope, stale edits, overlong notes and signed-out drawers never report a save', async t => {
   const data = started();
   data.can_manage = false;
+  data.can_edit_start = true;
+  for (const row of data.milestones) row.can_edit_target = true;
   let writes = 0;
   const { open, panel, form, fill, fields, fire } = editor(t, async name => {
     if (name === 'get_client_health_mission') return { data };
@@ -251,6 +357,7 @@ test('read-only scope, stale edits, overlong notes and signed-out drawers never 
   });
   await open();
   assert.ok(fields().every(input => input.matches(':disabled')));
+  assert.ok(form.querySelector('input[type=date]').disabled);
   form.requestSubmit();
   assert.equal(writes, 0);
   data.can_manage = true;

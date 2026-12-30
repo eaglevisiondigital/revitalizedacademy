@@ -1,3 +1,7 @@
+## Start dates and all four mission targets | December 30, 2026
+
+[Draft #462](https://github.com/eaglevisiondigital/revitalizedacademy/pull/462) now lets the assigned coach correct the start date and the Day 10, 20, 30 and 40 targets during an active mission. TEST migration `20261230094516_health_mission_schedule_targets` retains the existing RPCs. Two signed-in coach saves and ten fresh reads on a local build against hosted TEST confirmed the new schedule and targets for both roles. Both member writes returned HTTP 403 with SQLSTATE `42501`. The [verification record](docs/engineering/mission-editor.md#mission-verification-december-30-utc) covers the checks and preview limitation. No production, release or hold changes.
+
 ## Active missions and held V4 section editing | December 27, 2026
 
 [TEST review notes](docs/engineering/mission-editor.md) cover the assigned coach's current milestone, member readback and 14 Founder tabs. The mission uses the installed TEST schema. TEST migration `20261228023617_held_roadmap_sections` stores held edits by section without adding a version or changing approvals. Signed-in Chromium walks against hosted Supabase TEST passed on a local build. The Cloud allowlist blocked direct walks on the Netlify preview for draft #462. The [editable preview scope](docs/engineering/mission-editor-preview.md) explains why the reading view stays read-only. DT review is pending. No production changes.
