@@ -824,9 +824,9 @@
 [[context."codex/rva-owner-binding-company-20261224".plugins]]
   package = "./scripts/staging/owner-page"
 
-# Isolated CAD review. No production build settings or runtime functions.
+# Isolated CAD review with a synthetic checkout for draft #471 only.
 [context."codex/rva-cad24-1373228-preview-20261229"]
-  command = 'env -i PATH="$PATH" node scripts/staging/cad24/build.mjs "$COMMIT_REF" "$DEPLOY_ID" "$CONTEXT" "$REVIEW_ID" "${HEAD:-$BRANCH}" "$SITE_ID"'
+  command = 'env -i PATH="$PATH" node scripts/staging/cad24/build.mjs "$COMMIT_REF" "$DEPLOY_ID" "$CONTEXT" "$REVIEW_ID" "${HEAD:-$BRANCH}" "$SITE_ID" && env -i PATH="$PATH" node scripts/staging/cad24/foundations/build.mjs "$COMMIT_REF" "$DEPLOY_ID" "$CONTEXT" "$REVIEW_ID" "${HEAD:-$BRANCH}" "$SITE_ID"'
   publish = "dist/cad24"
   edge_functions = "scripts/staging/library-preview/empty"
 
@@ -834,4 +834,7 @@
   NODE_VERSION = "24"
 
 [context."codex/rva-cad24-1373228-preview-20261229".functions]
-  directory = "scripts/staging/library-preview/empty"
+  directory = "scripts/staging/cad24/foundations/functions"
+
+[[context."codex/rva-cad24-1373228-preview-20261229".plugins]]
+  package = "./scripts/staging/cad24/foundations/acceptance"
