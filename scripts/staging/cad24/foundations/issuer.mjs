@@ -40,7 +40,7 @@ export function route(stamp,css){
      !(url.pathname===root.slice(0,-1)||url.pathname.startsWith(root))||!['GET','POST'].includes(request.method)||
      !Number.isSafeInteger(now)||held.payment_enabled!==false||held.canadian_currency_verified!==false||
      held.enrollmentHeld!==true||held.collectionEnabled!==false||held.ledgerWrites!==false||held.accessGranted!==false)return no();
-  const headers=new Headers({'content-type':'text/html; charset=utf-8','cache-control':'private, no-store',
+  const headers=new Headers({'content-type':'text/html; charset=utf-8','cache-control':'private, no-store, no-transform',
     'netlify-cdn-cache-control':'no-store','x-content-type-options':'nosniff','x-frame-options':'DENY',
     'referrer-policy':'same-origin','x-robots-tag':'noindex, nofollow, noarchive',
     'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
