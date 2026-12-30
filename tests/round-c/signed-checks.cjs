@@ -16,7 +16,7 @@ async function visit({origin, users, run}, role, page, path) {
   const response = page.url() === origin + path
     ? await page.reload(options)
     : await page.goto(origin + path, options);
-  assert(response?.ok() && new URL(page.url()).origin === origin, 'Preview navigation failed');
+  assert(response?.ok() && response.headers()['x-nf-request-id'] && new URL(page.url()).origin === origin, 'Preview navigation failed');
   await page.waitForFunction(() => !!window.__qa?.auth, null, wait);
   const verified = await page.evaluate(async ({test, id}) => {
     const env = window.RVA_ENV;
@@ -190,4 +190,4 @@ async function C6(ctx) {
   }
 }
 
-module.exports = {C4, C5, C6};
+module.exports = {C4, C5, C6, visit, observe};
