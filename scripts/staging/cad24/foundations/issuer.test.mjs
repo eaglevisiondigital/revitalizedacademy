@@ -13,7 +13,7 @@ const start=origin+'/foundations-test/';
 const req=(url,cookie,body,from=origin)=>new Request(url,{headers:{origin:from,cookie:cookie||'',
   'content-type':'application/x-www-form-urlencoded'},method:body?'POST':'GET',body});
 const open=async()=>{
-  const response=await run(req(start),{site,deploy});
+  const response=await run(req(start+'start'),{site,deploy});
   assert.equal(response.status,200);
   const cookie=response.headers.get('set-cookie');
   assert.match(cookie,/Secure; HttpOnly; SameSite=Strict/);
@@ -69,3 +69,11 @@ for(const [group,k,v] of [['terms','signed',false],['terms','satisfied',false],[
   const r=structuredClone(sample(1,100));r[group][k]=v;assert.equal(assess(r,110),null);
  });
 }
+test('The explicit preview start and both directory spellings reach the same form',async()=>{
+ for(const url of [start+'start',start,start.slice(0,-1)]){
+   const page=await request(url);
+   assert.equal(page.status,200);
+   assert.match(await page.text(),/action="\/foundations-test\/enroll"/);
+ }
+ assert.equal((await request(start+'extra',await open())).status,404);
+});

@@ -14,9 +14,19 @@ exports.onSuccess=async ({utils,constants})=>{
  let stage='start';
  async function read(url,cookie,body,expected=200){
    assert.ok(url.startsWith(root));
-   const response=await fetch(url,{method:body?'POST':'GET',body,cache:'no-store',redirect:'manual',
+   const send=()=>fetch(url,{method:body?'POST':'GET',body,cache:'no-store',redirect:'manual',
      signal:AbortSignal.timeout(15000),headers:{...(cookie?{cookie}:{}),
      ...(body?{origin,'content-type':'application/x-www-form-urlencoded'}:{})}});
+   let response=await send();
+   // Only a new preview's read-only entry can be retried during route propagation.
+   if(!body && url===root+'start'){
+     for(const ms of [1500,3000,6000]){
+       if(response.status!==404 || response.headers.has('x-rva-test'))break;
+       await response.body?.cancel();
+       await new Promise(resolve=>setTimeout(resolve,ms));
+       response=await send();
+     }
+   }
    const h=response.headers;
    stage+=' HTTP '+response.status;
    assert.equal(response.status,expected);
@@ -34,7 +44,7 @@ exports.onSuccess=async ({utils,constants})=>{
    const unique=new Set();
    for(const [i,dollars] of [99,267,474,828].entries()){
      stage='CAD '+dollars+' enrollment';
-     const start=await read(root);
+     const start=await read(root+'start');
      assert.ok(start.html.includes('action="/foundations-test/enroll"')&&start.html.includes('name="plan" value="'+(i+1)+'"'));
      const cookie=start.h.get('set-cookie')?.split(';')[0];
      assert.ok(/^__Host-rva471review=\d{13}\.[0-9a-f]{48}$/.test(cookie||''));

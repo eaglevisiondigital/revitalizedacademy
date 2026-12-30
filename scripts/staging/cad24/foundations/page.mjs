@@ -38,8 +38,8 @@ export function bill(css,n,ref,reviewed){
   return render(css,`<h1>Review your checkout</h1>
 <p id="subject" class="lead">Sample Foundation${n} · Canadian enrollment</p>
 <div class="invoice"><span>${n===1?'First monthly payment':'First '+p.months+' months'}</span><strong id="total">${money(p.first)}</strong><p id="schedule">${schedule(p)}</p></div>
-${finish}<a id="resume" href="${link}">Reopen this TEST checkout</a><a href="${root}">Choose another TEST plan</a>`,2);
+${finish}<a id="resume" href="${link}">Reopen this TEST checkout</a><a href="${root}start">Choose another TEST plan</a>`,2);
 }
 export function stopped(css){
-  return render(css,`<h1>Checkout on hold</h1><p class="lead">This sample is incomplete or has expired. No payment was taken.</p><a href="${root}">Return to TEST enrollment</a>`,2);
+  return render(css,`<h1>Checkout on hold</h1><p class="lead">This sample is incomplete or has expired. No payment was taken.</p><a href="${root}start">Return to TEST enrollment</a>`,2);
 }

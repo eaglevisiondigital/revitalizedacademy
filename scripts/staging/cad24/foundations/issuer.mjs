@@ -37,7 +37,7 @@ export function route(stamp,css){
   if(stamp.review!=='471'||!/^([a-f0-9]{24})$/.test(stamp.deploy)||!/^[a-f0-9]{40}$/.test(stamp.commit)||
      context?.site?.id!==site||context.deploy?.context!=='deploy-preview'||context.deploy.id!==stamp.deploy||
      context.deploy.published!==false||![immutable,alias].includes(url.origin)||url.search||url.hash||
-     !url.pathname.startsWith(root)||!['GET','POST'].includes(request.method)||
+     !(url.pathname===root.slice(0,-1)||url.pathname.startsWith(root))||!['GET','POST'].includes(request.method)||
      !Number.isSafeInteger(now)||held.payment_enabled!==false||held.canadian_currency_verified!==false||
      held.enrollmentHeld!==true||held.collectionEnabled!==false||held.ledgerWrites!==false||held.accessGranted!==false)return no();
   const headers=new Headers({'content-type':'text/html; charset=utf-8','cache-control':'private, no-store',
@@ -50,7 +50,7 @@ export function route(stamp,css){
   const halt=()=>reply(stopped(css),422);
   try{
     const s=session(request,now),post=request.method==='POST';
-    if(!post&&url.pathname===root){
+    if(!post&&[root,root.slice(0,-1),root+'start'].includes(url.pathname)){
       if(!s)headers.set('set-cookie',cookie+'='+now+'.'+nonce()+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=7200');
       return reply(start(css));
     }
