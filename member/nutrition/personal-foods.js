@@ -54,7 +54,7 @@
     const editor = field("editor"), library = field("library"), slot = field("slot");
     const status = message => { field("status").textContent = message; };
     for (const [value, label] of meals) slot.add(new Option(label, value));
-    let foods = [], recent = [], request = 0, ingredientSearch = 0;
+    let foods = [], recent = [], request = 0, ingredientSearch = 0, missingLibrary = false;
     const tracked = nutrition => Object.fromEntries(targets().flatMap(({ nutrient_key: key }) => {
       const value = nutrition?.[key];
       return Number.isFinite(value) && value >= 0 ? [[key, value]] : [];
@@ -148,6 +148,7 @@
       closeEditor();
       foods = [];
       recent = [];
+      missingLibrary = false;
       slot.selectedIndex = 0;
       library.open = false;
       library.hidden = field("actions").hidden = true;
@@ -174,10 +175,11 @@
           return list;
         }));
         library.hidden = field("actions").hidden = false;
-      } catch {
+      } catch (error) {
         if (token !== request) return;
         clear();
-        status("Your personal food library could not be loaded. Search and manual entry are still available.");
+        missingLibrary = error?.code === "PGRST202";
+        if (!missingLibrary) status("Your personal food library could not be loaded. Search and manual entry are still available.");
       }
     }
 
@@ -402,7 +404,8 @@
     field("new-food").addEventListener("click", () => customFood());
     field("new-recipe").addEventListener("click", recipe);
     field("copy").addEventListener("click", copy);
-    return { clear, refresh, find, byBarcode, unknownBarcode: customFood };
+    return { clear, refresh, find, byBarcode, loaded: () => !library.hidden,
+      missing: () => missingLibrary, unknownBarcode: customFood };
   }
 
   window.RVAPersonalFoods = { mount };

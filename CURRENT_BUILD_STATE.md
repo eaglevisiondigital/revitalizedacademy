@@ -1,3 +1,9 @@
+## Member Detox Markers and food search | Draft #465 | December 28, 2026
+
+The [founder review](docs/engineering/nutrition/detox-tracking.md#justyn-olivers-detox-material) covers the two +1 buttons, repeatable seven-section check-in, guidance by color, supplement logging and Progress history. My Program opens tracking directly. Assigned guides retain their existing access rules.
+
+The TEST preview combines bowel movements, urination, four frequency ranges, a logging score, intake answers and diary totals. Meal Plans adds saved meals by category and a full-page name and brand search. The TEST catalog now has 355,000 distinct USDA FDC IDs. The hosted workflow checks the paid Progress history card and food searches beyond the original 11,373 records. [Review notes and verification](docs/engineering/nutrition/detox-tracking.md) describe the data boundary and the signed-in walks. Draft only. No production change or merge.
+
 ## Start dates and all four mission targets | December 30, 2026
 
 [PR #462](https://github.com/eaglevisiondigital/revitalizedacademy/pull/462) now lets the assigned coach correct the start date and the Day 10, 20, 30 and 40 targets during an active mission. TEST migration `20261230094516_health_mission_schedule_targets` retains the existing RPCs. Two signed-in coach saves and ten fresh reads on a local build against hosted TEST confirmed the new schedule and targets for both roles. Both member writes returned HTTP 403 with SQLSTATE `42501`. The [verification record](docs/engineering/mission-editor.md#mission-verification-december-30-utc) covers the checks and preview limitation. No production, release or hold changes.

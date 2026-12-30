@@ -14,12 +14,15 @@
   // should show the new day. An explicit historical link stays pinned.
   const liveDate = initialDate === window.RVALocalDay?.current().date;
   const isSummary = document.body.dataset.nutritionView === "summary";
-  const mount = isSummary ? window.RVAClientNutrition?.mountSummary : window.RVAClientNutrition?.mount;
+  const isDetox = document.body.dataset.nutritionView === "detox";
+  const mount = isDetox ? window.RVADetox?.mount :
+    isSummary ? window.RVAClientNutrition?.mountSummary : window.RVAClientNutrition?.mount;
   if (isSummary && /^\d{4}-\d{2}-\d{2}$/.test(initialDate || "")) {
     document.getElementById("nutrition-back").href = `/member/nutrition/?date=${initialDate}`;
   }
   if (!environment || !window.supabase || !mount) {
-    status.textContent = "Nutrition is unavailable. Please try again later.";
+    status.textContent = isDetox ? "Detox Markers is unavailable. Please try again later." :
+      "Nutrition is unavailable. Please try again later.";
     return;
   }
 
@@ -42,7 +45,7 @@
     signIn.hidden = true;
     if (signOut) signOut.hidden = true;
     retry.hidden = true;
-    search.hidden = true;
+    if (search) search.hidden = true;
     dock.hidden = true;
   }
 
@@ -56,7 +59,7 @@
       if (!userId) {
         if (error && ![400, 401, 403].includes(error.status) && error.name !== "AuthSessionMissingError") throw error;
         verifyingUserId = undefined;
-        clear("Sign in to open your nutrition diary.");
+        clear(isDetox ? "Sign in to open Detox Markers." : "Sign in to open your nutrition diary.");
         signIn.hidden = false;
         return;
       }
@@ -73,7 +76,7 @@
       if (access.error) throw access.error;
       const contactId = typeof access.data === "string" ? access.data : access.data?.contact_id;
       if (!contactId) {
-        clear("Nutrition is unavailable for this account.");
+        clear(isDetox ? "Detox Markers is unavailable for this account." : "Nutrition is unavailable for this account.");
         if (signOut) signOut.hidden = false;
         return;
       }
@@ -87,17 +90,21 @@
       status.hidden = true;
       root.hidden = false;
       if (signOut) signOut.hidden = false;
-      search.hidden = isSummary;
+      if (search) search.hidden = isSummary;
       dock.hidden = false;
     } catch {
       if (run !== authorizationRun) return;
-      clear("Your nutrition access could not be checked.");
+      clear(isDetox ? "We couldn't check your access to Detox Markers." : "Your nutrition access could not be checked.");
       retry.hidden = false;
     }
   }
 
   retry.addEventListener("click", authorize);
-  search.addEventListener("click", () => root.querySelector('[data-nutrition="search"]')?.focus());
+  search?.addEventListener("click", () => {
+    const browse = root.querySelector('[data-nutrition="browse"]');
+    if (browse && window.RVAFoodSearch) browse.click();
+    else root.querySelector('[data-nutrition="search"]')?.focus();
+  });
   signOut?.addEventListener("click", async () => {
     authorizationRun++;
     verifyingUserId = undefined;

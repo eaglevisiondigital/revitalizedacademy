@@ -331,6 +331,16 @@
     return card;
   }
 
+  function diaryCounts(document, counts) {
+    const list = element(document, 'dl', 'rva-progress-nutrition-counts');
+    for (const [label, value] of counts) {
+      const entry = element(document, 'div');
+      entry.append(element(document, 'dt', '', label), element(document, 'dd', '', value));
+      list.append(entry);
+    }
+    return list;
+  }
+
   function nutritionCard(document, nutrition, headingTag) {
     const card = element(document, 'section', 'rva-progress-card rva-progress-nutrition');
     cardHeading(document, card, headingTag, 'Nutrition adherence');
@@ -360,15 +370,50 @@
     const hasReportedAverage = loggedEntries > 0 && Number.isFinite(average) && average >= 0 && average <= 100;
     if (validCount(loggedEntries)) counts.push(['Nutrition log entries', loggedEntries]);
     if (hasReportedAverage) counts.push(['Average self-reported adherence', withUnit(average, '%')]);
-    if (counts.length) {
-      const list = element(document, 'dl', 'rva-progress-nutrition-counts');
-      for (const [label, value] of counts) {
-        const entry = element(document, 'div');
-        entry.append(element(document, 'dt', '', label), element(document, 'dd', '', value));
-        list.append(entry);
-      }
-      card.append(list);
+    if (counts.length) card.append(diaryCounts(document, counts));
+    return card;
+  }
+
+  async function detoxWeek(client, day) {
+    const last = dateStamp(day);
+    if (!Number.isFinite(last)) return null;
+    const first = last - 6 * 86400000;
+    // The member RPC also serves the full marker page. Keep only totals here.
+    const data = await read(client.rpc('get_my_detox_markers', { p_date: day }));
+    if (data?.date !== day || !Array.isArray(data.counts)) return null;
+    const seen = new Set();
+    let bowel = 0, urine = 0;
+    for (const row of data.counts) {
+      const stamp = dateStamp(row?.log_date);
+      if (!Number.isFinite(stamp) || stamp > last || seen.has(stamp) ||
+          !validCount(row.bowel) || !validCount(row.urine)) return null;
+      seen.add(stamp);
+      if (stamp < first) continue;
+      bowel += row.bowel;
+      urine += row.urine;
     }
+    if (!validCount(bowel) || !validCount(urine)) return null;
+    return { day, first, last, bowel, urine };
+  }
+
+  function detoxCard(document, headingTag, loadDetox, isCurrent) {
+    const card = element(document, 'section', 'rva-progress-card rva-progress-detox');
+    cardHeading(document, card, headingTag, 'Detox history');
+    const status = element(document, 'p', 'rva-progress-note', 'Loading your marker history…');
+    status.setAttribute('role', 'status');
+    card.append(status);
+    loadDetox().catch(() => null).then(week => {
+      if (!isCurrent() || !card.isConnected) return;
+      if (!week) {
+        status.textContent = 'Detox history is unavailable.';
+        return;
+      }
+      status.textContent = 'Last 7 days · ' + shortDate.formatRange(week.first, week.last);
+      const list = diaryCounts(document, [['Bowel movements logged', week.bowel], ['Urinations logged', week.urine]]);
+      const link = element(document, 'a', 'rva-progress-habit-link', 'View Detox frequency graphs');
+      link.href = '/member/detox/?date=' + week.day + '#frequency';
+      card.append(list, link);
+    });
     return card;
   }
 
@@ -1038,7 +1083,7 @@
     headingLevel = 2, usesPageHeader = false, loadPhotos, uploadPhoto, initialPhotoView = false,
     recordMeasurement, measurementSaved = false, submitCheckin, checkinSaved = false, loadPreviousCheckin,
     checkinDrafts = new Map(), initialTab = 0,
-    program = false, initialBowelView = false, openBowelLog, loadHeight, loadHistory, pending, isCurrent
+    program = false, initialBowelView = false, openBowelLog, loadHeight, loadHistory, loadDetox, pending, isCurrent
   } = {}) {
     const document = target.ownerDocument;
     const heading = `h${headingLevel}`;
@@ -1125,7 +1170,9 @@
         }
         if (loadHeight) loadHeight().then(value => { if (grid.isConnected) showHeight(value); });
         else showHeight(data?.height_cm);
-        grid.append(habitCard(document, habits, cardHeadingTag), nutritionCard(document, data?.nutrition, cardHeadingTag));
+        grid.append(habitCard(document, habits, cardHeadingTag));
+        const nutrition = nutritionCard(document, data?.nutrition, cardHeadingTag);
+        if (!loadDetox) grid.append(nutrition);
         grid.append(whenReady('workout_count', value => {
           if (!Number.isSafeInteger(value) || value < 0) return document.createDocumentFragment();
           const workouts = element(document, 'section', 'rva-progress-card');
@@ -1137,6 +1184,11 @@
         panel.replaceChildren(whenReady('metrics', rows => metricGrid(document, rows, cardHeadingTag, true)));
         if (submitCheckin) panel.append(whenReady('checkin', entry => healthHistoryCard(document, entry?.history, cardHeadingTag)));
         panel.append(weightCard(document, weight, cardHeadingTag, false, loadHistory), grid);
+        if (loadDetox) {
+          const diary = element(document, 'div', 'rva-progress-grid');
+          diary.append(nutrition, detoxCard(document, cardHeadingTag, loadDetox, isCurrent));
+          panel.append(diary);
+        }
         if (recordMeasurement) panel.append(measurementCard(document, (key, value) => recordMeasurement(key, value, 1), measurementSaved));
         if (pending?.additionalMeasurements || (data && Object.hasOwn(data, 'additionalMeasurements'))) {
           panel.append(whenReady('additionalMeasurements', rows => additionalMeasurementsCard(document, rows, cardHeadingTag)));
@@ -1328,6 +1380,7 @@
       if (!isCurrent()) return;
       render(root, { ...data }, {
         pending, isCurrent, loadHistory, loadPreviousCheckin, checkinDrafts,
+        loadDetox: async () => isCurrent() ? detoxWeek(client, data?.end_date ?? day) : null,
         headingLevel: usesPageHeader ? 1 : 2, usesPageHeader, measurementSaved, recordMeasurement, submitCheckin, checkinSaved, initialTab,
         initialPhotoView, program, initialBowelView, loadHeight,
         openBowelLog() {

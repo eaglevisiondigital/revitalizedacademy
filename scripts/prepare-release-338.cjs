@@ -81,6 +81,12 @@ function reviewedPaths() {
   ]);
   addReviewedFiles(release.meal_capture, ['member/client-meal-photo.js']);
   if (release.nutrition_logging) addReviewedFiles(release.nutrition_logging, [
+    'member/detox/index.html',
+    'member/detox/markers.css',
+    'member/detox/markers.js',
+    'member/detox/checkin.js',
+    'member/nutrition/food-search.css',
+    'member/nutrition/food-search.js',
     'member/nutrition/bowel-logging.js',
     'member/nutrition/personal-foods.js', 'portal/portal-coach-meals.js', 'portal/portal-nutrition-review.js',
   ]);

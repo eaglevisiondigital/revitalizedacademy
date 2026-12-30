@@ -300,3 +300,97 @@ test('only personalized or assigned goals contribute to adherence', async t => {
   assert.match(el('targets').textContent,/50% of target/);
   assert.match(el('full-profile').textContent,/Target 80 g/);
 });
+
+function enableFoodSearch(w) {
+  w.HTMLDialogElement.prototype.showModal = function() { this.open = true; };
+  w.HTMLDialogElement.prototype.close = function() { this.open = false; };
+  w.eval(read('member/nutrition/food-search.js'));
+}
+
+test('search filters all sources and keeps a delayed response out of the next category and account', async t => {
+  const pending = [];
+  const {root, el, dispose, w} = await fixture(t,(client, w) => {
+    enableFoodSearch(w);
+    const base = client.rpc;
+    client.rpc = (name,args) => {
+      if (name === 'browse_my_usda_foods') return new Promise(resolve => pending.push({args,resolve}));
+      if (name === 'search_my_nutrition_foods') return {data:[
+        {id:'A',name:'Apple',brand:'Orchard',category:'Vegetables & Fruits'},
+        {id:'B',name:'Salmon',brand:'Orchard',category:'Fish & Seafood'},
+      ]};
+      return base(name,args);
+    };
+  });
+  el('browse').click();
+  const search = root.querySelector('.rvan-food-browser');
+  const results = search.querySelector('[data-food=results]');
+  const categories = [...search.querySelectorAll('[data-food=categories] button')];
+  assert.deepEqual(categories.map(button => button.textContent), ['All','Favorites','Vegetables & Fruits',
+    'Meat & Animal Products','Fish & Seafood','Grains & Legumes','Nuts & Seeds','Fats & Oils',
+    'Herbs & Spices','Natural Sweeteners','Supplements','Processed','Ultra-Processed']);
+  search.querySelector('input').value = 'Orchard';
+  categories[2].click();
+  categories[4].click();
+  assert.equal(pending[0].args.p_query, 'Orchard');
+  assert.ok(pending[0].args.p_terms.includes('apple'));
+  assert.ok(pending[1].args.p_terms.includes('salmon'));
+  pending[1].resolve({data:[]});
+  await tick();
+  assert.match(results.textContent, /Orchard · Salmon/);
+  assert.doesNotMatch(results.textContent, /Apple/);
+  pending[0].resolve({data:[{id:'usda:1',fdc_id:1,name:'Apple'}]});
+  await tick();
+  assert.doesNotMatch(results.textContent, /Apple/);
+  categories[3].click();
+  w.dispatchEvent(new w.CustomEvent('rva:local-day'));
+  dispose();
+  pending[2].resolve({data:[{id:'usda:2',fdc_id:2,name:'Test private'}]});
+  await tick();
+  assert.equal(root.childElementCount,0);
+  assert.equal(results.childElementCount,0);
+  assert.equal(search.open,false);
+});
+
+test('only a missing browse function falls back to the older provider, never an access denial', async t => {
+  for (const code of ['PGRST202','42501']) {
+    let calls = 0;
+    const {root,el} = await fixture(t,(client,w) => {
+      enableFoodSearch(w);
+      const base = client.rpc;
+      client.rpc = (name,args) => name === 'browse_my_usda_foods' ? {error:{ code }} : base(name,args);
+      w.fetch = async () => {
+        calls++;
+        return {ok:true,json:async () => ({ foods:[{id:'usda:100',fdc_id:100,name:'Apple'}] })};
+      };
+    });
+    el('search').value = 'apple';
+    el('search-form').querySelector('button').click();
+    await tick();
+    assert.equal(calls, code === 'PGRST202' ? 1 : 0);
+    assert.equal(root.querySelectorAll('[data-food=results] article').length, calls);
+  }
+});
+
+test('older diaries can find their saved meals in Favorites unless library access is denied', async t => {
+  for (const code of ['PGRST202', '42501']) {
+    const {root,el,client} = await fixture(t, (client,w) => {
+      enableFoodSearch(w);
+      w.eval(read('member/nutrition/personal-foods.js'));
+      client.templates.push({id:'lunch', label:'Apple and rice', quantity:1.5, meal_slot:'lunch', weekdays:[], available:true});
+      const base = client.rpc;
+      client.rpc = (name,args) => name === 'get_my_nutrition_library' ? {error:{code}} : base(name,args);
+    });
+    el('browse').click();
+    root.querySelector('[data-food=categories] button:nth-child(2)').click();
+    const results = root.querySelector('[data-food=results]');
+    if (code === 'PGRST202') {
+      assert.match(results.textContent, /Apple and riceLunch · 1.5/);
+      results.querySelector('button').click();
+      await tick();
+      assert.equal(client.diary[0].meal_slot,'lunch');
+      assert.equal(client.diary[0].quantity,1.5);
+    } else {
+      assert.equal(results.childElementCount,0);
+    }
+  }
+});

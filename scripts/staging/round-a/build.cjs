@@ -9,7 +9,8 @@ const { restore } = require('../../restore-public-assets.cjs');
 const profileReminder = require('../../profile-reminder.cjs');
 
 const root = path.resolve(__dirname, '../../..');
-const branch = 'codex/rva-round-a-20261222';
+const roundA = 'codex/rva-round-a-20261222';
+const tracking = 'codex/rva-detox-nutrition-20261227';
 const projectRef = 'ferlxtisjxdvkjkgkqiy';
 const suffix = '--revitalizedacademy.netlify.app';
 const sdk = 'node_modules/@supabase/supabase-js';
@@ -18,14 +19,14 @@ function previewConfig(env) {
   assert.equal(env.NETLIFY, 'true');
   assert.equal(env.CONTEXT, 'deploy-preview');
   assert.equal(env.SITE_ID, 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06');
-  assert([env.HEAD, env.BRANCH].includes(branch));
+  assert([env.HEAD, env.BRANCH].some(ref => [roundA,tracking].includes(ref)));
   assert.match(env.COMMIT_REF, /^[0-9a-f]{40}$/);
   assert.match(env.REVIEW_ID, /^[1-9]\d*$/);
   assert.match(env.DEPLOY_ID, /^[0-9a-f]{24}$/);
   assert.equal(env.DEPLOY_PRIME_URL, 'https://deploy-preview-' + env.REVIEW_ID + suffix);
   assert.equal(env.DEPLOY_URL, 'https://' + env.DEPLOY_ID + suffix);
   if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(env.RVA_R12_PREVIEW_PUBLISHABLE_KEY || '')) {
-    throw Error('Round A requires the TEST publishable key');
+    throw Error('Member preview requires the TEST publishable key');
   }
   return resolve({
     environment: 'staging',
@@ -67,23 +68,31 @@ async function build(env, output) {
   const config = previewConfig(env);
   const target = path.resolve(output);
   assert.equal(target, path.join(root, 'dist'));
+  const trackingPreview = [env.HEAD, env.BRANCH].includes(tracking);
+  const receiptFile = trackingPreview ? 'tracking-build.json' : 'round-a.json';
   const rows = require('../../../config/release-338-inventory.json');
   const inventory = verifyInventory(rows.map(([file, size, sha]) => ({ path: '/' + file, size, sha })));
-  const files = memberFiles(inventory);
+  // Tracking uses checked-in member files only. Omit archived sections,
+  // and fail if any reviewed asset is missing from the checkout.
+  const available = trackingPreview
+    ? new Map([...inventory].filter(([file]) => fs.existsSync(path.join(root, file))))
+    : inventory;
+  const files = memberFiles(available);
   const missing = new Map();
   for (const file of files) {
     if (fs.existsSync(path.join(root, file))) continue;
+    assert(!trackingPreview, 'Missing tracking asset ' + file);
     assert(inventory.has(file), 'Missing reviewed file ' + file);
     missing.set(file, inventory.get(file));
   }
 
   // The recovery helper uses the pinned web snapshot on Netlify. Do not fall
   // back to the live site when running with a simulated build environment.
-  assert.equal(process.env.NETLIFY, 'true');
+  if (!trackingPreview) assert.equal(process.env.NETLIFY, 'true');
   const temp = fs.mkdtempSync(path.join(root, '.staging-private-338-round-a-'));
   try {
     const source = path.join(temp, 'locked');
-    await restore({ source, baseline: missing, paths: [] });
+    if (missing.size) await restore({ source, baseline: missing, paths: [] });
     const dist = path.join(temp, 'dist');
     function read(file) {
       const src = path.join(missing.has(file) ? source : root, file);
@@ -118,13 +127,13 @@ async function build(env, output) {
     write('_headers', '/*\n  Content-Security-Policy: ' + policy.join('; ') +
       '\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Cache-Control: no-store\n');
     const receipt = { commit: env.COMMIT_REF, projectRef };
-    write('round-a.json', JSON.stringify(receipt) + '\n');
+    write(receiptFile, JSON.stringify(receipt) + '\n');
 
     // Never mix an earlier deploy's files into this preview.
     if (fs.existsSync(target)) {
       assert.equal(fs.realpathSync(target), target);
       if (fs.readdirSync(target).length) {
-        const previous = path.join(target, 'round-a.json');
+        const previous = path.join(target, receiptFile);
         assert(fs.lstatSync(previous).isFile());
         assert.equal(JSON.parse(fs.readFileSync(previous)).projectRef, projectRef);
       }
