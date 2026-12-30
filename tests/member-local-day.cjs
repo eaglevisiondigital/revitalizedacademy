@@ -125,7 +125,7 @@ async function walk(browser, route, errors, configureZone) {
     if (url.origin !== origin) return request.abort();
     const file = url.pathname.slice(1).replace(/\/$/, '/index.html');
     const progressAsset = route.startsWith('/member/progress/') && /\/(?:bowel-logging|progress\/(?:progress|page))\.js$/.test(file);
-    if (file.endsWith('.js') && !progressAsset && !/\/(?:local-day|member-dock|health-mission|dashboard-view|client-shell|habits|diary|nutrition|client-meal-photo|personal-foods)\.js$/.test(file)) {
+    if (file.endsWith('.js') && !progressAsset && !/\/(?:local-day|member-dock|roadmap-copy|health-mission|dashboard-view|client-shell|habits|diary|nutrition|client-meal-photo|personal-foods)\.js$/.test(file)) {
       return request.fulfill({ contentType: 'application/javascript', body: '' });
     }
     return fs.existsSync(file) ? request.fulfill({ path: file }) : request.abort();

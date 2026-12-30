@@ -58,7 +58,7 @@ function member(t, { signedIn = true, allowed, report } = {}) {
       throw Error('Unexpected RPC');
     }
   }) };
-  for (const file of ['member/roadmap/client-roadmap.js', 'member/app/pending-agreement.js',
+  for (const file of ['js/roadmap-copy.js', 'member/roadmap/client-roadmap.js', 'member/app/pending-agreement.js',
     'member/roadmap/route.js']) run(w, file);
   return { w, calls, event };
 }
@@ -165,4 +165,36 @@ test('public next step opens only the standard video and records the synthetic v
   assert.equal(frames[0].src, 'https://www.youtube-nocookie.com/embed/ti0p-qibQao?autoplay=1&rel=0');
   assert.equal(w.document.documentElement.outerHTML.includes(marker), false);
   assert.doesNotMatch(w.document.documentElement.outerHTML, /40[- ]day (?:revitalization )?plan|data-v4-/i);
+});
+
+const retiredRows = ['Prayer', 'Affirmations', 'Training', 'Healthy foods', 'Supplements', 'Sleep']
+  .map(name => name[0] + ' | ' + name + ': SYNTHETIC_OLD_ROW');
+for (const heading of ['P.A.T.H.S | DAILY REGIMEN', 'Keep these P.A.T.H.S. steps gentle this week',
+  'Paths steps', 'P A T H S', 'PATHS', 'P.\u200BA.T.H.S.']) {
+  test('a member never sees a stored regimen headed ' + heading, async t => {
+    const message = [heading, ...retiredRows].join('\n\n');
+    const {w} = member(t, {allowed:{data:true}, report:{data:{
+      report:{status:'sent',message},
+      journeys:[{name:heading,steps:[{name:'SYNTHETIC_OLD_ROW'}]},
+        {name:'Orientation',steps:[...retiredRows.map(name=>({name})),{name:'Sleep log'}]}]
+    }}});
+    await tick();
+    const card = w.document.querySelector('#client-section-content');
+    assert.match(card.textContent, /Orientation/);
+    assert.doesNotMatch(card.textContent, /SYNTHETIC_OLD_ROW|regimen|gentle|paths/i);
+    assert.equal(card.querySelector('.roadmap-report-message'), null);
+    assert.match(card.textContent,/Sleep log/);
+  });
+}
+
+test('a label-only list is removed while independent health topics and ordinary paths survive', async t => {
+  const {w} = member(t, {allowed:{data:true}, report:{data:{
+    report:{status:'sent',message:'Sleep and training notes. Walking paths.'},
+    journeys:[{name:'Orientation',steps:['Prayer','Affirmations','Training','Healthy foods',
+      'Supplements','Sleep','Finish enrollment'].map(name=>({name}))}]
+  }}});
+  await tick();
+  const card = w.document.querySelector('#client-section-content');
+  assert.match(card.textContent,/Sleep and training notes. Walking paths./);
+  assert.deepEqual([...card.querySelectorAll('.roadmap-step-name')].map(n=>n.textContent),['Finish enrollment']);
 });

@@ -1,0 +1,17 @@
+{
+  "project": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "proof": true,
+  "member_release": "held",
+  "version": 1,
+  "created": "2026-12-29T15:14:13.271049Z",
+  "initialExpires": "2026-12-29T17:14:13.271049Z",
+  "expired_seats": 1,
+  "expired_at": "2026-12-29T16:12:35.671072Z",
+  "events": 1,
+  "latest_version": 1,
+  "approvals": 0,
+  "held": true,
+  "matches_original": true,
+  "visibleAfterExpiry": 0,
+  "recheckedAt": "2026-12-29T16:12:55.343905+00:00"
+}

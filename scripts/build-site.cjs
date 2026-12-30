@@ -8,8 +8,9 @@ const enrollmentCheckoutFiles=new Set([
  'pay/payment.js',
 ]);
 function build(env=process.env,output=path.join(root,'dist')){
+ if(env.CONTEXT==='deploy-preview' && env.REVIEW_ID==='462') return require('./staging/mission-editor/build.cjs').preview(env,output);
  if(env.CONTEXT==='deploy-preview' && [env.HEAD,env.BRANCH].some(ref=>['codex/rva-round-a-20261222','codex/rva-detox-nutrition-20261227'].includes(ref))) return require('./staging/round-a/build.cjs').build(env,output);
- if(env.CONTEXT==='deploy-preview' && (env.REVIEW_ID==='420' || [env.HEAD,env.BRANCH].includes('codex/rva-bowel-history-20261221'))) return require('./staging/weekly-checkin/build.cjs').buildReview(env,output);
+ if(env.CONTEXT==='deploy-preview' && (['420','470'].includes(env.REVIEW_ID) || [env.HEAD,env.BRANCH].some(ref=>['codex/rva-bowel-history-20261221','codex/rva-founder-items-20261228'].includes(ref)))) return require('./staging/weekly-checkin/build.cjs').buildReview(env,output);
  if(env.CONTEXT==='deploy-preview' && [env.HEAD,env.BRANCH].includes('codex/rva-navigation-full-20261221')) return require('./staging/navigation-shell/build.cjs').build(env,output);
  if(env.CONTEXT==='deploy-preview' && [env.HEAD,env.BRANCH].includes('codex/rva-audit-followon-20261220')) return require('./staging/audit-followon.cjs').build(env,output);
  const c=config(env);deploymentGuard(c,env);

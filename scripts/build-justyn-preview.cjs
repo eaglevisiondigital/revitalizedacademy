@@ -80,7 +80,6 @@ function build(env=process.env,out=path.join(root,'dist')) {
     if(file==='portal/index.html') data=data
       .replace('portal-programs.js?v=182',review.review==='343'?'portal-programs.js?v=round2-20261214':bundle?'portal-programs.js?v=basecamp-342':'portal-programs.js?v=review-20261214')
       .replace('portal-programs.css?v=review-20261214',bundle?'portal-programs.css?v=basecamp-342':'portal-programs.css?v=review-20261214')
-      .replace('portal-people-directory.js?v=146','portal-people-directory.js?v=review-20261214')
       .replace(/<(?:script [^>]*src|link [^>]*href)="([^"?]+)(?:\?[^"]*)?"[^>]*>(?:<\/script>)?/g,(tag,url)=>{
       const asset=path.posix.resolve('/portal',url).slice(1);
       return files.has(asset)||['runtime-config.js','js/supabase.min.js'].includes(asset)?tag:'';

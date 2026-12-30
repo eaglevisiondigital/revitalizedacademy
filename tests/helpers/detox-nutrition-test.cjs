@@ -42,9 +42,65 @@ async function run({browser, origin, commit, folder, receipt, users, loopback=fa
   assert(runId && users[1].email === 'rva-tracking-' + runId + '-1@example.invalid');
   assert.equal(users[2].id, '68141214-0000-4000-8000-000000000003');
   assert.match(users[2].email, /^test-justyn-member-[a-f0-9]{18}@example\.invalid$/);
+  return signedSessions({browser, origin, commit, folder, receipt, users, loopback, apikey},
+    async (pages, sessions) => {
+      const track = require('./tracking-walk.cjs');
+      const [a,b,intake,paid] = pages;
+      if (!loopback) {
+        const walk = require('./paid-progress-food-walk.cjs');
+        receipt.stage = 'paid Progress history';
+        await progress(paid,folder,receipt,users[3],sessions[3],3);
+        receipt.stage = 'expanded USDA catalog';
+        await walk.food(a,folder,receipt,users[0].email);
+      }
+      receipt.stage = 'intake';
+      await track.intake(intake,folder,receipt);
+      receipt.stage = 'nutrition';
+      receipt.nutrition = await require('./food-search-walk.cjs')(a,folder,date);
+      receipt.stage = 'markers and isolation';
+      await track(a,b,folder,receipt,date);
+      receipt.stage = 'supplements';
+      await require('./detox-supplement-walk.cjs')(a,b,folder,receipt,date);
+      receipt.stage = 'check-ins';
+      await require('./detox-checkin-walk.cjs')(a,b,folder,receipt,date);
+    });
+}
+
+async function progress(paid, folder, receipt, user, session, actor) {
+  const walk = require('./paid-progress-food-walk.cjs');
+  const rpc = async (name,args) => {
+    assert(['get_my_detox_markers','save_my_detox_marker','delete_my_bowel_entry','delete_my_urination'].includes(name));
+    const result = await request(backend+'/rest/v1/rpc/'+name,{
+      method:'POST', headers:{...session.headers,'content-type':'application/json'},
+      body:JSON.stringify(args),
+    });
+    receipt.requests.push({actor,rpc:name,status:result.status,request:result.headers.get('sb-request-id')});
+    assert(result.ok);
+    return result.json();
+  };
+  await walk.progress(paid,folder,receipt,{id:user.id,email:session.email,rpc});
+}
+
+// The release check must follow the same paid member from Progress to
+// the diary. Keep the separate four-account isolation walk available.
+async function paidDiary({browser, origin, commit, folder, receipt, users}) {
+  const apikey = await verifyBuild(origin, commit, false);
+  assert.equal(users.length,1);
+  const [member] = users;
+  assert.equal(member.id,'d58fdba5-0a06-4aa8-b18d-c5e217f3942c');
+  assert.equal(member.email,'rva-item2-791a80cec1d6-client@example.invalid');
+  return signedSessions({browser,origin,commit,folder,receipt,users,loopback:false,apikey}, async ([paid],[session]) => {
+    receipt.stage = 'paid Progress history';
+    await progress(paid,folder,receipt,member,session,0);
+    receipt.stage = 'paid diary search';
+    await require('./paid-progress-food-walk.cjs').food(paid,folder,receipt,member.email);
+  });
+}
+
+async function signedSessions({browser, origin, commit, folder, receipt, users, loopback, apikey}, walk) {
   fs.mkdirSync(folder, {recursive:true,mode:0o700});
   const pages = [], sessions = [];
-  const track = require('./tracking-walk.cjs');
+
   Object.assign(receipt, {origin,commit,projectRef,browser:browser.version(),date,
     members:users.map(u => u.email),logins:[],cleanup:[],requests:[],ok:false});
   try {
@@ -92,34 +148,7 @@ async function run({browser, origin, commit, folder, receipt, users, loopback=fa
       receipt.logins.push({email,gate:gate.headers()['x-nf-request-id'],status:auth.status(),
         requestId:auth.headers()['sb-request-id']});
     }
-    const [a,b,intake,paid] = pages;
-    if (!loopback) {
-      const walk = require('./paid-progress-food-walk.cjs');
-      receipt.stage = 'paid Progress history';
-      const rpc = async (name,args) => {
-        assert(['get_my_detox_markers','save_my_detox_marker','delete_my_bowel_entry','delete_my_urination'].includes(name));
-        const result = await request(backend+'/rest/v1/rpc/'+name,{
-          method:'POST', headers:{...sessions[3].headers,'content-type':'application/json'},
-          body:JSON.stringify(args),
-        });
-        receipt.requests.push({actor:3,rpc:name,status:result.status,request:result.headers.get('sb-request-id')});
-        assert(result.ok);
-        return result.json();
-      };
-      await walk.progress(paid,folder,receipt,{id:users[3].id,email:sessions[3].email,rpc});
-      receipt.stage = 'expanded USDA catalog';
-      await walk.food(a,folder,receipt,users[0].email);
-    }
-    receipt.stage = 'intake';
-    await track.intake(intake,folder,receipt);
-    receipt.stage = 'nutrition';
-    receipt.nutrition = await require('./food-search-walk.cjs')(a,folder,date);
-    receipt.stage = 'markers and isolation';
-    await track(a,b,folder,receipt,date);
-    receipt.stage = 'supplements';
-    await require('./detox-supplement-walk.cjs')(a,b,folder,receipt,date);
-    receipt.stage = 'check-ins';
-    await require('./detox-checkin-walk.cjs')(a,b,folder,receipt,date);
+    await walk(pages,sessions);
     await verifyBuild(origin,commit,loopback);
     receipt.stage = 'sign-out';
   } finally {
@@ -133,4 +162,4 @@ async function run({browser, origin, commit, folder, receipt, users, loopback=fa
   receipt.stage = 'complete';
   receipt.ok = true;
 }
-module.exports = {run,verifyBuild,origin465,projectRef,backend};
+module.exports = {run,paidDiary,verifyBuild,origin465,projectRef,backend};

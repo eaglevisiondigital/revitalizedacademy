@@ -11,7 +11,7 @@ const path = require('node:path');
 const {setTimeout:wait} = require('node:timers/promises');
 const {createClient} = require('@supabase/supabase-js');
 const {chromium} = require('playwright');
-const {run,verifyBuild,origin465:origin,projectRef,backend} = require('./helpers/detox-nutrition-test.cjs');
+const {run,paidDiary,verifyBuild,origin465:origin,projectRef,backend} = require('./helpers/detox-nutrition-test.cjs');
 const {GITHUB_RUN_ID:id,GITHUB_RUN_ATTEMPT:attempt,EXPECTED_COMMIT:commit} = process.env;
 const audience = 'tracking-465-' + id + '-' + attempt;
 const receipt = {id,attempt,commit,origin,projectRef,started:new Date().toISOString(),stage:'guard',ok:false};
@@ -29,7 +29,9 @@ function guard() {
   const key = git('log','-1','--format=%(trailers:key=Tracking-Review-Key,valueonly)');
   if (!key) return null;
   assert(/^[a-zA-Z0-9_-]{43}$/.test(key));
-  return {key,file:path.join(env.RUNNER_TEMP,'tracking-465.pem')};
+  const walk = git('log','-1','--format=%(trailers:key=Tracking-Review-Walk,valueonly)');
+  assert(!walk || walk === 'paid-diary');
+  return {key,walk,file:path.join(env.RUNNER_TEMP,'tracking-465.pem')};
 }
 
 async function prepare(review) {
@@ -110,7 +112,8 @@ async function signed(review) {
   try {
     receipt.stage='browser';
     browser = await chromium.launch({executablePath:process.env.RVA_CHROMIUM_EXECUTABLE});
-    await run({browser,origin,commit,folder,receipt,users});
+    const walk = review.walk === 'paid-diary' ? paidDiary : run;
+    await walk({browser,origin,commit,folder,receipt,users});
   } catch (error) {
     // Playwright traces can contain authentication data. Keep file locations only.
     receipt.failure = (error.stack || '').match(/[\w-]+\.cjs:\d+/g)?.slice(0,4);
@@ -145,6 +148,10 @@ async function signed(review) {
     receipt.progress.dates, 'Bowel and urine totals', receipt.progress.totals, 'Score', receipt.progress.points);
   console.log('Food search passed.', receipt.food.categories.length - 2, 'food categories,',
     receipt.food.distinctPagedFoods, 'distinct paged foods. USDA #344605 and #356535 found. Lunch reloaded and removed.');
+  if (review.walk === 'paid-diary') {
+    console.log('The same paid TEST member completed Progress and diary search and signed out.');
+    return;
+  }
   console.log('Signed-in walks passed. Diary members were isolated, intake matched and all sessions closed.');
 }
 

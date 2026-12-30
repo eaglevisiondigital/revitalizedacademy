@@ -1,0 +1,70 @@
+{
+  "origin": "https://deploy-preview-470--revitalizedacademy.netlify.app",
+  "project": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "role": "synthetic member",
+  "startedAt": "2026-12-29T03:42:40.121Z",
+  "route": "/member/progress/",
+  "requests": [
+    {
+      "at": "2026-12-29T03:42:41.433Z",
+      "label": "TEST verified the synthetic member",
+      "method": "GET",
+      "path": "/auth/v1/user",
+      "httpStatus": 200
+    },
+    {
+      "at": "2026-12-29T03:42:41.433Z",
+      "label": "Synthetic member contact matched",
+      "method": "GET",
+      "path": "/rest/v1/my_member_dashboard",
+      "httpStatus": 200
+    },
+    {
+      "at": "2026-12-29T03:42:41.433Z",
+      "label": "Current week before submission",
+      "method": "POST",
+      "path": "/rest/v1/rpc/get_my_weekly_progress_checkin",
+      "httpStatus": 200,
+      "period_start": "2026-12-28",
+      "period_end": "2027-01-03",
+      "status": "not_started",
+      "checkin_id": null
+    },
+    {
+      "at": "2026-12-29T03:42:42.624Z",
+      "label": "Last week before this run",
+      "method": "POST",
+      "path": "/rest/v1/rpc/get_my_previous_weekly_progress_checkin",
+      "httpStatus": 404
+    }
+  ],
+  "screenshots": [
+    "00-current-week.png",
+    "01-week-toggle.png",
+    "02-last-week-unavailable.png"
+  ],
+  "timeZone": "America/Chicago",
+  "currentBefore": {
+    "period_start": "2026-12-28",
+    "period_end": "2027-01-03",
+    "status": "not_started",
+    "checkin_id": null
+  },
+  "identityVerified": true,
+  "choices": [
+    "This week",
+    "Last week"
+  ],
+  "failure": {
+    "step": "Last week before this run",
+    "path": "/rest/v1/rpc/get_my_previous_weekly_progress_checkin",
+    "httpStatus": 404,
+    "code": "PGRST202"
+  },
+  "unavailableMessage": "Last week's check-in is unavailable. Reload Progress to try again.",
+  "currentStillAvailable": true,
+  "retiredTextAbsent": true,
+  "result": "FAIL",
+  "writeRequestsThisRun": 0,
+  "finishedAt": "2026-12-29T03:42:42.736Z"
+}

@@ -969,11 +969,18 @@
       return;
     }
 
-    await client.from("follow_up_tasks")
-      .update({ status: "completed", completed_at: now })
-      .eq("contact_id", contactId)
-      .eq("title", "Review client weekly check-in")
-      .eq("status", "open");
+    // Both weeks share one open task. Reviewing one must not clear the
+    // reminder for the other. Leave it open if the remaining read fails.
+    const remaining = await client.from("client_checkins").select("id")
+      .eq("contact_id", contactId).eq("status", "submitted").limit(1);
+    if (!canContinue()) return;
+    if (!remaining.error && remaining.data?.length === 0) {
+      await client.from("follow_up_tasks")
+        .update({ status: "completed", completed_at: now })
+        .eq("contact_id", contactId)
+        .eq("title", "Review client weekly check-in")
+        .eq("status", "open");
+    }
 
     if (!canContinue()) return;
     await portal.logActivity(

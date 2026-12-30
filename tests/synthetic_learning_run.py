@@ -62,7 +62,6 @@ def generate(files, *, step_counts=None, goals=None, prepare=None, **kwargs):
         title = 'Build the Base' if not index else f'Continue and Review {index}'
         blocks.append((title, f'Practice and adjust the example for block {index + 1}.', days))
     plan = v.plan('Fill 40 calendar rows.',
-                  [f'Check sample column {i}.' for i in range(1, 7)],
                   'Mark one row each day.', blocks, 'Count the completed sample rows.')
     return v.finish('\n\n'.join(parts), plan, prompts)
 

@@ -1,0 +1,21 @@
+{
+  "project_id": "ferlxtisjxdvkjkgkqiy",
+  "at": "2026-12-29 15:18:30 UTC",
+  "count": 391,
+  "additionsSinceBefore": [
+    {
+      "version": "20261229133157",
+      "name": "test_calendar_changes_compat"
+    },
+    {
+      "version": "20261229135358",
+      "name": "previous_weekly_checkin"
+    }
+  ],
+  "matches": [
+    {
+      "version": "20261229135358",
+      "name": "previous_weekly_checkin"
+    }
+  ]
+}

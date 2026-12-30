@@ -178,7 +178,9 @@ async function food(page,folder,receipt,fixtureEmail) {
   }
   async function authorize() {
     await check();
-    assert.ok(/^rva-tracking-[a-f0-9-]{36}-0@example\.invalid$/.test(fixtureEmail),'Synthetic email required for writes');
+    const paid = fixtureEmail === 'rva-item2-791a80cec1d6-client@example.invalid' &&
+      receipt.members.length === 1 && receipt.members[0] === fixtureEmail && receipt.progress?.paid_access === true;
+    assert.ok(paid || /^rva-tracking-[a-f0-9-]{36}-0@example\.invalid$/.test(fixtureEmail),'Synthetic email required for writes');
     assert.ok(await page.evaluate(async email=>{
       const env = window.RVA_ENV;
       const client = window.supabase.createClient(env.supabaseUrl,env.supabaseKey,

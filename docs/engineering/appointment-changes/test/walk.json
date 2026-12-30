@@ -1,0 +1,941 @@
+{
+  "start": "2026-12-29T13:35:38.050Z",
+  "head": "c810a8c76a859f0df97cb6cb2f5155adedb482e0",
+  "frontend": "http://127.0.0.1:7467",
+  "hostedBackend": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "method": "One-time sign-ins for confirmed synthetic owner as appointment coach and eligible member. Hosted TEST Auth and data, local frontend with unchanged #467 scripts. No outbound Zoom request.",
+  "signins": [
+    {
+      "role": "coach",
+      "id": "68141214-0000-4000-8000-000000000001",
+      "matched": true,
+      "syntheticDomain": true,
+      "at": "2026-12-29T13:35:50.391Z"
+    },
+    {
+      "role": "member",
+      "id": "173efcd7-cc70-4a97-bcb0-df3554c12586",
+      "matched": true,
+      "syntheticDomain": true,
+      "at": "2026-12-29T13:36:10.788Z"
+    }
+  ],
+  "requests": [
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:35:50.064Z",
+      "method": "POST",
+      "path": "/auth/v1/verify",
+      "http": 200,
+      "request": "01a2c203-aab6-7720-85de-b4240cc838cc"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:35:50.343Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/get_my_staff_access",
+      "http": 200,
+      "request": "01a2c203-abdb-75b9-8718-72796bf0fdcd"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:35:50.390Z",
+      "method": "GET",
+      "path": "/auth/v1/user",
+      "http": 200,
+      "request": "01a2c203-ac0b-726b-9d84-ce3a50780308"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:35:56.167Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/get_my_staff_access",
+      "http": 200,
+      "request": "01a2c203-c297-73d1-a5be-5d354db48dc9"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:35:59.144Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c203-cd2a-73b5-a469-d313c55ebd38"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:02.077Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c203-d767-722a-a555-a5303f5812e5"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:03.191Z",
+      "method": "GET",
+      "path": "/rest/v1/contacts",
+      "http": 200,
+      "request": "01a2c203-da42-7665-b2be-25531b4ae4e2"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:05.454Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c203-e23b-7ae5-ab3e-cddcc0aad2d8"
+    },
+    {
+      "role": "member",
+      "at": "2026-12-29T13:36:10.179Z",
+      "method": "POST",
+      "path": "/auth/v1/verify",
+      "http": 200,
+      "request": "01a2c203-f94a-7052-92bb-b772760e4964"
+    },
+    {
+      "role": "member",
+      "at": "2026-12-29T13:36:10.476Z",
+      "method": "GET",
+      "path": "/auth/v1/user",
+      "http": 200,
+      "request": "01a2c203-fa91-7181-8a0f-0fbdb2cadd50"
+    },
+    {
+      "role": "member",
+      "at": "2026-12-29T13:36:10.777Z",
+      "method": "GET",
+      "path": "/auth/v1/user",
+      "http": 200,
+      "request": "01a2c203-fb88-74e9-9729-f3cf7ea06566"
+    },
+    {
+      "role": "member",
+      "at": "2026-12-29T13:36:10.896Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/member_paid_access_allowed",
+      "http": 200,
+      "request": "01a2c203-fb84-79f5-a5f1-15c9e90efd00"
+    },
+    {
+      "role": "member",
+      "at": "2026-12-29T13:36:12.651Z",
+      "method": "GET",
+      "path": "/auth/v1/user",
+      "http": 200,
+      "request": "01a2c204-030b-7ef4-a8d6-b37bd60ca87d"
+    },
+    {
+      "role": "member",
+      "at": "2026-12-29T13:36:12.900Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/member_paid_access_allowed",
+      "http": 200,
+      "request": "01a2c204-0401-72e1-b34d-87c9b2ecfc0a"
+    },
+    {
+      "role": "member",
+      "at": "2026-12-29T13:36:13.634Z",
+      "method": "GET",
+      "path": "/rest/v1/my_coaching_sessions",
+      "http": 200,
+      "request": "01a2c204-06c6-7a99-862d-d2556fe7b9e8"
+    },
+    {
+      "role": "member",
+      "at": "2026-12-29T13:36:13.731Z",
+      "method": "GET",
+      "path": "/rest/v1/my_calendar_appointments",
+      "http": 200,
+      "request": "01a2c204-0729-711b-8940-b189556a871b"
+    },
+    {
+      "role": "member",
+      "at": "2026-12-29T13:36:14.686Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/member_paid_access_allowed",
+      "http": 200,
+      "request": "01a2c204-0afa-7096-bf67-12614a740f38"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:15.226Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c204-0d0b-7212-a562-59dc90180bc9"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:16.269Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/check_schedule_capacity",
+      "http": 200,
+      "request": "01a2c204-0fdf-7c65-adc3-1e28ebcf7747"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:16.270Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/check_schedule_capacity",
+      "http": 200,
+      "request": "01a2c204-0f7c-7bb6-a8f5-001c774aba7e"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:16.354Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/check_schedule_capacity",
+      "http": 200,
+      "request": "01a2c204-10e6-7054-8c1c-6e0d10659ebb"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:16.655Z",
+      "method": "GET",
+      "path": "/rest/v1/contacts",
+      "http": 200,
+      "request": "01a2c204-1284-78e7-8d93-1bd05fad24e4"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:17.038Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/check_schedule_capacity",
+      "http": 200,
+      "request": "01a2c204-1416-7c5f-8308-9146a9dd55c8"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:17.131Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/check_schedule_capacity",
+      "http": 200,
+      "request": "01a2c204-1477-70f2-89c7-83da5d2a8e76"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:18.117Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/schedule_calendar_appointment",
+      "http": 200,
+      "request": "01a2c204-179e-71c5-81b2-a84fe7119d7b"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:18.481Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c204-19a1-7626-9e49-4597fb00a7d7"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:18.759Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c204-1a92-7fb2-af84-b5939b54fcf3"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:23.458Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c204-2b07-759e-b0f6-3b9da4569e99"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:24.473Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c204-3033-7299-b1fd-4a130c51a5c1"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:28.523Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c204-40e0-77e7-81d1-fec9c775e576"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:30.481Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/check_schedule_capacity",
+      "http": 200,
+      "request": "01a2c204-47fc-7cc2-8845-2a24ca79ded2"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:31.910Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/edit_calendar_appointment",
+      "http": 200,
+      "request": "01a2c204-4ddf-72fe-b0d1-c5da23b8577e"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:32.239Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c204-4f85-7daa-9aa1-a9bd5a172f22"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:32.597Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c204-5092-7803-8c9d-903e437745bd"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:42.663Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/get_my_staff_access",
+      "http": 200,
+      "request": "01a2c204-7846-7526-9911-bad20049b134"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:46.364Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c204-862f-7ef3-ad24-b77af309d493"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:49.362Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c204-90a4-7beb-8427-c6187998aa03"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:49.607Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c204-921a-776b-a0d9-b8cf854c61d1"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:50.326Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c204-9595-7472-92b6-f81efad5faaf"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:52.349Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c204-9d67-72fa-bc97-4d6136a22c64"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:56.400Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c204-addd-7d0a-b220-b271d28ce735"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:57.835Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/check_schedule_capacity",
+      "http": 200,
+      "request": "01a2c204-b20f-7de3-a6b2-9a21d70b5646"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:36:57.841Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/check_schedule_capacity",
+      "http": 200,
+      "request": "01a2c204-b329-7ed9-bd52-c1f03908b0ab"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:37:00.540Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/edit_calendar_appointment",
+      "http": 200,
+      "request": "01a2c204-bb63-7476-8536-d09e5e28ec37"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:37:01.049Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c204-bf74-7ed8-bcdb-b79245ffe2e8"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:37:01.179Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c204-c023-78f2-a6ac-00b718651e26"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:37:06.957Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/get_my_staff_access",
+      "http": 200,
+      "request": "01a2c204-d68c-72f8-a121-5dbb7076fa6c"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:37:11.885Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c204-e9b3-7372-b57e-f7342ce7b1e6"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:37:13.911Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c204-f1c7-7e8f-a3a7-2ae09e9f51e2"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:37:14.177Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c204-f2d2-7ed0-80b6-4955ddfca30c"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:37:14.459Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c204-f36a-7181-a67c-0e1722242920"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:37:17.022Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c204-fb09-7529-b48a-fe8db891abfa"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:37:18.531Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c205-0452-7c84-b432-e0edb138fd46"
+    },
+    {
+      "role": "member",
+      "at": "2026-12-29T13:37:20.556Z",
+      "method": "GET",
+      "path": "/auth/v1/user",
+      "http": 200,
+      "request": "01a2c205-0b51-7296-9d01-1a4e9977a026"
+    },
+    {
+      "role": "member",
+      "at": "2026-12-29T13:37:20.754Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/member_paid_access_allowed",
+      "http": 200,
+      "request": "01a2c205-0d04-773c-9d3d-e30a0e0bc9f4"
+    },
+    {
+      "role": "member",
+      "at": "2026-12-29T13:37:21.652Z",
+      "method": "GET",
+      "path": "/rest/v1/my_coaching_sessions",
+      "http": 200,
+      "request": "01a2c205-0fbe-718c-bafc-83d5d32d6d91"
+    },
+    {
+      "role": "member",
+      "at": "2026-12-29T13:37:22.076Z",
+      "method": "GET",
+      "path": "/rest/v1/my_calendar_appointments",
+      "http": 200,
+      "request": "01a2c205-1035-76f7-a0b3-eaa983d02dad"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:37:25.769Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c205-2074-79b6-b75e-c0b15ba6f6df"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:37:34.355Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/get_my_staff_access",
+      "http": 200,
+      "request": "01a2c205-4234-77d2-8970-90ea4658aeff"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:37:36.330Z",
+      "method": "GET",
+      "path": "/rest/v1/contacts",
+      "http": 200,
+      "request": "01a2c205-49b7-7ebe-ad78-4c34db34d863"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:37:37.450Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c205-4d2c-7be4-b0ec-a633c1decdee"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:37:39.478Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c205-556e-73f4-b9bc-f37bf4aeb702"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:37:45.168Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c205-6873-7f63-959f-af1afbd19ae4"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:37:49.209Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/get_my_staff_access",
+      "http": 200,
+      "request": "01a2c205-7bfa-7eaa-b09f-76893fe47f81"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:37:59.069Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c205-9ad6-795e-b81a-e3e2ff1df967"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:38:00.469Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c205-a601-7354-bcaf-cb2bbfe49874"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:38:06.039Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c205-bd69-708a-973d-4a3ff5270276"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:38:25.842Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/get_my_staff_access",
+      "http": 200,
+      "request": "01a2c206-0afd-7534-a576-1531e7df83a8"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:38:28.487Z",
+      "method": "GET",
+      "path": "/rest/v1/contacts",
+      "http": 200,
+      "request": "01a2c206-1536-7a08-93b5-49194708d4a1"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:38:29.459Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c206-1890-752e-b529-060b7319db2b"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:38:32.171Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c206-1fc0-7ef9-b00e-0451d99c1f6b"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:38:38.798Z",
+      "method": "GET",
+      "path": "/rest/v1/admin_team_calendar",
+      "http": 200,
+      "request": "01a2c206-3434-7056-a276-04f4f66506d2"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:38:50.085Z",
+      "method": "POST",
+      "path": "/rest/v1/rpc/get_my_staff_access",
+      "http": 200,
+      "request": "01a2c206-69d4-7632-ba15-1b598562328f"
+    },
+    {
+      "role": "coach",
+      "at": "2026-12-29T13:38:50.344Z",
+      "method": "POST",
+      "path": "/auth/v1/logout",
+      "http": 204,
+      "request": "01a2c206-69fa-70c2-a507-9497b806f993"
+    },
+    {
+      "role": "member",
+      "at": "2026-12-29T13:38:51.949Z",
+      "method": "POST",
+      "path": "/auth/v1/logout",
+      "http": 204,
+      "request": "01a2c206-6eab-7a26-bea3-57aec63243f7"
+    }
+  ],
+  "assets": {
+    "portal/portal-team-calendar.js": "1628945bd4797b8c9aadb5da2d157e090a898f0d57cd9d448002d976e01a56c7",
+    "portal/portal-people-directory.js": "13c566b162394ce2f53fbfc25f1343522c7afd201bdf37080e113eec33a3471c",
+    "member/coaching/coaching.js": "063bad515232e73add8a1b7490f06822d94ca6c267fe318ccc44509c16079b2a",
+    "member/messages/links.js": "ae18f702c7a14ed253ee1010b086050d1b6cb30f6adc0f6843fa7407537de2f5"
+  },
+  "actions": [
+    {
+      "action": "Create synthetic booking",
+      "at": "2026-12-29T13:36:15.230Z",
+      "http": 200,
+      "requestId": "01a2c204-179e-71c5-81b2-a84fe7119d7b",
+      "returnedId": "8989a1bb-12ff-443e-9e55-133abe7fef09",
+      "stored": {
+        "id": "8989a1bb-12ff-443e-9e55-133abe7fef09",
+        "contact": "8cffab5e-0864-4a0d-a80a-4ad745e52433",
+        "assigned": "68141214-0000-4000-8000-000000000001",
+        "type": "consultation",
+        "status": "scheduled",
+        "start": "2027-01-19T17:00:00+00:00",
+        "end": "2027-01-19T18:00:00+00:00",
+        "version": "2026-12-29T13:36:17.857099+00:00",
+        "format": "Phone",
+        "location": null,
+        "link": null,
+        "secondary_email": null,
+        "frequency": null,
+        "series_id": null,
+        "occurrence_number": null,
+        "occurrence_count": null
+      },
+      "outcome": "PASS"
+    },
+    {
+      "action": "Edit",
+      "at": "2026-12-29T13:36:18.782Z",
+      "http": 200,
+      "requestId": "01a2c204-4ddf-72fe-b0d1-c5da23b8577e",
+      "returnedId": "8989a1bb-12ff-443e-9e55-133abe7fef09",
+      "stored": {
+        "id": "8989a1bb-12ff-443e-9e55-133abe7fef09",
+        "contact": "8cffab5e-0864-4a0d-a80a-4ad745e52433",
+        "assigned": "68141214-0000-4000-8000-000000000001",
+        "type": "consultation",
+        "status": "scheduled",
+        "start": "2027-01-19T17:00:00+00:00",
+        "end": "2027-01-19T18:00:00+00:00",
+        "version": "2026-12-29T13:36:31.793579+00:00",
+        "format": "Zoom / video",
+        "location": "RVA TEST Room 467",
+        "link": "https://us02web.zoom.us/j/00000000467?pwd=TESTonly&from=calendar",
+        "secondary_email": null,
+        "frequency": null,
+        "series_id": null,
+        "occurrence_number": null,
+        "occurrence_count": null
+      },
+      "outcome": "PASS"
+    },
+    {
+      "action": "Reschedule",
+      "at": "2026-12-29T13:36:55.571Z",
+      "http": 200,
+      "requestId": "01a2c204-bb63-7476-8536-d09e5e28ec37",
+      "returnedId": "8989a1bb-12ff-443e-9e55-133abe7fef09",
+      "stored": {
+        "id": "8989a1bb-12ff-443e-9e55-133abe7fef09",
+        "contact": "8cffab5e-0864-4a0d-a80a-4ad745e52433",
+        "assigned": "68141214-0000-4000-8000-000000000001",
+        "type": "consultation",
+        "status": "scheduled",
+        "start": "2027-01-20T18:30:00+00:00",
+        "end": "2027-01-20T19:30:00+00:00",
+        "version": "2026-12-29T13:37:00.252601+00:00",
+        "format": "Zoom / video",
+        "location": "RVA TEST Room 467",
+        "link": "https://us02web.zoom.us/j/00000000467?pwd=TESTonly&from=calendar",
+        "secondary_email": null,
+        "frequency": null,
+        "series_id": null,
+        "occurrence_number": null,
+        "occurrence_count": null
+      },
+      "reloaded": true,
+      "outcome": "PASS"
+    },
+    {
+      "action": "Member Zoom link",
+      "at": "2026-12-29T13:37:19.371Z",
+      "http": 200,
+      "requestId": "01a2c205-1035-76f7-a0b3-eaa983d02dad",
+      "memberRead": {
+        "item_type": "journey_appointment",
+        "item_id": "8989a1bb-12ff-443e-9e55-133abe7fef09",
+        "appointment_type": "consultation",
+        "scheduled_start": "2027-01-20T18:30:00+00:00",
+        "format": "Zoom / video",
+        "location_url": "https://us02web.zoom.us/j/00000000467?pwd=TESTonly&from=calendar",
+        "location": "RVA TEST Room 467",
+        "requested_start": null
+      },
+      "link": "https://us02web.zoom.us/j/00000000467?pwd=TESTonly&from=calendar",
+      "title": "Join Zoom meeting",
+      "target": "_blank",
+      "click": {
+        "role": "member",
+        "url": "https://us02web.zoom.us/j/00000000467?pwd=TESTonly&from=calendar",
+        "time": "2026-12-29T13:37:23.909Z"
+      },
+      "externalTrafficStopped": true,
+      "outcome": "PASS"
+    },
+    {
+      "action": "Coach Zoom link",
+      "at": "2026-12-29T13:37:24.115Z",
+      "itemId": "8989a1bb-12ff-443e-9e55-133abe7fef09",
+      "link": "https://us02web.zoom.us/j/00000000467?pwd=TESTonly&from=calendar",
+      "title": "Meeting link",
+      "target": "_blank",
+      "click": {
+        "role": "coach",
+        "url": "https://us02web.zoom.us/j/00000000467?pwd=TESTonly&from=calendar",
+        "time": "2026-12-29T13:37:27.457Z"
+      },
+      "externalTrafficStopped": true,
+      "outcome": "PASS"
+    },
+    {
+      "action": "Calendar client name",
+      "at": "2026-12-29T13:37:27.534Z",
+      "before": "http://127.0.0.1:7467/portal/?record=8cffab5e-0864-4a0d-a80a-4ad745e52433#calendar",
+      "http": 200,
+      "url": "http://127.0.0.1:7467/portal/?record=8cffab5e-0864-4a0d-a80a-4ad745e52433#calendar",
+      "id": "8cffab5e-0864-4a0d-a80a-4ad745e52433",
+      "label": "Preview Paid Fixture",
+      "syntheticEmailMatched": true,
+      "fullRecord": true,
+      "sections": [
+        "Where they are and what happens next",
+        "Payment Requests",
+        "Invoices",
+        "Monthly Coaching Membership",
+        "Secure client files",
+        "Contact details",
+        "SMS permission",
+        "Current Progress",
+        "Status & Ownership",
+        "Internal notes",
+        "Follow-Up Tasks",
+        "Messages & Personal Videos",
+        "Organization",
+        "Recent timeline"
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "action": "People client name",
+      "at": "2026-12-29T13:37:53.521Z",
+      "before": "http://127.0.0.1:7467/portal/?record=8cffab5e-0864-4a0d-a80a-4ad745e52433#people",
+      "http": 200,
+      "url": "http://127.0.0.1:7467/portal/?record=8cffab5e-0864-4a0d-a80a-4ad745e52433#people",
+      "id": "8cffab5e-0864-4a0d-a80a-4ad745e52433",
+      "label": "Preview Paid Fixture",
+      "syntheticEmailMatched": true,
+      "fullRecord": true,
+      "sections": [
+        "Where they are and what happens next",
+        "Payment Requests",
+        "Invoices",
+        "Monthly Coaching Membership",
+        "Secure client files",
+        "Contact details",
+        "SMS permission",
+        "Current Progress",
+        "Status & Ownership",
+        "Internal notes",
+        "Follow-Up Tasks",
+        "Messages & Personal Videos",
+        "Organization",
+        "Recent timeline"
+      ],
+      "outcome": "PASS"
+    }
+  ],
+  "signouts": [
+    {
+      "role": "coach",
+      "ok": true,
+      "at": "2026-12-29T13:38:50.348Z"
+    },
+    {
+      "role": "member",
+      "ok": true,
+      "at": "2026-12-29T13:38:51.949Z"
+    }
+  ],
+  "eligibility": {
+    "status": 200,
+    "allowed": true
+  },
+  "profile": {
+    "contact_id": "8cffab5e-0864-4a0d-a80a-4ad745e52433",
+    "assigned_coach_id": "6c115897-83c7-4e44-8dbf-06a1e503b470"
+  },
+  "appointmentStaff": {
+    "id": "68141214-0000-4000-8000-000000000001",
+    "role": "owner",
+    "name": "Alex Testgarden",
+    "primaryCoachChanged": false
+  },
+  "before": {
+    "id": "8989a1bb-12ff-443e-9e55-133abe7fef09",
+    "contact": "8cffab5e-0864-4a0d-a80a-4ad745e52433",
+    "assigned": "68141214-0000-4000-8000-000000000001",
+    "type": "consultation",
+    "status": "scheduled",
+    "start": "2027-01-19T17:00:00+00:00",
+    "end": "2027-01-19T18:00:00+00:00",
+    "version": "2026-12-29T13:36:17.857099+00:00",
+    "format": "Phone",
+    "location": null,
+    "link": null,
+    "secondary_email": null,
+    "frequency": null,
+    "series_id": null,
+    "occurrence_number": null,
+    "occurrence_count": null
+  },
+  "returnedColumns": [
+    "item_type",
+    "item_id",
+    "contact_id",
+    "person_name",
+    "email",
+    "appointment_type",
+    "status",
+    "scheduled_start",
+    "scheduled_end",
+    "time_zone",
+    "format",
+    "location_url",
+    "staff_user_id",
+    "staff_name",
+    "journey_id",
+    "journey_step_id",
+    "client_notes",
+    "staff_notes",
+    "created_at",
+    "updated_at",
+    "secondary_email",
+    "series_id",
+    "frequency",
+    "occurrence_number",
+    "occurrence_count",
+    "location",
+    "request_id",
+    "requested_start"
+  ],
+  "images": [
+    {
+      "file": "01-original.png",
+      "at": "2026-12-29T13:36:27.399Z",
+      "sha256": "9c00243863ea47d47dad8549e50aacf7e7796543257694f5f5359458d27089b5"
+    },
+    {
+      "file": "02-edit.png",
+      "at": "2026-12-29T13:36:31.412Z",
+      "sha256": "ac9751c0f298ea55bdaafd3677f8b89bf094a08f9d98019ad3a19eebff70941b"
+    },
+    {
+      "file": "03-edited-reload.png",
+      "at": "2026-12-29T13:36:55.106Z",
+      "sha256": "5c07e8fbf2ec705900fe5842b6b00d6adf58272191d05127b3251e59e8b2e3af"
+    },
+    {
+      "file": "04-move.png",
+      "at": "2026-12-29T13:36:59.486Z",
+      "sha256": "937fd2fc4174d21cfd3b09ee69a90addb5aaf4aed98b8f67d9783c37cd843a2e"
+    },
+    {
+      "file": "05-saved.png",
+      "at": "2026-12-29T13:37:19.047Z",
+      "sha256": "09563b4a9c831b7b9dd80adf8be9f59544d55588780f8ab3066a4120e8e5ccfc"
+    },
+    {
+      "file": "06-member-zoom.png",
+      "at": "2026-12-29T13:37:23.478Z",
+      "sha256": "19018d6b2c9596258496170bf99cee07bbf7c2817ddd4d40b1f097a754a3bc56"
+    },
+    {
+      "file": "07-coach-zoom.png",
+      "at": "2026-12-29T13:37:26.872Z",
+      "sha256": "09563b4a9c831b7b9dd80adf8be9f59544d55588780f8ab3066a4120e8e5ccfc"
+    },
+    {
+      "file": "05-calendar-name.png",
+      "at": "2026-12-29T13:37:28.837Z",
+      "sha256": "ab6bb2573578f4628a92abe41d973ab4d9c9ae1b5453efe0ec439985ba89646c"
+    },
+    {
+      "file": "06-calendar-record.png",
+      "at": "2026-12-29T13:37:46.356Z",
+      "sha256": "aad15faa4159ee81a751d7d2f1582baebdd10c3c230e2eaa881c45e2efe893dc"
+    },
+    {
+      "file": "07-people-name.png",
+      "at": "2026-12-29T13:38:16.577Z",
+      "sha256": "1f5e6c64a79a320e8ae9a27b14c90a2e0d7c87df610907e98e079370f5b63b76"
+    },
+    {
+      "file": "08-people-record.png",
+      "at": "2026-12-29T13:38:41.298Z",
+      "sha256": "43e0bd6f1b7e208ecf9bcf4450335980e68e0c9c5465abdd06ce1f4e9e504b22"
+    }
+  ],
+  "end": "2026-12-29T13:38:51.949Z"
+}

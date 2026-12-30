@@ -1,0 +1,20 @@
+▶ RVA weekly submission, history, Progress and coach review
+  ✔ only an active member can open or submit their own check-in (247.28938ms)
+  ✔ only the previous local Monday is eligible, including at a change of week (406.417616ms)
+  ✔ backfill before this week leaves the current form open and dates all readings to last week (176.971134ms)
+  ✔ only the new questions and closing fields are offered, with no invented history (0.738454ms)
+  ✔ invalid and incomplete payloads leave the week open (707.143664ms)
+  ✔ a failed metric insert rolls back the submission, review task and all readings (100.446674ms)
+  ✔ concurrent submissions and exact retries produce one receipt, dated series and review (108.252187ms)
+  ✔ only the scoped coach can read and review, and an exact retry preserves review (48.126259ms)
+  ✔ smart sleep is scoped to the member and week, and optional measurements are omittable (171.102177ms)
+  ✔ a late draft resumes once after this week was submitted, with both weeks in history (186.610502ms)
+✔ RVA weekly submission, history, Progress and coach review (2823.036227ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3031.264255

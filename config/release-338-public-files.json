@@ -2,6 +2,7 @@
   "deploy_id": "6b204c30f8c569726acac12c",
   "static_files": 719,
   "inventory_sha256": "e5670dab766c35096730e107fe81a236834c6eaf034d672596de142cecef3b86",
+  "roadmap_copy": ["js/roadmap-copy.js"],
   "homepage_hero": ["index.html", "css/hero54.css", "css/header-glass.css", "js/app.js"],
   "foundations_pricing": [
     "enroll.html",
@@ -203,6 +204,10 @@
     "member/nutrition/personal-foods.js",
     "portal/portal-coach-meals.js",
     "portal/portal-nutrition-review.js"
+  ],
+  "coaching_links": [
+    "member/coaching/index.html", "member/coaching/coaching.js", "member/coaching/coaching.css",
+    "member/messages/links.js"
   ],
   "meal_capture": ["member/client-meal-photo.js"],
   "program_library": [
