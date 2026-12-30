@@ -122,6 +122,22 @@ async function tag(ctx,role,target) {
   await visit(ctx,role,page,'/portal/?contact='+person.contactId);
   await page.waitForFunction(()=>window.RA_PORTAL?.hasPermission?.('coaching.manage') &&
     window.RA_PORTAL.hasPermission('coaching.view'),null,wait);
+  // B is the additional positive control. This owner has permission to
+  // deliver to B, but B has no assigned coach in the contact drawer.
+  // Use the normal authenticated RPC after checking the exact post is selectable.
+  if (role==='owner' && target==='b') {
+    const result=await page.evaluate(async ({id,body,cid})=>{
+      const client=window.__qa;
+      const choices=await client.rpc('coach_core_content',{p_contact_id:cid,p_search:body});
+      if(choices.error||!choices.data.some(row=>row.kind==='post'&&row.item_id===id&&row.title===body))
+        return {selectable:false};
+      const write=await client.rpc('tag_core_content',{p_contact_id:cid,p_kind:'post',p_item_id:id});
+      return {selectable:true,tag:write.status};
+    },{id:post.id,body:post.body,cid:person.contactId});
+    ctx.report.isolation.push({role,target,postId:post.id,method:'signed-in owner RPC',...result,at:new Date().toISOString()});
+    assert.deepEqual(result,{selectable:true,tag:204});
+    return;
+  }
   await page.locator('#client-manage-coaching').click(wait);
   const recipient=page.locator('#coach-content-recipient');
   await recipient.waitFor(wait);

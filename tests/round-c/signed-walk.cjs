@@ -94,7 +94,7 @@ async function main() {
   const pages = new Map();
   const ctx = {
     origin,run:spec.run,users:spec.users,
-    report, space:spec.space, post:{id:spec.postId,body:'Shared walk after lunch · '+spec.run},
+    report, space:spec.space, post:{id:spec.postId,body:'Shared afternoon walk · '+spec.run},
     note(item,message) { report.notes.push({item,message,at:now()}); },
     async shot(target, name) {
       const page = typeof target.url === 'function' ? target : target.page();
