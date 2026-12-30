@@ -18,7 +18,7 @@ const {EXPECTED_COMMIT: commit, GITHUB_RUN_ID: id, GITHUB_RUN_ATTEMPT: attempt} 
 function guard() {
   const env = process.env;
   assert(env.GITHUB_ACTIONS === 'true' && env.GITHUB_EVENT_NAME === 'push' &&
-    env.GITHUB_REF === 'refs/heads/codex/verify-427-9b79912-full-test');
+    env.GITHUB_REF === 'refs/heads/codex/verify-427-c3-c6-isolation');
   assert(env.GITHUB_REPOSITORY === 'eaglevisiondigital/revitalizedacademy' && env.REVIEW_ID === '427');
   const pr = JSON.parse(fs.readFileSync(path.join(env.RUNNER_TEMP,'draft.json'), 'utf8'));
   assert(pr.number === 427 && pr.draft && pr.head.repo.full_name === env.GITHUB_REPOSITORY);
@@ -68,7 +68,7 @@ async function receive(publishableKey) {
         });
         assert(spec.commit === commit && spec.projectRef === projectRef && spec.origin === origin);
         assert(/^web[0-9a-f]{8}$/.test(spec.run) && spec.runner === process.env.GITHUB_SHA);
-        for (const role of ['a','b','coach','owner']) {
+        for (const role of ['a','b','coach','owner','one','two']) {
           assert(/^[a-f0-9-]{36}$/.test(spec.users[role].id));
           assert(/^[a-f0-9]{32,128}$/.test(spec.codes[role]));
         }

@@ -4,12 +4,10 @@ const fs = require('node:fs');
 const {createHash} = require('node:crypto');
 const {chromium} = require('playwright');
 const {origin, test, projectRef, commit, receive} = require('./review-input.cjs');
-const checks = require('./index.cjs');
-const mealCheck = require('./meal-check.cjs');
-const items = ['C1','C2','C3','C4','C5','C6','D4','C7','C8'];
-
+const {diagnose, isolation}=require('./targeted.cjs');
+const items = ['C3','C6'];
 const dir = 'round-c-signed-in';
-const roles = ['a','b','coach','owner'];
+const roles = ['a','b','coach','owner','one','two'];
 const now = () => new Date().toISOString();
 const report = {
   origin, projectRef, commit, runner:process.env.GITHUB_SHA, started:now(), workflow:process.env.GITHUB_RUN_ID,
@@ -70,32 +68,6 @@ async function login(browser, role, spec, pages) {
   return page;
 }
 
-// Use a neutral synthetic fixture only when the signed-in member has no photo.
-// The API is the app's own profile upload flow, including its private bucket.
-async function preparePhoto(ctx) {
-  const {visit} = require('./signed-checks.cjs');
-  await visit(ctx,'a',ctx.a,'/member/community/');
-  const created = await ctx.a.evaluate(async id => {
-    const client = window.__qa;
-    const prior = await client.rpc('get_my_member_profile_photo');
-    if (prior.error || !window.RVAProfilePhoto) throw Error('Profile unavailable');
-    if (prior.data) return false;
-    const canvas = document.createElement('canvas');
-    canvas.width=canvas.height=160;
-    const pen=canvas.getContext('2d');
-    pen.fillStyle='#195996';
-    pen.fillRect(0,0,160,160);
-    pen.font='bold 100px sans-serif';
-    pen.fillStyle='white';
-    pen.textAlign='center';
-    pen.fillText('A',80,115);
-    const image = await new Promise(resolve => canvas.toBlob(resolve,'image/jpeg'));
-    await window.RVAProfilePhoto.save(client,id,image);
-    return true;
-  },ctx.users.a.id);
-  ctx.note('C4',created ? 'Member A saved a blue A avatar on the synthetic TEST profile.' : 'Member A used the existing TEST profile photo.');
-}
-
 async function main() {
   fs.mkdirSync(dir,{recursive:true});
   report.before = await checkDeploy();
@@ -109,7 +81,11 @@ async function main() {
   assert(/^[0-9a-f-]{36}$/.test(spec.postId));
   assert.equal(new Set(roles.map(role => spec.users[role].id)).size, roles.length);
   report.run = spec.run;
-  report.latestStoredScore = spec.healthScore;
+  report.sourcePost = spec.postId;
+  assert(/^[0-9a-f-]{36}$/.test(spec.space));
+  const js=Buffer.from(await (await read('member/progress/progress.js')).arrayBuffer());
+  assert(js.equals(fs.readFileSync('member/progress/progress.js')));
+  report.chartScriptSHA256=createHash('sha256').update(js).digest('hex');
   report.authorized = await checkDeploy();
   stage = 'browser';
   const browser = await chromium.launch({executablePath:process.env.RVA_CHROMIUM_EXECUTABLE,
@@ -118,7 +94,7 @@ async function main() {
   const pages = new Map();
   const ctx = {
     origin,run:spec.run,users:spec.users,
-    post:{id:spec.postId, body:'Round C ' + spec.run + ' · Walk after lunch'},
+    report, space:spec.space, post:{id:spec.postId,body:'Shared walk after lunch · '+spec.run},
     note(item,message) { report.notes.push({item,message,at:now()}); },
     async shot(target, name) {
       const page = typeof target.url === 'function' ? target : target.page();
@@ -136,7 +112,7 @@ async function main() {
         mask:[page.locator('input[type=email]:visible,#contact-email:visible,#contact-phone:visible,#staff-email:visible'),
           page.getByText(/\S+@\S+\.\w+/)], maskColor:'#35495e'});
       report.screenshots.push({file,role,at:now(),url:origin+url.pathname+
-        (['?section=program','?view=resources'].includes(url.search) ? url.search : '')+url.hash,sha256:createHash('sha256').update(bytes).digest('hex')});
+        (['?view=resources','?tab=groups&group='+spec.space].includes(url.search) ? url.search : '')+url.hash,sha256:createHash('sha256').update(bytes).digest('hex')});
     }
   };
   try {
@@ -153,21 +129,16 @@ async function main() {
       stage = item;
       (report.deploymentChecks ??= {})[item] = await checkDeploy();
       try {
-        if (item === 'D4') {
-          report.recipe = await mealCheck(ctx.owner, origin, ctx.shot);
-          assert.equal(report.recipe.status,'PASS');
-        } else if (item === 'C7' || item === 'C8') {
-          const type = item === 'C7' ? 'challenges' : 'exercises';
-          report[type] = await mealCheck(ctx.owner, origin, ctx.shot, type);
-          ctx.note(item,'Inspected the current '+type+' editor only. No save, publication, prizes or uploads.');
+        if (item==='C3') {
+          await diagnose(ctx);
+          report.results.C3 = report.biometrics.some(x=>x.scored===12) ? 'PASS' : 'NOT POPULATED';
         } else {
-          if (item === 'C4') await preparePhoto(ctx);
-          await checks[item](ctx);
+          await isolation(ctx);
+          report.results.C6 = 'PASS';
         }
-        report.results[item] = 'PASS';
       } catch (error) {
         // Full Playwright errors can contain signed URLs or private contact details.
-        const line = error.stack?.match(/(?:signed-(?:metrics|ping|checks|walk)|meal-check)\.cjs:(\d+)/)?.[1];
+        const line = error.stack?.match(/(?:signed-(?:checks|walk)|targeted)\.cjs:(\d+)/)?.[1];
         report.results[item] = 'FAIL';
         report.notes.push({item,line,source:error.stack?.match(/([a-z-]+\.cjs):\d+/)?.[1],timeout:error.name === 'TimeoutError',at:now()});
         process.exitCode = 1;

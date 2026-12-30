@@ -1,7 +1,7 @@
-name: Round C signed-in C1 to C6 and recipe editor on draft 427
+name: Round C signed-in C3 data sources and C6 isolation on draft 427
 on:
   push:
-    branches: [codex/verify-427-9b79912-full-test]
+    branches: [codex/verify-427-c3-c6-isolation]
     paths:
       - '.github/workflows/round-c-preview.yml'
       - 'tests/round-c/**'
@@ -46,7 +46,7 @@ jobs:
           path: ${{ runner.temp }}/review-request.json
           retention-days: 1
           if-no-files-found: error
-      - name: Walk C1 through C6 and recipe Meal type with separate TEST sessions on Netlify
+      - name: Verify Biometrics and shared discussion tag isolation with separate TEST sessions on Netlify
         if: steps.review.outputs.requested == 'true'
         run: node tests/round-c/signed-walk.cjs
       - uses: actions/upload-artifact@v4
