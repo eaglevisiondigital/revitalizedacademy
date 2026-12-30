@@ -40,9 +40,8 @@ function read(file) {
   return fs.readFileSync(source);
 }
 
-function build(env, output) {
-  const config = previewConfig(env);
-  const target = path.resolve(output);
+function staffAssets(config, { coaching = false } = {}) {
+  assert(['staging', 'local'].includes(config.environment) && config.projectRef === projectRef);
   const assets = new Map();
   // Keep the normal staff sign-in, session checks, People menu and review queue.
   // Other portal tools, payment code and the member application are not packaged.
@@ -53,6 +52,7 @@ function build(env, output) {
     'portal/portal-mfa.js', 'portal/portal.js', 'portal/portal-permissions.js',
     'portal/portal-staff-onboarding.js', 'portal/portal-shell.js', 'portal/portal-account.js',
     'portal/portal-people-directory.js', 'portal/vitality-question-catalog.js', 'portal/portal-vitality-assessments.js',
+    ...(coaching ? ['member/navigation/local-day.js', 'portal/portal-coaching.js', 'portal/portal-health-mission.js'] : []),
     ...[...manifest].filter(file => /^portal\/portal(?:-[\w-]+)?\.css$/.test(file)),
   ];
   for (const file of files) {
@@ -92,6 +92,13 @@ function build(env, output) {
     if (file.endsWith('.js') || file === reviewDir + 'workspace.css') assert(linked.has(file), 'Missing script or stylesheet: ' + file);
   }
   assets.set('portal/index.html', html);
+  return assets;
+}
+
+function build(env, output) {
+  const config = previewConfig(env);
+  const target = path.resolve(output);
+  const assets = staffAssets(config);
   const policy = [
     "default-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
     "connect-src 'self' " + config.supabaseUrl, "form-action 'self'", "frame-ancestors 'none'",
@@ -122,7 +129,7 @@ function build(env, output) {
   return receipt;
 }
 
-module.exports = { build, previewConfig };
+module.exports = { build, previewConfig, staffAssets };
 
 if (require.main === module) {
   console.log(build(process.env, path.join(root, 'queue-review-dist')));

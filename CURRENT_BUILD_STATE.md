@@ -1,3 +1,7 @@
+## Start dates and all four mission targets | December 30, 2026
+
+[PR #462](https://github.com/eaglevisiondigital/revitalizedacademy/pull/462) now lets the assigned coach correct the start date and the Day 10, 20, 30 and 40 targets during an active mission. TEST migration `20261230094516_health_mission_schedule_targets` retains the existing RPCs. Two signed-in coach saves and ten fresh reads on a local build against hosted TEST confirmed the new schedule and targets for both roles. Both member writes returned HTTP 403 with SQLSTATE `42501`. The [verification record](docs/engineering/mission-editor.md#mission-verification-december-30-utc) covers the checks and preview limitation. No production, release or hold changes.
+
 ## Team Calendar and client records | December 29, 2026
 
 The draft adds in-place appointment editing, rescheduling, shared booking notices and coach approval of member time requests. People and Team Calendar names route to a full client record by contact ID. Appointment types remain fixed for linked journey and coaching records. The [walk and data model](docs/engineering/appointment-changes/README.md) cover the synthetic signed-in TEST checks and the scope of the enrollment fixture.
@@ -9,6 +13,10 @@ The [TEST compatibility migration and signed-in walk](docs/engineering/appointme
 The shared TEST ledger records `previous_weekly_checkin` as `20261229135358` for the source migration dated `20261228201116`. The member saved one missed week, and retry, date limits and coach history passed. The follow-on migration `20261229192554_weekly_checkin_backfill_marker` passed a [rollback-only TEST check](docs/engineering/dec28-founder-items/dec29-marker/receipt.json). The check-in, all ten linked readings and the submission activity carried the flag. The current-week control and existing history stayed unmarked.
 
 P.A.T.H.S. removal passed on member and coach surfaces and both private Founder plan views. Version 1, the original document and history stayed intact. The synthetic case remains held and its temporary reviewer seat has expired. See the [signed-in evidence and ledger reads](docs/engineering/dec28-founder-items/README.md). No production change or merge.
+
+## Active missions and held V4 section editing | December 27, 2026
+
+[TEST review notes](docs/engineering/mission-editor.md) cover the assigned coach's current milestone, member readback and 14 Founder tabs. The mission uses the installed TEST schema. TEST migration `20261228023617_held_roadmap_sections` stores held edits by section without adding a version or changing approvals. Signed-in Chromium walks against hosted Supabase TEST passed on a local build. The Cloud allowlist blocked direct walks on the Netlify preview for draft #462. The [editable preview scope](docs/engineering/mission-editor-preview.md) explains why the reading view stays read-only. DT review is pending. No production changes.
 
 ## V4 Driver source answers | Dec 24, 2026
 

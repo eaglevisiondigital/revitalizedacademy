@@ -99,11 +99,11 @@ const savedNumbers = {
 const savedContract = {
   checkSaved:c=>c.canonical_binding,
   fields:doc=>Object.entries({
-    stage:'Health stage',q92:'Question 92',q123:'Question 123',body:'Roadmap text',plan:'40-day plan'
-  }).map(([key,label])=>({path:[key],label,value:doc[key]})),
+    stage:'Health stage',q92:'Question 92',q123:'Question 123'
+  }).map(([key,label])=>({path:[key],label,value:doc[key].replace(/\r\n?/g,'\n')})),
   changes(c,controls) {
     const fields={};
-    for(const {path:[key],value} of controls)if(value!==c.document[key])fields[key]=value;
+    for(const {path:[key],value} of controls)if(value!==c.document[key].replace(/\r\n?/g,'\n'))fields[key]=value;
     return {...savedTarget(c),fields};
   },
   approvalRequest(c,action,rationale) {
@@ -115,36 +115,28 @@ function validPlan(plan) {
   const days=Array.from(plan.matchAll(/^Day (\d+):/gm),m=>Number(m[1]));
   return days.length===40&&days.every((d,i)=>d===i+1);
 }
-function validTextChanges(c,controls,form) {
-  if(!controls.some(x=>x.input.value!==c.document[x.path[0]])) {
-    notice(form,'Change a review item, report or plan to save a version.');
+function validTextChanges(root,controls,form) {
+  if(root.sectionDirty?.()) {
+    notice(form,'Save or undo the Roadmap section edit first.');
     return false;
   }
-  if(!validPlan(controls.find(x=>x.path[0]==='plan').input.value)) {
-    notice(form,'Keep the headings for days 1 through 40 in order.');
+  if(!controls.some(x=>x.input.value!==x.original)) {
+    notice(form,'Change a review item to save a version.');
     return false;
   }
   return true;
 }
 function savedField(form,f) {
   const key=f.path[0];
-  let parent=form;
-  if(key==='body'||key==='plan') {
-    parent=n('details');
-    parent.append(n('summary','Edit '+f.label));
-    form.append(parent);
-  } else {
-    if(key==='stage')form.append(n('h2','Three items for review'),n('p','Questions 92 and 123 below use the current Basecamp wording. Keep each original answer with the edition the person completed. Do not assume the same number means the same question.'));
-    form.append(n('p',{
-      stage:'Assign the health stage if the evidence supports it. Check the order of the three or four priorities.',
-      q92:'92. Are your bowel movements consistent in quality and frequency throughout the average week?',
-      q123:'123. How easy is it for you to mentally and physically relax? (1= Very hard to relax, 10=Easily relaxed)'
-    }[key]));
-  }
-  const input=field(parent,f.label,f.value);
-  input.maxLength=parent===form?2000:60000;
-  if(parent!==form){input.rows=18;input.minLength=100;input.required=true;}
-  return {path:f.path,input};
+  if(key==='stage')form.append(n('h2','Three items for review'),n('p','Questions 92 and 123 below use the current Basecamp wording. Keep each original answer with the edition the person completed. Do not assume the same number means the same question.'));
+  form.append(n('p',{
+    stage:'Assign the health stage if the evidence supports it. Check the order of the three or four priorities.',
+    q92:'92. Are your bowel movements consistent in quality and frequency throughout the average week?',
+    q123:'123. How easy is it for you to mentally and physically relax? (1= Very hard to relax, 10=Easily relaxed)'
+  }[key]));
+  const input=field(form,f.label,f.value);
+  input.maxLength=2000;
+  return {path:f.path,input,original:f.value};
 }
 // Only the saved score map supplies the figures on the chart and cards.
 // Recognize both saved report formats by label, never by position or score.
@@ -197,33 +189,39 @@ function savedParagraphs(host,lines,level='h3') {
     } else host.append(n('p',line));
   }
 }
-function savedTabs(host) {
+function savedTabs(host,editor=false) {
   const bar=n('div',undefined,'v4-tabs'),tabs=[],panels={};
+  const prefix=editor?'v4-edit-':'v4-';
+  const entries=editor?
+    [['overview','Overview'],...savedDrivers.map(key=>[key,labels[key]]),['recommendations','Recommendations']]:
+    [['overview','Overview'],['drivers','12 Drivers'],['plan','40-day plan']];
   bar.setAttribute('role','tablist');
-  bar.setAttribute('aria-label','Saved Roadmap');
+  bar.setAttribute('aria-label',editor?'Edit Roadmap sections':'Saved Roadmap');
   host.append(bar);
   function select(key) {
-    for(const tab of tabs) {
-      const on=key===tab.dataset.v4Tab;
+    for(const [i,tab] of tabs.entries()) {
+      const id=entries[i][0],on=key===id;
       tab.setAttribute('aria-selected',String(on));
       tab.tabIndex=on?0:-1;
-      panels[tab.dataset.v4Tab].hidden=!on;
+      panels[id].hidden=!on;
     }
   }
-  for(const [key,name] of [['overview','Overview'],['drivers','12 Drivers'],['plan','40-day plan']]) {
+  for(const [key,name] of entries) {
     const tab=button(name,()=>select(key)),panel=n('section');
-    tab.id='v4-tab-'+key;
-    tab.dataset.v4Tab=key;
-    panel.id='v4-panel-'+key;
-    panel.dataset.v4Panel=key;
-    panel.tabIndex=0;
+    tab.id=prefix+'tab-'+key;
+    tab.dataset[editor?'v4EditTab':'v4Tab']=key;
+    panel.id=prefix+'panel-'+key;
+    panel.dataset[editor?'v4EditPanel':'v4Panel']=key;
+    if(!editor)panel.tabIndex=0;
     tab.setAttribute('role','tab');
     panel.setAttribute('role','tabpanel');
     tab.setAttribute('aria-controls',panel.id);
     panel.setAttribute('aria-labelledby',tab.id);
     tab.onkeydown=e=>{
       const index=tabs.indexOf(tab);
-      const next={ArrowLeft:(index+tabs.length-1)%tabs.length,ArrowRight:(index+1)%tabs.length,Home:0,End:tabs.length-1}[e.key];
+      const prev=(index+tabs.length-1)%tabs.length,following=(index+1)%tabs.length;
+      const next={ArrowLeft:prev,ArrowRight:following,Home:0,End:tabs.length-1,
+        ...(editor?{ArrowUp:prev,ArrowDown:following}:{})}[e.key];
       if(!Number.isInteger(next))return;
       e.preventDefault();
       tabs[next].focus();
@@ -237,6 +235,174 @@ function savedTabs(host) {
   select('overview');
   return {panels,select};
 }
+
+// Offsets refer to the exact stored string, including the separators between
+// fragments. Never reconstruct a Driver from its formatted reading view.
+function driverRanges(text) {
+  if(typeof text!=='string')return null;
+  const heading=text.match(/^[^\r\n]+\r?\n(?:\r?\n)?/);
+  if(!heading)return null;
+  const start=heading[0].length;
+  const before=index=>index-(text.slice(0,index).match(/(?:\r?\n){1,2}$/)?.[0].length||0);
+  const source=text.search(/^Your answers\r?\nFounder review only · Submitted questionnaire/m);
+  const end=source<0?text.length:before(source);
+  const body=text.slice(start,end);
+  if(!body.trim())return null;
+  const parts={narrative:[start,end],source};
+  const steps=[...body.matchAll(/^Coach['’]s recommendations\r?\n/gm)];
+  if(!steps.length)return parts;
+  const reviews=[...body.matchAll(/^How we review\r?\n/gm)];
+  if(steps.length!==1||reviews.length!==1)return null;
+  const first=start+steps[0].index,last=start+reviews[0].index;
+  parts.narrative=[start,before(first)];
+  parts.advice=[first+steps[0][0].length,before(last)];
+  parts.review=[last+reviews[0][0].length,end];
+  if([parts.narrative,parts.advice,parts.review].some(range=>!text.slice(...range).trim()))return null;
+  return parts;
+}
+function editedSection(text,{start,end,input}) {
+  // Textareas expose LF even for CRLF reports. Reuse the original endings
+  // and apply the local convention to any newly inserted lines.
+  const endings=text.slice(start,end).match(/\r?\n/g)||[];
+  const eol=endings[0]||text.match(/\r?\n/)?.[0]||'\n';
+  let i=0;
+  return text.slice(0,start)+input.value.replace(/\n/g,()=>endings[i++]||eol)+text.slice(end);
+}
+function sectionEditor(root,c) {
+  const form=n('form',undefined,'roadmap-editor');
+  form.dataset.v4Editor='';
+  form.append(n('h2','Edit Roadmap sections'));
+  root.append(form);
+  const sections=c.sections;
+  const keys=['overview',...savedDrivers,'recommendations'];
+  const drivers=new Map(savedDrivers.map(key=>[key,driverRanges(sections?.[key])]));
+  if(keys.some(key=>typeof sections?.[key]!=='string'||!sections[key].trim())||
+    savedDrivers.some(key=>!drivers.get(key))) {
+    notice(form,'We couldn’t verify the sections in this Roadmap. You can still read the full text above.');
+    return;
+  }
+  const approved=c.approvals.length>0;
+  form.append(n('p',approved?'This version has an approval. Its sections are read-only.':
+    'Edit one field at a time. Saving keeps the Roadmap in Founder review.'));
+  const {panels,select}=savedTabs(form,true);
+  const status=n('p'),save=n('button','Save section'),undo=button('Undo changes',reset);
+  status.dataset.v4SectionStatus='';
+  status.setAttribute('role','status');
+  save.type='submit';
+  undo.dataset.v4Undo='';
+  const actions=n('div',undefined,'v4-edit-actions');
+  actions.append(save,undo);
+  form.insertBefore(status,panels.overview);
+  form.append(actions);
+  const fields=[],steps=n('div',undefined,'v4-edit-coaching');
+  if([...drivers.values()].some(parts=>parts.advice)) {
+    panels.recommendations.append(n('h3','Coach’s recommendations'),steps);
+  }
+  function add(key,part,name,[start,end]=[0,sections[key].length]) {
+    const panel=part==='advice'?'recommendations':key;
+    const input=field(part==='advice'?steps:panels[panel],name,sections[key].slice(start,end));
+    if(part==='narrative') {
+      const title=n('span',sections[key].slice(0,start));
+      title.dataset.v4DriverHeading=key;
+      input.parentNode.replaceChildren(title,input);
+    }
+    input.dataset.v4Part=part;
+    if(part==='advice')input.dataset.v4DriverRecommendation=key;
+    input.removeAttribute('maxlength');
+    input.rows=14;
+    input.autocomplete='off';
+    input.addEventListener('input',update);
+    fields.push({key,panel,name,input,start,end,original:input.value});
+  }
+  add('overview','overview','Overview');
+  for(const [key,{narrative,source,advice,review}] of drivers) {
+    const raw=sections[key],panel=panels[key];
+    add(key,'narrative',labels[key],narrative);
+    if(advice) {
+      panel.append(n('p','You’ll find this Driver’s coaching steps on the Recommendations tab.'));
+      add(key,'review','How we review',review);
+      add(key,'advice',labels[key]+' recommendations',advice);
+    }
+    if(source>=0) {
+      const answers=n('details');
+      answers.dataset.v4DriverAnswers=key;
+      answers.append(n('summary','View submitted answers'),n('p',raw.slice(source)));
+      panel.append(answers);
+    }
+  }
+  const plan=sections.recommendations===c.document.plan;
+  const heading=plan?null:sections.recommendations.match(/^[ \t]*RECOMMENDATIONS[ \t]*\r?\n(?:\r?\n)?/);
+  add('recommendations','recommendations',plan?'40-day plan':heading?.[0]||'Recommendations',
+    [heading?.[0].length||0,sections.recommendations.length]);
+  const changed=()=>fields.filter(f=>f.input.value!==f.original);
+  root.sectionDirty=()=>changed().length>0;
+  function reset(){
+    for(const f of fields)f.input.value=f.original;
+    update();
+  }
+  function update(){
+    const edits=changed();
+    for(const f of fields)f.input.readOnly=approved||!!edits.length&&!edits.includes(f);
+    save.disabled=approved||edits.length!==1;
+    undo.disabled=approved||!edits.length;
+    status.textContent=edits.length===1?'Unsaved changes in '+edits[0].name+'.':'';
+  }
+  update();
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    const edits=changed();
+    if(busy||context!==c||root.canonicalHistoricalPreview||!c.can_edit||c.approvals.length||edits.length!==1)return;
+    const {key,panel,input,name}=edits[0];
+    if(root.flagsDirty?.()||root.numericEditorDirty?.()) {
+      status.textContent='Undo your score or review item changes before saving this section.';
+      return;
+    }
+    select(panel);
+    const text=editedSection(sections[key],edits[0]);
+    if(!input.value.trim()||Array.from(text).length>60000) {
+      status.textContent='Enter text and keep the whole section within 60,000 characters.';
+      input.focus();
+      return;
+    }
+    if(drivers.has(key)) {
+      const parsed=driverRanges(text);
+      if(!parsed||!!parsed.advice!==!!drivers.get(key).advice) {
+        status.textContent='Keep the section headings in place. Edit the text under each heading.';
+        input.focus();
+        return;
+      }
+    }
+    busy=true;
+    clearTimeout(timer);
+    const task=guard.begin(),restore=fenceCanonicalControls(root);
+    status.textContent='Saving '+name+'…';
+    try {
+      const saved=await api('save_section',c.report_id,{...savedTarget(c),section:key,text},task);
+      if(!saved)return;
+      const next=await api('read',c.report_id,savedSelectors(c),task);
+      if(!next)return;
+      if(next.version!==c.version||next.review_revision!==c.review_revision+1||
+        ['history','approvals'].some(k=>JSON.stringify(next[k])!==JSON.stringify(c[k]))||
+        ['scores','stage','q92','q123'].some(k=>JSON.stringify(next.document[k])!==JSON.stringify(c.document[k]))||
+        keys.some(id=>next.sections?.[id]!==(id===key?text:sections[id])))throw Error();
+      context=next;
+      busy=false;
+      render();
+      scheduleCheck();
+      const tab=dialog.querySelector('[data-v4-edit-tab="'+panel+'"]');
+      tab.click();
+      tab.focus({preventScroll:true});
+      tab.scrollIntoView({block:'nearest',inline:'nearest'});
+      dialog.querySelector('[data-v4-editor] h2').scrollIntoView({block:'start'});
+      dialog.querySelector('[data-v4-section-status]').textContent=name+' saved. Member release stays HELD.';
+    } catch {
+      if(guard.current(task))failClosed('We couldn’t confirm the save. Reopen the Roadmap to check this section.');
+    } finally {
+      if(context===c&&guard.current(task)){restore();busy=false;scheduleCheck();}
+    }
+  };
+}
+
 function savedRadial(host,scores,openCard) {
   const chart=n('div',undefined,'v4-chart'),wheel=n('div',undefined,'v4-wheel'),list=n('div',undefined,'v4-scores');
   chart.dataset.v4Radial='';
@@ -439,7 +605,7 @@ function savedShortcuts(root) {
   const history=root.querySelector(':scope > details');
   history.dataset.v4History='';
   for(const [label,selector] of [
-    ['Report','.roadmap-preview h2'],['Review items','[data-v4-flags] h2'],
+    ['Report','.roadmap-preview h2'],['Edit sections','[data-v4-editor] h2'],['Review items','[data-v4-flags] h2'],
     ['Scores','[data-numeric-editor] h2'],['Approval','[data-canonical-workflow] h2'],
     ['History','[data-v4-history] summary']
   ]) {
@@ -463,9 +629,9 @@ const viewerStyles=`
 .roadmap-dialog .v4-shortcuts button:focus-visible{outline:3px solid #f1c679}
 [data-saved-v4] :is(h2,summary,input,textarea,button){scroll-margin-top:4rem}
 @media(max-width:760px){
- .roadmap-dialog .v4-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+ .roadmap-dialog .v4-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
  .roadmap-dialog .v4-shortcuts button{padding:.2rem;font-size:.84rem}
- .roadmap-dialog .v4-shortcuts .roadmap-close{margin:0}
+ .roadmap-dialog .v4-shortcuts .roadmap-close{margin:0;grid-column:span 2}
  [data-saved-v4].roadmap-workspace :is(h2,summary,input,textarea,button,[role=tabpanel]){scroll-margin-top:6.8rem}
 }
 @media print{.roadmap-dialog .v4-shortcuts{display:none}}
@@ -479,6 +645,26 @@ const viewerStyles=`
 [data-saved-v4] .v4-tabs button{flex:1;padding:.5rem .15rem;font-weight:650;border:0}
 [data-saved-v4] .v4-tabs [aria-selected=false]:not(:disabled){background:transparent;color:var(--emerald)}
 [data-saved-v4] .v4-tabs [aria-selected=false]:hover{background:#dfede4}
+[data-v4-editor] h2{margin:0}
+[data-v4-editor] p{margin:.5rem 0 1rem}
+[data-v4-editor] .v4-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+[data-v4-editor] .v4-tabs button{font-size:.94rem;line-height:1.25}
+[data-v4-editor] .v4-tabs button:is(:first-child,:last-child){grid-column:span 2}
+[data-v4-editor] textarea{font-weight:400;line-height:1.6;height:clamp(17rem,42vh,34rem);scroll-margin-bottom:5rem}
+[data-v4-editor] [role=tabpanel]:has([data-v4-part=review]) [data-v4-part=narrative]{height:clamp(11rem,24vh,18rem)}
+[data-v4-editor] .v4-edit-coaching{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));gap:.8rem}
+[data-v4-editor] .v4-edit-coaching label{display:flex;flex-direction:column;justify-content:space-between}
+[data-v4-editor] textarea:is([data-v4-part=advice],[data-v4-part=review]){height:10rem}
+[data-v4-editor] [data-v4-driver-answers] p{white-space:pre-wrap;overflow-wrap:anywhere}
+[data-v4-editor] [data-v4-driver-answers] summary{cursor:pointer;font-weight:600}
+[data-v4-editor] [data-v4-section-status]{font-weight:600;color:var(--emerald)}
+[data-v4-editor] .v4-edit-actions{display:flex;flex-wrap:wrap;gap:.5rem;position:sticky;bottom:0;background:white;padding-block:.6rem}
+[data-v4-editor] button[data-v4-undo]:not(:disabled){background:white;color:var(--emerald)}
+[data-v4-editor] :focus-visible{outline:3px solid #925809;outline-offset:2px}
+@media(max-width:760px){
+ [data-v4-editor] .v4-tabs{display:flex;overflow-x:auto;scroll-snap-type:x proximity;padding:.4rem}
+ [data-v4-editor] .v4-tabs button{flex:none;padding:.5rem .8rem;scroll-snap-align:center}
+}
 [data-saved-v4] .v4-viewer :is(h3,h4){font:700 1.35rem/1.3 Georgia,serif;color:var(--emerald);margin:1.4rem 0 .5rem}
 [data-saved-v4] .v4-viewer h4{font:700 1rem/1.45 system-ui,sans-serif;margin:1rem 0 .25rem}
 [data-saved-v4] .v4-viewer p{max-width:78ch;margin:.35rem 0 .8rem;white-space:pre-wrap}
@@ -540,6 +726,7 @@ function showSavedVersion(root,c) {
   const preview=n('section',undefined,'roadmap-preview');
   root.append(preview);
   renderSavedDocument(preview,c);
+  sectionEditor(root,c);
   renderCanonicalEditor(c,root,preview);
   if(!dialog)return;
   savedShortcuts(root);

@@ -4,6 +4,7 @@
   const timeline = [10, 20, 30, 40];
   const milestoneStatus = { upcoming: 'Upcoming', active: 'Current', elapsed: 'Past' };
   const dateLabel = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const startLabel = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
   function element(kind, text, className) {
     const node = document.createElement(kind);
@@ -72,7 +73,8 @@
         const data = await rpc('get_my_health_mission', { p_time_zone: zone });
         if (data && data.today !== date) throw Error('Mission date changed');
         if (scope !== current || revision !== current.revision || JSON.stringify(data) === JSON.stringify(current.data)) return;
-        const moved = data?.today !== current.data?.today || data?.state !== current.data?.state;
+        const moved = data?.today !== current.data?.today || data?.state !== current.data?.state ||
+          data?.starts_on !== current.data?.starts_on;
         current.data = data;
         if (moved) current.selected = undefined;
         render(current);
@@ -86,12 +88,18 @@
 
     function position(data) {
       const row = element('div', undefined, 'health-mission-position');
+      const starts = Date.parse(`${data.starts_on}T00:00:00Z`);
       if (data.state === 'upcoming') {
-        const starts = Date.parse(`${data.starts_on}T00:00:00Z`);
         row.append(element('strong', 'Mission begins on Day 1'));
         if (Number.isFinite(starts)) row.append(element('small', 'Starts ' + dateLabel.format(starts)));
       } else {
         row.append(element('strong', `Day ${data.current_day} of 40`), element('small', data.state === 'ended' ? 'Mission ended' : 'Today'));
+        if (Number.isFinite(starts)) {
+          const start = element('time', startLabel.format(starts));
+          start.dateTime = data.starts_on;
+          start.dataset.missionStart = '';
+          row.lastChild.append(' · Started ', start);
+        }
       }
       return row;
     }
@@ -205,9 +213,14 @@
       const target = element('div', undefined, 'mission-target');
       const currentMilestone = selected.status === 'active';
       const count = visible.filter(habit => habit.done_today === true).length;
-      const text = copy(selected.target);
-      if (text) target.append(element('h3', selected.day === 40 ? 'Day 40 end goal' : `Day ${selected.day} target`),
-        element('p', text));
+      for (const [label, value] of [
+        [selected.day === 40 ? 'Day 40 end goal' : `Day ${selected.day} target`, selected.target],
+        ['Focus areas', selected.focus_areas],
+        ['Recommendations', selected.recommendations],
+      ]) {
+        const text = copy(value);
+        if (text) target.append(element('h3', label), element('p', text));
+      }
       if (visible.length) target.append(
         element('small', currentMilestone ? `Non-negotiable habits · ${count} of ${visible.length} done today` : 'Non-negotiable habits'),
         habitList(current, { ...selected, habits: visible.map(habit => ({ ...habit, title: copy(habit.title) })) }));

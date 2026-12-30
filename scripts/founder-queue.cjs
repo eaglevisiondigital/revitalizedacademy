@@ -47,12 +47,18 @@ function compose(source, { preview = false } = {}) {
   set(188,at(188)+'\n  if(savedV4(c))return showSavedText(host,c);');
   set(506,at(506)+'\n  if(savedV4(c))return showSavedVersion(root,c);');
 
-  // V4 supplies the full text and three resolutions as its editable fields.
+  // Only review items belong to the version form. Section saves use a
+  // separate action and must never submit a replacement report or review.
   replace(204,'window.RVA_B4_CANONICAL_EDIT.create({enabled:true})','savedV4(c)?savedContract:window.RVA_B4_CANONICAL_EDIT.create({enabled:true})');
   set(205,"  if(savedV4(c))form.dataset.v4Flags='';else "+at(205));
   replace(206,'const input=field(form,label,f.value);','if(savedV4(c))return savedField(form,f);const input=field(form,label,f.value);');
   set(207,at(207)+"if(savedV4(c))stateLabel.hidden=true;");
-  replace(212,'if(busy||!c.can_edit', 'if(savedV4(c)&&!validTextChanges(c,controls,form))return;if(busy||!c.can_edit');
+  replace(212,'if(busy||!c.can_edit', 'if(savedV4(c)&&!validTextChanges(root,controls,form))return;if(busy||!c.can_edit');
+  set(220,at(220)+`
+  if(savedV4(c)){
+    root.flagsDirty=root.canonicalEditorDirty;
+    root.canonicalEditorDirty=()=>root.flagsDirty()||root.sectionDirty?.();
+  }`);
   replace(225,'if(saved.version!==c.version){', "if(saved.version!==c.version){if(savedV4(c)){for(const part of root.children)if(part!==preview)fenceCanonicalControls(part);preview.scrollIntoView();}");
 
   // Preserve the existing numerical correction form and its save handler.

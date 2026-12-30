@@ -856,3 +856,49 @@
 
 [context."refs/pull/470/head".functions]
   directory = "scripts/staging/library-preview/empty"
+
+# PR 462 only. Serve the isolated TEST screens and verify their deployed bytes.
+[context."codex/rva-mission-editor-20261227"]
+  command = '(test -f node_modules/@supabase/supabase-js/dist/umd/supabase.js || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && node scripts/staging/mission-editor/build.cjs --preview'
+  publish = "dist/mission-editor"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-mission-editor-20261227".environment]
+  NODE_VERSION = "24"
+  NPM_FLAGS = "--include=dev"
+
+[context."codex/rva-mission-editor-20261227".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."codex/rva-mission-editor-20261227".plugins]]
+  package = "./scripts/staging/mission-editor"
+
+[context."pull/462/head"]
+  command = '(test -f node_modules/@supabase/supabase-js/dist/umd/supabase.js || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && node scripts/staging/mission-editor/build.cjs --preview'
+  publish = "dist/mission-editor"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."pull/462/head".environment]
+  NODE_VERSION = "24"
+  NPM_FLAGS = "--include=dev"
+
+[context."pull/462/head".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."pull/462/head".plugins]]
+  package = "./scripts/staging/mission-editor"
+
+[context."refs/pull/462/head"]
+  command = '(test -f node_modules/@supabase/supabase-js/dist/umd/supabase.js || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && node scripts/staging/mission-editor/build.cjs --preview'
+  publish = "dist/mission-editor"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/462/head".environment]
+  NODE_VERSION = "24"
+  NPM_FLAGS = "--include=dev"
+
+[context."refs/pull/462/head".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."refs/pull/462/head".plugins]]
+  package = "./scripts/staging/mission-editor"
