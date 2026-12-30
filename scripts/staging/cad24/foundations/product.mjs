@@ -20,9 +20,11 @@ export function assess(record,now){
      !Number.isSafeInteger(opened)||now<opened||now>=expires||expires-opened>7200000)return null;
   const price=tiers.find(t=>t.tier===e?.plan?.tier);
   if(!price||!matches(e.plan,price)||!matches(a?.plan,price))return null;
-  const id=s=>typeof s==='string'&&/^sample471-[a-z]+-[1-4]$/.test(s);
-  if(![e.id,e.activation,e.order,e.revision,e.payer,e.agreement].every(id)||
-     new Set([e.id,e.activation,e.order,e.revision,e.payer,e.agreement]).size!==6||
+  if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(e.id))return null;
+  for(const name of ['activation','order','revision','agreement','payer']){
+    if(e[name]!=='sample471-'+(name==='agreement'?'terms':name)+'-'+e.id)return null;
+  }
+  if(new Set([e.id,e.activation,e.order,e.revision,e.payer,e.agreement]).size!==6||
      e.program!==program||e.market!=='CA'||e.complete!==true||e.eligible!==true||
      e.mapping!=='ready'||e.payment!=='pending'||e.external!==false||e.waived!==false||
      e.suspended!==false||e.historyComplete!==true||e.catalogOnly!==false||
@@ -30,5 +32,5 @@ export function assess(record,now){
      a.id!==e.agreement||a.activation!==e.activation||a.payer!==p.id||
      a.revision!==e.revision||a.enrollment!==e.id||a.program!==program||
      a.signed!==true||a.satisfied!==true||a.waived!==false)return null;
-  return price;
+  return e.plan;
 }

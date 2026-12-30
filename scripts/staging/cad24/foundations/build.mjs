@@ -27,10 +27,10 @@ for(const k of ['review','commit','deploy'])assert.equal(stamp[k],review[k]);
 for(const k of ['gatewayConnected','collectionEnabled','ledgerWrites'])assert.equal(review[k],false);
 const sub='functions/_private/';
 mkdirSync(file(sub),{recursive:true});
-assert.deepEqual(readdirSync(file('functions')).sort(),['_private','foundations-471.mjs']);
+assert.deepEqual(readdirSync(file('functions')).sort(),['_private','foundations-471.mjs','foundations-checkout-471.mjs']);
 assert.equal(lstatSync(file(sub)).isDirectory(),true);
 // As in the invoice preview, the bundle imports only its own reviewed server files.
-const modules=['issuer.mjs','page.mjs','product.mjs','sample.mjs','answers.mjs'];
+const modules=['issuer.mjs','enrollment.mjs','page.mjs','product.mjs','sample.mjs','answers.mjs'];
 for(const name of modules)copyFileSync(file(name),file(sub+name));
 const css=read('review.css');
 assert.doesNotMatch(css,/<|@import|url\(/i);

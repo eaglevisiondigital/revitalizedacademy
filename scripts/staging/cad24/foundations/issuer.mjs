@@ -1,14 +1,13 @@
 // Four synthetic enrollments only. The browser selects a fixture, never a payer or amount.
 // No real account authority, provider, mail, database, activation or credential adapter.
-import {createHash,randomBytes} from 'node:crypto';
-import {sample,inputs} from './sample.mjs';
-import {applicationAnswers} from './answers.mjs';
-import {tiers,assess,held} from './product.mjs';
+import {randomBytes} from 'node:crypto';
+import {parseApplication} from './sample.mjs';
+import {submit,read} from './enrollment.mjs';
+import {held} from './product.mjs';
 import {root,start,bill,stopped} from './page.mjs';
 
 const site='ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06';
 const cookie='__Host-rva471review';
-const hash=data=>createHash('sha256').update(JSON.stringify(data)).digest('hex');
 const nonce=()=>randomBytes(24).toString('hex');
 function session(request,now){
   const values=(request.headers.get('cookie')||'').split(';').map(p=>p.trim())
@@ -18,17 +17,13 @@ function session(request,now){
   if(!match||now<Number(match[1])||now>=Number(match[1])+7200000)return null;
   return {opened:Number(match[1]),id:match[2]};
 }
-function enrollment(n,current,stamp,now){
-  const form=inputs(n),snapshot=sample(n,current.opened),p=assess(snapshot,now);
-  const answers=applicationAnswers(form,form);
-  if(!p||p!==tiers[n-1]||Object.keys(answers).length!==13||
-     !Object.entries(form).every(([k,v])=>answers[k]===v)||
-     answers.holistic_billing_tier!==p.tier||answers.program_interest!=='Holistic Foundations'||
-     answers.application_contact_consent!=='Yes')throw Error('Held');
-  // Repeats within this exercise recover the same reference. No durable payment state is inferred.
-  return hash([stamp.deploy,stamp.commit,current,snapshot,answers]);
+function confirm(headers,saved,stage){
+  headers.set('x-rva-enrollment',saved.record.enrollment.id);
+  headers.set('x-rva-revision',saved.digest);
+  headers.set('x-rva-storage',stage);
+  headers.set('x-rva-answers',String(Object.keys(saved.record.answers).length));
 }
-export function route(stamp,css){
+export function route(stamp,css,role,open){
  return async (request,context,now=Date.now())=>{
   const url=new URL(request.url);
   const immutable='https://'+stamp.deploy+'--revitalizedacademy.netlify.app';
@@ -50,6 +45,8 @@ export function route(stamp,css){
   const halt=()=>reply(stopped(css),422);
   try{
     const s=session(request,now),post=request.method==='POST';
+    const writer=[root,root.slice(0,-1),root+'start',root+'enroll'].includes(url.pathname);
+    if(role!==(writer?'enroll':'checkout'))return no();
     if(!post&&[root,root.slice(0,-1),root+'start'].includes(url.pathname)){
       if(!s)headers.set('set-cookie',cookie+'='+now+'.'+nonce()+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=7200');
       return reply(start(css));
@@ -59,21 +56,30 @@ export function route(stamp,css){
     if(post){
       if(request.headers.get('origin')!==url.origin||
          request.headers.get('content-type')?.split(';')[0]!=='application/x-www-form-urlencoded'||
-         Number(request.headers.get('content-length'))>80)return halt();
+         Number(request.headers.get('content-length'))>1024)return halt();
       data=await request.text();
-      if(data.length>80)return halt();
+      if(data.length>1024)return halt();
     }
     if(post&&url.pathname===root+'enroll'){
-      if(!/^plan=[1-4]$/.test(data))return halt();
-      const id=enrollment(Number(data.at(-1)),s,stamp,now);
-      headers.set('location',url.origin+root+'checkout/'+id);
+      const application=parseApplication(data);
+      if(!application)return halt();
+      const saved=await submit(open(),stamp,s,application,now);
+      confirm(headers,saved,saved.stage);
+      headers.set('location',url.origin+root+'checkout/'+saved.ref);
       return reply(null,303);
     }
-    const path=/^\/foundations-test\/checkout\/([a-f0-9]{64})(\/review)?$/.exec(url.pathname);
-    if(!path||Boolean(path[2])!==post)return no();
-    const n=[1,2,3,4].find(i=>enrollment(i,s,stamp,now)===path[1]);
-    if(!n||post&&data!=='payment=yes&recurring=yes')return halt();
-    return reply(bill(css,n,path[1],post));
-  }catch{return halt()}
+    const path=/^\/foundations-test\/checkout\/([1-4])-([a-f0-9]{64})(\/review)?$/.exec(url.pathname);
+    if(!path||Boolean(path[3])!==post)return no();
+    if(post&&data!=='payment=yes&recurring=yes')return halt();
+    const saved=await read(open(),stamp,s,Number(path[1]),now);
+    if(!saved||saved.digest!==path[2])return halt();
+    const html=bill(css,saved.record,saved.ref,post);
+    confirm(headers,saved,post?'reviewed':'read');
+    return reply(html);
+  }catch{
+    // Only the operation is reported. Never log the application, cookie or reference.
+    headers.set('x-rva-storage','unavailable');
+    return reply(stopped(css),503);
+  }
  };
 }

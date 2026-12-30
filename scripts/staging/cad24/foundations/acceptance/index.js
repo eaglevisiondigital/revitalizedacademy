@@ -54,12 +54,12 @@ exports.onSuccess=async ({utils,constants})=>{
      const main=html.match(/<main\b[^>]*>[\s\S]*?<\/main>/gi);
      assert.equal(main?.length,1);
      assert.doesNotMatch(main[0],/<script|<iframe|type="text"/i);
-     assert.doesNotMatch(html,/<input(?![^>]*type="(?:radio|checkbox)")/i);
+     assert.doesNotMatch(html,/<input(?![^>]*type="(?:radio|checkbox|hidden)")/i);
    }
    return {h,html,id};
  }
  try{
-   const unique=new Set();
+   const unique=new Set(),enrollments=new Set(),requests=new Set();
    for(const [i,dollars] of [99,267,474,828].entries()){
      stage='CAD '+dollars+' enrollment';
      const start=await read(root+'start');
@@ -72,13 +72,41 @@ exports.onSuccess=async ({utils,constants})=>{
      const cookie=cookies[0].split(';')[0];
      assert.ok(/^__Host-rva471review=\d{13}\.[0-9a-f]{48}$/.test(cookie||''));
      stage='CAD '+dollars+' submit';
-     const submit=await read(root+'enroll',cookie,'plan='+(i+1),303);
+     check='submitted answers';
+     const form=new URLSearchParams();
+     for(const field of start.html.matchAll(/<input type="hidden" name="([a-z_]+)" value="([^"]*)">/g)){
+       form.append(field[1],field[2]);
+     }
+     assert.equal(form.size,12);
+     assert.equal(form.get('program_interest'),'Holistic Foundations');
+     assert.equal(form.get('email'),'foundations-471@example.invalid');
+     form.append('plan',String(i+1));
+     const submit=await read(root+'enroll',cookie,form.toString(),303);
+     check='created and read back';
+     const id=submit.h.get('x-rva-enrollment'),revision=submit.h.get('x-rva-revision');
+     assert.match(id||'',/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
+     assert.match(revision||'',/^[a-f0-9]{64}$/);
+     enrollments.add(id);
+     function same(result,operation){
+       check=operation+' saved enrollment';
+       assert.equal(result.h.get('x-rva-storage'),operation);
+       assert.equal(result.h.get('x-rva-answers'),'13');
+       assert.equal(result.h.get('x-rva-enrollment'),id);
+       assert.equal(result.h.get('x-rva-revision'),revision);
+       if(operation==='read'||operation==='reviewed'){
+         assert.ok(result.html.includes('id="enrollment-id">'+id+'</span>'));
+         assert.ok(result.html.includes('id="total">CA$'+dollars+'.00</strong>'));
+       }
+       requests.add(result.id);
+     }
+     same(submit,'created');
      const url=new URL(submit.h.get('location'),origin);
      check='same site';
-     assert.ok(url.origin===origin&&!url.search&&!url.hash&&/^\/foundations-test\/checkout\/[a-f0-9]{64}$/.test(url.pathname));
+     assert.ok(url.origin===origin&&!url.search&&!url.hash&&url.pathname==='/foundations-test/checkout/'+(i+1)+'-'+revision);
      unique.add(url.href);
      stage='CAD '+dollars+' checkout';
      const page=await read(url.href,cookie);
+     same(page,'read');
      check='amount';
      assert.ok(page.html.includes('id="total">CA$'+dollars+'.00</strong>'));
      check='terms';
@@ -86,18 +114,30 @@ exports.onSuccess=async ({utils,constants})=>{
        'Then CA$474.00 every 6 months.','Then CA$828.00 every 12 months.'][i]));
      check='review form';
      assert.ok(page.html.includes('action="'+url.pathname+'/review"')&&!page.html.includes(' checked'));
+     stage='CAD '+dollars+' reload';
+     const reload=await read(url.href,cookie);
+     same(reload,'read');
+     assert.ok(!reload.html.includes(' checked'));
+     stage='CAD '+dollars+' resubmit';
+     const duplicate=await read(root+'enroll',cookie,form.toString(),303);
+     same(duplicate,'reused');
+     assert.equal(duplicate.h.get('location'),url.href);
      stage='CAD '+dollars+' consent';
      await read(url.href,undefined,undefined,422);
      await read(url.href+'/review',cookie,'payment=yes',422);
      await read(url.href+'/review',cookie,'recurring=yes',422);
      stage='CAD '+dollars+' held review';
      const end=await read(url.href+'/review',cookie,'payment=yes&recurring=yes');
+     same(end,'reviewed');
      check='receipt';
      assert.ok(end.html.includes('No money moved. Enrollment is still on hold.'));
-     rows.push('CAD '+dollars+' '+[submit.id,page.id,end.id].join(' / '));
+     rows.push('CAD '+dollars+' '+id+' rev '+revision.slice(0,12)+' | '+
+       [submit.id,page.id,reload.id,duplicate.id,end.id].join(' / '));
    }
    assert.equal(unique.size,4);
-   utils.status.show({title:'Foundations TEST 4/4 · 99 / 267 / 474 / 828 CAD · enrollment held',summary:rows.join('\n')});
+   assert.equal(enrollments.size,4);
+   assert.equal(requests.size,20);
+   utils.status.show({title:'Foundations TEST 4/4 saved and reopened · 13 answers · checkout held',summary:rows.join('\n')});
  }catch{
    utils.build.failPlugin('Foundations TEST stopped at '+stage+' ('+check+'). Verified '+rows.length+' of 4.');
  }

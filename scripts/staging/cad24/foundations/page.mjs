@@ -1,3 +1,4 @@
+import {applicant} from './sample.mjs';
 // HTML forms with same-origin actions only. No hosted card fields, third-party scripts or personal inputs.
 import {tiers} from './product.mjs';
 export const root='/foundations-test/';
@@ -21,14 +22,16 @@ export function start(css){
 <small>${i===0?'Three-month minimum of CA$297':i===1?'Then CA$99 monthly':'Renews every '+plan.months+' months'}</small></span>
 <strong>CA$${plan.first/100}</strong></label>`).join('');
   return render(css,`<h1>Choose a payment plan</h1>
-<p class="lead">Use a fictional Canadian application to see the checkout. Each plan includes a sample verified payer and signed agreement.</p>
+<p class="lead">Submit a fictional Canadian application to open its TEST checkout automatically. Payer and agreement details are samples.</p>
 <form action="${root}enroll" method="post" autocomplete="off">
+<div class="sample">Sample Foundations · Canada · Start within 30 days</div>
+${Object.entries(applicant).map(([k,v])=>`<input type="hidden" name="${k}" value="${v}">`).join('')}
 <fieldset><legend>All amounts in Canadian dollars</legend>${radios}</fieldset>
 <p class="sample">No card or personal details needed. No payment will be taken.</p>
 <button id="continue">Complete TEST enrollment &nbsp; →</button></form>`);
 }
-export function bill(css,n,ref,reviewed){
-  const p=tiers[n-1], link=root+'checkout/'+ref;
+export function bill(css,record,ref,reviewed){
+  const p=record.enrollment.plan, link=root+'checkout/'+ref;
   const finish=reviewed?`<div id="receipt" role="status"><h2>TEST review complete</h2><p>No money moved. Enrollment is still on hold.</p></div>`:
     `<p class="mini">Simulate both choices to finish this review. No card is collected or saved.</p>
 <form method="post" action="${link}/review" autocomplete="off">
@@ -36,8 +39,9 @@ export function bill(css,n,ref,reviewed){
 <label class="consent"><input id="recurring" type="checkbox" name="recurring" value="yes" required><span>Include the recurring schedule and saved payment method in this TEST.</span></label>
 <button id="review">Confirm TEST review</button></form>`;
   return render(css,`<h1>Review your checkout</h1>
-<p id="subject" class="lead">Sample Foundation${n} · Canadian enrollment</p>
-<div class="invoice"><span>${n===1?'First monthly payment':'First '+p.months+' months'}</span><strong id="total">${money(p.first)}</strong><p id="schedule">${schedule(p)}</p></div>
+<p id="subject" class="lead">${record.answers.full_name} · Saved TEST enrollment</p>
+<p class="mini" style="overflow-wrap:anywhere">Enrollment <span id="enrollment-id">${record.enrollment.id}</span></p>
+<div class="invoice"><span>${p.months===1?'First monthly payment':'First '+p.months+' months'}</span><strong id="total">${money(p.first)}</strong><p id="schedule">${schedule(p)}</p></div>
 ${finish}<a id="resume" href="${link}">Reopen this TEST checkout</a><a href="${root}start">Choose another TEST plan</a>`,2);
 }
 export function stopped(css){
