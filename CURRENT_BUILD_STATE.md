@@ -1,3 +1,7 @@
+## MK4 Roadmap carryover and assessment printing | December 31, 2026
+
+Ported the local fixes from `ba322411` to `dc33c21` on `codex/rva-assessment-carryover-pdf`. The coach review fills gaps from linked Roadmap answers using the existing guided matcher, preserves saved responses and prints all review sections. The ordinary editor can also use matches when supplied. Chromium PDF text matched 450 review entries in order. The [investigation and test report](ASSESSMENT-CARRYOVER-PDF-REPORT.md) explains the read-only coach path, the missing deployed MK4 lookup and the limits of the synthetic reproduction. No migrations, permission changes or release. Next, reconcile the exact coach entry/export route and MK4 source definition with the reported workflow.
+
 ## Coach nutrition tools and the member Diary | December 30, 2026
 
 Assigned coaches can set targets, plan meals and choose which nutrients appear first in a client's Diary. Members can log water, a meal, a food or a supplement from the top of the page. Each meal has a plus button for recipes. Recipes with measured ingredients also let members add the ingredients separately.

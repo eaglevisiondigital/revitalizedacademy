@@ -29,16 +29,19 @@
   // Use the same narrow equivalents as the profile review. Never replace a
   // saved intake response or infer a duration/diagnosis from an adjacent field.
   function matches({roadmap, answers, carried}) {
+    if (!roadmap || typeof roadmap !== 'object') return {};
+    const single = values => Array.isArray(values) && values.length === 1 ? values[0] : undefined;
+    const usable = value => typeof value === 'string' && value.trim() && value.trim() !== decline;
     const copies = {};
     function add(key, value) {
-      if (!answers[key] && !carried[key] && value && value !== decline && value.length <= 3000) copies[key] = value;
+      if (!Object.hasOwn(answers,key) && !Object.hasOwn(carried,key) && usable(value) && value.length <= 3000) copies[key] = value;
     }
-    add('health3', roadmap.most_concerning_symptoms?.[0]);
-    const frequency = roadmap.bowel_movement_frequency?.[0];
+    add('health3', single(roadmap.most_concerning_symptoms));
+    const frequency = single(roadmap.bowel_movement_frequency);
     if (['1/day','2–4/day','Every other day','Fewer than 3/week'].includes(frequency)) add('health93', frequency);
-    if (roadmap.regular_supplements?.[0] === 'Yes') add('health67', roadmap.regular_supplements_details?.[0]);
-    const goals = (roadmap.primary_goals || []).map(goal => goal === 'Other' ? roadmap.primary_goals_other?.[0] : goal)
-      .filter(value => value && value !== decline);
+    if (single(roadmap.regular_supplements) === 'Yes') add('health67', single(roadmap.regular_supplements_details));
+    const goals = (Array.isArray(roadmap.primary_goals) ? roadmap.primary_goals : []).map(goal => goal === 'Other' ? single(roadmap.primary_goals_other) : goal)
+      .filter(usable);
     if (goals.length >= 3 && goals.length <= 5) add('discovery10', goals.join(', '));
     return copies;
   }

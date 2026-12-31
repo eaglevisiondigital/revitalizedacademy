@@ -118,3 +118,31 @@ test('Unknown versions never display or save answers under guessed labels',async
   assert.match(doc.querySelector('main > [role=status]').textContent,/Profile unavailable/);
   assert.equal(saves.length,0);
 });
+
+test('Linked matches fill only gaps on normal intake save and preserve revision and source',async t=>{
+  const {doc,saves}=await open(t,'',{revision:4,source:'linked',mk4_edition:2,
+    answers:{health3:'Saved response'},carried:{health93:'Every other day'},
+    roadmap:{most_concerning_symptoms:['From Roadmap'],bowel_movement_frequency:['1/day'],
+      regular_supplements:['Yes'],regular_supplements_details:['Iron'],
+      primary_goals:['Energy','Sleep','Other'],primary_goals_other:['Mobility']}});
+  assert.equal(saves.length,0);
+  [...doc.querySelectorAll('form button')].find(b=>b.textContent==='Save progress').click();
+  await tick();
+  assert.deepEqual(saves,[{revision:4,source:'linked',mk4_edition:2,
+    answers:{health3:'Saved response',health67:'Iron',discovery10:'Energy, Sleep, Mobility'}}]);
+});
+
+test('No unlinked or malformed Roadmap values become coach answers',async t=>{
+  for(const profile of [
+    {source:null,roadmap:{most_concerning_symptoms:['Unlinked']}},
+    {source:'linked',roadmap:{most_concerning_symptoms:'Malformed',primary_goals:'Invalid',
+      regular_supplements:['Yes'],regular_supplements_details:['Prefer not to answer'],
+      bowel_movement_frequency:['Unknown'],ninety_day_goal:['Separate question']}}
+  ]){
+    const {doc,saves}=await open(t,'?coach',profile);
+    const rows=[...doc.querySelectorAll('details')].filter(d=>d.querySelector('summary').textContent.startsWith('Part '));
+    assert.equal(rows.length,2);
+    for(const row of rows) for(const dd of row.querySelectorAll('dd')) assert.equal(dd.textContent,'Unanswered');
+    assert.equal(saves.length,0);
+  }
+});
