@@ -1,0 +1,71 @@
+name: Agreement signing TEST preview
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: >-
+      github.repository == 'eaglevisiondigital/revitalizedacademy' &&
+      github.event.pull_request.number == 476 &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'codex/rva-agreement-sign-flow'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install browser driver
+        run: npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-package-lock --no-save playwright@1.56.1
+      - name: Verify the deployed TEST page and reject an unavailable invitation
+        env:
+          EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
+          export CHROME="$(command -v google-chrome)"
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const {setTimeout:sleep} = require('node:timers/promises');
+          const {chromium} = require('playwright');
+          const origin = 'https://deploy-preview-476--revitalizedacademy.netlify.app';
+          const ref = 'ferlxtisjxdvkjkgkqiy';
+          const host = 'https://' + ref + '.supabase.co';
+          (async () => {
+            let meta;
+            for (let i=0;i<60;i++) {
+              const r = await fetch(origin+'/agreement-build.json',{redirect:'error',cache:'no-store'});
+              meta = r.ok ? await r.json().catch(()=>null) : null;
+              if (meta?.commit === process.env.EXPECTED_COMMIT) break;
+              await sleep(5000);
+            }
+            assert.equal(meta?.commit,process.env.EXPECTED_COMMIT);
+            assert.equal(meta.projectRef,ref);
+            console.log('TEST preview',meta);
+            const browser = await chromium.launch({executablePath:process.env.CHROME});
+            try {
+              const page = await browser.newPage();
+              await page.route('**/*',route=>[origin,host].includes(new URL(route.request().url()).origin)
+                ? route.continue() : route.abort());
+              const response = await page.goto(origin+'/member/onboarding/#enroll='+'0'.repeat(64));
+              assert.equal(response.status(),200);
+              await page.waitForFunction(()=>document.getElementById('status')?.textContent.includes('Sign in'));
+              assert.equal(page.url(),origin+'/member/onboarding/');
+              assert.deepEqual(await page.evaluate(()=>[RVA_ENV.environment,RVA_ENV.supabaseUrl,RVA_ENV.paymentMode]),
+                ['staging',host,'synthetic']);
+              console.log('Chrome opened onboarding, stripped the fragment and verified the TEST runtime');
+              await page.fill('#email','delivered+rva-helper-476@resend.dev');
+              await page.fill('#password',require('node:crypto').randomUUID()+'1aA!');
+              const [r] = await Promise.all([
+                page.waitForResponse(r=>r.url()===host+'/functions/v1/member-enrollment-signup'&&r.request().method()==='POST'),
+                page.click('#create-account')
+              ]);
+              assert.equal(r.status(),200);
+              assert.deepEqual(await r.json(),{ok:false,state:'unavailable'});
+              await page.getByText(/Account setup could not be completed/).waitFor();
+              assert(await page.isHidden('#signup-confirmation'));
+              console.log('Unavailable invitation showed an error without a confirmation prompt');
+            } finally { await browser.close(); }
+          })().catch(error=>{console.error(error);process.exitCode=1});
+          NODE

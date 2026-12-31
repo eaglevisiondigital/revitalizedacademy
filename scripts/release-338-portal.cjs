@@ -151,10 +151,25 @@ function messaging(source) {
   if(!document.querySelector('script[src^="/portal/portal-coach-workspace.js"]'))shortcuts.forEach(button=>button.addEventListener("click",openClient));`);
 }
 
+// The production account page is invitation-only. Keep its create-account
+// guard and OTP exchange, and take only the new signup result and login UX.
+function invitationHandlers(source, locked) {
+  const start = "  const unavailable=";
+  const login = "  el('login-form').addEventListener";
+  const create = "  el('create-account').addEventListener";
+  const handlers = section(source, start, create);
+  if (locked.includes(handlers)) return locked;
+  const oldResult = "      if(result.error||!result.data?.ok)throw Error('Unable to send your confirmation email. Please try again in a minute.');";
+  const updated = replace(locked, oldResult,
+    "      requireConfirmation(result);");
+  return replace(updated, section(updated, login, create), handlers);
+}
+
 function onboarding(source, locked) {
+  locked = invitationHandlers(source, locked);
   const remind = require('./profile-reminder.cjs');
   const retry = section(source, "else if(event==='SIGNED_IN'", 'else if(session?.user?.id&&identity');
-  const resume = section(source, '  // An assignment may have arrived', '  load();\n})();');
+  const resume = section(source, '  // An assignment may have arrived', '  async function openAccount(){');
   const completion = section(source, '      const returnHome=', '      // A failed optional copy');
 
   // A snapshot already carrying #411 needs only the reminder correction.

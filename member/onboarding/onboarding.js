@@ -3,7 +3,8 @@
   'use strict';
   const el=id=>document.getElementById(id),node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
   const params=new URLSearchParams(location.hash.slice(1));let enrollment=params.get('enroll'),invitation=params.get('invite');
-  if(enrollment||invitation)history.replaceState(null,'',location.pathname);
+  let confirmation=params.get('confirm');
+  if(enrollment||invitation||confirmation!==null)history.replaceState(null,'',location.pathname);
   if(!window.RVA_ENV){el('status').textContent='Account configuration unavailable. Please contact support.';return;}
   const client=window.supabase.createClient(window.RVA_ENV.supabaseUrl,window.RVA_ENV.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   // Keep the confirmation on the same approved preview that began signup.
@@ -224,14 +225,69 @@
       if(returnHome)location.replace('/member/app/');
     }catch(error){if(currentEpoch!==epoch||serial!==loadRun)return;clearPrivate();status(error.message||'Unable to load your enrollment. Reopen the original invitation.',true);}
   }
-  el('login-form').addEventListener('submit',event=>{event.preventDefault();if(!event.target.reportValidity())return;action(el('sign-in'),async()=>{status('Signing in…');const r=await client.auth.signInWithPassword({email:el('email').value.trim().toLowerCase(),password:el('password').value});if(r.error)throw r.error;await load();});});
-  el('create-account').addEventListener('click',()=>{if(!el('login-form').reportValidity())return;if(el('password').value.length<10){status('Choose a password with at least 10 characters.',true);return;}action(el('create-account'),async()=>{const email=el('email').value.trim().toLowerCase(),run=epoch;const r=await client.auth.signUp({email,password:el('password').value,options:{emailRedirectTo:signupOrigin+'/member/onboarding/'}});if(r.error)throw r.error;if(run!==epoch)return;el('password').value='';if(r.data.session){await load();return;}el('signup-email').textContent=email;panel('signup-confirmation');status('Check your email to confirm your account.');el('signup-confirmation').focus();});});
+  const unavailable='Account setup could not be completed. Open the newest agreement email. If you already have an account, sign in or choose Forgot Your Password. Otherwise wait a minute and try again.';
+  function invitationProblem(data){
+    if(data?.state==='superseded')return 'This link was replaced. Open the newest agreement email and choose Create My Account there if you still need an account. No account was created from this link.';
+    return data?.state==='wrong_email' && data.recipient
+      ? 'This agreement was sent to '+data.recipient+'. Use that email address to continue.' : '';
+  }
+  function requireConfirmation({data,error}){
+    if(error || !['sent','requested'].includes(data?.state))throw Error(invitationProblem(data)||unavailable);
+  }
+  async function checkInvitation(email){
+    if(!enrollment)return '';
+    try{
+      const {data}=await client.functions.invoke('member-enrollment-signup',{body:{email,enroll:enrollment,checkOnly:true}});
+      return invitationProblem(data);
+    }catch{return '';}
+  }
+  el('login-form').addEventListener('submit',event=>{
+    event.preventDefault();
+    if(!event.target.reportValidity())return;
+    action(el('sign-in'),async()=>{
+      status('Signing in…');
+      const email=el('email').value.trim().toLowerCase(),password=el('password').value;
+      const problem=await checkInvitation(email);
+      if(problem)throw Error(problem);
+      const r=await client.auth.signInWithPassword({email,password});
+      if(r.error?.code==='email_not_confirmed')throw Error('Open your confirmation email to verify your account and review your agreement.');
+      if(r.error?.code==='invalid_credentials' && (enrollment||invitation))
+        throw Error('Unable to sign in. Check your password. For a new account, use the newest agreement email, choose Create My Account and follow the confirmation email.');
+      if(r.error)throw r.error;
+      await load();
+    });
+  });
+  el('create-account').addEventListener('click',()=>{
+    if(!el('login-form').reportValidity())return;
+    if(el('password').value.length<10){status('Choose a password with at least 10 characters.',true);return;}
+    action(el('create-account'),async()=>{
+      const email=el('email').value.trim().toLowerCase(),run=epoch,password=el('password').value;
+      status('Requesting confirmation…');
+      if(enrollment||invitation){
+        const result=await client.functions.invoke('member-enrollment-signup',{
+          body:{email,password,enroll:enrollment,invite:invitation}
+        });
+        if(run!==epoch)return;
+        el('password').value='';
+        requireConfirmation(result);
+      }else{
+        const r=await client.auth.signUp({email,password,options:{emailRedirectTo:signupOrigin+'/member/onboarding/'}});
+        if(r.error)throw r.error;
+        if(run!==epoch)return;
+        el('password').value='';
+        if(r.data.session){await load();return;}
+      }
+      el('signup-email').textContent=email;panel('signup-confirmation');
+      status('Check your email to confirm your account.');el('signup-confirmation').focus();
+    });
+  });
   for(const id of ['back-to-sign-in','recovery-back','recovery-confirmation-back'])el(id).addEventListener('click',()=>{panel('auth-panel');status('Sign in with the email on your invitation.');});
   el('open-recovery').addEventListener('click',()=>{panel('recovery-panel');el('recovery-email').value=el('email').value;el('recovery-email').focus();});
   el('recovery-form').addEventListener('submit',event=>{event.preventDefault();if(!event.target.reportValidity())return;action(event.target.querySelector('button'),async()=>{const r=await client.functions.invoke('member-password-reset',{body:{email:el('recovery-email').value.trim().toLowerCase()}});if(r.error)throw Error('Unable to request a reset email. Please try again.');panel('recovery-confirmation');status('Reset request received. Check your email.');el('recovery-confirmation').focus();});});
   el('refresh').addEventListener('click',()=>action(el('refresh'),load));
   el('sign-out').addEventListener('click',async()=>{enrollment=null;invitation=null;identity=null;clearPrivate();try{const r=await client.auth.signOut();status(r.error?'Sign-out could not be completed. Please close this tab and retry.':'Signed out.',!!r.error);}catch{status('Sign-out could not be completed. Please close this tab and retry.',true);}});
-  client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){identity=null;enrollment=null;invitation=null;clearPrivate();status('Signed out.');}else if(event==='SIGNED_IN'&&session?.user?.id&&!identity&&!busy){
+  let opening=confirmation!==null;
+  client.auth.onAuthStateChange((event,session)=>{if(opening)return;if(event==='SIGNED_OUT'){identity=null;enrollment=null;invitation=null;clearPrivate();status('Signed out.');}else if(event==='SIGNED_IN'&&session?.user?.id&&!identity&&!busy){
     // Email confirmation can finish in another tab while this one holds the private claim.
     setTimeout(()=>{if(!identity&&!busy)load();},0);
   }else if(session?.user?.id&&identity&&identity!==session.user.id){identity=null;clearPrivate();setTimeout(load,0);}});
@@ -241,5 +297,20 @@
     if(document.visibilityState==='visible' && identity && !busy && !el('account-panel').hidden &&
        !el('agreements').querySelector('form'))load();
   });
-  load();
+  async function openAccount(){
+    if(confirmation!==null){
+      const token=confirmation;confirmation=null;
+      status('Confirming your email…');
+      try{
+        const {data,error}=await client.auth.verifyOtp({token_hash:token,type:'signup'});
+        if(error||!data.session||!data.user?.email_confirmed_at)throw Error();
+      }catch{
+        clearPrivate();
+        status('This confirmation link is invalid or expired. Use your newest email or sign in if already confirmed.',true);
+        return;
+      }
+    }
+    await load();
+  }
+  openAccount().finally(()=>{opening=false;});
 })();
