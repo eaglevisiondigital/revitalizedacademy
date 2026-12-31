@@ -15,6 +15,7 @@ const safeErrors = new Set([
   'verified_sign_in_required', 'payments_unavailable', 'unbalanced_plan', 'existing_request_requires_recovery',
   'subscription_managed',
   'invoice_not_available', 'invoice_delivery_in_progress', 'invoice_delivery_review', 'invoice_ledger_unmatched',
+  'invoice_fx_expired', 'invoice_review_required',
   'invoice_reconcile_required', 'invoice_market_unavailable', 'invoice_not_sent', 'reversal_not_available',
   'coaching_market_unavailable', 'coaching_quebec_unavailable', 'coaching_province_required',
   'coaching_province_mismatch', 'coaching_email_required', 'coaching_membership_exists',

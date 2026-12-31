@@ -55,12 +55,80 @@ async function enrollmentDraft(body, env, origin, identity, rpc) {
   return {id: draft.id, currency: draft.currency, total_cents: draft.total_cents, status: draft.status};
 }
 
+const signingFields = new Set(['kind', 'contact_id', 'activation_id', 'nonce', 'fx_rate', 'fx_date', 'fx_source']);
+const signingCents = 1_000_000;
+const torontoDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
+export function requireIntensiveNmi(env, currency) {
+  if (currency !== 'CAD' || env.get('RVA_PAYMENT_GATEWAY') !== 'nmi') {
+    throw new PaymentError('provider_not_configured', 503);
+  }
+  return requireEnrollmentNmi(env, 'CAD');
+}
+
+async function intensiveDraft(body, env, origin, identity, rpc) {
+  const contact = uuid(body.contact_id);
+  const activation = uuid(body.activation_id);
+  const nonce = uuid(body.nonce);
+  const source = typeof body.fx_source === 'string' ? body.fx_source.trim() : '';
+  const rateParts = typeof body.fx_rate === 'string' && /^(0|[1-9]\d{0,3})(?:\.(\d{1,6}))?$/.exec(body.fx_rate);
+  if (body.kind !== 'intensive_signing' || Object.keys(body).some(key => !signingFields.has(key)) ||
+      !rateParts || !source || source.length > 160 || /[\u0000-\u001f\u007f]/.test(source) ||
+      typeof body.fx_date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.fx_date)) {
+    throw new PaymentError('invalid_invoice');
+  }
+  if (body.fx_date !== torontoDate.format(new Date())) throw new PaymentError('invoice_fx_expired', 409);
+  // The signing payment is exactly one million cents, so each millionth of
+  // the confirmed exchange rate adds exactly one CAD cent.
+  const expected = Number(rateParts[1]) * signingCents + Number((rateParts[2] || '').padEnd(6, '0'));
+  if (expected <= 0 || expected > 2_000_000_000) throw new PaymentError('invalid_invoice');
+  const rate = Number(body.fx_rate);
+  const mode = requireIntensiveNmi(env, 'CAD');
+  const state = await rpc('production_client_enrollment_state', {p_contact_id: contact}, identity.jwt);
+  if (state?.activation_id !== activation || state.program_code !== 'total-wellness-12' ||
+      state.agreement_mapping_ready !== true || state.agreement_status !== 'signed' ||
+      state.payment_satisfied || state.payment_status !== 'pending' || state.external_payment || state.supersession ||
+      ['inactive', 'suspended'].includes(state.member_access) ||
+      state.billing_choice !== 'one_time' || state.amount_cents !== 3_000_000 ||
+      !(state.enrollment_plan?.catalog_only === true || (state.plan_code && state.billing_cadence === 'annual')) ||
+      !((state.currency === 'USD' && state.market_code === 'US') ||
+        (state.currency === 'CAD' && state.market_code === 'CA'))) {
+    throw new PaymentError('plan_not_available', 409);
+  }
+  if (state.currency === 'CAD' && rate !== 1) throw new PaymentError('invalid_invoice');
+
+  // The locked database procedure resolves the signed obligation and total.
+  // The calculation above only verifies the returned snapshot.
+  const draft = await rpc('staff_create_intensive_invoice', {
+    p_contact: contact, p_activation: activation, p_actor: identity.actor_id,
+    p_nonce: nonce, p_token_hash: tokenHash(invoiceToken(env, origin, nonce)), p_mode: mode,
+    p_fx_rate: rate, p_fx_date: body.fx_date, p_fx_source: source,
+  });
+  if (draft?.id !== nonce || draft.activation_id !== activation || draft.status !== 'draft' ||
+      draft.currency !== 'CAD' || draft.merchant_route !== 'CA_NMI' || draft.provider_mode !== mode ||
+      draft.obligation_currency !== state.currency || draft.obligation_cents !== signingCents ||
+      draft.total_cents !== expected || draft.fx_rate !== rate ||
+      draft.fx_date !== body.fx_date || draft.fx_source !== source) {
+    throw new PaymentError('invoice_review_required', 409);
+  }
+  return {
+    id: draft.id, activation_id: activation, status: draft.status, currency: draft.currency,
+    total_cents: draft.total_cents, obligation_currency: draft.obligation_currency,
+    obligation_cents: draft.obligation_cents, fx_rate: rate, fx_date: draft.fx_date, fx_source: source,
+  };
+}
+
 export async function handleInvoiceAction(action, body, {
   env, fetcher, origin, sandboxRecipient, identity, invoiceCommand, rpc,
 }) {
   const actor = {actor_id: identity.actor_id};
   if (action === 'staff-invoice-list') return invoiceCommand('list', {...actor, contact_id: uuid(body.contact_id)});
   if (action === 'staff-invoice-create') {
+    if (Object.hasOwn(body, 'kind') || Object.keys(body).some(key => key.startsWith('fx_'))) {
+      return intensiveDraft(body, env, origin, identity, rpc);
+    }
     if (Object.hasOwn(body, 'activation_id') || Object.hasOwn(body, 'plan_code')) {
       return enrollmentDraft(body, env, origin, identity, rpc);
     }
@@ -85,7 +153,8 @@ export async function handleInvoiceAction(action, body, {
   if (delivery.gateway != null && delivery.gateway !== 'nmi') {
     throw new PaymentError('invoice_market_unavailable');
   }
-  const mode = paymentMode(env);
+  const mode = delivery.intensive_signing === true
+    ? requireIntensiveNmi(env, delivery.currency) : paymentMode(env);
   sandboxRecipient(delivery.payer_email);
   gateway(env, fetcher).cardForm(delivery.currency);
   const key = env.get('RESEND_API_KEY');
@@ -98,18 +167,22 @@ export async function handleInvoiceAction(action, body, {
   });
   if (job.invoice) return job.invoice;
 
+  let receipt;
   try {
-    if (job.payer_email !== delivery.payer_email || job.currency !== delivery.currency) {
+    if (job.payer_email !== delivery.payer_email || job.currency !== delivery.currency ||
+        (delivery.intensive_signing === true && !job.signing_quote)) {
       throw new PaymentError('invoice_email_unavailable', 503);
     }
     sandboxRecipient(job.payer_email);
-    await sendBillingEmail(fetcher, {key, from}, 'rva-invoice-' + input.invoice_id, job.payer_email, {
+    receipt = await sendBillingEmail(fetcher, {key, from}, 'rva-invoice-' + input.invoice_id, job.payer_email, {
       mode, kind: 'invoice', currency: job.currency, cents: job.total_cents, checkout: origin + '/pay/' + token,
+      signingQuote: delivery.intensive_signing === true ? job.signing_quote : undefined,
     });
   } catch {
     await invoiceCommand('release_send', {...input, claim_id: job.claim_id});
     throw new PaymentError('invoice_email_unavailable', 503);
   }
 
-  return invoiceCommand('sent', {...input, claim_id: job.claim_id});
+  return invoiceCommand('sent', {...input, claim_id: job.claim_id,
+    ...(delivery.intensive_signing === true ? {mail_message_id: receipt} : {})});
 }

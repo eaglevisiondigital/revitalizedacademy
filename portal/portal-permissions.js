@@ -69,9 +69,13 @@
     });
 
     const financial=document.getElementById("action-center-operational");
-    if(financial && !has("finance.view")){
-      financial.classList.add("permission-hidden");
-      financial.setAttribute("aria-hidden","true");
+    if(financial){
+      // Initial visibility runs before the async permission read. Restore
+      // only this permission gate. The current journey still controls hidden.
+      const allowed=has("finance.view");
+      financial.classList.toggle("permission-hidden",!allowed);
+      if(allowed)financial.removeAttribute("aria-hidden");
+      else financial.setAttribute("aria-hidden","true");
     }
   }
 

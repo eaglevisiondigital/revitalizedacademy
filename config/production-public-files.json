@@ -270,6 +270,7 @@
   "portal/portal-client-foundation.js",
   "portal/portal-client-lifecycle.css",
   "portal/portal-client-lifecycle.js",
+  "portal/portal-enrollment-adjustments.js",
   "portal/portal-coach-capacity.css",
   "portal/portal-coach-capacity.js",
   "portal/portal-coaching.css",
