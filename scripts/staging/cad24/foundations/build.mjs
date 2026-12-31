@@ -4,6 +4,7 @@ import {readFileSync,writeFileSync,readdirSync,mkdirSync,copyFileSync,existsSync
 import {execFileSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {programs,sha} from './staff-catalog.mjs';
+import {publicSetting} from './staff-auth.mjs';
 import {namespace} from './staff-route.mjs';
 import {checkContext,target} from '../policy.mjs';
 const file=name=>new URL(name,import.meta.url);
@@ -48,7 +49,10 @@ const admission=sha([namespace,stamp.deploy,stamp.commit,attest]);
 const handshake='.netlify/fixture-'+stamp.deploy;
 if(existsSync(handshake))assert.equal(lstatSync(handshake).isFile(),true);
 writeFileSync(handshake,attest,{mode:0o600});
-writeFileSync(file(sub+'generated.mjs'),'export const stamp='+JSON.stringify(stamp)+',admission='+JSON.stringify(admission)+',css='+JSON.stringify(css)+';\n');
+// A deploy preview can have build-only public configuration. Scope the
+// validated browser setting to the two server-side TEST handlers only.
+const portalPublic=publicSetting(process.env.RVA_R12_PREVIEW_PUBLISHABLE_KEY);
+writeFileSync(file(sub+'generated.mjs'),'export const stamp='+JSON.stringify(stamp)+',admission='+JSON.stringify(admission)+',portalPublic='+JSON.stringify(portalPublic)+',css='+JSON.stringify(css)+';\n');
 assert.deepEqual(readdirSync(file(sub)).sort(),[...modules,'generated.mjs'].sort());
 execFileSync(process.execPath,['--require','./scripts/staging/managed-setup/offline.cjs','--test',
   'scripts/staging/cad24/foundations/issuer.test.mjs','scripts/staging/cad24/foundations/staff.test.mjs',

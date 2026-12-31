@@ -3,7 +3,18 @@
 import {finance} from './staff-catalog.mjs';
 import {page} from './staff-page.mjs';
 const origin='https://'+finance.project+'.supabase.co';
-const setting=k=>globalThis.Netlify?.env?.get(k);
+// Use only the project's public browser configuration, as in js/environment.js.
+// A missing or unrelated legacy anon setting cannot establish a staff identity.
+export function publicSetting(value){
+ if(typeof value!=='string')return null;
+ if(/^sb_publishable_[a-zA-Z0-9_-]+$/.test(value))return value;
+ if(!/^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(value))return null;
+ try{
+   const info=JSON.parse(Buffer.from(value.split('.')[1],'base64url').toString());
+   return info.role==='anon'&&info.ref===finance.project?value:null;
+ }catch{return null;}
+}
+const setting=k=>globalThis.Netlify?.env?.get(k)??process.env[k];
 const synthetic=email=>typeof email==='string'&&/^[a-z0-9._+-]+@[a-z0-9.-]+\.invalid$/i.test(email);
 export function signInPage(css,available){
  const box=available?'<form method="post" action="/staff-payments-test/sign-in">'+
@@ -15,8 +26,8 @@ export function signInPage(css,available){
 }
 export function financeAuth(env=setting,send=globalThis.fetch){
  const config=()=>{
-   const key=env('RVA_R12_PREVIEW_PUBLISHABLE_KEY');
-   if(typeof key==='string'&&key.startsWith('sb_publishable_'))return {key};
+   const key=publicSetting(env('RVA_R12_PREVIEW_PUBLISHABLE_KEY'));
+   if(key)return {key};
    return null;
  };
  async function call(path,token,body){

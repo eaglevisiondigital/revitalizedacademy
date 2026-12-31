@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {financeAuth} from './staff-auth.mjs';
+import {financeAuth,publicSetting} from './staff-auth.mjs';
 import {finance,actor,catalog,requirements,registry,terms,resolveCase,options,schedule,sha} from './staff-catalog.mjs';
 import {staffRoute,namespace} from './staff-route.mjs';
 import {randomUUID} from 'node:crypto';
@@ -308,4 +308,17 @@ test('visitor validation requires confirmed TEST subject and both live permissio
   });
   assert.equal(await auth.verify('offline-fixture'),denial==='none');
  }
+});
+
+test('TEST sign-in availability requires both a current roster and public configuration',async()=>{
+ for(const value of ['',null,undefined,'other'])assert.equal(publicSetting(value),null);
+ const {run,op}=sandbox(financeAuth(()=> 'sb_publishable_unit'));
+ assert.equal((await run(signIn)).status,503);
+ assert.equal((await run(root+'roster',null,{}, {'x-rva-test-operator':op})).status,201);
+ const r=await run(signIn);
+ assert.equal(r.status,200);
+ const html=await r.text();
+ assert(html.includes('action="/staff-payments-test/sign-in"'));
+ assert(!html.includes('sb_publishable_'));
+ assert.equal((await run(signIn,null,{email:'not-TEST',password:'offline'})).status,403);
 });
