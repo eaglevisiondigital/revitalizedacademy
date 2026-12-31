@@ -905,8 +905,8 @@
 
 # PR 473 needs the pinned Supabase browser client, which is a development dependency.
 [context."codex/rva-nutrition-priorities-20261230"]
-  command = '(test -f node_modules/@supabase/supabase-js/dist/umd/supabase.js || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && npm run build'
-  publish = "dist"
+  command = '(test -f node_modules/@supabase/supabase-js/dist/umd/supabase.js || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && node scripts/staging/nutrition-priorities/build.cjs --preview'
+  publish = "dist/nutrition-preview"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."codex/rva-nutrition-priorities-20261230".environment]
@@ -917,8 +917,8 @@
   directory = "netlify/nutrition-preview-functions"
 
 [context."pull/473/head"]
-  command = '(test -f node_modules/@supabase/supabase-js/dist/umd/supabase.js || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && npm run build'
-  publish = "dist"
+  command = '(test -f node_modules/@supabase/supabase-js/dist/umd/supabase.js || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && node scripts/staging/nutrition-priorities/build.cjs --preview'
+  publish = "dist/nutrition-preview"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."pull/473/head".environment]
@@ -929,8 +929,8 @@
   directory = "netlify/nutrition-preview-functions"
 
 [context."refs/pull/473/head"]
-  command = '(test -f node_modules/@supabase/supabase-js/dist/umd/supabase.js || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && npm run build'
-  publish = "dist"
+  command = '(test -f node_modules/@supabase/supabase-js/dist/umd/supabase.js || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && node scripts/staging/nutrition-priorities/build.cjs --preview'
+  publish = "dist/nutrition-preview"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."refs/pull/473/head".environment]

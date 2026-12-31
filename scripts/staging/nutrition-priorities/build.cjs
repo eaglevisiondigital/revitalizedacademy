@@ -11,8 +11,10 @@ const root=path.resolve(__dirname,'../../..');
 
 function preview(env,out) {
   assert(env.CONTEXT==='deploy-preview' && env.NETLIFY==='true' && env.SITE_ID==='ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06');
-  assert([env.HEAD,env.BRANCH].includes(branch));
-  assert(/^[1-9]\d*$/.test(env.REVIEW_ID) && /^[0-9a-f]{24}$/.test(env.DEPLOY_ID));
+  assert.equal(env.REVIEW_ID,'473');
+  const refs=[branch,'pull/473/head','refs/pull/473/head'];
+  assert([env.HEAD,env.BRANCH].some(ref=>refs.includes(ref)));
+  assert(/^[0-9a-f]{24}$/.test(env.DEPLOY_ID));
   assert.equal(env.DEPLOY_PRIME_URL,'https://deploy-preview-'+env.REVIEW_ID+suffix);
   assert.equal(env.DEPLOY_URL,'https://'+env.DEPLOY_ID+suffix);
   return build(env.DEPLOY_PRIME_URL,env.DEPLOY_URL,env.COMMIT_REF,out,env.RVA_R12_PREVIEW_PUBLISHABLE_KEY);
@@ -59,5 +61,9 @@ function build(origin,alt,commit,out,supabaseKey) {
   write('tracking-build.json',JSON.stringify({projectRef,commit})+'\n');
   write('_redirects','/ /member/ 302\n');
   write('_headers', "/*\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Cache-Control: no-store\n  Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' "+supabaseUrl+"; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'\n");
+}
+if(require.main===module) {
+  assert.equal(process.argv[2],'--preview');
+  preview(process.env,path.join(root,'dist','nutrition-preview'));
 }
 module.exports={build,preview};
