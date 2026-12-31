@@ -11,9 +11,12 @@ const path = require('node:path');
 const {setTimeout:wait} = require('node:timers/promises');
 const {createClient} = require('@supabase/supabase-js');
 const {chromium} = require('playwright');
-const {run,paidDiary,verifyBuild,origin465:origin,projectRef,backend} = require('./helpers/detox-nutrition-test.cjs');
+const {run,paidDiary,verifyBuild,origin465,nutritionOrigin,nutritionReview,projectRef,backend} = require('./helpers/detox-nutrition-test.cjs');
 const {GITHUB_RUN_ID:id,GITHUB_RUN_ATTEMPT:attempt,EXPECTED_COMMIT:commit} = process.env;
-const audience = 'tracking-465-' + id + '-' + attempt;
+const priorities = Boolean(process.env.RVA_NUTRITION_REVIEW);
+const reviewId = priorities ? Number(process.env.RVA_NUTRITION_REVIEW) : 465;
+const origin = priorities ? nutritionOrigin() : origin465;
+const audience = 'tracking-'+reviewId+'-' + id + '-' + attempt;
 const receipt = {id,attempt,commit,origin,projectRef,started:new Date().toISOString(),stage:'guard',ok:false};
 
 function guard() {
@@ -21,8 +24,8 @@ function guard() {
   assert(env.GITHUB_ACTIONS === 'true' && env.GITHUB_EVENT_NAME === 'pull_request');
   assert(env.GITHUB_REPOSITORY === 'eaglevisiondigital/revitalizedacademy');
   const pr = JSON.parse(fs.readFileSync(env.GITHUB_EVENT_PATH,'utf8')).pull_request;
-  assert(pr.number===465 && pr.draft && pr.head.repo.full_name===env.GITHUB_REPOSITORY);
-  assert(pr.head.ref==='codex/rva-detox-nutrition-20261227' && pr.head.sha===commit);
+  assert(pr.number===reviewId && pr.draft && pr.head.repo.full_name===env.GITHUB_REPOSITORY);
+  assert(pr.head.ref===(priorities?'codex/rva-nutrition-priorities-20261230':'codex/rva-detox-nutrition-20261227') && pr.head.sha===commit);
   assert(/^\d+$/.test(id) && /^\d+$/.test(attempt) && /^[a-f0-9]{40}$/.test(commit));
   const git = (...args) => execFileSync('git',args,{encoding:'utf8'}).trim();
   assert.equal(git('rev-parse','HEAD'),commit);
@@ -30,7 +33,7 @@ function guard() {
   if (!key) return null;
   assert(/^[a-zA-Z0-9_-]{43}$/.test(key));
   const walk = git('log','-1','--format=%(trailers:key=Tracking-Review-Walk,valueonly)');
-  assert(!walk || walk === 'paid-diary');
+  assert(priorities ? walk === 'nutrition' : !walk || walk === 'paid-diary');
   return {key,walk,file:path.join(env.RUNNER_TEMP,'tracking-465.pem')};
 }
 
@@ -38,7 +41,7 @@ async function prepare(review) {
   receipt.stage = 'awaiting Netlify';
   let ready = false;
   for (let i=0;i<60;i++) {
-    try { await verifyBuild(origin,commit); ready=true; break; }
+    try { await verifyBuild(origin,commit,false,priorities); ready=true; break; }
     catch { await wait(5000); }
   }
   assert(ready);
@@ -46,12 +49,18 @@ async function prepare(review) {
   const browser = await chromium.launch({executablePath:process.env.RVA_CHROMIUM_EXECUTABLE});
   try {
     const page = await browser.newPage({serviceWorkers:'block'});
-    for (const feature of ['detox','nutrition']) {
+    for (const feature of priorities?['nutrition']:['detox','nutrition']) {
       const url = origin+'/member/'+feature+'/';
       const entry = await page.goto(url);
       assert(entry.ok() && entry.headers()['x-nf-request-id'] && page.url()===url);
       await page.locator('#nutrition-sign-in:visible').waitFor();
       assert(await page.locator('#nutrition-feature').isHidden());
+    }
+    if (priorities) {
+      const entry = await page.goto(origin+'/portal/');
+      assert(entry.ok() && entry.headers()['x-nf-request-id']);
+      await page.locator('#coach-status').filter({hasText:'Sign in'}).waitFor();
+      assert(await page.locator('#open-diary').isHidden());
     }
   } finally { await browser.close(); }
   console.log('Verified TEST build and both signed-out gates',commit);
@@ -104,7 +113,7 @@ async function receive(review,apikey) {
 async function signed(review) {
   assert(review);
   receipt.stage='review';
-  const apikey = await verifyBuild(origin,commit);
+  const apikey = await verifyBuild(origin,commit,false,priorities);
   const {users,uploads} = await receive(review,apikey);
   const folder = path.join(process.env.RUNNER_TEMP,'tracking-evidence');
   fs.mkdirSync(folder,{mode:0o700});
@@ -112,7 +121,7 @@ async function signed(review) {
   try {
     receipt.stage='browser';
     browser = await chromium.launch({executablePath:process.env.RVA_CHROMIUM_EXECUTABLE});
-    const walk = review.walk === 'paid-diary' ? paidDiary : run;
+    const walk = priorities ? nutritionReview : review.walk === 'paid-diary' ? paidDiary : run;
     await walk({browser,origin,commit,folder,receipt,users});
   } catch (error) {
     // Playwright traces can contain authentication data. Keep file locations only.
@@ -143,6 +152,10 @@ async function signed(review) {
         headers:{apikey,'Content-Type':'application/json'},body,signal:AbortSignal.timeout(30000)});
       assert(result.ok);
     }
+  }
+  if (priorities) {
+    console.log('Nutrition review',receipt.checks);
+    return;
   }
   console.log('Paid Progress card and seven daily graph counts matched.',
     receipt.progress.dates, 'Bowel and urine totals', receipt.progress.totals, 'Score', receipt.progress.points);

@@ -25,7 +25,8 @@ BEGIN
     AND f.barcode IS NOT DISTINCT FROM e.barcode
     AND f.nutrition @> jsonb_build_object('energy_kcal',e.kcal,e.nutrient_key,e.amount)
     AND f.source_metadata @> jsonb_build_object(
-      'provider','usda_fdc','basis_grams',100,'fdc_id',e.fdc_id,'mapping_version',2,
+      'provider','usda_fdc','basis_grams',100,'fdc_id',e.fdc_id,
+      'mapping_version', CASE WHEN e.fdc_id=750854 THEN 3 ELSE 2 END,
       'nutrients',jsonb_build_array(
         jsonb_build_object('id',e.kcal_id,'amount',e.kcal),
         jsonb_build_object('id',e.nutrient_id,'amount',e.amount)))
@@ -37,9 +38,11 @@ BEGIN
   IF NOT EXISTS (
     SELECT FROM private.usda_foods
     WHERE fdc_id = 750854 AND NOT nutrition ? 'protein_g'
+      AND nutrition @> '{"vitamin_d_ug":0}'
+      AND source_metadata @> '{"nutrients":[{"id":1110,"amount":0}]}'
       AND source_portions @> '[{"id":"label-serving","amount":1,"gram_weight":121}]'
       AND (nutrition->>'energy_kcal')::numeric * 121 / 100 = 39.93
-  ) THEN RAISE EXCEPTION 'Expected a 121 g label serving with no reported protein'; END IF;
+  ) THEN RAISE EXCEPTION 'Expected a 121 g serving with measured zero vitamin D and no reported protein'; END IF;
   RAISE NOTICE 'Ten USDA source, barcode, panel and serving checks passed';
 END;
 $$;

@@ -306,3 +306,116 @@
 .rvan-summary-meal + .rvan-summary-meal { margin-top: .7rem; padding-top: .7rem; border-top: 1px solid #e2e1d8; }
 .rvan-summary-page .rvan-back { display: grid; place-items: center; min-height: 2.75rem; background: #0c5942; color: #fff; border-radius: .65rem; text-decoration: none; font-weight: 700; }
 .rvan-summary-page .rvan-back:focus-visible, .rvan-log-form button[type="submit"]:focus-visible { outline: 2px solid #136854; outline-offset: 3px; }
+
+/* Keep frequent diary actions within reach on the smallest supported screens. */
+.rvan-hot {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:.35rem;
+  margin-top:.65rem;
+}
+.rvan-diary .rvan-hot button:not([hidden]) {
+  display:grid;
+  place-items:center;
+  gap:.32rem;
+  padding:.72rem .12rem;
+  border:1px solid var(--meal-green);
+  border-radius:.75rem;
+  font-size:clamp(.72rem,3.1vw,.88rem);
+  font-weight:650;
+  line-height:1.25;
+  background:var(--meal-green);
+  color:#fff;
+}
+.rvan-diary .rvan-hot svg { width:1.38rem; height:1.38rem; }
+.rvan-diary .rvan-hot + .rvan-hydration { padding:.38rem .18rem .55rem; margin-bottom:.5rem; }
+.rvan-diary .rvan-hot + .rvan-hydration form:not([hidden]) { margin-top:.5rem; }
+.rvan-quick .rvan-heading h3 { font-size:1.05rem; }
+.rvan-diary [data-nutrition=add-type] {
+  border:0;
+  background:transparent;
+  color:var(--meal-green);
+  font-size:.86rem;
+  padding-inline:.25rem;
+  font-weight:650;
+  text-decoration:underline;
+  text-underline-offset:.2em;
+}
+.rvan-diary [data-nutrition=type-form]:not([hidden]) {
+  display:flex;
+  align-items:end;
+  flex-wrap:wrap;
+  gap:.45rem;
+  padding:.55rem;
+  background:#eef3ec;
+  border-radius:.7rem;
+}
+.rvan-diary [data-nutrition=type-form] :is(input,select) { display:block; width:100%; }
+.rvan-diary [data-nutrition=type-form] label { flex:1 1 6.5rem; min-width:0; font-size:.9rem; }
+.rvan-diary [data-nutrition=type-error] { color:#8c3127; }
+.rvan-diary [data-nutrition=type-error]:empty { display:none; }
+.rvan-diary .rvan-quick .rvan-quick-slots {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:.4rem;
+  margin-block:.25rem .6rem;
+}
+.rvan-meal-choice { display:flex; }
+.rvan-diary .rvan-quick .rvan-meal-choice button {
+  border-radius:.65rem;
+  overflow-wrap:anywhere;
+  padding:.4rem .35rem;
+  font-size:.85rem;
+}
+.rvan-diary .rvan-quick .rvan-meal-choice button:first-child { flex:1; }
+.rvan-diary .rvan-quick .rvan-meal-choice button:not(:last-child) {
+  border-top-right-radius:0;
+  border-bottom-right-radius:0;
+  border-right:0;
+}
+.rvan-diary .rvan-quick .rvan-meal-choice button + button {
+  flex:0 0 44px;
+  border-top-left-radius:0;
+  border-bottom-left-radius:0;
+  font-size:1.3rem;
+  line-height:1;
+  background:white;
+}
+.rvan-diary .rvan-meal-choice button:focus-visible { position:relative; z-index:1; }
+.rvan-meal-picker {
+  width:min(36rem,calc(100% - 1rem));
+  max-height:calc(92dvh - env(safe-area-inset-bottom));
+  padding:1rem;
+  border:1px solid var(--meal-line);
+  border-radius:1rem;
+  background:var(--meal-cream);
+  color:var(--meal-forest);
+  overscroll-behavior:contain;
+}
+.rvan-meal-picker::backdrop { background:rgb(2 31 18 / .65); }
+html:has(.rvan-meal-picker[open]) { overflow:hidden; }
+.rvan-meal-picker label { display:flex; gap:.5rem; align-items:center; font-size:.94rem; font-weight:650; margin:.85rem 0; }
+.rvan-meal-picker select { flex:1; font-size:1rem; }
+.rvan-meal-picker input { width:100%; }
+.rvan-meal-picker p { color:var(--rvan-muted); font-size:.9rem; }
+.rvan-meal-picker [role=status] { margin:.8rem 0; }
+.rvan-meal-picker article {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:.5rem;
+  padding:.65rem 0;
+  border-top:1px solid var(--meal-line);
+  overflow-wrap:anywhere;
+}
+.rvan-meal-picker article small { display:block; margin-top:.25rem; }
+.rvan-meal-picker article button:first-of-type, .rvan-diary [data-nutrition=type-form] button {
+  background:var(--meal-green);
+  color:white;
+  font-weight:650;
+}
+.rvan-meal-picker [data-meal-ingredients] { grid-column:1/-1; }
+@media (max-width:22.5rem) {
+  .rvan-hot { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .rvan-diary .rvan-quick .rvan-meal-choice button { font-size:.78rem; }
+}

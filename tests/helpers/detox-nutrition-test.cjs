@@ -12,8 +12,14 @@ const request = (url, options = {}) => fetch(url, {
   ...options, redirect: 'error', signal: AbortSignal.timeout(30000),
 });
 
-async function verifyBuild(origin, commit, loopback) {
-  assert.equal(origin, loopback ? 'http://127.0.0.1:4197' : origin465);
+function nutritionOrigin() {
+  const number = process.env.RVA_NUTRITION_REVIEW;
+  assert(/^[1-9]\d*$/.test(number) && number!=='465');
+  return 'https://deploy-preview-'+number+'--revitalizedacademy.netlify.app';
+}
+
+async function verifyBuild(origin, commit, loopback, priorities=false) {
+  assert.equal(origin, loopback ? 'http://127.0.0.1:4197' : priorities ? nutritionOrigin() : origin465);
   assert.match(commit, /^[a-f0-9]{40}$/);
   const marker = await request(origin + '/tracking-build.json');
   assert.equal(marker.status, 200);
@@ -97,7 +103,7 @@ async function paidDiary({browser, origin, commit, folder, receipt, users}) {
   });
 }
 
-async function signedSessions({browser, origin, commit, folder, receipt, users, loopback, apikey}, walk) {
+async function signedSessions({browser, origin, commit, folder, receipt, users, loopback, apikey, priorities=false}, walk) {
   fs.mkdirSync(folder, {recursive:true,mode:0o700});
   const pages = [], sessions = [];
 
@@ -114,7 +120,8 @@ async function signedSessions({browser, origin, commit, folder, receipt, users, 
       pages.push(page);
       await page.context().route('**/*', route => {
         const url = new URL(route.request().url());
-        const allow = url.origin === origin && !url.pathname.startsWith('/.netlify/') ||
+        const allow = url.origin === origin && (!url.pathname.startsWith('/.netlify/') ||
+          priorities && url.pathname === '/.netlify/functions/diary-highlights') ||
           url.origin === backend && /^\/(auth|rest)\/v1\//.test(url.pathname);
         return allow ? route.continue() : route.abort();
       });
@@ -149,7 +156,7 @@ async function signedSessions({browser, origin, commit, folder, receipt, users, 
         requestId:auth.headers()['sb-request-id']});
     }
     await walk(pages,sessions);
-    await verifyBuild(origin,commit,loopback);
+    await verifyBuild(origin,commit,loopback,priorities);
     receipt.stage = 'sign-out';
   } finally {
     await Promise.allSettled(pages.map(page => page.close()));
@@ -162,4 +169,15 @@ async function signedSessions({browser, origin, commit, folder, receipt, users, 
   receipt.stage = 'complete';
   receipt.ok = true;
 }
-module.exports = {run,paidDiary,verifyBuild,origin465,projectRef,backend};
+async function nutritionReview(options) {
+  const {origin,commit,loopback,users,receipt,folder} = options;
+  assert.equal(users.length,2);
+  assert.equal(users[0].id,'d58fdba5-0a06-4aa8-b18d-c5e217f3942c');
+  assert.equal(users[0].email,'rva-item2-791a80cec1d6-client@example.invalid');
+  assert.equal(users[1].id,'f520bf03-ddfc-4216-95e2-041262e9cdfa');
+  assert.equal(users[1].email,'rva-clientwave-v2-coach@example.invalid');
+  const apikey = await verifyBuild(origin,commit,loopback,true);
+  return signedSessions({...options,apikey,priorities:true},(pages,sessions)=>
+    require('./nutrition-priorities-walk.cjs')({pages,sessions,origin,folder,receipt,loopback}));
+}
+module.exports = {run,paidDiary,verifyBuild,origin465,projectRef,backend,nutritionReview,nutritionOrigin};

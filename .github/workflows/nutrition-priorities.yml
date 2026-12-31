@@ -1,0 +1,45 @@
+name: Nutrition priorities TEST preview
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  hosted:
+    if: >-
+      github.repository == 'eaglevisiondigital/revitalizedacademy' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.draft &&
+      github.head_ref == 'codex/rva-nutrition-priorities-20261230'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      RVA_NUTRITION_REVIEW: ${{ github.event.pull_request.number }}
+      EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install browser driver and review tools
+        run: |
+          npm ci --ignore-scripts
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-package-lock --no-save playwright@1.56.1 jose@6.1.3
+          echo "NODE_PATH=$RUNNER_TEMP/browser/node_modules" >> "$GITHUB_ENV"
+          echo "RVA_CHROMIUM_EXECUTABLE=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Check the Netlify receipt and both signed-out gates
+        id: check
+        run: node tests/tracking-hosted.cjs prepare
+      - uses: actions/upload-artifact@v4
+        if: steps.check.outputs.recipient != ''
+        with:
+          name: request-${{ github.event.pull_request.number }}-${{ github.run_attempt }}-${{ steps.check.outputs.recipient }}
+          path: ${{ runner.temp }}/tracking-request.json
+          retention-days: 1
+          if-no-files-found: error
+      - name: Run authorized synthetic member walks on TEST
+        if: steps.check.outputs.recipient != ''
+        run: node tests/tracking-hosted.cjs signed

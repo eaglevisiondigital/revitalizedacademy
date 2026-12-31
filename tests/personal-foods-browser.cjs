@@ -40,6 +40,7 @@ async function day(db, date) {
 async function rpc(db, name, args = {}) {
   switch (name) {
     case 'get_my_client_nutrition_contact': return member;
+    case 'get_my_diary_highlights': return [];
     case 'get_my_bowel_day': return { items: [], count_7: 0, count_30: 0 };
     case 'get_my_client_nutrition':
       return { day: await day(db, args.p_log_date), sources: { foods: [], recipes: [] }, trends: [] };
@@ -100,7 +101,7 @@ async function open(browser, db, width) {
     }
     if (url.pathname === '/.netlify/functions/meal-photo-analysis') return route.fulfill({ json: { available: false } });
     const asset = url.pathname.replace(/\/$/, '/index.html');
-    if (!/^\/(member|assets|css)\/[\w/-]+\.(html|js|css|woff2|png)$/.test(asset)) return route.abort();
+    if (asset !== '/js/diary-preferences.js' && !/^\/(member|assets|css)\/[\w/-]+\.(html|js|css|woff2|png)$/.test(asset)) return route.abort();
     const file = path.join(assets, asset);
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.abort();
   });
@@ -211,6 +212,36 @@ async function walkthrough(browser, db, width) {
     assert.equal(saved.serving_quantity, 1);
     assert.equal(saved.serving_unit, 'serving');
     assert.equal(saved.nutrients.protein_g, 0.984492);
+
+    // The member's recipe makes two servings. Log one whole serving, then
+    // expand a second serving into its two measured ingredients in Lunch 2.
+    await diary('next').click();
+    await field('new-recipe').waitFor();
+    await page.locator('[data-hot=meal]').click();
+    await diary('meal-select').selectOption('dinner');
+    await diary('meal-picker').locator('[data-meal-recipe]').click();
+    await diary('diary-list').getByText('Fruit salad',{exact:true}).waitFor();
+    await diary('add-type').click();
+    await diary('type-name').fill('Lunch 2');
+    await diary('type-slot').selectOption('lunch');
+    await submit(diary('type-form'));
+    await page.getByRole('button',{name:'Add to Lunch 2',exact:true}).click();
+    await check(diary('meal-picker'),'meal-picker');
+    await diary('meal-picker').getByRole('button',{name:'Add all ingredients'}).click();
+    await diary('diary-list').getByText('Lunch 2',{exact:true}).waitFor();
+    const logged = await day(db,'2026-12-19');
+    assert.equal(logged.items.length,3);
+    const dinner = logged.items.find(row=>row.meal_slot==='dinner');
+    const parts = logged.items.filter(row=>row.meal_slot==='lunch');
+    assert.equal(dinner.label,'Fruit salad');
+    assert.equal(dinner.nutrients.energy_kcal,88.152295);
+    assert.deepEqual(parts.map(row=>row.quantity).sort(),[0.5,0.75]);
+    assert.ok(parts.every(row=>row.note.startsWith('Meal · Lunch 2\nRecipe · Fruit salad\n')));
+    assert.equal(Number(parts.reduce((total,row)=>total+row.nutrients.energy_kcal,0).toFixed(6)),dinner.nutrients.energy_kcal);
+    await check(diary('diary-list'),'meal-ingredients');
+    await page.goto(origin + '/member/nutrition/?date=2026-12-19');
+    await diary('diary-list').getByText('Lunch 2',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Add to Lunch 2',exact:true}).waitFor();
     assert.deepEqual(errors, []);
     console.log(width, 'px · private label, recipe, quick add, recent, favorite, meal and day copy, repeatable template passed');
   } catch (error) {
