@@ -15,6 +15,9 @@ module.exports = function preview(env, output) {
   assert.match(env.COMMIT_REF, /^[a-f0-9]{40}$/);
   const config = resolve({appOrigin, supabaseUrl, environment:'staging', paymentMode:'synthetic',
     supabaseKey: env.RVA_R12_PREVIEW_PUBLISHABLE_KEY});
+  // Rebuild from a clean preview directory even on a cached Netlify worker.
+  const previewDir = path.resolve(__dirname, '../../dist/agreement-preview');
+  if (path.resolve(output) === previewDir) fs.rmSync(previewDir, {recursive:true, force:true});
   const write = (file, data) => {
     const target = path.join(output, file);
     fs.mkdirSync(path.dirname(target), {recursive:true});

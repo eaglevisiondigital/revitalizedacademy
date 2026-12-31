@@ -943,7 +943,7 @@
 # PR 476 serves only the TEST agreement page and its pinned browser client.
 [context."codex/rva-agreement-sign-flow"]
   command = '(test -f node_modules/@supabase/supabase-js/dist/umd/supabase.js || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && node scripts/build-site.cjs'
-  publish = "dist"
+  publish = "dist/agreement-preview"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."codex/rva-agreement-sign-flow".environment]
@@ -955,7 +955,7 @@
 
 [context."pull/476/head"]
   command = '(test -f node_modules/@supabase/supabase-js/dist/umd/supabase.js || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && node scripts/build-site.cjs'
-  publish = "dist"
+  publish = "dist/agreement-preview"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."pull/476/head".environment]
@@ -967,7 +967,7 @@
 
 [context."refs/pull/476/head"]
   command = '(test -f node_modules/@supabase/supabase-js/dist/umd/supabase.js || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && node scripts/build-site.cjs'
-  publish = "dist"
+  publish = "dist/agreement-preview"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."refs/pull/476/head".environment]
