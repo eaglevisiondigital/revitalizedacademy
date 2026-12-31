@@ -139,3 +139,125 @@ for(const row of terms)test('verified CAD agreement through first sale and saved
   assert.equal(recorded[0].amount_cents,row[1]);
   assert.equal(calls.filter(action=>action==='claim').length,1);
 });
+
+async function invoiceFixture({settings = {}, claim = {}, token = 'fixture-checkout-token',
+  reply = {response: '1', response_code: '100', transactionid: '12345'}, currency = 'CAD'} = {}) {
+  const wire = [], writes = [], steps = [];
+  const context = {product: 'custom', plan: 'one_time', currency, amount_cents: 100,
+    country: currency === 'CAD' ? 'CA' : 'US', payer_email: payer};
+  const attempt = {provider_mode: 'live', reference: 'invoice-fixture', currency, amount_cents: 100};
+  const app = paymentApp(env({RVA_NMI_LIVE_MERCHANT_ID: '1373228', RVA_NMI_LIVE_USD_PROCESSOR_ID: 'usd-fixture', ...settings}), {
+    fetcher: async (url, options) => {
+      if (options.body instanceof URLSearchParams) {
+        steps.push('sale');
+        wire.push({url, fields: Object.fromEntries(options.body)});
+        return new Response(new URLSearchParams({type: 'sale', ...reply}));
+      }
+      const {p_action, p_data} = JSON.parse(options.body);
+      steps.push(p_action);
+      if (p_action === 'context') return Response.json(context);
+      if (p_action === 'claim') return Response.json({...context, attempt: {...attempt, ...claim}});
+      if (p_action === 'outcome') {
+        writes.push(p_data);
+        return Response.json({...p_data, status: p_data.status === 'paid' ? 'succeeded' : p_data.status});
+      }
+      if (p_action === 'summary') return Response.json({
+        ...context, merchant_route: context.country + '_NMI', status: writes[0].status,
+      });
+      throw Error('Unexpected fixture request');
+    },
+  });
+  const result = await app.handle(new Request(origin + '/api/payments/complete', {
+    method: 'POST', headers: {Origin: origin},
+    body: JSON.stringify({token: 'x'.repeat(43), consent: true, payment_token: token,
+      currency: 'USD', amount_cents: 9999, liveCadInvoice: false}),
+  }));
+  return {status: result.status, body: await result.json(), wire, writes, steps};
+}
+
+test('Canadian invoice maps the configured instance to the sale processor ID once', async () => {
+  const {status, body, wire, steps, writes} = await invoiceFixture();
+  assert.equal(status, 200);
+  assert.deepEqual(steps, ['context', 'claim', 'sale', 'outcome', 'summary']);
+  assert.equal(wire[0].url, 'https://secure.nmi.com/api/transact.php');
+  assert.deepEqual(wire[0].fields, {
+    type: 'sale', security_key: 'api-fixture', payment: 'creditcard', orderid: 'invoice-fixture',
+    amount: '1.00', currency: 'CAD', processor_id: 'elavonemv', country: 'CA', email: payer,
+    payment_token: 'fixture-checkout-token',
+  });
+  assert.equal(writes[0].provider_transaction_id, '12345');
+  assert.equal(body.payment_outcome, 'succeeded');
+  assert.equal(body.payment_issue, undefined);
+  assert.equal(writes[0].gateway_diagnostics, undefined);
+});
+
+test('a USD invoice keeps its own processor', async () => {
+  const {wire, body} = await invoiceFixture({currency: 'USD'});
+  assert.equal(wire[0].fields.processor_id, 'usd-fixture');
+  assert.equal(body.payment_outcome, 'succeeded');
+});
+
+test('unknown CAD merchant or instance stops before claim', async () => {
+  for (const settings of [{RVA_NMI_LIVE_MERCHANT_ID: undefined}, {RVA_NMI_LIVE_MERCHANT_ID: 'other'},
+    {RVA_NMI_LIVE_CAD_PROCESSOR_ID: undefined}, {RVA_NMI_LIVE_CAD_PROCESSOR_ID: 'elavonemv'},
+    {RVA_NMI_LIVE_CAD_PROCESSOR_ID: 'other'}]) {
+    const result = await invoiceFixture({settings});
+    assert.equal(result.status, 503);
+    assert.deepEqual(result.steps, ['context']);
+  }
+});
+
+test('a changed CAD invoice claim cannot be submitted', async () => {
+  for (const claim of [{amount_cents: 101}, {currency: 'USD'}, {provider_mode: 'sandbox'}]) {
+    const result = await invoiceFixture({claim});
+    assert.equal(result.status, 409);
+    assert.deepEqual(result.steps, ['context', 'claim']);
+  }
+});
+
+test('a USD quote cannot turn into a CAD invoice during claim', async () => {
+  const result = await invoiceFixture({currency: 'USD', claim: {currency: 'CAD'}});
+  assert.equal(result.status, 409);
+  assert.deepEqual(result.steps, ['context', 'claim']);
+});
+
+test('a missing payment token does not create an attempt', async () => {
+  const result = await invoiceFixture({token: ''});
+  assert.equal(result.status, 400);
+  assert.deepEqual(result.steps, []);
+});
+
+for (const [response, code, text, kind, hint] of [
+  ['3', '300', 'Invalid processor ID', 'processing_error', 'processor'],
+  ['3', '300', 'Invalid payment_token', 'processing_error', 'tokenization'],
+  ['3', '300', 'Invalid security key', 'processing_error', 'account'],
+  ['3', '300', 'Unsupported currency', 'processing_error', 'currency'],
+  ['3', '300', 'Missing field', 'processing_error', 'request_fields'],
+  ['3', '300', '', 'processing_error', 'unspecified'],
+  ['2', '300', 'Error', 'processing_error', 'unspecified'],
+  ['3', '200', 'Error', 'processing_error', 'unspecified'],
+  ['2', '200', 'Declined', 'decline', 'unspecified'],
+]) test('invoice response ' + response + '/' + code + ' stores only ' + kind + ' and ' + hint, async () => {
+  const {wire, writes, body, status} = await invoiceFixture({reply: {
+    response, response_code: code, transactionid: '0', responsetext: text + ' private-fixture',
+  }});
+  assert.equal(status, 200);
+  assert.equal(wire.length, 1);
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].failure_code, 'nmi_' + code);
+  assert.equal(writes[0].provider_transaction_id, null);
+  assert.deepEqual(writes[0].gateway_diagnostics, {response, kind, hint});
+  assert.equal(body.payment_issue, kind);
+  assert.equal(body.gateway_diagnostics, undefined);
+  assert.doesNotMatch(JSON.stringify([writes, body]), /private-fixture|fixture-checkout-token|api-fixture/);
+});
+
+test('a possible duplicate goes to review without another sale', async () => {
+  const {wire, status, writes} = await invoiceFixture({reply: {
+    response: '3', response_code: '300', responsetext: 'Duplicate transaction',
+  }});
+  assert.equal(status, 503);
+  assert.equal(wire.length, 1);
+  assert.equal(writes[0].status, 'review');
+  assert.equal(writes[0].gateway_diagnostics, undefined);
+});

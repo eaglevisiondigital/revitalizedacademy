@@ -4,6 +4,33 @@ const endpoints = {
   sandbox: 'https://sandbox.nmi.com/api/transact.php',
   live: 'https://secure.nmi.com/api/transact.php',
 };
+// The merchant profile lists a numeric instance and a distinct sale routing ID.
+// Keep the existing numeric setting for enrollment and reconciliation.
+export const elavonCadLiveProcessor = '8520429';
+export function liveCadInvoiceRoute(env) {
+  if (env.get('RVA_PAYMENTS_MODE') !== 'live' ||
+      env.get('RVA_NMI_LIVE_MERCHANT_ID') !== '1373228' ||
+      env.get('RVA_NMI_LIVE_CAD_PROCESSOR_ID') !== elavonCadLiveProcessor) {
+    throw new PaymentError('provider_not_configured', 503);
+  }
+  return 'elavonemv';
+}
+
+// A 300 alone identifies no specific field. Retain only a bounded hint,
+// never the response body, card data, payment token or provider message.
+function rejectionDetails(response, code, text) {
+  const kind = response === '2' && code.startsWith('2') ? 'decline' : 'processing_error';
+  let hint = 'unspecified';
+  if (kind === 'processing_error') {
+    if (/processor|routing/i.test(text)) hint = 'processor';
+    else if (/payment[_ ]?token|tokeniz/i.test(text)) hint = 'tokenization';
+    else if (/security[_ ]?key|authentication|invalid login/i.test(text)) hint = 'account';
+    else if (/currency/i.test(text)) hint = 'currency';
+    else if (/required field|missing field|invalid field/i.test(text)) hint = 'request_fields';
+  }
+  return {response, kind, hint};
+}
+
 const billingFields = ['first_name', 'last_name', 'address1', 'address2', 'city', 'state', 'zip', 'country'];
 const approvedStatuses = {sale: 'paid', refund: 'refunded', void: 'voided'};
 // A duplicate or communication error can indicate that the processor already acted.
@@ -96,6 +123,9 @@ export function nmiGateway(env, fetcher = fetch, {merchantTest = false} = {}) {
       currency,
       provider_mode: mode,
       ...(!successful && {failure_code: `nmi_${code}`}),
+      ...(!successful && operation === 'sale' && input.hostedCheckout && {
+        gateway_diagnostics: rejectionDetails(response, code, reply.get('responsetext') || ''),
+      }),
       ...(successful && input.saveCard && validVaultId(vaultId) && {vault_id: vaultId}),
       ...(transactionId && {original_transaction_id: transactionId}),
     };
@@ -127,6 +157,12 @@ export function nmiGateway(env, fetcher = fetch, {merchantTest = false} = {}) {
         currency,
         processor_id: processorId(currency),
       };
+      if (input.liveCadInvoice) {
+        if (currency !== 'CAD' || saveCard || vaultId != null || initialTransactionId != null) {
+          throw new PaymentError('invalid_payment_method');
+        }
+        fields.processor_id = liveCadInvoiceRoute(env);
+      }
       if (description) fields.order_description = String(description).slice(0, 255);
       if (email) fields.email = String(email).slice(0, 254);
       for (const name of billingFields) {
