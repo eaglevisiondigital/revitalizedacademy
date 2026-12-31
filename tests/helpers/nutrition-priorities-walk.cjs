@@ -15,8 +15,8 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
   const highlights=()=>targetKeys.evaluateAll(rows=>rows.map(row=>row.dataset.nutrient));
   const field=key=>member.locator('[data-nutrition="'+key+'"]');
   const hot=key=>member.locator('[data-hot="'+key+'"]:enabled');
-  const title='Oats with berries '+receipt.id;
-  let targetChanged=false,highlightChanged=false,addedPlan;
+  const title='Oats with berries '+receipt.id+' ('+receipt.attempt+')';
+  let targetChanged=false,highlightChanged=false,addedPlan,caloriesChanged=false,templateId;
   const section=coach.locator('#meal-nutrition-targets');
   const protein=section.locator('[data-nutrient-key="protein_g"]');
   const input=protein.locator('[data-target-key="target"]');
@@ -49,6 +49,7 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
   };
   const read=()=>call(0,'rpc/get_my_client_nutrition',{p_log_date:day,p_time_zone:'America/Chicago'});
   const targetOf=data=>data.day.targets.find(row=>row.nutrient_key==='protein_g');
+  const energyOf=data=>data.day.targets.find(row=>row.nutrient_key==='energy_kcal');
   const ready=async()=>{
     await hot('water').waitFor();
     await targetKeys.first().waitFor();
@@ -149,7 +150,9 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
     '&coach_user_id=eq.f520bf03-ddfc-4216-95e2-041262e9cdfa&status=eq.active');
   assert.equal(assignments.length,1);
   receipt.assigned=true;
-  receipt.targets={before:original.target};
+  const calories=energyOf(baseline);
+  assert(calories.source==='coach' && calories.target===2090 && calories.minimum===null && calories.maximum===null);
+  receipt.targets={before:original.target,caloriesBefore:calories.target};
   try {
     await step('defaults',async()=>{
       await visit();
@@ -160,6 +163,31 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
       await capture(member,'diary-default');
     });
     await step('coach',async()=>{await openCoach();assert(await input.isEnabled());await capture(protein,'target-initial');});
+    await step('calories',async()=>{
+      const panel=section.locator('[data-nutrient-key="energy_kcal"]');
+      const goal=panel.locator('input[data-target-key="target"]');
+      assert.equal(await goal.inputValue(),'2090');
+      assert.match(await field('highlights').innerText(),/Goal 2,090 kcal/);
+      await capture(panel,'coach-calories-before');
+      await goal.fill('2150');
+      const {args}=await action(coach,'rpc/admin_set_client_nutrient_target',
+        ()=>panel.getByText('Save Override',{exact:true}).click());
+      caloriesChanged=true;
+      assert.equal(args.p_contact_id,cid);
+      assert.equal(args.p_nutrient_key,'energy_kcal');
+      assert.equal(args.p_target,2150);
+      await coach.locator('[data-coach-meals=status]').filter({hasText:'Coach target saved'}).waitFor();
+      await openCoach();
+      assert.equal(await goal.inputValue(),'2150');
+      await capture(panel,'coach-calories-after');
+      await visit();
+      const target=energyOf(await read());
+      assert.equal(target.source,'coach');
+      assert.equal(target.target,2150);
+      assert.match(await field('highlights').innerText(),/Goal 2,150 kcal/);
+      receipt.targets.caloriesAfter=target.target;
+      await capture(member,'member-calories');
+    });
     await step('targets',async()=>{
       await saveGoal(141);receipt.targets.first=141;
       await saveGoal(142);receipt.targets.changed=142;
@@ -205,6 +233,66 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
       await capture(member,'member-highlights');
     });
     const fresh=async()=>{if(!await hot('water').isVisible() || await member.locator('dialog[open]').count()) await visit();};
+    await step('singleFoodPlus',async()=>{
+      // Save just one USDA food. Saving it must leave the Diary unchanged.
+      await visit();
+      const templates=await call(0,'rpc/get_my_meal_templates',{});
+      assert(!templates.some(t=>t.meal_slot==='breakfast' && /apples, fuji/i.test(t.label)));
+      await field('quick-slots').locator('button[value=breakfast]').click();
+      await field('save-slot').click();
+      const picker=member.locator('.rvan-food-browser');
+      const term=picker.locator('input[type=search]');
+      await term.fill('Fuji');
+      await term.press('Enter');
+      const hit=picker.locator('[data-fdc-id="1750340"]');
+      await capture(hit,'single-food-source');
+      const saved=await action(member,'rpc/save_my_meal_template',()=>hit.locator('button:last-child').click());
+      assert.match(saved.data,uuid);
+      assert(!templates.some(t=>t.id===saved.data));
+      templateId=saved.data;
+      assert.equal(saved.args.p_quantity,1);
+      assert.equal(saved.args.p_meal_slot,'breakfast');
+      assert.equal(saved.args.p_source_type,'lookup');
+      assert.match(saved.args.p_label,/apples, fuji/i);
+      await field('saved-list').locator('[data-template-id="'+templateId+'"]').waitFor();
+      await visit();
+      assert.deepEqual((await read()).day.items.map(x=>x.id).sort(),initialIds);
+
+      // The only action that logs this serving is the choice from Breakfast +.
+      const plus=member.locator('[data-meal-add="breakfast"]');
+      await capture(field('quick-slots'),'single-food-controls');
+      await plus.click();
+      assert.equal(await field('meal-select').inputValue(),'breakfast');
+      await field('meal-filter').fill('Fuji');
+      const row=field('meal-options').locator('article').filter({hasText:/apples, fuji/i});
+      await row.waitFor();
+      assert.equal(await row.locator('[data-meal-recipe]').count(),0);
+      await capture(field('meal-picker'),'single-food-plus');
+      const added=await action(member,'rpc/log_my_meal_template',()=>row.getByRole('button').click());
+      const id=added.data;
+      assert.match(id,uuid);
+      assert(!initialIds.includes(id));
+      const record={name:'singleFoodPlus',id,slot:'breakfast',templateId};
+      writes.push(record);
+      assert.equal(added.args.p_template_id,templateId);
+      assert.equal(added.args.p_log_date,day);
+      const entry=member.locator('[data-entry-id="'+id+'"]');
+      await entry.waitFor();
+      await visit();
+      await entry.waitFor();
+      const items=(await read()).day.items.filter(x=>!initialIds.includes(x.id));
+      assert.equal(items.length,1);
+      const [item]=items;
+      assert.equal(item.id,id);
+      assert.equal(item.meal_slot,'breakfast');
+      assert.equal(item.quantity,1);
+      assert.equal(item.note,'USDA FDC #1750340');
+      assert.equal(item.label,saved.args.p_label);
+      assert.equal(item.nutrients.energy_kcal,saved.args.p_nutrients.energy_kcal);
+      Object.assign(record,{label:item.label,note:item.note,quantity:item.quantity,kcal:item.nutrients.energy_kcal});
+      await capture(entry,'single-food-reloaded');
+      await capture(field('diary-list'),'single-food-breakfast');
+    });
     await step('water',async()=>{
       await fresh();await hot('water').click();await field('water-amount').fill('250');
       await saveEntry('water','log_my_client_nutrition_snapshot','water',()=>field('water-form').getByText('Done',{exact:true}).click());
@@ -245,6 +333,16 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
       await attempt('diary',async()=>{
         for(const {id} of writes) await call(0,'rpc/delete_my_client_nutrition_item',{p_item_id:id});
         assert.deepEqual((await read()).day.items.map(x=>x.id).sort(),initialIds);
+      });
+      if(templateId)await attempt('singleFoodTemplate',async()=>{
+        assert.equal(await call(0,'rpc/delete_my_meal_template',{p_template_id:templateId}),true);
+        assert(!(await call(0,'rpc/get_my_meal_templates',{})).some(t=>t.id===templateId));
+      });
+      if(caloriesChanged)await attempt('calories',async()=>{
+        assert.equal(energyOf(await read()).target,2150);
+        await call(1,'rpc/admin_set_client_nutrient_target',{p_contact_id:cid,p_nutrient_key:'energy_kcal',
+          p_target:calories.target,p_minimum:calories.minimum,p_maximum:calories.maximum});
+        assert.deepEqual(energyOf(await read()),calories);
       });
       if(targetChanged)await attempt('target',async()=>{
         const t=targetOf(await read());
