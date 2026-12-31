@@ -2,6 +2,9 @@
 import {strict as assert} from 'node:assert';
 import {readFileSync,writeFileSync,readdirSync,mkdirSync,copyFileSync,existsSync,lstatSync,renameSync,mkdtempSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
+import {randomUUID} from 'node:crypto';
+import {programs,sha} from './staff-catalog.mjs';
+import {namespace} from './staff-route.mjs';
 import {checkContext,target} from '../policy.mjs';
 const file=name=>new URL(name,import.meta.url);
 const read=name=>readFileSync(file(name),'utf8');
@@ -27,14 +30,25 @@ for(const k of ['review','commit','deploy'])assert.equal(stamp[k],review[k]);
 for(const k of ['gatewayConnected','collectionEnabled','ledgerWrites'])assert.equal(review[k],false);
 const sub='functions/_private/';
 mkdirSync(file(sub),{recursive:true});
-assert.deepEqual(readdirSync(file('functions')).sort(),['_private','foundations-471.mjs','foundations-checkout-471.mjs']);
+assert.deepEqual(readdirSync(file('functions')).sort(),['_private','foundations-471.mjs','foundations-checkout-471.mjs','staff-payment-471.mjs','staff-receipt-471.mjs']);
 assert.equal(lstatSync(file(sub)).isDirectory(),true);
 // As in the invoice preview, the bundle imports only its own reviewed server files.
-const modules=['issuer.mjs','enrollment.mjs','page.mjs','product.mjs','sample.mjs','answers.mjs'];
+const modules=['issuer.mjs','enrollment.mjs','page.mjs','product.mjs','sample.mjs','answers.mjs','staff-catalog.mjs','staff-page.mjs','staff-route.mjs'];
 for(const name of modules)copyFileSync(file(name),file(sub+name));
 const css=read('review.css');
 assert.doesNotMatch(css,/<|@import|url\(/i);
-writeFileSync(file(sub+'generated.mjs'),'export const stamp='+JSON.stringify(stamp)+',css='+JSON.stringify(css)+';\n');
+const seeded=JSON.parse(readFileSync('config/staging-seeds.json','utf8')).programs.map(p=>p.program_code);
+assert.deepEqual([...programs].sort(),seeded.sort());
+// The synthetic staff exercise lives only in this build. No real login,
+// API credential or public staff bootstrap route is involved.
+mkdirSync('.netlify',{recursive:true});
+assert.equal(lstatSync('.netlify').isDirectory(),true);
+const attest=randomUUID();
+const admission=sha([namespace,stamp.deploy,stamp.commit,attest]);
+const handshake='.netlify/fixture-'+stamp.deploy;
+if(existsSync(handshake))assert.equal(lstatSync(handshake).isFile(),true);
+writeFileSync(handshake,attest,{mode:0o600});
+writeFileSync(file(sub+'generated.mjs'),'export const stamp='+JSON.stringify(stamp)+',admission='+JSON.stringify(admission)+',css='+JSON.stringify(css)+';\n');
 assert.deepEqual(readdirSync(file(sub)).sort(),[...modules,'generated.mjs'].sort());
 execFileSync(process.execPath,['--require','./scripts/staging/managed-setup/offline.cjs','--test',
-  'scripts/staging/cad24/foundations/issuer.test.mjs'],{env:{TZ:'UTC'},stdio:'inherit',timeout:30000});
+  'scripts/staging/cad24/foundations/issuer.test.mjs','scripts/staging/cad24/foundations/staff.test.mjs'],{env:{TZ:'UTC'},stdio:'inherit',timeout:30000});

@@ -137,7 +137,9 @@ exports.onSuccess=async ({utils,constants})=>{
    assert.equal(unique.size,4);
    assert.equal(enrollments.size,4);
    assert.equal(requests.size,20);
-   utils.status.show({title:'Foundations TEST 4/4 saved and reopened · 13 answers · checkout held',summary:rows.join('\n')});
+   stage='staff payment creation'; check='staff records';
+   const result=await require('./staff.cjs')({constants,utils});
+   utils.status.show({title:'Foundations 4/4 · '+result.title,summary:rows.join('\n')+'\n'+result.summary});
  }catch{
    utils.build.failPlugin('Foundations TEST stopped at '+stage+' ('+check+'). Verified '+rows.length+' of 4.');
  }
