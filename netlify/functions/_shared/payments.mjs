@@ -1,4 +1,4 @@
-import {checkCadIssue, checkCadEnrollment} from './production-billing.mjs';
+import {checkCadIssue, checkCadEnrollment, foundationsMode} from './production-billing.mjs';
 import {sendBillingEmail} from './billing-mail.mjs';
 import {deliverPaymentReceipt} from './payment-receipts.mjs';
 import {gateway, gatewayName, rejectGatewayOverrides, requireEnrollmentNmi} from './payment-gateway.mjs';
@@ -55,6 +55,7 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
   }
   const liveEnrollment=mode==='live'&&context.product==='program_plan'&&context.currency==='CAD';
   if(liveEnrollment){
+   foundationsMode(env);
    if(!input.actor_id||!context.payer_email||input.actor_email?.toLowerCase()!==context.payer_email.toLowerCase()){
     throw new PaymentError('verified_sign_in_required',403);
    }
@@ -89,7 +90,7 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
   }
   const outcome=await recordNmiOutcome(nmiCommand,attempt,()=>provider.sale({
    reference:attempt.reference,amountCents:attempt.amount_cents,currency:attempt.currency,
-   hostedCheckout:true,liveCadInvoice,
+   hostedCheckout:true,liveCadInvoice,liveCadFoundations:liveEnrollment,
    paymentToken:body.payment_token,description,email:payer_email,billing:{country,state:region},saveCard:recurring,
   }));
   const summary=await nmiSummary(input);
@@ -122,8 +123,26 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
     const action=new URL(req.url).pathname.split('/').at(-1);
     rejectGatewayOverrides(body);
     if(body.enrollment_payment_option!==undefined&&!['begin','complete'].includes(action))throw new PaymentError('invalid_request');
-    const identity=await actor(req,action.startsWith('staff-')||action==='cancel-recurring');
+    const identity=await actor(req,action.startsWith('staff-')||action==='cancel-recurring'||action==='foundations-checkout');
     const input={token_hash:body.token?tokenHash(body.token):null,...identity};delete input.jwt;
+    if(action==='foundations-checkout'){
+     // Never accept a caller-supplied actor, route, price, consent or destination.
+     if(Object.keys(body).length!==1||typeof body.activation_id!=='string'||
+        !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(body.activation_id)){
+      throw new PaymentError('invalid_request');
+     }
+     const mode=foundationsMode(env);
+     sandboxRecipient(identity.actor_email);
+     const token=newToken();
+     const row=await rpc('foundations_checkout',{
+      p_actor:identity.actor_id,p_activation:body.activation_id,p_mode:mode,p_token_hash:hash(token)
+     });
+     if(row?.activation_id!==body.activation_id||row.currency!=='CAD'||row.merchant_route!=='CA_NMI'||
+        row.provider_mode!==mode)throw new PaymentError('plan_not_available',409);
+     checkCadIssue({plan_code:row.plan_code,mode:'monthly',total_cents:row.amount_cents});
+     return response({activation_id:row.activation_id,plan_code:row.plan_code,
+      amount_cents:row.amount_cents,currency:row.currency,path:'/pay/'+token});
+    }
     if(action==='summary')return response(await nmiSummary(input));
     if(action==='cancel-recurring')return response(await nmiEnrollment('cancel',{
      ...input,activation_id:body.activation_id,provider_mode:environmentMode,
@@ -158,7 +177,7 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
       route:country==='CA'?'CA_NMI':'US_NMI',
      });
      const provider_mode=requireEnrollmentNmi(env,currency);
-     if(provider_mode==='live'&&currency==='CAD')checkCadIssue(plan);
+     if(provider_mode==='live'&&currency==='CAD'){foundationsMode(env);checkCadIssue(plan);}
      const token=newToken();
      await rpc('staff_create_enrollment_payment_request',{
       p_contact:body.contact_id,p_token_hash:hash(token),p_nonce:body.nonce,

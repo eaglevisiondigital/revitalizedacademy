@@ -91,18 +91,28 @@
         actions.append(a);
       };
 
-      button('/member/onboarding/','Review issued agreements','secondary');
+      const foundations=context?.selected_plan_code==='holistic-foundations';
+      if(foundations)button('/member/onboarding/#payment','Continue to agreement and payment');
+      else button('/member/onboarding/','Review issued agreements','secondary');
       window.addEventListener('DOMContentLoaded',async()=>{
         const env=window.RVA_ENV;
-        if(!env||!window.supabase||!window.RVAPendingAgreement)return;
+        if(!env||!window.supabase||(!foundations&&!window.RVAPendingAgreement))return;
         const client=window.supabase.createClient(env.supabaseUrl,env.supabaseKey);
         const {data}=await client.auth.getUser();
-        if(data?.user)await window.RVAPendingAgreement(client,()=>true).catch(()=>false);
+        if(data?.user&&foundations){
+          const {data:state,error}=await client.rpc('my_onboarding_context');
+          if(!error&&state?.enrollments?.some(row=>row.program_code==='holistic-foundations'&&
+             row.currency==='CAD'&&row.payment_satisfied===false&&row.payment_status==='pending')){
+            location.replace('/member/onboarding/#payment');
+            return;
+          }
+        }
+        if(data?.user&&window.RVAPendingAgreement)await window.RVAPendingAgreement(client,()=>true).catch(()=>false);
       });
 
       if (context?.selected_plan_code === 'holistic-foundations') {
         title.textContent='Next: Activate Holistic Foundations';
-        copy.textContent='Because you selected Holistic Foundations, membership activation and payment come next. After activation, your Vitality Assessment must also be complete before full member access is unlocked. The ReVitalized team can guide you through activation.';
+        copy.textContent='Sign in with your verified email to review your agreement. When your Canadian enrollment is linked and signed, your secure checkout link appears there. You will review the amount and payment terms before paying.';
         button('plans.html','Review Holistic Foundations','secondary');
         if (!vitalityComplete) button('consult.html','Preview the Vitality Assessment','secondary');
       } else if (vitalityComplete) {

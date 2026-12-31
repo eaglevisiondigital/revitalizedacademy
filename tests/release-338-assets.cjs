@@ -178,6 +178,23 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   }
   // A locked-only footer proves the hero update preserves the rest of the deployed page.
   const expectedHomepage = read('index.html').replace('</footer>', '<!-- locked footer --></footer>');
+  // The pinned portal keeps its own existing-link branch. Reproduce its
+  // unpaid fallback independently of the new enrollmentPrice section.
+  const lockedAction = `  // Only use a checkout supplied by the server
+  function showPaymentAction(card,enrollment){
+    const href=enrollment.payment_url;
+    card.append(node('h3','Payment Required'));
+    if(!href){
+      card.append(node('p','Awaiting Payment. ReVitalized Academy will send you a payment link.'));
+      return;
+    }
+    card.append(node('a','Pay Now'));
+  }
+`;
+  const lockedRender = text => text.replace(
+    "      if(foundationsPayment(card,enrollment))return card;",
+    "      showPaymentAction(card,enrollment);return card;"
+  );
   const inputs = {
     'member/password-reset.html': '<p>Older locked reset page</p>',
     'unrelated.html': 'unrelated locked bytes',
@@ -186,9 +203,9 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       .replace('css/hero54.css?v=55', 'css/hero54.css?v=54')
       .replace(/<h1 id="hero54-title">.*?<\/h1>/, '<h1 id="hero54-title">Chronic Health<br>Struggles Don’t<br>Have to Define Your<br><span>Family’s Future</span></h1>')
       .replace('js/app.js?v=20261218-1', 'js/app.js?v=matrix-popups-20260909'),
-    'member/onboarding/onboarding.js': '// Locked account and agreement logic\n' + read('member/onboarding/onboarding.js')
+    'member/onboarding/onboarding.js': '// Locked account and agreement logic\n' + lockedRender(read('member/onboarding/onboarding.js'))
       .replace(/  function enrollmentPrice\([\s\S]*?(?=  function renderEnrollment\()/,
-        '  // The legacy context calls every tier monthly\n  // Only use a checkout supplied by the server\n'),
+        '  // The legacy context calls every tier monthly\n' + lockedAction),
     'portal/portal-client-foundation.js': read('portal/portal-client-foundation.js')
       .replace(/    const billing = window.RVAFoundationsPricing[\s\S]*?(?=    el\("client-assigned-coach"\))/,
         '    el("client-billing-summary").textContent = "old summary";\n'),
@@ -349,8 +366,14 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   await t.test('the standalone switcher and both profile pages ship their reviewed scripts together', () => {
     const onboarding = 'member/onboarding/onboarding.js';
     assert.ok(receipt.packaged_files.includes(onboarding));
-    const expected = '// Locked account and agreement logic\n' + read(onboarding)
-      .replace('  function renderEnrollment(', '  // Only use a checkout supplied by the server\n  function renderEnrollment(');
+    const wiredAction = lockedAction.replace('    if(!href){',
+      '    if(!href&&foundationsPayment(card,enrollment))return;\n    if(!href){');
+    const expected = '// Locked account and agreement logic\n' + lockedRender(read(onboarding))
+      .replace('  function renderEnrollment(', wiredAction + '  function renderEnrollment(');
+    assert.equal(output(onboarding).split('foundationsPayment(card,enrollment)').length,2);
+    const buildOnboarding = require('../scripts/release-338-portal.cjs').get(onboarding);
+    assert.throws(() => buildOnboarding(read(onboarding), inputs[onboarding].replace(lockedAction,'  // Only use a checkout supplied\n')),
+      /Expected a single portal marker/);
     assert.equal(output(onboarding), require('../scripts/profile-reminder.cjs')(expected));
     assert.ok(output(onboarding).startsWith('// Locked account and agreement logic\n'));
     assert.ok(output(onboarding).includes('/member/profile-preferences.js'));

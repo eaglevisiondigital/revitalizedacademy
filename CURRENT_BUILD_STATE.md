@@ -1,3 +1,9 @@
+## Foundations Canadian checkout | December 31, 2026 | Draft
+
+The four Canadian Holistic Foundations tiers can prepare a private NMI link in onboarding for a verified primary payer with an existing eligible, signed enrollment. The one-month Canadian template is checked against the exact plan, price, country and interval. Initial Canadian Foundations sales use the same merchant and processor binding as Canadian one-time invoices. The legacy Authorize.Net route remains disabled. Coaching, renewals and creation of a new enrollment from anonymous intake are outside this draft.
+
+The two SQL files in scripts/billing are review artifacts only. The agreement correction checks the existing issuer definition before changing the match. The link issuer reuses an untouched self-service request and will not replace a staff link. No remote installation, deployment or live payment. Hosted proof for these changes remains outstanding.
+
 ## Coach nutrition tools and the member Diary | December 30, 2026
 
 Assigned coaches can set targets, plan meals and choose which nutrients appear first in a client's Diary. Members can log water, a meal, a food or a supplement from the top of the page. Each meal has a plus button for recipes. Recipes with measured ingredients also let members add the ingredients separately.

@@ -216,7 +216,9 @@ module.exports = new Map([
     const labels = section(source, '  function enrollmentPrice(', '  function renderEnrollment(');
     const old = section(locked, '  // The legacy context calls', '  // Only use a checkout supplied');
     // Replace the pricing copy before either onboarding path applies the reminder.
-    return onboarding(source, replace(locked, old, labels));
+    const target = "    if(!href){\n      card.append(node('p','Awaiting Payment. ReVitalized Academy will send you a payment link.'));";
+    const wired = replace(locked, target, "    if(!href&&foundationsPayment(card,enrollment))return;\n" + target);
+    return onboarding(source, replace(wired, old, labels));
   }],
   ['portal/portal-client-foundation.js', (source, locked) => preserve(locked, source, [
     ['    el("client-billing-summary").textContent =', '    el("client-assigned-coach").textContent =',

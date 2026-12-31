@@ -144,6 +144,46 @@
     const period=tier?.months>1?'every '+tier.name:tier?'monthly':'';
     return 'Your checkout link shows the first payment and billing terms'+(period?' ('+period+')':'')+'.';
   }
+  // The signed-in server context selects the activation. Never construct a
+  // checkout URL from a plan, an invitation, the query string or a price.
+  function foundationsPayment(card,row){
+    if(location.hash.startsWith('#payment/')||row.program_code!=='holistic-foundations'||row.currency!=='CAD'||
+       !row.activation_id||row.billing_choice!=='monthly'||row.external_payment||
+       row.payment_status!=='pending'||row.payment_satisfied!==false||
+       row.catalog_only||row.complimentary_access||row.full_member_trial||
+       row.payment_url||row.checkout_url||row.supersession||
+       ['suspended','inactive'].includes(row.access_status)||
+       ![9900,26700,47400,82800].includes(row.amount_cents))return false;
+    const user=identity,version=epoch,serial=loadRun;
+    const message=node('p','Checking your signed agreement and payment options…');
+    message.setAttribute('role','status');
+    card.append(message);
+    const current=()=>message.isConnected&&identity===user&&version===epoch&&serial===loadRun;
+    async function prepare(){
+      const {data,error}=await client.auth.getSession();
+      if(!current())return;
+      if(error||!user||data?.session?.user?.id!==user||!data.session.access_token)throw Error();
+      const response=await fetch('/api/payments/foundations-checkout',{
+        method:'POST',redirect:'error',cache:'no-store',
+        headers:{'Content-Type':'application/json',Authorization:'Bearer '+data.session.access_token},
+        body:JSON.stringify({activation_id:row.activation_id})
+      });
+      if(!response.ok)throw Error();
+      const result=await response.json();
+      if(!current())return;
+      if(result?.activation_id!==row.activation_id||result.currency!=='CAD'||
+         result.amount_cents!==row.amount_cents||(row.plan_code&&result.plan_code!==row.plan_code)||
+         typeof result.path!=='string'||!/^\/pay\/[A-Za-z0-9_-]{43}$/.test(result.path))throw Error();
+      const pay=node('a','Continue to secure payment');
+      pay.className='pay-now';pay.href=result.path;pay.referrerPolicy='no-referrer';
+      message.textContent='Review the payment schedule and confirm your payment on the next page.';
+      message.after(pay);
+    }
+    prepare().catch(()=>{
+      if(current())message.textContent='Checkout is unavailable. Check your agreement and refresh your status. If you already have a payment link, use that link.';
+    });
+    return true;
+  }
   function renderEnrollment(enrollment, fullAccess, packages){
     const card=node('article');
     card.append(node('h2',enrollment.program_name));
@@ -170,6 +210,7 @@
       card.append(node('h3',enrollment.payment_status==='waived'?'Payment Requirement Satisfied':'Payment Confirmed'),
         node('p','Review the agreement status to complete enrollment.'));
     }else{
+      if(foundationsPayment(card,enrollment))return card;
       card.append(node('h3','Payment Required'),
         node('p','Awaiting Payment. Use the private payment link from ReVitalized Academy, then refresh your status here.'));
       if(enrollment.billing_choice==='monthly')card.append(node('p',checkoutTerms(enrollment)));

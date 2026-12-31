@@ -1,6 +1,16 @@
 import {PaymentError} from './payment-domain.mjs';
 import {requireEnrollmentNmi} from './payment-gateway.mjs';
 
+import {liveCadSaleRoute} from './nmi.mjs';
+
+// Only the four Canadian enrollment tiers use this check. No gateway I/O.
+export function foundationsMode(env) {
+  if (env.get('RVA_PAYMENT_GATEWAY') !== 'nmi') throw new PaymentError('provider_not_configured', 503);
+  const mode = requireEnrollmentNmi(env, 'CAD');
+  if (mode === 'live') liveCadSaleRoute(env);
+  return mode;
+}
+
 // Expose only aggregate checkout configuration availability. No account,
 // merchant, key, configuration details or user data are returned or logged.
 // This is deliberately not a processor authorization or a payment test.
@@ -17,7 +27,7 @@ export function checkoutAvailability(request, env, context) {
         deploy?.context !== 'production' || deploy.published !== true ||
         (env.get('SITE_ID') && env.get('SITE_ID') !== site) ||
         (env.get('CONTEXT') && env.get('CONTEXT') !== deploy.context)) return result(404);
-    if (env.get('RVA_PAYMENT_GATEWAY') !== 'nmi' || requireEnrollmentNmi(env, 'CAD') !== 'live' ||
+    if (foundationsMode(env) !== 'live' ||
         !env.get('RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY')?.trim() ||
         !env.get('RVA_PAYMENTS_SUPABASE_ANON_KEY')?.trim()) return result(503);
     return result(204);
