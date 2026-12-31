@@ -93,6 +93,9 @@
       if (error?.message === "sms_permission_review") {
         return status("Set SMS permission below to Not Recorded before changing the number. Confirm consent for the new number before texting.", "error");
       }
+      if (error?.code === "PGRST202" || error?.code === "42883") {
+        return status("Contact editing is unavailable. Ask an administrator to check the contact details service.", "error");
+      }
       if (error?.code === "23505") return status("That email or phone already belongs to another contact.", "error");
       if (error) return status("Could not save details. Check the fields and your access.", "error");
       if (data !== id) return status("The record changed or is unavailable. Reopen the contact to review it.", "error");

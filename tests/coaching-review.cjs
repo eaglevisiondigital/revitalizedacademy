@@ -819,3 +819,26 @@ test('Contact editor handles SMS opt-in, stale saves, cancellation and lost perm
   form.requestSubmit();await settle();
   assert.deepEqual(calls,['edit_contact_details','edit_contact_details']);
 });
+
+test('Province edits send state and distinguish a missing editor RPC from invalid input',async t=>{
+  const calls=[];
+  const {$,emit}=harness(t,'contact-details',query=>{
+    calls.push(query);
+    return {error:{code:'PGRST202'}};
+  });
+  $('#contact-content').classList.remove('hidden');
+  emit('ra:contact-opened',{contactId:contact,contact:{id:contact,updated_at:'v1',first_name:'Rowan',country:'CA'}});
+  $('#contact-edit').click();
+  const form=$('#contact-details-form');
+  form.requestSubmit();await settle();
+  assert.equal(calls.length,0);
+  $('#contact-edit').click();
+  form.elements.state.value=' Ontario ';
+  form.requestSubmit();await settle();
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)),[{rpc:'edit_contact_details',args:{
+    p_contact:contact,p_version:'v1',p_changes:{state:'Ontario'}
+  }}]);
+  assert.match($('#contact-details-status').textContent,/Contact editing is unavailable/);
+  assert.equal(form.elements.state.disabled,false);
+  assert.equal(form.elements.state.value,' Ontario ');
+});
