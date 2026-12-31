@@ -16,6 +16,11 @@
     ["Supplements", "supplement,multivitamin,capsule,creatine,whey protein,protein powder,protein isolate,probiotic,collagen,fish oil,omega 3,electrolyte"],
     ["Processed", "canned,smoked,salted,cured,fermented,pickled,roasted,bread,jam,preserves,cheese,sauce,cracker,processed meat"],
     ["Ultra-Processed", "ultra processed,candy,soda,soft drink,cola,chips,energy drink,instant noodles,cookie,hot dog,nugget,sweetened cereal,chocolate bar"],
+    ["Recipes"],
+    ["Whole foods", "raw,fresh,whole,apple,banana,berries,spinach,carrot,broccoli,chicken,egg,fish,oats,rice,beans,almond"],
+    ["Processed foods", "processed,canned,smoked,salted,cured,fermented,pickled,roasted,bread,jam,cheese,sauce,cracker,sausage"],
+    ["Packaged foods", "packaged,boxed,bagged,bottled,wrapped,cereal,bar,crackers,chips,cookies,canned,frozen"],
+    ["Drinks", "drink,beverage,juice,water,soda,tea,coffee,milk,shake,smoothie,kombucha,lemonade"],
   ].map(([name, words]) => {
     const terms = words ? words.split(",") : [];
     const variants = terms.map(word => word.endsWith("y") ? word.slice(0,-1) + "(?:y|ies)" : word + "(?:es|s)?");
@@ -25,14 +30,22 @@
   function matches(row, index) {
     if (index === 0) return true;
     if (index === 1) return row.kind === "favorite";
+    const name = categories[index].name;
+    if (name === "Recipes") return row.recipe === true || row.kind === "recipe";
+    if (row.recipe || row.kind === "recipe") return false;
+    if (name === "Packaged foods" && (row.barcode || row.source_data_type === "Branded")) return true;
     const tags = [row.food_category, row.category, ...(Array.isArray(row.tags) ? row.tags : [])]
       .filter(value => typeof value === "string").map(normalize);
     if (tags.includes(normalize(categories[index].name))) return true;
+    if (name === "Processed foods" && tags.some(t => ["processed","ultra processed"].includes(t))) return true;
+    if (["Whole foods","Processed foods","Packaged foods","Drinks"].includes(name)) {
+      return categories[index].match.test(normalize(row.name));
+    }
     if (categories.slice(2).some(item => tags.includes(normalize(item.name)))) return false;
     return categories[index].match.test(normalize(row.name));
   }
 
-  function mount({ panel, meals, date, available, personal, catalog, lookup, saved, logSaved, choose, displayName, foodBasis }) {
+  function mount({ panel, meals, date, available, personal, catalog, lookup, saved, logSaved, moreTools, choose, displayName, foodBasis }) {
     // Keep the member's active diary and date in memory. The route contains
     // no search terms or private food names. Native modal semantics keep
     // keyboard and screen reader navigation inside the full-page view.
@@ -49,7 +62,18 @@
           <input type="search" aria-label="Food name or brand" placeholder="Food name or brand" maxlength="100" autocomplete="off" enterkeyhint="search">
           <button type="submit">Search</button>
         </form>
-        <div class="food-choices" data-food="categories" role="group" aria-label="Food categories"></div>
+        <div class="food-filters">
+          <label>Browse<select data-food="group">
+            <option value="All">All</option><option>Foods</option><option>Supplements</option>
+            <option>Recipes</option><option>Favorites</option>
+          </select></label>
+          <label>Category<select data-food="filter"></select></label>
+          <label hidden>Supplement brand<select data-food="brand"><option value="">All brands</option></select></label>
+        </div>
+        <details><summary>Browse categories</summary>
+          <div class="food-choices" data-food="categories" role="group" aria-label="Food categories"></div>
+        </details>
+        <button type="button" data-food="options">More options · Barcode, photo, voice or manual entry</button>
         <small data-food="hint"></small>
         <label>Meal category<select data-food="slot"></select></label>
         <p role="status"></p>
@@ -62,6 +86,15 @@
     const slot = get("slot"), status = dialog.querySelector("[role=status]");
     const results = get("results"), more = get("more");
     meals.forEach(([key,label]) => slot.add(new Option(label, key)));
+    const group = get("group"), filter = get("filter"), brand = get("brand");
+    const brands = ["Avena Originals","BiOptimizers","Silverceuticals","Z!nt","Terrasole","Lifewise.biz","Genuine Health","Purdyme"];
+    const indexOf = name => categories.findIndex(c => c.name === name);
+    for (const {name} of categories) filter.add(new Option(name,name));
+    function resetBrands() {
+      brand.replaceChildren(new Option("All brands",""));
+      for (const name of brands) brand.add(new Option(name,name));
+    }
+    resetBrands();
     const title = document.title;
     let category = 0, request = 0, mode = "log", offset = 0;
     const active = token => dialog.open && available() && token === request;
@@ -86,6 +119,7 @@
         document.title = title;
       }
       query.value = "";
+      resetBrands();
     }
     function leave() {
       close();
@@ -148,6 +182,7 @@
       const token = request;
       if (!active(token)) return;
       const term = query.value.trim();
+      const selectedBrand = categories[category].name === "Supplements" ? brand.value : "";
       const templates = category === 1 && mode === "log" && personal?.missing?.() ? saved() : null;
       slot.closest("label").hidden = Boolean(templates);
       if (term.length === 1) {
@@ -156,23 +191,49 @@
       }
       const words = normalize(term).split(/\s+/);
       if (templates) return savedFavorites(templates, words, token);
+      if (!category && !term && group.value === "All" && mode === "log") {
+        const recent = personal?.history?.() || [];
+        results.replaceChildren(...recent.map(row => result(row, token)));
+        status.textContent = recent.length ? "Recently logged foods and recipes · newest first"
+          : personal?.loaded?.() ? "No recent foods or recipes. Search or choose a category."
+          : "Recent foods and recipes unavailable. Search or choose a category.";
+        return;
+      }
       const favorites = category === 1;
-      const { terms } = categories[category];
+      const recipes = categories[category].name === "Recipes";
+      const terms = !term && group.value === "Foods" && category === 0
+        ? [...new Set(["Whole foods","Processed foods","Packaged foods","Drinks"]
+          .flatMap(name => categories[indexOf(name)].terms))]
+        : categories[category].terms;
       more.hidden = true;
       let page = {};
-      if (!favorites && (term || terms.length)) {
+      if (!favorites && !recipes && (term || terms.length)) {
         status.textContent = "Searching…";
-        try { page = await lookup(term, terms, offset); }
+        try { page = await lookup([selectedBrand,term].filter(Boolean).join(" "), selectedBrand ? [] : terms, offset); }
         catch { page = { unavailable: true }; }
       }
       if (!active(token)) return;
       const hits = new Map();
-      for (const row of page.reference || []) hits.set(row.id, row);
+      function include(row) {
+        if (row.can_log === false || hits.has(row.id)) return;
+        const supplement = matches(row,indexOf("Supplements")) ||
+          brands.some(name => normalize(row.brand || "") === normalize(name));
+        if (group.value === "Foods" && (supplement || row.kind === "recipe" || row.recipe)) return;
+        if (group.value === "Supplements") {
+          if (!supplement) return;
+          if (row.brand && !Array.from(brand.options).some(o => normalize(o.value) === normalize(row.brand))) {
+            brand.add(new Option(row.brand,row.brand));
+          }
+          if (selectedBrand && normalize(row.brand || "") !== normalize(selectedBrand)) return;
+        } else if (!matches(row,category)) return;
+        hits.set(row.id,row);
+      }
+      for (const row of page.reference || []) include(row);
       if (!append) {
         const local = favorites ? [] : catalog().filter(row =>
           words.every(word => normalize(displayName(row)).includes(word)));
         for (const row of [...(page.rows || []), ...local, ...(personal?.find(term) || [])]) {
-          if (matches(row, category) && !hits.has(row.id)) hits.set(row.id, row);
+          include(row);
         }
         if (category === 0 && /^(?:plain |drinking |tap |bottled |mineral |spring )?water$/i.test(term)) {
           hits.set("water", { id: "water", name: "Plain water", measuredWater: true,
@@ -193,13 +254,24 @@
         : "Enter a name or brand, or choose a category to browse.";
       if (page.unavailable) status.textContent += " The online food database is unavailable. Try again.";
     }
-    function select(index) {
+    function select(index, keepFoods = false) {
       category = index;
+      const selected = categories[index].name;
+      filter.value = selected;
+      group.value = index === 0 && keepFoods ? "Foods" :
+        ["All","Recipes","Supplements","Favorites"].includes(selected) ? selected : "Foods";
+      brand.closest("label").hidden = selected !== "Supplements";
+      if (selected !== "Supplements") brand.value = "";
       [...get("categories").children].forEach((el,i) => el.setAttribute("aria-pressed", String(i === index)));
       get("hint").textContent = index < 2 ? "" : "Categories use food names and labels. Check the ingredients for processing details.";
       void search();
     }
     categories.forEach(({name}, i) => get("categories").append(button(name, () => select(i))));
+    group.onchange = () => group.value === "Foods" ? select(0,true) : select(indexOf(group.value));
+    filter.onchange = () => select(indexOf(filter.value));
+    brand.onchange = () => void search();
+    get("options").hidden = !moreTools;
+    get("options").onclick = () => { leave(); moreTools?.(); };
     get("close").onclick = leave;
     dialog.oncancel = event => { event.preventDefault(); leave(); };
     dialog.querySelector("form").onsubmit = event => { event.preventDefault(); void search(); };
@@ -228,7 +300,7 @@
     window.addEventListener("popstate", route);
     return {
       open, close, route, active: () => dialog.open,
-      refreshFavorites() { if (dialog.open && category === 1) void search(); },
+      refreshFavorites() { if (dialog.open && (category === 1 || (!category && !query.value) || categories[category].name === "Recipes")) void search(); },
       dispose() { close(); window.removeEventListener("popstate", route); },
     };
   }

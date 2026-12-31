@@ -142,7 +142,7 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
     if(supplement){
       assert.equal(slot,'supplement');
       assert.match(await hit.innerText(),/whey protein powder isolate/i);
-      assert.equal(await dialog.getByRole('button',{name:'Supplements',exact:true}).getAttribute('aria-pressed'),'true');
+      assert.equal(await dialog.locator('[data-food=group]').inputValue(),'Supplements');
     }else assert.notEqual(slot,'supplement');
     await capture(dialog,name+'-results');
     await saveEntry(name,'log_my_client_nutrition_snapshot',slot,()=>hit.locator('button:last-child').click());
@@ -164,6 +164,16 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
       assert(await member.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&
         Array.from(document.querySelectorAll('[data-hot]')).every(b=>b.getBoundingClientRect().bottom<=innerHeight)));
       await capture(member,'diary-default');
+    });
+    await step('searchToolsAndDailyPanel',async()=>{
+      assert.equal(await field('more-tools').evaluate(el=>el.open),false);
+      assert(await field('full-profile').evaluate(el=>el.querySelector('details').open &&
+        (document.querySelector('[data-nutrition=diary-list]').compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)!==0));
+      await hot('food').click();
+      await member.locator('[data-food=options]').click();
+      await field('barcode').waitFor();
+      await capture(field('more-tools'),'more-options');
+      await visit();
     });
     await step('coach',async()=>{await openCoach();assert(await input.isEnabled());await capture(protein,'target-initial');});
     await step('calories',async()=>{
@@ -306,8 +316,42 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
           ()=>field('water-form').getByText('Done',{exact:true}).click());
       }
     });
+    await step('hydrationGoal',async()=>{
+      await visit();
+      const {day:logged}=await read();
+      const water=logged.targets.find(t=>t.nutrient_key==='water_g');
+      const meter=field('water-total').locator('progress');
+      if(water?.target>0 && water.source!=='program_reference'){
+        assert.equal(await meter.evaluate(el=>el.max),water.target);
+        assert.equal(await meter.evaluate(el=>el.value),Math.min(water.target,logged.totals.water_g));
+      }else{
+        assert.equal(await meter.count(),0);
+        assert.match(await field('water-total').innerText(),/No daily water target/);
+      }
+      await capture(field('water-total'),'hydration');
+    });
     await step('meal',async()=>{await visit();await logRecipe('meal','breakfast',hot('meal'));});
     await step('food',async()=>{await visit();await fromSearch(false);});
+    await step('entryEditAndHistory',async()=>{
+      const id=writes.find(row=>row.name==='food').id;
+      const row=member.locator('[data-entry-id="'+id+'"]');
+      await row.locator('summary').first().click();
+      await row.locator('.rvan-nutrient-list').waitFor();
+      await row.locator('input[type=number]').fill('1.5');
+      const changed=await action(member,'rpc/edit_my_diary_entry',()=>row.getByText('Save changes',{exact:true}).click());
+      assert.equal(changed.data,true);
+      await visit();
+      assert.equal((await read()).day.items.find(item=>item.id===id).quantity,1.5);
+      await hot('food').click();
+      const list=member.locator('[data-food=results]');
+      await list.getByText(/Fuji/i).first().waitFor();
+      await capture(list,'recent-foods');
+      await member.locator('[data-food=group]').selectOption('Recipes');
+      await list.locator('article').first().waitFor();
+      await member.locator('[data-food=group]').selectOption('Supplements');
+      await member.locator('[data-food=brand]').waitFor();
+      await member.locator('[data-food=close]').click();
+    });
     await step('supplement',async()=>{await visit();await fromSearch(true);});
     for (const slot of ['breakfast','lunch','dinner','snack']) {
       await step(slot,async()=>{

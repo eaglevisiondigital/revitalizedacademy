@@ -327,7 +327,7 @@ test('search filters all sources and keeps a delayed response out of the next ca
   const categories = [...search.querySelectorAll('[data-food=categories] button')];
   assert.deepEqual(categories.map(button => button.textContent), ['All','Favorites','Vegetables & Fruits',
     'Meat & Animal Products','Fish & Seafood','Grains & Legumes','Nuts & Seeds','Fats & Oils',
-    'Herbs & Spices','Natural Sweeteners','Supplements','Processed','Ultra-Processed']);
+    'Herbs & Spices','Natural Sweeteners','Supplements','Processed','Ultra-Processed','Recipes','Whole foods','Processed foods','Packaged foods','Drinks']);
   search.querySelector('input').value = 'Orchard';
   categories[2].click();
   categories[4].click();
