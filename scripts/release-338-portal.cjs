@@ -50,6 +50,12 @@ function shell(source, locked) {
     'src="portal-contact-details.js?', 'src="portal-work-desk.js?']) {
     if (result.split(marker).length !== 2) throw Error('Check contact and Team Work controls: ' + marker);
   }
+  // The finance panel and script come from the reviewed source, outside
+  // the locked sections. Refuse to package a partial or duplicated panel.
+  for (const marker of ['id="enrollment-adjustments"', 'id="adjustment-open"', 'id="adjustment-body"',
+    'id="adjustment-status"', 'src="portal-enrollment-adjustments.js?']) {
+    if (result.split(marker).length !== 2) throw Error('Check enrollment adjustments: ' + marker);
+  }
   // Keep the locked mission link, but ship the reviewed coaching stylesheet version.
   const coachingStyle = html => html.match(/href="portal-coaching\.css\?v=[\w-]+"/)[0];
   result = replace(result, coachingStyle(result), coachingStyle(source));
@@ -73,6 +79,13 @@ function shell(source, locked) {
     const src = result.match(new RegExp('src="portal-' + file + '\\.js\\?v=[\\w-]+"', 'g'));
     if (src?.length !== 1) throw Error('Missing or duplicate pricing script: ' + file);
     result = replace(result, src[0], src[0].slice(0, -1) + (file === 'agreements' ? '-view-1"' : '-pricing"'));
+  }
+  // These controls must load together even when the shell came from an
+  // earlier release. Keep the version changes confined to enrollment entry.
+  for (const file of ['permissions', 'client-lifecycle', 'invoices']) {
+    const src = result.match(new RegExp('src="portal-' + file + '\\.js\\?v=[\\w-]+"', 'g'));
+    if (src?.length !== 1) throw Error('Missing or duplicate enrollment script: ' + file);
+    result = replace(result, src[0], src[0].slice(0, -1) + '-enrollment-20261231"');
   }
   return result;
 }
@@ -223,11 +236,27 @@ module.exports = new Map([
       '    const billing = window.RVAFoundationsPricing?.summary(membership);'],
   ])],
   ['portal/portal-client-lifecycle.js', (source, locked) => {
-    const text = preserve(locked, source, [
+    // Keep the deployed supersession form, waiver gates, offer rendering
+    // and session cleanup. Take the entire picker and schedule handlers so
+    // every helper used by the new controls ships in this same script.
+    const assignment = '  // This action never unlocks the ordinary editor.';
+    const external = '  // Only the authenticated preview can set installment amounts';
+    const prepare = "  el('lifecycle-prepare-agreement').addEventListener(";
+    const refresh = '    renderOptions();\n  }\n  async function load(){';
+    let text = preserve(locked, source, [
+      ['  let countryPreview=', '    enrollmentStatus=foundation='],
       ['  function planText(', '  // Preview data can populate', '  function foundationsTerms('],
-      ['  function renderPlanDetail()', '  function renderOptions()'],
+      ['  function appendProgramDetails(', '  function renderOptions()'],
+      ['  function canRecordExternal()', '  function nextStep()'],
       ['    const saved=state.enrollment_plan', '\n    const payment='],
+      [refresh, assignment, '    configureSigningAction();', external],
+      [external, prepare],
+      ["  document.addEventListener('ra:contact-opened'", "  document.addEventListener('ra:client-foundation-loaded'"],
     ]);
+    text = replace(text, "    if(state.terms_locked)values.Terms='Locked';", "    showSigningBalance(values);\n    if(state.terms_locked)values.Terms='Locked';");
+    text = replace(text, '  function nextStep(){', '  function nextStep(){\n' +
+      section(source, '    if(state.staff_finance_review)return ', '    if(state.signing_blocker)return '));
+    text = replace(text, '  async function load(){', '  async function load(){\n    clearReplacement();');
     return replace(text, "Plan:saved?.display_name||state.plan_code||'Not selected',Market:", 'Plan:planName,Market:');
   }],
   ['portal/portal-agreements.js', (source, locked) => {

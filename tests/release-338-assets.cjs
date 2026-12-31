@@ -19,6 +19,27 @@ function temporary(t) {
   return folder;
 }
 
+test('invoice actions resolve to private Netlify handlers and the portal ships only browser modules', () => {
+  const manifest = read('netlify.toml');
+  assert.match(manifest, /\[functions\]\s+directory = "netlify\/functions"\s+node_bundler = "esbuild"/);
+  assert.match(manifest, /\[context\.deploy-preview\.functions\]\s+directory = "scripts\/staging\/library-preview\/empty"/);
+  const paths = reviewedPaths();
+  for (const file of ['portal/portal-invoices.js', 'portal/portal-client-lifecycle.js', 'portal/portal-permissions.js', 'portal/portal-enrollment-adjustments.js']) {
+    assert.ok(paths.includes(file), file);
+    assert.ok(require('../config/public-files.json').includes(file), file);
+  }
+  assert.ok(!paths.some(file => /^(?:netlify|supabase)\//.test(file)));
+  // Import the actual handler graph without invoking any providers or workers.
+  const api = require('../netlify/functions/payments.mts');
+  const worker = require('../netlify/functions/payment-worker.mts');
+  const webhook = require('../netlify/functions/nmi-payment-webhook.mts');
+  for (const entry of [api, worker, webhook]) assert.equal(typeof entry.default, 'function');
+  assert.equal(webhook.config.path, '/api/payments/nmi-webhook');
+  const calls = new Set([...read('portal/portal-invoices.js').matchAll(/['"](staff-[a-z-]+)['"]/g)].map(m => m[1]));
+  for (const action of ['staff-invoice-create', 'staff-invoice-list', 'staff-invoice-send']) assert.ok(calls.has(action), action);
+  for (const action of calls) assert.ok(api.config.path.includes('/api/payments/' + action), action);
+});
+
 test('the allowlist covers the original 84 changed static assets, with Option B counted separately', () => {
   const nutrition = [
     ...release.meal_capture, ...(release.nutrition_logging || []), ...(release.advisor_nutrition || []),
@@ -60,7 +81,9 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js', 'member/password-reset.html']);
   assert.deepEqual(release.homepage_hero, ['index.html', 'css/hero54.css', 'css/header-glass.css', 'js/app.js']);
   for (const file of release.homepage_hero) assert.ok(paths.includes(file), file);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 2 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 5 + 2 + 1 + 4 + 1);
+  assert.deepEqual(release.enrollment_entry, ['portal/portal-permissions.js', 'portal/portal-enrollment-adjustments.js']);
+  assert.ok(paths.includes('portal/portal-permissions.js'));
+  assert.equal(new Set(paths).size, 2 + 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 2 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 5 + 2 + 1 + 4 + 1);
   for (const file of release.foundations_pricing) {
     assert.ok(require('../config/public-files.json').includes(file), file);
     assert.ok(paths.includes(file), file);
@@ -193,6 +216,12 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       .replace(/    const billing = window.RVAFoundationsPricing[\s\S]*?(?=    el\("client-assigned-coach"\))/,
         '    el("client-billing-summary").textContent = "old summary";\n'),
     'portal/portal-client-lifecycle.js': read('portal/portal-client-lifecycle.js')
+      .replace(/    accountInvite.hidden=!canInviteSignedAccount\(\);[\s\S]*?(?=    renderOptions\(\);)/, '')
+      .replace('  // Only the authenticated preview', '  // This action never unlocks the ordinary editor.\n  function clearReplacement(){}\n  // Only the authenticated preview')
+      .replace(/  const retryEnrollment=[\s\S]*?(?=  function reset\(\))/, '')
+      .replace(/  function requiresSchedule\([\s\S]*?(?=  function renderPlanDetail\(\))/, '')
+      .replace(/  function externalRequest\([\s\S]*?(?=  async function previewExternal\(\))/, '')
+      .replace(/  \/\/ Signed enrollment account invitation[\s\S]*?(?=  el\('lifecycle-prepare-agreement'\).addEventListener)/, '')
       .replace(/  function foundationsTerms\([\s\S]*?(?=  function planText\()/, '')
       .replace(/    const saved=state.enrollment_plan[\s\S]*?(?=\n    const payment=)/, '    const saved=state.enrollment_plan;')
       .replace('Plan:planName,Market:', "Plan:saved?.display_name||state.plan_code||'Not selected',Market:"),
@@ -208,6 +237,8 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     'portal/portal.js': '// Locked staff session logic',
     'portal/portal-people.js': '// Locked CRM logic',
     'portal/index.html': read('portal/index.html')
+      .replace(/<section id="enrollment-adjustments"[\s\S]*?<\/section>/, '')
+      .replace(/<script defer src="portal-enrollment-adjustments\.js[^"]+"><\/script>/, '')
       .replace('  <script defer src="portal-member-recovery.js?v=1"></script>\n', '')
       .replace(/\/css\/review-standard\.css\?v=\d+/, '/portal/portal-coach-workspace.css?v=1')
       .replace('<section id="client-starting-score"', '<section id="coach-record-actions"')
@@ -314,8 +345,13 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   const invoice = 'portal/portal-invoices.js';
   assert.notEqual(output(invoice), inputs[invoice]);
   assert.equal(output(invoice), read(invoice));
+  assert.match(output(invoice), /'invoice-record-signing-receipt'/);
+  assert.match(output(invoice), /portal\.authClient\.rpc\('record_intensive_terminal_receipt',/);
   const shell = output('portal/index.html');
-  assert.equal(shell.split('src="portal-invoices.js?v=cad-terms-1"').length, 2);
+  assert.equal(shell.split('src="portal-invoices.js?v=cad-terms-1-enrollment-20261231"').length, 2);
+  assert.equal(shell.split('src="portal-enrollment-adjustments.js?v=20261231-1"').length, 2);
+  assert.equal(shell.split('id="enrollment-adjustments"').length, 2);
+  assert.equal(output('portal/portal-enrollment-adjustments.js'), read('portal/portal-enrollment-adjustments.js'));
   assert.ok(shell.indexOf('src="/js/foundations-pricing.js') >= 0 &&
     shell.indexOf('src="/js/foundations-pricing.js') < shell.indexOf('src="portal-invoices.js'));
   assert.doesNotMatch(output(invoice), /\$\s*89\b|\b8900\b/);
@@ -446,7 +482,16 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     assert.match(agreements, /addAgreementView\(item,actions,row,false\)/);
     assert.match(output('portal/index.html'), /portal-agreements\.js\?v=[\w-]+-view-1"/);
     assert.match(output('portal/portal-agreements.js'), /prefillFoundations\(intent,agreementBillingInterval\)/);
-    assert.match(output('portal/portal-client-lifecycle.js'), /Plan:planName,Market:/);
+    const lifecycle = output('portal/portal-client-lifecycle.js');
+    assert.match(lifecycle, /Plan:planName,Market:/);
+    assert.match(lifecycle, /async function load\(\)\{\s*clearReplacement\(\);/);
+    for (const item of ['const retryEnrollment=', 'function requiresSchedule(', 'function externalRequest(',
+      'issue_signed_account_invitation', 'enroll_with_external_schedule', 'contactUser=portal.currentUserId()']) {
+      assert.equal(lifecycle.split(item).length, 2, item);
+    }
+    assert.match(output('portal/index.html'), /portal-client-lifecycle\.js\?v=[\w-]+-enrollment-20261231"/);
+    assert.match(output('portal/index.html'), /portal-permissions\.js\?v=[\w-]+-enrollment-20261231"/);
+    assert.equal(output('portal/portal-permissions.js'), read('portal/portal-permissions.js'));
     assert.match(output('portal/portal-client-foundation.js'), /summary\(membership\)/);
     assert.match(output('enroll.html'), /holistic_foundations_3_month">\$267 for 3 months paid up front/);
     assert.doesNotMatch(output('enroll.html'), /\$89|\$79|\$69/);

@@ -222,6 +222,7 @@
     "member/program-library/route.js"
   ],
   "coaching_checkout": ["pay/coaching/index.html", "pay/coaching/membership.js"],
+  "enrollment_entry": ["portal/portal-permissions.js", "portal/portal-enrollment-adjustments.js"],
   "enrollment_invoice": ["portal/portal-invoices.js"],
   "nmi_only": [
     "journey/index.html",

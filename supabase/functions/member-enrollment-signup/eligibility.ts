@@ -18,7 +18,15 @@ export async function eligible(db: SupabaseClient, email: string, tokenHash: str
   const link = await db.from('journey_access_links').select('contact_id,journey_id,created_at')
     .eq('token_hash', tokenHash).eq('active', true).gt('expires_at', new Date().toISOString()).maybeSingle();
   if (link.error) throw Error('Invitation unavailable');
-  if (!link.data) return false;
+  if (!link.data) {
+    // An account-only invitation is bound to a signed activation. It has no
+    // journey link or authority to create, replace or sign an agreement.
+    const account = await db.rpc('signed_account_signup_available', {
+      p_token_hash: tokenHash, p_email: email,
+    });
+    if (account.error) throw Error('Invitation unavailable');
+    return account.data === true;
+  }
   const { contact_id, journey_id, created_at } = link.data;
   const [contact, access, delivery] = await Promise.all([
     db.from('contacts').select('email').eq('id', contact_id).maybeSingle(),

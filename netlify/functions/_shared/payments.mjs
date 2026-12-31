@@ -4,7 +4,7 @@ import {deliverPaymentReceipt} from './payment-receipts.mjs';
 import {gateway, gatewayName, rejectGatewayOverrides, requireEnrollmentNmi} from './payment-gateway.mjs';
 import {validNmiToken} from './nmi.mjs';
 import {recordNmiOutcome} from './nmi-outcomes.mjs';
-import {handleInvoiceAction} from './payment-invoices.mjs';
+import {handleInvoiceAction, requireIntensiveNmi} from './payment-invoices.mjs';
 import {paymentEnvironment,paymentMode,paymentRpc,sandboxRecipient as checkSandboxRecipient} from './payment-rpc.mjs';
 import {PaymentError,hash,newToken,tokenHash,validatePlan} from './payment-domain.mjs';
 const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex'}});
@@ -43,6 +43,14 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
   const checkoutInput={...input,provider_mode:mode,consent_version:'payments-v1',recurring_consent:body.recurring_consent===true};
   if(paymentOption!==undefined)checkoutInput.enrollment_payment_option=paymentOption;
   const context=await nmiCheckout('context',checkoutInput);
+  const intensive=context.intensive_signing===true;
+  if(intensive){
+   requireIntensiveNmi(env,context.currency);
+   if(context.product!=='custom'||context.plan!=='one_time'||context.country!=='CA'||!['US','CA'].includes(context.payer_country)||
+      !Number.isSafeInteger(context.amount_cents)||context.amount_cents<=0||context.amount_cents>2_000_000_000){
+    throw new PaymentError('plan_not_available',409);
+   }
+  }
   const recurring=context.product==='program_plan'&&context.plan==='monthly';
   if(context.product==='program_plan'){
    requireEnrollmentNmi(env,context.currency);
@@ -67,8 +75,9 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
    return quotedOption?{...form,enrollment_payment_option:quotedOption,initial_amount_cents:context.amount_cents}:form;
   }
 
-  const {attempt,description,payer_email,country,region,product:claimedProduct,plan:claimedPlan,enrollment_payment_option:claimedOption}=await nmiCheckout('claim',checkoutInput);
-  if(liveEnrollment&&(claimedProduct!==context.product||claimedPlan!==context.plan||region!==context.region||
+  const {attempt,description,payer_email,country,region,payer_country,product:claimedProduct,plan:claimedPlan,enrollment_payment_option:claimedOption}=await nmiCheckout('claim',checkoutInput);
+  if(intensive&&payer_country!==context.payer_country)throw new PaymentError('payment_processing',409);
+  if((liveEnrollment||intensive)&&(claimedProduct!==context.product||claimedPlan!==context.plan||region!==context.region||
     attempt.provider_mode!==mode||attempt.currency!==context.currency||
     attempt.amount_cents!==context.amount_cents||country!==context.country||payer_email!==context.payer_email)){
    throw new PaymentError('payment_processing',409);
@@ -78,7 +87,7 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
   }
   const outcome=await recordNmiOutcome(nmiCommand,attempt,()=>provider.sale({
    reference:attempt.reference,amountCents:attempt.amount_cents,currency:attempt.currency,
-   paymentToken:body.payment_token,description,email:payer_email,billing:{country,state:region},saveCard:recurring,
+   paymentToken:body.payment_token,description,email:payer_email,billing:{country:intensive?payer_country:country,state:region},saveCard:recurring,
   }));
   return {...await nmiSummary(input),payment_outcome:outcome.status};
  }

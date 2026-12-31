@@ -1,3 +1,7 @@
+## Enrollment collection and staff adjustments | December 31, 2026 | Draft
+
+The [release checklist and proof record](docs/engineering/enrollment-collection.md) cover Intensive signing invoices, external receipts, enrollment creation checks, activation and audited manual adjustments. [Contact enrollment entry](docs/engineering/contact-enrollment-entry.md) covers the two permission timing bugs. The [notification guide](docs/engineering/notification-dispatch.md) covers private account invitations and automatic member email. Hosted TEST became unreachable after an initial rollback proof. The remaining hosted walks and isolated timer cleanup are release blockers. No production release or queue activation is included.
+
 ## Coach nutrition tools and the member Diary | December 30, 2026
 
 Assigned coaches can set targets, plan meals and choose which nutrients appear first in a client's Diary. Members can log water, a meal, a food or a supplement from the top of the page. Each meal has a plus button for recipes. Recipes with measured ingredients also let members add the ingredients separately.

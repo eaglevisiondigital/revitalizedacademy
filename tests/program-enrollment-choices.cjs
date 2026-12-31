@@ -30,7 +30,7 @@ function drawer(t) {
     ['holistic_foundations_3_month', 'Holistic Foundations 3-Month Commitment', 26700, 3],
     [annual, 'Established Member Annual', 94800, 12]
   ].map(([plan_code, display_name, amount_cents, months]) => ({
-    program_code: hf, plan_code, display_name, amount_cents, currency: 'CAD',
+    program_code: hf, plan_code, display_name, amount_cents, currency: 'CAD', checkout_state: 'sandbox_ready',
     billing_cadence: months === 12 ? 'annual' : 'monthly', minimum_commitment_months: months,
     minimum_contract_amount_cents: plan_code === monthly ? 29700 : null,
     eligibility: months === 12 ? {eligible: false, reason: 'Six qualifying months required'} : {eligible: true}
@@ -85,6 +85,24 @@ function drawer(t) {
     summary: () => Object.fromEntries([...el('state').querySelectorAll('div')].map(row =>
       [row.querySelector('dt').textContent, row.querySelector('dd').textContent]))};
 }
+
+test('Signed Intensive opens only its signing invoice and displays the outstanding obligation after credit', async t => {
+  const {record,open,el,payments,summary}=drawer(t);
+  Object.assign(record,{program_code:'total-wellness-12',activation_id:'TEST',agreement_status:'signed',
+    currency:'USD',amount_cents:3000000,enrollment_created:true,agreement_mapping_ready:true,
+    payment_status:'pending',enrollment_plan:{catalog_only:true,catalog_cents:3000000,currency:'USD'}});
+  let opened;
+  el('request-payment').ownerDocument.addEventListener('ra:lifecycle-invoice-requested',e=>{opened=e.detail;});
+  await open();
+  el('request-payment').click();
+  assert.equal(opened.activationId,'TEST');
+  assert.equal(payments.length,0);
+  Object.assign(record,{signing_credit_cents:1000000,signing_payment_state:'partially_paid',
+    payment_satisfied:true,payment_status:'partially_paid',balance_cents:2000000});
+  await open();
+  assert.match(summary().Payment,/10,000.*20,000.*still owed/);
+  assert.equal(el('request-payment').disabled,true);
+});
 
 test('Country selection previews the catalog without changing the client, assigning a plan or granting annual eligibility', async t => {
   const {open, replies, options, el, select, calls, summary} = drawer(t);
@@ -152,7 +170,8 @@ test('Explicit Save Country reloads eligible choices and rechecks the selected p
   assert.equal(el('program').value, 'cohort');
   assert.equal(el('plan').value, 'catalog:cohort:one_time');
   assert.match(el('plan-detail').textContent, /1234\.00/);
-  assert.equal(el('save-enrollment').disabled, false);
+  assert.match(el('plan-detail').textContent, /Enrollment blocked for CAD/);
+  assert.equal(el('save-enrollment').disabled, true);
   assert.equal(calls(saveRpc).length, 0);
 });
 
@@ -218,7 +237,7 @@ test('Missing CRM or finance permission leaves country correction or the whole e
   assert.equal(calls(optionsRpc).length, 1);
 });
 
-test('Program changes clear stale choices and all four catalog programs save and reopen without billing actions', async t => {
+test('Program changes clear stale choices and block all four unpriced or unqualified catalog assignments', async t => {
   const {open, el, select, calls, options, summary, payments} = drawer(t);
   await open();
   el('choose-program').click();
@@ -236,20 +255,16 @@ test('Program changes clear stale choices and all four catalog programs save and
     el('enrollment-form').requestSubmit();
     assert.equal(calls(saveRpc).length, count);
     select('plan', plan.plan_code);
-    assert.match(el('plan-detail').textContent, /Catalog assignment only/);
-    el('save-enrollment').click();
+    assert.match(el('plan-detail').textContent, /Enrollment blocked for CAD/);
+    assert.equal(el('save-enrollment').disabled, true);
+    el('enrollment-form').requestSubmit();
     await tick();
-    assert.deepEqual(calls(saveRpc).at(-1), {name: saveRpc, p_contact_id: 'TEST client', p_plan_code: plan.plan_code});
-    assert.equal(summary().Plan, plan.display_name);
-    assert.equal(summary().Billing, plan.catalog_cents ? '$' + (plan.catalog_cents / 100).toFixed(2) : 'Price discussed with coach');
-    assert.equal(summary().Payment, 'Not configured');
+    assert.equal(calls(saveRpc).length, 0);
+    assert.equal(summary().Enrollment, 'Not started');
     assert.equal(el('prepare-agreement').disabled, true);
     assert.equal(el('request-payment').disabled, true);
-    el('choose-program').click();
-    assert.equal(el('program').value, plan.program_code);
-    assert.equal(el('plan').value, plan.plan_code);
   }
-  assert.equal(calls(stateRpc).length, 5);
+  assert.equal(calls(stateRpc).length, 1);
   assert.equal(payments.length, 0);
 });
 
@@ -297,7 +312,7 @@ for (const currency of ['CAD','USD']) test(currency + ' Foundations picker, deta
   ];
   options.market_code = currency === 'CAD' ? 'CA' : 'US';
   options.plans = [...tiers].reverse().map(([plan_code, months, amount_cents]) => ({
-    program_code: hf, plan_code, amount_cents, currency, eligibility: {eligible: true},
+    program_code: hf, plan_code, amount_cents, currency, checkout_state: 'live_ready', eligibility: {eligible: true},
     billing_cadence: 'monthly', billing_interval_months: months,
     display_name: '$89/month', description: '$267/month or $20/week'
   }));
@@ -362,6 +377,9 @@ test('A partial annual override reason cannot block another plan or carry over t
   select('program', 'cohort');
   assert.equal(el('override-reason').value, '');
   select('plan', 'catalog:cohort:one_time');
+  assert.equal(el('save-enrollment').disabled, true);
+  select('program', hf);
+  select('plan', monthly);
   el('save-enrollment').click();
   await tick();
   assert.equal(calls(saveRpc).length, 1);
@@ -790,4 +808,147 @@ test('Action Center opens only the same client’s enrollment picker and never w
   el('activation-save').click();
   assert.match(el('activation-status-message').textContent,/record changed/);
   assert.equal(clicks,1);
+});
+
+test('A fixed catalog amount saves only together with the server-previewed external schedule', async t => {
+  const f=drawer(t);
+  const {open, options, replies, el, select, calls, record, summary}=f;
+  const plan=options.plans.find(p=>p.program_code==='six');
+  Object.assign(plan,{billing_cadence:'one_time',catalog_cents:900000,currency:'CAD',plan_code:'catalog:six:one_time'});
+  const save='enroll_with_external_schedule';
+  replies[save]=({p_preview})=>p_preview?{data:paidPlan()}:{data:Object.assign(record,{
+    enrollment_created:true,activation_id:'TEST atomic',currency:'CAD',market_code:'CA',program_code:'six',
+    program_name:'TEST intensive',enrollment_plan:plan,external_payment:paidPlan()
+  })};
+  await open();
+  el('choose-program').click();
+  select('program','six');
+  select('plan',plan.plan_code);
+  assert.match(el('plan-detail').textContent,/payment schedule/);
+  el('save-enrollment').click();
+  assert.equal(el('external-form').hidden,false);
+  assert.equal(calls(saveRpc).length,0);
+  el('cancel-external').click();
+  assert.equal(el('enrollment-form').hidden,false);
+  el('save-enrollment').click();
+  select('deposit','3000');
+  setBalance(f);
+  await tick();
+  assert.equal(calls(save)[0].p_preview,true);
+  assert.equal(calls(save)[0].p_schedule.currency,'CAD');
+  assert.equal(el('save-external').disabled,false);
+  el('save-external').click();
+  await tick();
+  assert.equal(calls(save).length,2);
+  assert.equal(calls(save)[1].p_preview,false);
+  assert.equal(calls(saveRpc).length,0);
+  assert.equal(summary().Enrollment,'Saved');
+  assert.equal(el('request-payment').disabled,true);
+});
+
+// Exercise the real permission and Action Center handlers together with the
+// drawer. Do not pre-enable permissions or substitute a click-counting stub.
+async function enrollmentEntry(t, late) {
+  const {window} = new JSDOM(readFileSync('portal/index.html', 'utf8'), {runScripts:'outside-only'});
+  t.after(() => {emit('ra:staff-access-reset'); window.close();});
+  const doc = window.document, el = id => doc.getElementById(id);
+  const emit = (type, detail) => doc.dispatchEvent(new window.CustomEvent(type, {detail}));
+  const contactId = 'TEST contact';
+  const tables = {
+    admin_contact_journey_summary: {journey_id:'journey', contact_id:contactId, current_step_key:'payment_agreement', journey_key:'direct_membership'},
+    contact_journey_steps: {id:'step', journey_id:'journey', step_key:'payment_agreement'},
+    journey_action_templates: [], journey_step_actions: []
+  };
+  const grants = ['finance.manage','finance.view','crm.view','crm.manage'].map(permission_key => ({permission_key, allowed:true}));
+  const calls = [];
+  let grant;
+  const permissions = new Promise(resolve => {grant=resolve;});
+  const db = {
+    auth: {onAuthStateChange() {}},
+    from(table) {
+      if (table==='my_staff_permissions_view') return {select: () => permissions};
+      const result = {data:tables[table] ?? null};
+      const q = {then:resolve=>resolve(result), maybeSingle:async()=>result};
+      for (const method of ['select','eq','in','order','limit']) q[method]=()=>q;
+      return q;
+    },
+    async rpc(name, args) {
+      calls.push({name,...args});
+      assert.equal(args.p_contact_id,contactId);
+      if (name===stateRpc) return {data:{enrollment_created:false,terms_locked:false}};
+      assert.equal(name,optionsRpc);
+      return {data:{market_code:'CA',programs:[{program_code:hf,name:'Holistic Foundations'}],plans:[]}};
+    }
+  };
+  window.RA_PORTAL = {
+    authClient:db, currentUserId:()=> 'TEST Owner', currentStaffRole:()=> 'owner',
+    staffDirectory:()=>[], titleCase:value=>value, captureStaffSession:()=>({userId:'TEST Owner'}),
+    createAuthenticatedTaskGuard:()=>({begin:()=>({session:{userId:'TEST Owner'}}),current:()=>true,cancel(){}})
+  };
+  el('client-lifecycle-section').scrollIntoView=()=>{};
+  for (const file of ['js/foundations-pricing.js','portal/portal-action-center.js','portal/portal-permissions.js','portal/portal-client-lifecycle.js']) {
+    window.eval(readFileSync(file,'utf8'));
+  }
+  el('contact-content').classList.remove('hidden');
+  const open=()=>emit('ra:contact-opened',{contactId,contact:{id:contactId},enrollmentStatus:null});
+  emit('ra:staff-session-ready');
+  if (late) open();
+  assert.deepEqual(calls,[]);
+  grant({data:grants});
+  await tick();
+  if (!late) open();
+  await tick();
+  return {window,el,emit,open,grants,calls};
+}
+
+test('Program & Next Steps survives the contact opening before the authorized staff permission response', async t => {
+  const {el,calls,window}=await enrollmentEntry(t,true);
+  assert.equal(el('client-lifecycle-section').hidden,false);
+  el('lifecycle-choose-program').click();
+  assert.equal(el('lifecycle-enrollment-form').hidden,false);
+  assert.equal(window.document.activeElement.id,'lifecycle-program');
+  assert.deepEqual(calls.map(c=>c.name),[stateRpc,optionsRpc]);
+});
+
+test('Open Client Enrollment becomes visible after the initial permission check and opens the same contact picker', async t => {
+  const {el,calls,window,grants,emit}=await enrollmentEntry(t,false);
+  el('journey-action-center').click();
+  await tick();
+  assert.equal(el('activation-save').textContent,'Open Client Enrollment');
+  assert.equal(el('action-center-activation').classList.contains('hidden'),false);
+  assert.equal(el('action-center-operational').classList.contains('permission-hidden'),false);
+  assert.equal(el('action-center-operational').hasAttribute('aria-hidden'),false);
+  el('activation-save').click();
+  assert.equal(el('journey-action-modal').classList.contains('hidden'),true);
+  assert.equal(el('lifecycle-enrollment-form').hidden,false);
+  assert.equal(window.document.activeElement.id,'lifecycle-program');
+  grants.forEach(g=>{g.allowed=false;});
+  emit('ra:permissions-refresh');
+  await tick();
+  assert.equal(el('action-center-operational').classList.contains('permission-hidden'),true);
+  assert.equal(el('client-lifecycle-section').hidden,true);
+  assert.deepEqual(calls.map(c=>c.name),[stateRpc,optionsRpc]);
+});
+
+test('Late permissions cannot reopen a closed contact and a failed read can be retried without saving', async t => {
+  const {open,denied,emit,el,replies,calls,options}=drawer(t);
+  denied.add('finance.manage');
+  await open('TEST closed');
+  emit('ra:contact-closed');
+  denied.clear();
+  emit('ra:permissions-loaded');
+  await tick();
+  assert.equal(calls(stateRpc).length,0);
+  assert.equal(el('choose-program').closest('section').hidden,true);
+  replies[optionsRpc]=()=>({error:{message:'Temporary catalog failure'}});
+  await open('TEST current');
+  assert.equal(el('retry').hidden,false);
+  assert.equal(el('choose-program').disabled,true);
+  replies[optionsRpc]=()=>({data:options});
+  el('retry').click();
+  await tick();
+  assert.equal(el('retry').hidden,true);
+  assert.equal(el('enrollment-form').hidden,false);
+  assert.deepEqual(calls(optionsRpc).map(call=>call.p_contact_id),['TEST current','TEST current']);
+  assert.equal(calls(saveRpc).length,0);
 });
