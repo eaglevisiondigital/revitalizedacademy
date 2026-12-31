@@ -196,6 +196,9 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       .replace(/    const saved=state.enrollment_plan[\s\S]*?(?=\n    const payment=)/, '    const saved=state.enrollment_plan;')
       .replace('Plan:planName,Market:', "Plan:saved?.display_name||state.plan_code||'Not selected',Market:"),
     'portal/portal-agreements.js': read('portal/portal-agreements.js')
+      .replace(/  let reader=null;[\s\S]*?(?=  function renderLibrary)/, '')
+      .replace(/      addAgreementView.*\n/g, '')
+      .replace('meta.textContent=instanceDetails(row);', 'meta.textContent=row.template_version;')
       .replace(/  function prefillFoundations\([\s\S]*?(?=  async function prefillClientContract\()/, '')
       .replace('if(prefillFoundations(intent))return;', 'const agreementBillingInterval=intent.offer_billing_interval_months;'),
     'journey/index.html': read('journey/index.html').replace('  <script defer src="/js/roadmap-copy.js?v=20261228"></script>\n', ''),
@@ -408,6 +411,12 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       const scripts = [...output(page).matchAll(/<script defer src="([^"?]+)/g)].map(m => m[1]);
       assert.equal(scripts[0], '/js/foundations-pricing.js', page);
     }
+    const agreements = output('portal/portal-agreements.js');
+    assert.match(agreements, /meta.textContent=instanceDetails\(row\)/);
+    assert.match(agreements, /function instanceText\(row\)/);
+    assert.match(agreements, /addAgreementView\(item,actions,row,true\)/);
+    assert.match(agreements, /addAgreementView\(item,actions,row,false\)/);
+    assert.match(output('portal/index.html'), /portal-agreements\.js\?v=[\w-]+-view-1"/);
     assert.match(output('portal/portal-agreements.js'), /prefillFoundations\(intent,agreementBillingInterval\)/);
     assert.match(output('portal/portal-client-lifecycle.js'), /Plan:planName,Market:/);
     assert.match(output('portal/portal-client-foundation.js'), /summary\(membership\)/);

@@ -19,7 +19,7 @@ const script=read(path.join(root,'portal/portal-agreements.js'));
       await page.evaluate(()=>{
         document.body.replaceChildren(document.getElementById('agreement-library-panel'),document.getElementById('agreement-template-modal'),document.getElementById('client-agreement-assign-modal'),document.getElementById('client-agreements-section'));
         window.calls=[];
-        const tables={agreement_templates:[],program_agreement_requirements:[],admin_client_agreements:[{status:'signed'}],program_catalog:[]};
+        const tables=window.fixtures={agreement_templates:[],program_agreement_requirements:[],admin_client_agreements:[{status:'signed'}],program_catalog:[]};
         const db={
           from(table){
             const query={};for(const method of ['select','eq','order','limit'])query[method]=()=>query;
@@ -41,7 +41,7 @@ const script=read(path.join(root,'portal/portal-agreements.js'));
             throw Error('unexpected rpc');
           }
         };
-        window.RA_PORTAL={authClient:db,currentUserId:()=> 'owner',currentStaffRole:()=> 'owner',hasPermission:()=>true,titleCase:v=>v,showStatus:(n,v)=>{n.textContent=v;}};
+        window.RA_PORTAL={authClient:db,currentUserId:()=> 'owner',currentStaffRole:()=> 'owner',hasPermission:()=>true,titleCase:v=>v,formatDate:v=>new Date(v).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}),showStatus:(n,v)=>{n.textContent=v;}};
       });
       await page.addScriptTag({content:script});
       await page.evaluate(()=>document.dispatchEvent(new Event('ra:permissions-loaded')));
@@ -56,9 +56,46 @@ const script=read(path.join(root,'portal/portal-agreements.js'));
       assert.ok(size[0]<=size[1]+1,'modal '+size);
       await field('confirm').check();await field('submit').click();await field('modal').waitFor({state:'hidden'});
       assert.match(await page.locator('#agreement-library-list').innerText(),/Synthetic plan · CAD/);
+      const dialog=page.getByRole('dialog');
+      await page.locator('.agreement-template-item').first().getByText('View').click();
+      assert.match(await dialog.innerText(),/published · v2/i);
+      assert.match(await dialog.innerText(),/\{\{client_name\}\}/);
+      await page.keyboard.press('Escape');
+      await page.locator('.agreement-template-copy strong').first().click();
+      await dialog.getByText('Close').click();
+      await page.evaluate(()=>{
+        const contract={contact_id:'test',agreement_template_id:'2',agreement_name:'USD contract',
+          template_version:'MK7-USD',document_type:'client_contract',status:'sent',
+          created_at:'2026-12-10T12:00:00Z',sent_at:'2026-12-30T12:00:00Z',
+          rendered_content_text:'Original <b>USD</b>\n'+('Terms '.repeat(2000))+'End',
+          signature_count:1,required_client_signatures:2};
+        fixtures.admin_client_agreements=[contract,
+          {...contract,agreement_name:'CAD contract',template_version:'MK7-CAD',sent_at:null,
+            status:'signed',signed_at:'2026-12-31T12:00:00Z',signature_count:2,rendered_content_text:'CAD snapshot'},
+          {...contract,rendered_content_text:null}];
+        RA_PORTAL.hasPermission=p=>p==='finance.view';
+        document.dispatchEvent(new CustomEvent('ra:contact-opened',{detail:{contact:{id:'test'},contactId:'test'}}));
+      });
+      const rows=page.locator('.client-agreement-item');
+      await rows.first().locator('strong').click();
+      assert.match(await rows.first().innerText(),/Sent Dec 30, 2026/);
+      assert.doesNotMatch(await rows.first().innerText(),/Dec 10|Resend|Waive/);
+      assert.match(await dialog.innerText(),/sent · vMK7-USD · Sent Dec 30, 2026 · 1 of 2 client signatures/i);
+      assert.equal(await dialog.locator('div').textContent(),'Original <b>USD</b>\n'+('Terms '.repeat(2000))+'End');
+      assert.equal(await dialog.locator('b').count(),0);
+      assert.ok(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+      await dialog.getByText('Close').click();
+      await rows.nth(1).getByText('View').click();
+      assert.match(await dialog.innerText(),/No email send recorded · Signed Dec 31, 2026 · 2 of 2/);
+      assert.match(await dialog.innerText(),/CAD snapshot/);
+      await page.keyboard.press('Escape');
+      await rows.last().getByText('View').click();
+      assert.match(await dialog.innerText(),/unavailable/);
+      await page.evaluate(()=>document.dispatchEvent(new Event('ra:permissions-reset')));
+      assert.equal(await dialog.count(),0);
       assert.deepEqual(await page.evaluate(()=>calls),['staff_draft_agreement','staff_draft_agreement','staff_agreement_plans','staff_attach_agreement']);
       assert.deepEqual(errors,[]);
-      console.log(width,'create, revise, review, attach, library reload, no dialog overflow and no errors PASS');
+      console.log(width,'create, revise, review, attach, library and instance readers, no dialog overflow and no errors PASS');
       await page.close();
     }
   }finally{await browser.close();}
