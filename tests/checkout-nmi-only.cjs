@@ -158,3 +158,29 @@ test('the live Canadian link shows one exact election and suppresses legacy or a
     }
   }
 });
+
+for (const [state, issue, message] of [
+  ['failed', 'processing_error', /could not process/i],
+  ['failed', undefined, /could not process/i],
+  ['failed', 'decline', /card was declined/i],
+  ['review', 'decline', /requires review/i],
+  ['paid', 'decline', /payment received/i],
+]) test('checkout displays ' + state + ' with ' + (issue || 'unknown reason'), async t => {
+  const {window, element, calls} = await checkout(t, {
+    summary, begin: {gateway: 'nmi'}, complete: {
+      ...summary, status: state, payment_outcome: 'failed', payment_issue: issue,
+      schedule: [{...summary.schedule[0], status: state}],
+    },
+  });
+  let submit;
+  window.RVANmiCard.mount = async (_, config, callbacks) => {submit = callbacks.onToken; return () => {};};
+  element('consent').click();
+  element('payment-begin').click();
+  await tick();
+  await submit('single-use-fixture');
+  await tick();
+  assert.match(element('payment-status').textContent, message);
+  assert.equal(element('payment-begin').hidden, !(state === 'failed' && issue === 'decline'));
+  assert.equal(element('payment-card-entry').hidden, true);
+  assert.equal(calls.filter(path => path.endsWith('/complete')).length, 1);
+});

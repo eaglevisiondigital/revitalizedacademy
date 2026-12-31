@@ -35,5 +35,8 @@ export async function recordNmiOutcome(command, attempt, run) {
     provider_transaction_id: result.provider_transaction_id ?? null,
     vault_id: result.vault_id ?? null,
     failure_code: result.failure_code ?? null,
+    ...(result.status === 'failed' && result.gateway_diagnostics && {
+      gateway_diagnostics: result.gateway_diagnostics,
+    }),
   });
 }

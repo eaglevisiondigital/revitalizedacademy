@@ -1,8 +1,6 @@
 import {PaymentError} from './payment-domain.mjs';
-import {nmiGateway} from './nmi.mjs';
+import {elavonCadLiveProcessor, nmiGateway} from './nmi.mjs';
 import {paymentMode} from './payment-rpc.mjs';
-
-const elavonCadLiveProcessor = '8520429';
 
 export function rejectGatewayOverrides(body) {
   if (Object.keys(body).some(key => /^(?:p_)?(?:provider|gateway|merchant_route|route|processor)(?:_|$)/i.test(key))) {

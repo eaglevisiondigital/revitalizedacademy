@@ -2,7 +2,7 @@ import {checkCadIssue, checkCadEnrollment} from './production-billing.mjs';
 import {sendBillingEmail} from './billing-mail.mjs';
 import {deliverPaymentReceipt} from './payment-receipts.mjs';
 import {gateway, gatewayName, rejectGatewayOverrides, requireEnrollmentNmi} from './payment-gateway.mjs';
-import {validNmiToken} from './nmi.mjs';
+import {liveCadInvoiceRoute, validNmiToken} from './nmi.mjs';
 import {recordNmiOutcome} from './nmi-outcomes.mjs';
 import {handleInvoiceAction} from './payment-invoices.mjs';
 import {paymentEnvironment,paymentMode,paymentRpc,sandboxRecipient as checkSandboxRecipient} from './payment-rpc.mjs';
@@ -48,6 +48,11 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
    requireEnrollmentNmi(env,context.currency);
    if(recurring&&!checkoutInput.recurring_consent)throw new PaymentError('consent_required');
   }
+  const liveCadInvoice=mode==='live'&&context.product==='custom'&&context.plan==='one_time'&&context.currency==='CAD';
+  if(liveCadInvoice){
+   if(context.country!=='CA')throw new PaymentError('country_route_unavailable',409);
+   liveCadInvoiceRoute(env); // Reject a missing or conflicting binding before claiming the installment.
+  }
   const liveEnrollment=mode==='live'&&context.product==='program_plan'&&context.currency==='CAD';
   if(liveEnrollment){
    if(!input.actor_id||!context.payer_email||input.actor_email?.toLowerCase()!==context.payer_email.toLowerCase()){
@@ -68,6 +73,12 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
   }
 
   const {attempt,description,payer_email,country,region,product:claimedProduct,plan:claimedPlan,enrollment_payment_option:claimedOption}=await nmiCheckout('claim',checkoutInput);
+  const claimedCadInvoice=mode==='live'&&claimedProduct==='custom'&&claimedPlan==='one_time'&&attempt.currency==='CAD';
+  if((liveCadInvoice||claimedCadInvoice)&&(claimedProduct!==context.product||claimedPlan!==context.plan||
+    country!==context.country||attempt.provider_mode!==mode||attempt.currency!==context.currency||
+    attempt.amount_cents!==context.amount_cents||payer_email!==context.payer_email)){
+   throw new PaymentError('payment_processing',409);
+  }
   if(liveEnrollment&&(claimedProduct!==context.product||claimedPlan!==context.plan||region!==context.region||
     attempt.provider_mode!==mode||attempt.currency!==context.currency||
     attempt.amount_cents!==context.amount_cents||country!==context.country||payer_email!==context.payer_email)){
@@ -78,9 +89,13 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
   }
   const outcome=await recordNmiOutcome(nmiCommand,attempt,()=>provider.sale({
    reference:attempt.reference,amountCents:attempt.amount_cents,currency:attempt.currency,
+   hostedCheckout:true,liveCadInvoice,
    paymentToken:body.payment_token,description,email:payer_email,billing:{country,state:region},saveCard:recurring,
   }));
-  return {...await nmiSummary(input),payment_outcome:outcome.status};
+  const summary=await nmiSummary(input);
+  const declined=outcome.gateway_diagnostics?.response==='2'&&outcome.gateway_diagnostics.kind==='decline'&&/^nmi_2\d\d$/.test(outcome.failure_code);
+  return {...summary,payment_outcome:outcome.status,
+   ...(outcome.status==='failed'&&{payment_issue:declined?'decline':'processing_error'})};
  }
  async function reverseNmi(body,identity){
   const mode=paymentMode(env),purpose=body.purpose;

@@ -49,7 +49,7 @@
   subscription_processing:'Automatic payments are being set up.',
   active:'Automatic monthly payments are active.',
   attention:'Automatic payments require review. Contact ReVitalized Academy for help.',
-  payment_method_required:'Your payment was declined. Use another card for the amount due.',
+  payment_method_required:'A payment method is required. Use another card for the amount due.',
   cancelled:'Automatic payments stopped. The terms of your signed agreement still apply.',
  };
  function status(t){$('payment-status').textContent=t;}
@@ -192,7 +192,15 @@
    status(messages.plan_not_available);
    return;
   }
-  if(r.payment_outcome==='failed')status('Your card was declined. You can use another card.');
+  if(r.payment_outcome==='failed'&&r.status==='failed'){
+   if(r.payment_issue==='decline')status('Your card was declined. You can use another card.');
+   else {
+    status('We could not process this payment. Please contact ReVitalized Academy before trying again.');
+    $('payment-begin').hidden=$('payment-consent').hidden=$('payment-recurring-consent').hidden=true;
+    optionFieldset.hidden=true;
+    if(enrollmentMonthly)$('payment-recurring').textContent='';
+   }
+  }
   else if(firstPaymentConfirmed&&r.recurring_state==='active'&&r.status!=='review')status(billingInterval(r)===1?'Your first payment was received and automatic monthly payments are active.':'Your first payment was received and automatic payments are active.');
  }
  async function run(fn){
