@@ -22,3 +22,9 @@ The hosted TEST branch lacked the production signup function. Its delivery confi
 Run `node --test tests/agreement-sign-flow.cjs tests/production-client-lifecycle.cjs tests/member-password-recovery.cjs` with Node 24. The new coverage uses simulated provider, Auth and RPC responses through signature. The backend suite exercises actual PostgreSQL permissions and claims. A fully hosted confirmation and signing walk remains outstanding.
 
 The deployed signup function and OTP entry path were absent from main. Keep the Edge and browser changes together. The release builder preserves the locked account and payment logic. Before any separately authorized release, verify the packaged page on a nonproduction deployment with the matching Edge version and a controlled inbox. Do not use an older link after a resend.
+
+## Hosted TEST acceptance on 2026-12-31
+
+[Chrome walk and signature](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/52967331819/job/163994718156) passed at 985481dce3fbce5a45fb455f340f826120f51f89 on deploy 6b364eddb4d6c743168c8be6. The initial and resent links went to a Resend test sink. The isolated TEST confirmation mailbox accepted only the synthetic delivery and trusted only the designated CI run. The runner observed superseded and wrong-email refusals, then opened the confirmation, returned to review, signed out and signed back in with the signup password. It checked the exact synthetic text and agreement ID, submitted one signature, and observed Agreement Signed. A separate TEST database check confirmed the verified account, cleared claim and one accepted primary signature with the rendered hash at 12:53:01 UTC.
+
+The one-run job and temporary mailbox were removed after the walk. The retained preview check uses an unavailable invitation and no private data. The production package keeps the locked login and payment behavior outside the invitation handlers.
