@@ -11,7 +11,7 @@ const bindings={
   RVA_PAYMENTS_ORIGIN:origin,RVA_PAYMENTS_SUPABASE_URL:'https://voalfpxiyznnqfcqcymd.supabase.co',
   RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY:'role-fixture', RVA_PAYMENTS_SUPABASE_ANON_KEY:'public-fixture',
   RVA_NMI_LIVE_API_KEY:'api-fixture', RVA_NMI_LIVE_TOKENIZATION_KEY:'token-fixture',
-  RVA_NMI_LIVE_WEBHOOK_SIGNING_KEY:'signing-fixture', RVA_NMI_LIVE_CAD_PROCESSOR_ID:'8520429',
+  RVA_NMI_LIVE_MERCHANT_ID:'1373228', RVA_NMI_LIVE_WEBHOOK_SIGNING_KEY:'signing-fixture', RVA_NMI_LIVE_CAD_PROCESSOR_ID:'8520429',
 };
 const env=(overrides={})=>({get:k=>({...bindings,...overrides})[k]});
 const runtime={site:{id:bindings.SITE_ID},deploy:{context:'production',published:true}};
@@ -132,6 +132,7 @@ for(const row of terms)test('verified CAD agreement through first sale and saved
   assert.equal(submitted.length,1);
   assert.equal(submitted[0].amount,(row[1]/100).toFixed(2));
   assert.equal(submitted[0].currency,'CAD');
+  assert.equal(submitted[0].processor_id,'elavonemv');
   assert.equal(submitted[0].customer_vault,'add_customer');
   assert.equal(submitted[0].billing_method,'initial_recurring');
   assert.equal(recorded.length,1);

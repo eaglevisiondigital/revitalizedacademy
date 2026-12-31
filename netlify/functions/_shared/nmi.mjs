@@ -5,9 +5,9 @@ const endpoints = {
   live: 'https://secure.nmi.com/api/transact.php',
 };
 // The merchant profile lists a numeric instance and a distinct sale routing ID.
-// Keep the existing numeric setting for enrollment and reconciliation.
+// The instance is a binding check. CAD invoice and Foundations sales use the routing ID.
 export const elavonCadLiveProcessor = '8520429';
-export function liveCadInvoiceRoute(env) {
+export function liveCadSaleRoute(env) {
   if (env.get('RVA_PAYMENTS_MODE') !== 'live' ||
       env.get('RVA_NMI_LIVE_MERCHANT_ID') !== '1373228' ||
       env.get('RVA_NMI_LIVE_CAD_PROCESSOR_ID') !== elavonCadLiveProcessor) {
@@ -15,6 +15,7 @@ export function liveCadInvoiceRoute(env) {
   }
   return 'elavonemv';
 }
+export const liveCadInvoiceRoute = liveCadSaleRoute;
 
 // A 300 alone identifies no specific field. Retain only a bounded hint,
 // never the response body, card data, payment token or provider message.
@@ -157,6 +158,14 @@ export function nmiGateway(env, fetcher = fetch, {merchantTest = false} = {}) {
         currency,
         processor_id: processorId(currency),
       };
+      if (input.liveCadFoundations) {
+        if (mode !== 'live' || currency !== 'CAD' || billing?.country !== 'CA' ||
+            input.liveCadInvoice || input.hostedCheckout !== true || saveCard !== true ||
+            vaultId != null || initialTransactionId != null) {
+          throw new PaymentError('invalid_payment_method');
+        }
+        fields.processor_id = liveCadSaleRoute(env);
+      }
       if (input.liveCadInvoice) {
         if (currency !== 'CAD' || saveCard || vaultId != null || initialTransactionId != null) {
           throw new PaymentError('invalid_payment_method');

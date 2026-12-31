@@ -1,8 +1,8 @@
 import {createHmac} from 'node:crypto';
 import {PaymentError, tokenHash} from './payment-domain.mjs';
 import {sendBillingEmail} from './billing-mail.mjs';
-import {checkCadInvoiceTerms} from './production-billing.mjs';
-import {gateway, requireEnrollmentNmi} from './payment-gateway.mjs';
+import {checkCadInvoiceTerms, foundationsMode} from './production-billing.mjs';
+import {gateway} from './payment-gateway.mjs';
 import {paymentMode} from './payment-rpc.mjs';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -31,7 +31,7 @@ async function enrollmentDraft(body, env, origin, identity, rpc) {
   const activation = uuid(body.activation_id);
   const nonce = uuid(body.nonce);
   if (env.get('RVA_PAYMENT_GATEWAY') !== 'nmi') throw new PaymentError('provider_not_configured', 503);
-  const mode = requireEnrollmentNmi(env, 'CAD');
+  const mode = foundationsMode(env);
   const state = await rpc('production_client_enrollment_state', {p_contact_id: contact}, identity.jwt);
   if (state?.activation_id !== activation || state.plan_code !== body.plan_code ||
       state.currency !== 'CAD' || state.market_code !== 'CA' || state.program_code !== 'holistic-foundations' ||

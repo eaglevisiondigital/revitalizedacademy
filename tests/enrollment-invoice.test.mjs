@@ -18,7 +18,7 @@ function setup(t, [plan_code, amount_cents, billing_interval_months] = prices[0]
   const url = 'https://voalfpxiyznnqfcqcymd.supabase.co';
   const config = {
     RVA_PAYMENT_GATEWAY: 'nmi', RVA_PAYMENTS_ORIGIN: origin, RVA_PAYMENTS_SUPABASE_URL: url,
-    RVA_PAYMENTS_MODE: 'live', RVA_PAYMENTS_ENABLED: 'true', RVA_NMI_LIVE_CAD_PROCESSOR_ID: '8520429',
+    RVA_PAYMENTS_MODE: 'live', RVA_PAYMENTS_ENABLED: 'true', RVA_NMI_LIVE_CAD_PROCESSOR_ID: '8520429', RVA_NMI_LIVE_MERCHANT_ID: '1373228',
     RVA_PAYMENTS_SUPABASE_ANON_KEY: 'fixture-anon', RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY: 'fixture-service',
     RVA_NMI_LIVE_API_KEY: 'fixture', RVA_NMI_LIVE_TOKENIZATION_KEY: 'fixture', RVA_NMI_LIVE_WEBHOOK_SIGNING_KEY: 'fixture',
   };
