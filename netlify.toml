@@ -939,3 +939,40 @@
 
 [context."refs/pull/473/head".functions]
   directory = "netlify/nutrition-preview-functions"
+
+# PR 476 serves only the TEST agreement page and its pinned browser client.
+[context."codex/rva-agreement-sign-flow"]
+  command = '(test -f node_modules/@supabase/supabase-js/dist/umd/supabase.js || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && node scripts/build-site.cjs'
+  publish = "dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-agreement-sign-flow".environment]
+  NODE_VERSION = "24"
+  NPM_FLAGS = "--include=dev"
+
+[context."codex/rva-agreement-sign-flow".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[context."pull/476/head"]
+  command = '(test -f node_modules/@supabase/supabase-js/dist/umd/supabase.js || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && node scripts/build-site.cjs'
+  publish = "dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."pull/476/head".environment]
+  NODE_VERSION = "24"
+  NPM_FLAGS = "--include=dev"
+
+[context."pull/476/head".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/476/head"]
+  command = '(test -f node_modules/@supabase/supabase-js/dist/umd/supabase.js || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && node scripts/build-site.cjs'
+  publish = "dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/476/head".environment]
+  NODE_VERSION = "24"
+  NPM_FLAGS = "--include=dev"
+
+[context."refs/pull/476/head".functions]
+  directory = "scripts/staging/library-preview/empty"

@@ -25,8 +25,11 @@ module.exports = function preview(env, output) {
     'member/onboarding/onboarding.css','js/environment.js','js/foundations-pricing.js',
     'css/review-standard.css','assets/images/revitalized-logo-dark-approved-v69.png']) {
     assert(allowed.includes(file));
-    write(file, fs.readFileSync(path.join(__dirname,'../..',file)));
+    const data = fs.readFileSync(path.join(__dirname,'../..',file));
+    write(file, file.endsWith('.html') ? data.toString().replace(
+      'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js','/js/supabase.js') : data);
   }
+  write('js/supabase.js', fs.readFileSync(path.join(__dirname,'../../node_modules/@supabase/supabase-js/dist/umd/supabase.js')));
   write('runtime-config.js', 'window.RVA_PUBLIC_CONFIG = '+JSON.stringify(config)+';');
   write('agreement-build.json', JSON.stringify({projectRef,commit:env.COMMIT_REF}));
   write('_headers', '/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex\n  Referrer-Policy: no-referrer\n');
