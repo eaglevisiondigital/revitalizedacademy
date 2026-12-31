@@ -1,6 +1,8 @@
+import {financeAuth,signInPage} from './staff-auth.mjs';
+import {manual} from './staff-manual.mjs';
 import {randomUUID} from 'node:crypto';
 import {isDeepStrictEqual as same} from 'node:util';
-import {allowed,actor,terms,sha} from './staff-catalog.mjs';
+import {allowed,finance,actor,terms,sha} from './staff-catalog.mjs';
 import {page,chooser,summary} from './staff-page.mjs';
 import {held} from './product.mjs';
 const prefix='/staff-payments-test';
@@ -20,16 +22,16 @@ function flags(){
  return held.payment_enabled===false&&held.canadian_currency_verified===false&&held.enrollmentHeld===true&&
  held.collectionEnabled===false&&held.ledgerWrites===false&&held.charged===false&&held.synthetic===true&&held.accessGranted===false;
 }
-export function staffRoute(stamp,css,admission,open,reader=false){
+export function staffRoute(stamp,css,admission,open,reader=false,auth=financeAuth()){
  return async (request,context,now=Date.now())=>{
   const u=new URL(request.url),path=u.pathname,origin=u.origin;
   const no=()=>new Response(null,{status:404,headers:{'cache-control':'no-store'}});
   if(!flags()||stamp.review!=='471'||!/^[a-f0-9]{24}$/.test(stamp.deploy)||!/^[a-f0-9]{40}$/.test(stamp.commit)||
     !/^[a-f0-9]{64}$/.test(admission)||context?.site?.id!==site||context.deploy?.id!==stamp.deploy||
     context.deploy.context!=='deploy-preview'||context.deploy.published!==false||!Number.isSafeInteger(now)||
-    origin!=='https://'+stamp.deploy+'--revitalizedacademy.netlify.app'||u.search||u.hash||
+    (origin!=='https://'+stamp.deploy+'--revitalizedacademy.netlify.app'&&origin!=='https://deploy-preview-471--revitalizedacademy.netlify.app')||u.search||u.hash||
     !path.startsWith(prefix+'/'))return no();
-  const match=/^\/staff-payments-test\/records\/([a-f0-9]{64})$/.exec(path);
+  const match=/^\/staff-payments-test\/records\/([a-f0-9]{64})(?:\/(\d{2}-(?:CAD|USD)-(?:once|plan|credit)-(?:signed|pending))\/([0-9a-f-]{36})\/([a-f0-9]{64}))?$/.exec(path);
   if(Boolean(match)!==reader)return no();
   const headers=new Headers({'content-type':'text/html; charset=utf-8','cache-control':'private, no-store, no-transform',
     'netlify-cdn-cache-control':'no-store','x-content-type-options':'nosniff','x-frame-options':'DENY',
@@ -37,54 +39,90 @@ export function staffRoute(stamp,css,admission,open,reader=false){
     'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
     'x-rva-deploy':stamp.deploy,'x-rva-test':'held-471','x-rva-commit':stamp.commit,'x-rva-hold':hold});
   const reply=(code,body=null)=>new Response(body,{status:code,headers});
-  const stop=code=>reply(code,page(css,0,'Payment on hold','<p class="lead">No payment can be collected. A matching TEST staff session and approved terms are required.</p>'));
+  const stop=code=>reply(code,page(css,0,'Payment on hold','<p class="lead">No payment can be collected. A matching TEST staff session and approved terms are required.</p><a class="back" href="/staff-payments-test/sign-in">Finance sign-in</a>'));
   const post=request.method==='POST',start=path===prefix+'/start',create=path===prefix+'/create';
-  if((start||reader)?request.method!=='GET':(!post||(!create&&path!==prefix+'/review')))return no();
+  const signIn=path===prefix+'/sign-in',manualPage=path===prefix+'/manual',seed=path===prefix+'/roster';
+  const receipt=/^\/staff-payments-test\/roster-proof\/(\d{13})\/([a-f0-9]{64})$/.exec(path);
+  if(post?(!create&&!signIn&&!seed&&path!==prefix+'/review'):
+     (request.method!=='GET'||!(start||reader||manualPage||receipt||signIn)))return no();
   if(post&&(request.headers.get('origin')!==origin||
     request.headers.get('content-type')?.split(';')[0]!=='application/x-www-form-urlencoded'||
-    Number(request.headers.get('content-length'))>512))return stop(403);
+    Number(request.headers.get('content-length'))>4096))return stop(403);
   try{
-    // Only the isolated build can attest the TEST staff fixture. A public request,
-    // role field or customer review cookie is never a staff session.
     const proof=request.headers.get('x-rva-test-operator');
-    // For interactive use, require BOTH a Netlify-verified visitor and an
-    // independent, pre-approved TEST finance assignment in this deploy.
-    // Neither a visitor alone nor a submitted profile is staff authority.
-    const principal=context.user;
-    const operator=typeof principal?.id==='string' && principal.id.length>0 &&
-      principal.expiresAt instanceof Date && principal.expiresAt.getTime()>now?
-      at(stamp,['staff',principal.id]):null;
-    const assignment=async()=>{
-      if(!operator)return null;
-      const row=await open().load('staff-roster/'+operator);
-      if(!row||row.operator!==operator||row.deploy!==stamp.deploy||row.commit!==stamp.commit||
-        row.preview!=='471'||!Number.isSafeInteger(row.expires)||now>=row.expires||
-        !allowed(row.staff)||row.staff.id!==actor.id)return null;
-      return row;
+    const immutable=origin==='https://'+stamp.deploy+'--revitalizedacademy.netlify.app';
+    const operator=at(stamp,['staff',finance.id]),rosterKey='staff-roster/'+operator;
+    const row=expires=>({operator,deploy:stamp.deploy,commit:stamp.commit,preview:'471',expires,staff:finance});
+    async function assignment(){
+      const value=await open().load(rosterKey);
+      return Number.isSafeInteger(value?.expires)&&now<value.expires&&same(value,row(value.expires))?value:null;
+    }
+    if(proof&&(!immutable||!uuid.test(proof)||at(stamp,proof)!==admission))return stop(403);
+    // Only the existing deploy acceptance job may seed this fixed, expiring
+    // roster entry. No supplied subject, permission or overwrite is possible.
+    if(seed||receipt){
+      if(!proof)return stop(403);
+      if(seed){
+        if((await request.text())!=='')return stop(422);
+        const attempted=row(now+86400000);
+        const result=await open().create(rosterKey,attempted);
+        const actual=await assignment();
+        if(!actual||typeof result?.modified!=='boolean'||(result.modified&&!same(actual,attempted)))return stop(503);
+        headers.set('content-type','application/json');
+        return reply(201,JSON.stringify(actual));
+      }
+      const actual=await assignment();
+      if(!actual||String(actual.expires)!==receipt[1]||sha(actual)!==receipt[2])return stop(403);
+      return reply(204);
+    }
+    if(proof&&!start)return stop(403);
+    const visitCookie='__Host-rva471visitor';
+    const readCookie=name=>{
+      const hits=(request.headers.get('cookie')||'').split(';').map(v=>v.trim()).filter(v=>v.startsWith(name+'='));
+      return hits.length===1?hits[0].slice(name.length+1):'';
     };
-    const hasSession=(request.headers.get('cookie')||'').split(';').some(v=>v.trim().startsWith(cookie+'='));
-    if(start&&(proof||(!hasSession&&operator))){
-      if(proof&&(!uuid.test(proof)||at(stamp,proof)!==admission))return stop(403);
-      const staffRow=proof?null:await assignment();
-      if(!proof&&!staffRow)return stop(403);
+    const set=(name,value)=>headers.append('set-cookie',name+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=1800');
+    const interactive=signIn&&post;
+    if(signIn&&!post){
+      const ready=auth.ready()&&!!await assignment();
+      return reply(ready?200:503,signInPage(css,ready));
+    }
+    if(interactive||(start&&proof)){
+      let staffRow=null,visitor=null;
+      if(interactive){
+        staffRow=await assignment();
+        if(!staffRow||!auth.ready())return stop(403);
+        const data=await request.text();
+        if(data.length>4096)return stop(422);
+        visitor=await auth.login(new URLSearchParams(data));
+        if(!visitor||!await auth.verify(visitor))return stop(403);
+      }
       const id=randomUUID(),io=open(),key='actors/'+at(stamp,id);
-      const staff={actor:staffRow?.staff??actor,opened:now,expires:now+1800000,admission,binding:at(stamp,id),
-        identity:proof?'synthetic-build':'test-staff',assignment:staffRow?sha(staffRow):null};
+      const staff={actor:staffRow?.staff??actor,origin,opened:now,expires:now+1800000,admission,binding:at(stamp,id),
+        identity:interactive?'test-staff':'synthetic-build',assignment:staffRow?sha(staffRow):null,
+        visitor:visitor?sha(visitor):null};
       if((await io.create(key,staff))?.modified!==true||!same(await io.load(key),staff))return stop(503);
-      headers.set('set-cookie',cookie+'='+id+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=1800');
+      set(cookie,id);
+      if(interactive){
+        set(visitCookie,visitor);
+        headers.set('location',origin+prefix+'/start');
+        return reply(303);
+      }
       return reply(200,chooser(css));
     }
-    const matches=(request.headers.get('cookie')||'').split(';').map(v=>v.trim()).filter(v=>v.startsWith(cookie+'='));
-    const id=matches.length===1?matches[0].slice(cookie.length+1):'';
+    const id=readCookie(cookie);
     if(!uuid.test(id))return stop(403);
     const binding=at(stamp,id),io=open(),session=await io.load('actors/'+binding);
-    if(!session||session.binding!==binding||!allowed(session.actor)||session.admission!==admission||
+    if(!session||session.origin!==origin||session.binding!==binding||!allowed(session.actor)||session.admission!==admission||
       !Number.isSafeInteger(session.opened)||session.opened>now||now>=session.expires||session.expires!==session.opened+1800000)return stop(403);
-    if(session.identity==='test-staff'){
-      const current=await assignment();
-      if(!current||sha(current)!==session.assignment||!same(current.staff,session.actor))return stop(403);
-    }else if(session.identity!=='synthetic-build'||session.assignment!==null||!same(session.actor,actor))return stop(403);
-    if(start)return reply(200,chooser(css));
+    const human=session.identity==='test-staff';
+    if(human){
+      const current=await assignment(),visitor=readCookie(visitCookie);
+      if(!current||sha(current)!==session.assignment||!same(current.staff,session.actor)||
+        !visitor||sha(visitor)!==session.visitor||!await auth.verify(visitor))return stop(403);
+    }else if(!immutable||session.identity!=='synthetic-build'||session.visitor!==null||session.assignment!==null||!same(session.actor,actor))return stop(403);
+    if(match?.[2]&&human)return no();
+    if(start||manualPage)return reply(200,chooser(css,human||manualPage));
     // Each TEST workspace has its own synthetic payer and enrollment. They do
     // not represent shared staff or customer accounts in another workspace.
     const workspaceBinding=session.identity==='test-staff'?operator:binding;
@@ -102,8 +140,24 @@ export function staffRoute(stamp,css,admission,open,reader=false){
         commit:stamp.commit,terms:canonical});
     }
     function evidence(value,operation){
+      // The synthetic job reloads a labelled receipt. A successful read
+      // links the case, record ID and revision without exposing a session.
+      if(match?.[2]){
+        const t=value.terms;
+        if(match[2]!==[t.key,t.mode,t.state??'signed'].join('-')||match[3]!==value.id||match[4]!==sha(value))
+          throw Error('Mismatched synthetic receipt');
+      }
       headers.set('x-rva-record',value.id);headers.set('x-rva-storage',operation);
       headers.set('x-rva-revision',sha(value));headers.set('x-rva-terms',sha(value.terms));
+    }
+    const raw=reader?'':await request.text();
+    if(raw.length>4096)return stop(422);
+    const fields=reader?null:new URLSearchParams(raw);
+    // Visitors may use only the audited manual flow. The legacy signed-only
+    // fixture is kept separate for the original deployment acceptance suite.
+    if(human||fields?.has('state')||(reader&&!await io.load('payments/'+match[1]))){
+      return await manual({css,io,stamp,session,workspaceBinding,binding,now,form:fields,create,
+        readKey:match?.[1],headers,origin,reply,stop,evidence});
     }
     if(reader){
       const value=await io.load('payments/'+match[1]);
@@ -111,7 +165,6 @@ export function staffRoute(stamp,css,admission,open,reader=false){
       evidence(value,'read');
       return reply(200,summary(css,value,null,true));
     }
-    const raw=await request.text();
     if(raw.length>512)return stop(422);
     const form=parse(raw,create);
     if(!form)return stop(422);

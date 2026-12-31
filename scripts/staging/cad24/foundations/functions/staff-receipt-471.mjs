@@ -8,4 +8,4 @@ export default staffRoute(stamp,css,admission,()=>{
     load:key=>store.get(key,{type:'json',consistency:'strong'})
   };
 },true);
-export const config={path:['/staff-payments-test/records/:ref']};
+export const config={path:['/staff-payments-test/records/:ref','/staff-payments-test/records/:ref/:label/:id/:revision']};

@@ -33,7 +33,7 @@ mkdirSync(file(sub),{recursive:true});
 assert.deepEqual(readdirSync(file('functions')).sort(),['_private','foundations-471.mjs','foundations-checkout-471.mjs','staff-payment-471.mjs','staff-receipt-471.mjs']);
 assert.equal(lstatSync(file(sub)).isDirectory(),true);
 // As in the invoice preview, the bundle imports only its own reviewed server files.
-const modules=['issuer.mjs','enrollment.mjs','page.mjs','product.mjs','sample.mjs','answers.mjs','staff-catalog.mjs','staff-page.mjs','staff-route.mjs'];
+const modules=['issuer.mjs','enrollment.mjs','page.mjs','product.mjs','sample.mjs','answers.mjs','staff-catalog.mjs','staff-page.mjs','staff-route.mjs','staff-manual.mjs','staff-auth.mjs'];
 for(const name of modules)copyFileSync(file(name),file(sub+name));
 const css=read('review.css');
 assert.doesNotMatch(css,/<|@import|url\(/i);
@@ -51,4 +51,5 @@ writeFileSync(handshake,attest,{mode:0o600});
 writeFileSync(file(sub+'generated.mjs'),'export const stamp='+JSON.stringify(stamp)+',admission='+JSON.stringify(admission)+',css='+JSON.stringify(css)+';\n');
 assert.deepEqual(readdirSync(file(sub)).sort(),[...modules,'generated.mjs'].sort());
 execFileSync(process.execPath,['--require','./scripts/staging/managed-setup/offline.cjs','--test',
-  'scripts/staging/cad24/foundations/issuer.test.mjs','scripts/staging/cad24/foundations/staff.test.mjs'],{env:{TZ:'UTC'},stdio:'inherit',timeout:30000});
+  'scripts/staging/cad24/foundations/issuer.test.mjs','scripts/staging/cad24/foundations/staff.test.mjs',
+  'scripts/staging/cad24/foundations/manual-catalog.test.mjs'],{env:{TZ:'UTC'},stdio:'inherit',timeout:30000});

@@ -9,4 +9,6 @@ export default staffRoute(stamp,css,admission,()=>{
     load:key=>store.get(key,{type:'json',consistency:'strong'})
   };
 },false);
-export const config={path:['/staff-payments-test/start','/staff-payments-test/review','/staff-payments-test/create']};
+export const config={path:['/staff-payments-test/sign-in','/staff-payments-test/manual',
+ '/staff-payments-test/roster','/staff-payments-test/roster-proof/:expires/:digest',
+ '/staff-payments-test/start','/staff-payments-test/review','/staff-payments-test/create']};
