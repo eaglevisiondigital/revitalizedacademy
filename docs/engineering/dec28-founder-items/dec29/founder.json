@@ -1,0 +1,151 @@
+{
+  "origin": "https://deploy-preview-470--revitalizedacademy.netlify.app",
+  "test": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "commit": "779e81854801358552623a51fa1d79eafcbb922a",
+  "started": "2026-12-29T15:17:38.053Z",
+  "run": "52550433658",
+  "roles": {
+    "owner": {
+      "receipt": "01MB1628BGYDZDWV2J5BBDANJS",
+      "signIn": 200,
+      "matchedSyntheticIdentity": true,
+      "endReceipt": "01MB162DPY3AQ80NQA5J4BM9H9",
+      "signedOut": true
+    }
+  },
+  "requests": [
+    {
+      "role": "owner",
+      "path": "/auth/v1/verify",
+      "status": 200,
+      "request": "01a2c261-2515-793c-a66b-c5e424266931",
+      "at": "2026-12-29T15:17:56.420Z"
+    },
+    {
+      "role": "owner",
+      "path": "/rest/v1/rpc/get_my_staff_access",
+      "status": 200,
+      "request": "01a2c261-2970-798e-8d72-3230d78cf8cc",
+      "at": "2026-12-29T15:17:57.508Z"
+    },
+    {
+      "role": "owner",
+      "path": "/rest/v1/rpc/roadmap_saved_case",
+      "status": 200,
+      "request": "01a2c261-2d1b-7f1d-b419-a8346525f9f2",
+      "at": "2026-12-29T15:17:58.482Z"
+    },
+    {
+      "role": "owner",
+      "path": "/rest/v1/rpc/roadmap_saved_case",
+      "status": 200,
+      "request": "01a2c261-2d60-73f1-aab2-87f8c7dc403e",
+      "at": "2026-12-29T15:17:58.499Z"
+    },
+    {
+      "role": "owner",
+      "path": "/rest/v1/rpc/roadmap_saved_case",
+      "status": 200,
+      "request": "01a2c261-2e6d-71ee-97d1-bcd1681cccad",
+      "at": "2026-12-29T15:17:58.752Z"
+    },
+    {
+      "role": "owner",
+      "path": "/rest/v1/rpc/roadmap_saved_case",
+      "status": 200,
+      "request": "01a2c261-2f6d-787b-942f-95e14a2bc6f8",
+      "at": "2026-12-29T15:17:59.084Z"
+    },
+    {
+      "role": "owner",
+      "path": "/rest/v1/rpc/roadmap_saved_case",
+      "status": 200,
+      "request": "01a2c261-3185-7ec1-b78f-d1422df7377d",
+      "at": "2026-12-29T15:17:59.550Z"
+    },
+    {
+      "role": "owner",
+      "path": "/rest/v1/rpc/roadmap_saved_case",
+      "status": 200,
+      "request": "01a2c261-32ca-76fa-a08f-5225e23aa931",
+      "at": "2026-12-29T15:17:59.728Z"
+    },
+    {
+      "role": "owner",
+      "path": "/rest/v1/rpc/roadmap_saved_case",
+      "status": 200,
+      "request": "01a2c261-33c5-7914-9d4e-fa91768b0363",
+      "at": "2026-12-29T15:18:00.184Z"
+    },
+    {
+      "role": "owner",
+      "path": "/rest/v1/rpc/roadmap_saved_case",
+      "status": 200,
+      "request": "01a2c261-3502-75cf-8cf4-6d17c66cf594",
+      "at": "2026-12-29T15:18:00.474Z"
+    },
+    {
+      "role": "owner",
+      "path": "/auth/v1/logout",
+      "status": 204,
+      "request": "01a2c261-37cb-799b-8e86-d9ec813510d3",
+      "at": "2026-12-29T15:18:01.183Z"
+    }
+  ],
+  "checks": {
+    "privateFounder": {
+      "result": "PASS",
+      "readOnly": true,
+      "activeSyntheticGrant": true,
+      "buildMatched": true,
+      "ownerSession": true,
+      "source": {
+        "held": true,
+        "heading": true,
+        "sixTopics": true,
+        "labelledRows": 6,
+        "days": 40
+      },
+      "views": {
+        "interactive": {
+          "heading": false,
+          "sixTopics": false,
+          "labelledRows": 0,
+          "legacyRowsAbsent": true,
+          "controlsVisible": true,
+          "days": 40
+        },
+        "plain": {
+          "heading": false,
+          "sixTopics": false,
+          "labelledRows": 0,
+          "legacyRowsAbsent": true,
+          "controlsVisible": true,
+          "days": 40
+        }
+      },
+      "comparison": {
+        "samePlanHash": true,
+        "sameDocumentHash": true,
+        "sameHistoryHash": true,
+        "sameHistoryCount": true,
+        "sameApprovalCount": true,
+        "sameRevision": true,
+        "held": true
+      },
+      "reason": "Both plan views omit the retired content and retain all 40 days. The original held version and review history are unchanged.",
+      "queueCalls": {
+        "authorize": 1,
+        "list": 2,
+        "check": 2,
+        "read": 1,
+        "version": 2
+      }
+    },
+    "owner": {
+      "result": "PASS"
+    }
+  },
+  "receipt": "01MB161QQAVEDXQJBPBKN6F8JG",
+  "finished": "2026-12-29T15:18:01.249Z"
+}

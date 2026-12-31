@@ -1,0 +1,918 @@
+{
+  "test": "RVA draft 465 member browse at scale",
+  "location": "Disposable local PostgreSQL, loopback only, synthetic membership from tests/fixtures/nutrition-db.cjs",
+  "stats": {
+    "postgres": "17.12 (Debian 17.12-0+deb13u1)",
+    "rows": 355000,
+    "unique_ids": 355000,
+    "branded": 346812,
+    "sr_legacy": 7793,
+    "foundation": 395,
+    "scaled": 343627,
+    "total_bytes": "240435200"
+  },
+  "inputs": {
+    "usda_json_sha256": "461583ad8cb443c3dd8d0cddb956f18d058a34ed28378ada0ec26712327b0006",
+    "sqlite_sha256": "5b571ca4360f2576cdbf42c7a380efb24d1b6b1088fa1564fa8789986e1c2cc9",
+    "normalized_rows": 11373,
+    "mirror_rows": 343627,
+    "method": "First additional FDC IDs ordered by ID from the branded mirror with brand, usable name and measured Energy (1008) between 0 and 1000 kcal per 100 g. Full original 11,373 rows. Additional records use actual names, brand names or owners, barcodes, publication dates and Energy, reduced metadata and no portion data. No duplicate FDC IDs, though different releases may have the same label.",
+    "csv_sha256": "7574efbb361618ee3e94a38dfc42bdeef3bff3481dcca6ab532a4f43d74bd778"
+  },
+  "files": {
+    "supabase/migrations/20261228004839_member_food_browse.sql": "472a0b96d15eb8a0059bab3f2f36147b374edce57663e9bc65499670ad264d99",
+    "member/nutrition/food-search.js": "2c640ad0b25631a02ac0cea7c2dbc7462dc89ab3d5c17ff73e793f90e7676629"
+  },
+  "queries": [
+    {
+      "query": "Fuji",
+      "category": "All",
+      "offset": 0,
+      "ms": [
+        11.4,
+        2.8,
+        2.4
+      ],
+      "median_ms": 2.8,
+      "results": [
+        {
+          "fdc_id": 1750340,
+          "name": "Apples, fuji, with skin, raw",
+          "brand": null,
+          "energy_kcal": 58.20306
+        },
+        {
+          "fdc_id": 167793,
+          "name": "Apples, raw, fuji, with skin (Includes foods for USDA's Food Distribution Program)",
+          "brand": null,
+          "energy_kcal": 63
+        },
+        {
+          "fdc_id": 806555,
+          "name": "GINGER",
+          "brand": "Fuji Food Products Inc.",
+          "energy_kcal": 71
+        },
+        {
+          "fdc_id": 795161,
+          "name": "FUJI APPLE",
+          "brand": "Brothers International Food Corporation",
+          "energy_kcal": 400
+        },
+        {
+          "fdc_id": 411415,
+          "name": "FUJI APPLE",
+          "brand": "Brothers International Food Corporation",
+          "energy_kcal": 400
+        },
+        {
+          "fdc_id": 358648,
+          "name": "FUJI COMBO",
+          "brand": "BENTO EXPRESS",
+          "energy_kcal": 195
+        },
+        {
+          "fdc_id": 806507,
+          "name": "FUJI APPLES",
+          "brand": "Nash Finch Company",
+          "energy_kcal": 52
+        },
+        {
+          "fdc_id": 676800,
+          "name": "FUJI APPLES",
+          "brand": "Topco Associates, Inc.",
+          "energy_kcal": 54
+        },
+        {
+          "fdc_id": 673670,
+          "name": "FUJI APPLES",
+          "brand": "Meijer, Inc.",
+          "energy_kcal": 52
+        },
+        {
+          "fdc_id": 579711,
+          "name": "FUJI APPLES",
+          "brand": "Ahold USA, Inc.",
+          "energy_kcal": 52
+        },
+        {
+          "fdc_id": 569435,
+          "name": "FUJI APPLES",
+          "brand": "Meijer, Inc.",
+          "energy_kcal": 52
+        },
+        {
+          "fdc_id": 566756,
+          "name": "FUJI APPLES",
+          "brand": "Meijer, Inc.",
+          "energy_kcal": 52
+        },
+        {
+          "fdc_id": 566651,
+          "name": "FUJI APPLES",
+          "brand": "Meijer, Inc.",
+          "energy_kcal": 52
+        },
+        {
+          "fdc_id": 566639,
+          "name": "FUJI APPLES",
+          "brand": "Meijer, Inc.",
+          "energy_kcal": 52
+        },
+        {
+          "fdc_id": 566635,
+          "name": "FUJI APPLES",
+          "brand": "Meijer, Inc.",
+          "energy_kcal": 52
+        },
+        {
+          "fdc_id": 454100,
+          "name": "FUJI APPLES",
+          "brand": "BJ's Wholesale Club / Corporate Brands",
+          "energy_kcal": 54
+        },
+        {
+          "fdc_id": 552731,
+          "name": "MOCHI ICE CREAM",
+          "brand": "MT FUJI",
+          "energy_kcal": 286
+        },
+        {
+          "fdc_id": 794331,
+          "name": "SUSHI PARTY TRAY",
+          "brand": "Fuji Food Products Inc.",
+          "energy_kcal": 167
+        },
+        {
+          "fdc_id": 500735,
+          "name": "FUJI APPLE JUICE",
+          "brand": "Ever Fresh Juice Co",
+          "energy_kcal": 48
+        },
+        {
+          "fdc_id": 425687,
+          "name": "FUJI BLEND CIDER",
+          "brand": "Mayer Brothers Apple Products, Inc.",
+          "energy_kcal": 50
+        },
+        {
+          "fdc_id": 397960,
+          "name": "SUSHI PARTY TRAY",
+          "brand": "Fuji Food Products Inc.",
+          "energy_kcal": 167
+        },
+        {
+          "fdc_id": 531363,
+          "name": "FUJI APPLE SLICES",
+          "brand": "TRADER JOE'S",
+          "energy_kcal": 382
+        },
+        {
+          "fdc_id": 426499,
+          "name": "FUJI APPLE SLICES",
+          "brand": "Costco Companies Inc.",
+          "energy_kcal": 350
+        },
+        {
+          "fdc_id": 568688,
+          "name": "ORGANIC FUJI APPLES",
+          "brand": "Meijer, Inc.",
+          "energy_kcal": 52
+        },
+        {
+          "fdc_id": 566650,
+          "name": "ORGANIC FUJI APPLES",
+          "brand": "Meijer, Inc.",
+          "energy_kcal": 52
+        }
+      ]
+    },
+    {
+      "query": "Treecrisp",
+      "category": "All",
+      "offset": 0,
+      "ms": [
+        1.2,
+        1.6,
+        1
+      ],
+      "median_ms": 1.2,
+      "results": [
+        {
+          "fdc_id": 454004,
+          "name": "APPLE",
+          "brand": "TREECRISP 2 GO",
+          "energy_kcal": 52
+        }
+      ]
+    },
+    {
+      "query": "Jalanvina",
+      "category": "All",
+      "offset": 0,
+      "ms": [
+        2.1,
+        1.2,
+        2.1
+      ],
+      "median_ms": 2.1,
+      "results": [
+        {
+          "fdc_id": 356535,
+          "name": "APRICOT JAM",
+          "brand": "JALANVINA",
+          "energy_kcal": 200
+        }
+      ]
+    },
+    {
+      "query": "apple",
+      "category": "All",
+      "offset": 0,
+      "ms": [
+        14.9,
+        13.2,
+        13.1
+      ],
+      "median_ms": 13.2,
+      "results": [
+        {
+          "fdc_id": 2124902,
+          "name": "APPLE",
+          "brand": "PINK LADY",
+          "energy_kcal": 54
+        },
+        {
+          "fdc_id": 2117388,
+          "name": "APPLE",
+          "brand": "BEST CHOICE",
+          "energy_kcal": 46
+        },
+        {
+          "fdc_id": 1662719,
+          "name": "APPLE",
+          "brand": "PINK LADY",
+          "energy_kcal": 54
+        },
+        {
+          "fdc_id": 1648210,
+          "name": "APPLE",
+          "brand": "BEST CHOICE",
+          "energy_kcal": 46
+        },
+        {
+          "fdc_id": 1370510,
+          "name": "APPLE",
+          "brand": "PINK LADY",
+          "energy_kcal": 54
+        },
+        {
+          "fdc_id": 1356023,
+          "name": "APPLE",
+          "brand": "BEST CHOICE",
+          "energy_kcal": 46
+        },
+        {
+          "fdc_id": 1006981,
+          "name": "APPLE",
+          "brand": "Associated Wholesale Grocers, Inc.",
+          "energy_kcal": 46
+        },
+        {
+          "fdc_id": 871094,
+          "name": "APPLE",
+          "brand": "Associated Wholesale Grocers, Inc.",
+          "energy_kcal": 46
+        },
+        {
+          "fdc_id": 577849,
+          "name": "APPLE",
+          "brand": "Oneonta Trading Corporation",
+          "energy_kcal": 54
+        },
+        {
+          "fdc_id": 559734,
+          "name": "APPLE",
+          "brand": "BEST CHOICE",
+          "energy_kcal": 46
+        },
+        {
+          "fdc_id": 498595,
+          "name": "APPLE",
+          "brand": "Old Orchard Brands LLC.",
+          "energy_kcal": 150
+        },
+        {
+          "fdc_id": 454004,
+          "name": "APPLE",
+          "brand": "TREECRISP 2 GO",
+          "energy_kcal": 52
+        },
+        {
+          "fdc_id": 1750341,
+          "name": "Apples, gala, with skin, raw",
+          "brand": null,
+          "energy_kcal": 54.866865
+        },
+        {
+          "fdc_id": 1750340,
+          "name": "Apples, fuji, with skin, raw",
+          "brand": null,
+          "energy_kcal": 58.20306
+        },
+        {
+          "fdc_id": 1750343,
+          "name": "Apples, honeycrisp, with skin, raw",
+          "brand": null,
+          "energy_kcal": 54.033225
+        },
+        {
+          "fdc_id": 1750342,
+          "name": "Apples, granny smith, with skin, raw",
+          "brand": null,
+          "energy_kcal": 52.958085
+        },
+        {
+          "fdc_id": 1750339,
+          "name": "Apples, red delicious, with skin, raw",
+          "brand": null,
+          "energy_kcal": 55.622745
+        },
+        {
+          "fdc_id": 2003590,
+          "name": "Apple juice, with added vitamin C, from concentrate, shelf stable",
+          "brand": null,
+          "energy_kcal": 47.231814
+        },
+        {
+          "fdc_id": 175032,
+          "name": "Strudel, apple",
+          "brand": null,
+          "energy_kcal": 274
+        },
+        {
+          "fdc_id": 168171,
+          "name": "Rose-apples, raw",
+          "brand": null,
+          "energy_kcal": 25
+        },
+        {
+          "fdc_id": 174988,
+          "name": "Croissants, apple",
+          "brand": null,
+          "energy_kcal": 254
+        },
+        {
+          "fdc_id": 168816,
+          "name": "Fruit butters, apple",
+          "brand": null,
+          "energy_kcal": 173
+        },
+        {
+          "fdc_id": 170959,
+          "name": "Babyfood, juice, apple",
+          "brand": null,
+          "energy_kcal": 47
+        },
+        {
+          "fdc_id": 171689,
+          "name": "Apples, raw, without skin",
+          "brand": null,
+          "energy_kcal": 48
+        },
+        {
+          "fdc_id": 169909,
+          "name": "Mammy-apple, (mamey), raw",
+          "brand": null,
+          "energy_kcal": 51
+        }
+      ]
+    },
+    {
+      "query": "apple",
+      "category": "All",
+      "offset": 24,
+      "ms": [
+        19.8,
+        17.9,
+        15.9
+      ],
+      "median_ms": 17.9,
+      "results": [
+        {
+          "fdc_id": 169909,
+          "name": "Mammy-apple, (mamey), raw",
+          "brand": null,
+          "energy_kcal": 51
+        },
+        {
+          "fdc_id": 168822,
+          "name": "Pie fillings, apple, canned",
+          "brand": null,
+          "energy_kcal": 100
+        },
+        {
+          "fdc_id": 171351,
+          "name": "Babyfood, apple-banana juice",
+          "brand": null,
+          "energy_kcal": 51
+        },
+        {
+          "fdc_id": 168175,
+          "name": "Sugar-apples, (sweetsop), raw",
+          "brand": null,
+          "energy_kcal": 94
+        },
+        {
+          "fdc_id": 167728,
+          "name": "Babyfood, rice and apples, dry",
+          "brand": null,
+          "energy_kcal": 396
+        },
+        {
+          "fdc_id": 167729,
+          "name": "Babyfood, juice, apple - cherry",
+          "brand": null,
+          "energy_kcal": 47
+        },
+        {
+          "fdc_id": 175012,
+          "name": "Pie, apple, prepared from recipe",
+          "brand": null,
+          "energy_kcal": 265
+        },
+        {
+          "fdc_id": 173511,
+          "name": "Babyfood, apples, dices, toddler",
+          "brand": null,
+          "energy_kcal": 50
+        },
+        {
+          "fdc_id": 171381,
+          "name": "Babyfood, juice, apple and grape",
+          "brand": null,
+          "energy_kcal": 46
+        },
+        {
+          "fdc_id": 171353,
+          "name": "Babyfood, juice, apple and prune",
+          "brand": null,
+          "energy_kcal": 72
+        },
+        {
+          "fdc_id": 171352,
+          "name": "Babyfood, juice, apple and peach",
+          "brand": null,
+          "energy_kcal": 43
+        },
+        {
+          "fdc_id": 171691,
+          "name": "Apples, dried, sulfured, uncooked",
+          "brand": null,
+          "energy_kcal": 243
+        },
+        {
+          "fdc_id": 171355,
+          "name": "Babyfood, juice, orange and apple",
+          "brand": null,
+          "energy_kcal": 43
+        },
+        {
+          "fdc_id": 173517,
+          "name": "Babyfood, apples with ham, strained",
+          "brand": null,
+          "energy_kcal": 62
+        },
+        {
+          "fdc_id": 169042,
+          "name": "Babyfood, juice, apple-sweet potato",
+          "brand": null,
+          "energy_kcal": 47
+        },
+        {
+          "fdc_id": 170985,
+          "name": "Babyfood, juice, apple, with calcium",
+          "brand": null,
+          "energy_kcal": 46
+        },
+        {
+          "fdc_id": 171725,
+          "name": "Custard-apple, (bullock's-heart), raw",
+          "brand": null,
+          "energy_kcal": 101
+        },
+        {
+          "fdc_id": 170977,
+          "name": "Babyfood, dessert, dutch apple, junior",
+          "brand": null,
+          "energy_kcal": 79
+        },
+        {
+          "fdc_id": 167522,
+          "name": "Pie, Dutch Apple, Commercially Prepared",
+          "brand": null,
+          "energy_kcal": 290
+        },
+        {
+          "fdc_id": 170976,
+          "name": "Babyfood, dessert, dutch apple, strained",
+          "brand": null,
+          "energy_kcal": 75
+        },
+        {
+          "fdc_id": 168202,
+          "name": "Apples, raw, golden delicious, with skin",
+          "brand": null,
+          "energy_kcal": 57
+        },
+        {
+          "fdc_id": 167733,
+          "name": "Babyfood, banana apple dessert, strained",
+          "brand": null,
+          "energy_kcal": 68
+        },
+        {
+          "fdc_id": 167690,
+          "name": "Babyfood, apple yogurt dessert, strained",
+          "brand": null,
+          "energy_kcal": 93
+        },
+        {
+          "fdc_id": 173928,
+          "name": "Apples, raw, without skin, cooked, boiled",
+          "brand": null,
+          "energy_kcal": 53
+        },
+        {
+          "fdc_id": 169601,
+          "name": "Desserts, apple crisp, prepared-from-recipe",
+          "brand": null,
+          "energy_kcal": 161
+        }
+      ]
+    },
+    {
+      "query": "",
+      "category": "Fish & Seafood",
+      "offset": 0,
+      "ms": [
+        50.2,
+        52.8,
+        54.2
+      ],
+      "median_ms": 52.8,
+      "results": [
+        {
+          "fdc_id": 333476,
+          "name": "Fish, pollock, raw",
+          "brand": null,
+          "energy_kcal": 56
+        },
+        {
+          "fdc_id": 333374,
+          "name": "Fish, haddock, raw",
+          "brand": null,
+          "energy_kcal": 74
+        },
+        {
+          "fdc_id": 2747670,
+          "name": "Snow crab, legs only, frozen",
+          "brand": null,
+          "energy_kcal": 69.223
+        },
+        {
+          "fdc_id": 2747656,
+          "name": "Halibut, frozen, wild caught",
+          "brand": null,
+          "energy_kcal": 81.3345
+        },
+        {
+          "fdc_id": 2684445,
+          "name": "Fish, catfish, farm raised, raw",
+          "brand": null,
+          "energy_kcal": 133.787497
+        },
+        {
+          "fdc_id": 2684442,
+          "name": "Fish, tilapia, farm raised, raw",
+          "brand": null,
+          "energy_kcal": 99.95727
+        },
+        {
+          "fdc_id": 2747667,
+          "name": "Scallops, sea, frozen, wild caught",
+          "brand": null,
+          "energy_kcal": 66.3545
+        },
+        {
+          "fdc_id": 2747671,
+          "name": "Squid (calamari), frozen, tubes only",
+          "brand": null,
+          "energy_kcal": 43.9108
+        },
+        {
+          "fdc_id": 2684444,
+          "name": "Fish, cod, Atlantic, wild caught, raw",
+          "brand": null,
+          "energy_kcal": 70.477065
+        },
+        {
+          "fdc_id": 2684443,
+          "name": "Crustaceans, shrimp, farm raised, raw",
+          "brand": null,
+          "energy_kcal": 75.699433
+        },
+        {
+          "fdc_id": 2747657,
+          "name": "Lobster, tail only, frozen, wild caught",
+          "brand": null,
+          "energy_kcal": 58.8175
+        },
+        {
+          "fdc_id": 2684440,
+          "name": "Fish, salmon, sockeye, wild caught, raw",
+          "brand": null,
+          "energy_kcal": 136.22202
+        },
+        {
+          "fdc_id": 2684441,
+          "name": "Fish, salmon, Atlantic, farm raised, raw",
+          "brand": null,
+          "energy_kcal": 203.10632
+        },
+        {
+          "fdc_id": 2747673,
+          "name": "Tuna, ahi or yellowfin, frozen, wild caught",
+          "brand": null,
+          "energy_kcal": 101.8695
+        },
+        {
+          "fdc_id": 2747654,
+          "name": "Cod, Pacific or Alaskan, frozen, wild caught",
+          "brand": null,
+          "energy_kcal": 60.84
+        },
+        {
+          "fdc_id": 2747666,
+          "name": "Scallops, bay, Patagonian, frozen, wild caught",
+          "brand": null,
+          "energy_kcal": 78.456
+        },
+        {
+          "fdc_id": 2747652,
+          "name": "Anchovies, canned in olive oil, with salt, drained",
+          "brand": null,
+          "energy_kcal": 206.065
+        },
+        {
+          "fdc_id": 334194,
+          "name": "Fish, tuna, light, canned in water, drained solids",
+          "brand": null,
+          "energy_kcal": 90
+        },
+        {
+          "fdc_id": 2684446,
+          "name": "Crustaceans, crab, blue swimming, lump, pasteurized, refrigerated",
+          "brand": null,
+          "energy_kcal": 86.021115
+        },
+        {
+          "fdc_id": 171606,
+          "name": "Fish broth",
+          "brand": null,
+          "energy_kcal": 16
+        },
+        {
+          "fdc_id": 173702,
+          "name": "Fish, surimi",
+          "brand": null,
+          "energy_kcal": 99
+        },
+        {
+          "fdc_id": 175141,
+          "name": "Fish, scup, raw",
+          "brand": null,
+          "energy_kcal": 105
+        },
+        {
+          "fdc_id": 173700,
+          "name": "Fish, spot, raw",
+          "brand": null,
+          "energy_kcal": 123
+        },
+        {
+          "fdc_id": 173670,
+          "name": "Fish, ling, raw",
+          "brand": null,
+          "energy_kcal": 87
+        },
+        {
+          "fdc_id": 171958,
+          "name": "Fish, cusk, raw",
+          "brand": null,
+          "energy_kcal": 87
+        }
+      ]
+    },
+    {
+      "query": "",
+      "category": "Vegetables & Fruits",
+      "offset": 0,
+      "ms": [
+        752.4,
+        756.1,
+        673.6
+      ],
+      "median_ms": 752.4,
+      "results": [
+        {
+          "fdc_id": 323505,
+          "name": "Kale, raw",
+          "brand": null,
+          "energy_kcal": 35
+        },
+        {
+          "fdc_id": 2685576,
+          "name": "Beets, raw",
+          "brand": null,
+          "energy_kcal": 40.965255
+        },
+        {
+          "fdc_id": 2346405,
+          "name": "Celery, raw",
+          "brand": null,
+          "energy_kcal": 14.83215875
+        },
+        {
+          "fdc_id": 2747674,
+          "name": "Turnips, raw",
+          "brand": null,
+          "energy_kcal": 33.9816
+        },
+        {
+          "fdc_id": 1999634,
+          "name": "Tomato, roma",
+          "brand": null,
+          "energy_kcal": 18.95436075
+        },
+        {
+          "fdc_id": 2747659,
+          "name": "Parsnips, raw",
+          "brand": null,
+          "energy_kcal": 87.0745
+        },
+        {
+          "fdc_id": 2685577,
+          "name": "Eggplant, raw",
+          "brand": null,
+          "energy_kcal": 22.35856525
+        },
+        {
+          "fdc_id": 2685574,
+          "name": "Collards, raw",
+          "brand": null,
+          "energy_kcal": 38.7580825
+        },
+        {
+          "fdc_id": 2261422,
+          "name": "Flour, potato",
+          "brand": null,
+          "energy_kcal": 352.682197
+        },
+        {
+          "fdc_id": 1999632,
+          "name": "Spinach, baby",
+          "brand": null,
+          "energy_kcal": 20.72851125
+        },
+        {
+          "fdc_id": 747447,
+          "name": "Broccoli, raw",
+          "brand": null,
+          "energy_kcal": 31
+        },
+        {
+          "fdc_id": 2346398,
+          "name": "Pineapple, raw",
+          "brand": null,
+          "energy_kcal": 54.046596
+        },
+        {
+          "fdc_id": 2758977,
+          "name": "Grapefruit, raw",
+          "brand": null
+        },
+        {
+          "fdc_id": 2003603,
+          "name": "Mushroom, beech",
+          "brand": null,
+          "energy_kcal": 32.995442
+        },
+        {
+          "fdc_id": 2003600,
+          "name": "Mushroom, enoki",
+          "brand": null,
+          "energy_kcal": 36.7150215
+        },
+        {
+          "fdc_id": 1999633,
+          "name": "Spinach, mature",
+          "brand": null,
+          "energy_kcal": 21.5796975
+        },
+        {
+          "fdc_id": 327357,
+          "name": "Nectarines, raw",
+          "brand": null,
+          "energy_kcal": 39
+        },
+        {
+          "fdc_id": 2747653,
+          "name": "Beet greens, raw",
+          "brand": null,
+          "energy_kcal": 26.367
+        },
+        {
+          "fdc_id": 2685573,
+          "name": "Cauliflower, raw",
+          "brand": null,
+          "energy_kcal": 22.85237775
+        },
+        {
+          "fdc_id": 2346411,
+          "name": "Blueberries, raw",
+          "brand": null,
+          "energy_kcal": 57.384621
+        },
+        {
+          "fdc_id": 2346410,
+          "name": "Raspberries, raw",
+          "brand": null,
+          "energy_kcal": 51.412425
+        },
+        {
+          "fdc_id": 1999627,
+          "name": "Mushroom, oyster",
+          "brand": null,
+          "energy_kcal": 33.31965
+        },
+        {
+          "fdc_id": 790577,
+          "name": "Onions, red, raw",
+          "brand": null,
+          "energy_kcal": 44
+        },
+        {
+          "fdc_id": 2727581,
+          "name": "Blackberries, raw",
+          "brand": null
+        },
+        {
+          "fdc_id": 2644284,
+          "name": "Blackeye pea, dry",
+          "brand": null,
+          "energy_kcal": 345.5703
+        }
+      ]
+    },
+    {
+      "query": "Treecrisp",
+      "category": "Vegetables & Fruits",
+      "offset": 0,
+      "ms": [
+        2.6,
+        2.4,
+        1.9
+      ],
+      "median_ms": 2.4,
+      "results": [
+        {
+          "fdc_id": 454004,
+          "name": "APPLE",
+          "brand": "TREECRISP 2 GO",
+          "energy_kcal": 52
+        }
+      ]
+    },
+    {
+      "query": "Treecrisp",
+      "category": "Fish & Seafood",
+      "offset": 0,
+      "ms": [
+        2.3,
+        2.6,
+        2
+      ],
+      "median_ms": 2.3,
+      "results": []
+    }
+  ],
+  "started": "2026-12-28T12:54:44.068Z",
+  "timing": "Milliseconds per call, measured in the local Node client including data transfer. Three runs each. The API uses a lookahead row for pagination.",
+  "denied": [
+    "anon",
+    "inactive"
+  ],
+  "ok": true,
+  "finished": "2026-12-28T12:54:47.433Z"
+}

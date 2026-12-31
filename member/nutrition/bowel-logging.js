@@ -34,7 +34,8 @@
       <p data-bowel="status" role="status"></p>
       <button type="button" data-bowel="retry" hidden>Refresh entries</button>
       <div data-bowel="list"></div>
-      <small>Your assigned coach can see these entries.</small>`;
+      <small>Your assigned coach can see these entries.</small>
+      <p><a data-bowel="markers" href="/member/detox/">Track detox markers and see frequency graphs</a></p>`;
     const el = key => root.querySelector(`[data-bowel="${key}"]`);
     const form = root.querySelector("form");
     types.forEach((label, index) => {
@@ -118,6 +119,7 @@
       root.hidden = false;
       el("status").textContent = message || "Loading entries…";
       const token = request, day = date();
+      el("markers").href = "/member/detox/?date=" + encodeURIComponent(day);
       try {
         const data = await rpc("get_my_bowel_day", { p_date: day });
         if (token !== request || !active()) return;

@@ -14,11 +14,29 @@
 .team-calendar-item{display:grid;grid-template-columns:115px minmax(170px,1.1fr) minmax(160px,1fr) 120px minmax(180px,1.3fr);gap:10px;align-items:center;padding:11px 12px;border:1px solid #e4ebe7;border-radius:11px;background:#fbfcfb}
 .team-calendar-item.conflict{border-color:#ebcdb6;background:#fffaf4}
 .team-calendar-item{cursor:pointer}
-.team-calendar-person button{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:inherit;cursor:pointer}
-.team-calendar-person button:focus-visible{outline:2px solid #0B5136;outline-offset:2px}
+.team-calendar-person button{background:none;border:0;padding:5px 0;font:600 13px "Noto Sans",sans-serif;color:#365949;text-align:inherit;cursor:pointer;overflow-wrap:anywhere}
+.calendar-client-name{color:#0B5136;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+.team-calendar-person .calendar-client-name{font-size:14px}
+.team-calendar-person button:focus-visible,.calendar-client-name:focus-visible{outline:2px solid #0B5136;outline-offset:2px}
 .calendar-booking :is(h3,dd){overflow-wrap:anywhere}
 .calendar-booking dt{font-weight:650}
 .calendar-booking dd{margin:0}
+.calendar-booking .team-calendar-actions{justify-content:flex-start;padding-top:12px;border-top:1px solid #d6e2da}
+.calendar-booking .team-calendar-actions button{min-height:40px;font-size:13px;padding:6px 12px;cursor:pointer}
+.calendar-booking .team-calendar-actions a{margin:0 6px;font-size:13px}
+.calendar-change-actions,.calendar-status-actions{display:flex;flex-wrap:wrap;gap:6px}
+.calendar-booking .calendar-change-actions button{background:#e5efe7;border-color:#a8c2ae}
+.calendar-status-actions{flex-basis:100%;margin-top:4px}
+.calendar-edit-summary{font-weight:650;overflow-wrap:anywhere}
+.calendar-request,#calendar-notices{
+  margin:12px 0;padding:12px 14px;border-radius:12px;background:#e5efe7;
+  color:#073D27;line-height:1.5;font-size:14px;overflow-wrap:anywhere
+}
+.calendar-request strong,#calendar-notices strong{display:block}
+.calendar-request button{margin-top:8px}
+#calendar-request-status:empty{display:none}
+#calendar-notices summary{font-weight:650;cursor:pointer}
+#calendar-notices p{margin:10px 0 0;border-top:1px solid #c2d0c4;padding-top:10px}
 .team-calendar-time strong{display:block;font-size:11px;color:#30463a}.team-calendar-time span{display:block;margin-top:2px;font-size:8px;color:#7d8a83}
 .team-calendar-person strong,.team-calendar-staff strong{display:block;font-size:11px;color:#30463a}.team-calendar-person span,.team-calendar-staff span{display:block;margin-top:2px;font-size:8px;color:#7d8a83}
 .team-calendar-state{font-size:8px;font-weight:900;text-transform:uppercase;color:#607067}
@@ -105,6 +123,9 @@
   .calendar-grid.month{gap:3px}
   .calendar-slot{font-size:12px;padding:6px 2px}
   .calendar-fields{grid-template-columns:minmax(0,1fr)}
+  .calendar-booking dl.calendar-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .calendar-change-actions{flex-basis:100%}
+  .calendar-change-actions button,.calendar-status-actions button{flex:1}
   .calendar-booking{padding:15px}
 }
 #account-modal .account-dialog:has(#calendar-zoom-settings[open]){

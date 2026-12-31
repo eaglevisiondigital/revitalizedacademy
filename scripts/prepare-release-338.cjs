@@ -67,6 +67,7 @@ function reviewedPaths() {
     }
     paths.push(...files);
   }
+  addReviewedFiles(release.roadmap_copy, ['js/roadmap-copy.js']);
   addReviewedFiles(release.local_day, ['member/navigation/local-day.js', 'member/challenges/index.html']);
   const corrections = release.acceptance_corrections;
   // Check the existing groups without adding duplicate entries to the overlay.
@@ -74,8 +75,21 @@ function reviewedPaths() {
     if (!paths.includes(file)) throw Error('Missing acceptance correction: ' + file);
   }
   addReviewedFiles(corrections.added, ['member/profile-preferences.js']);
+  addReviewedFiles(release.coaching_links, [
+    'member/coaching/index.html', 'member/coaching/coaching.js', 'member/coaching/coaching.css',
+    'member/messages/links.js',
+  ]);
   addReviewedFiles(release.meal_capture, ['member/client-meal-photo.js']);
   if (release.nutrition_logging) addReviewedFiles(release.nutrition_logging, [
+    'member/detox/index.html',
+    'member/detox/markers.css',
+    'member/detox/markers.js',
+    'member/detox/checkin.js',
+    'member/nutrition/food-search.css',
+    'member/nutrition/food-search.js',
+    'js/diary-preferences.js',
+    'member/nutrition/highlights.css',
+    'member/nutrition/highlights.js',
     'member/nutrition/bowel-logging.js',
     'member/nutrition/personal-foods.js', 'portal/portal-coach-meals.js', 'portal/portal-nutrition-review.js',
   ]);
@@ -126,6 +140,9 @@ function reviewedPaths() {
   ]);
   // These exact replacements are outside the original review. Do not relax
   // the exclusion of other billing, checkout, invoice or payment files.
+  addReviewedFiles(release.coaching_checkout, ['pay/coaching/index.html', 'pay/coaching/membership.js']);
+  // Ship the reviewed invoice handler instead of restoring the old fixed-price dialog.
+  addReviewedFiles(release.enrollment_invoice, ['portal/portal-invoices.js']);
   const nmi = release.nmi_only;
   const approved = new Set([
     'journey/index.html', 'journey/journey107.js', 'js/environment.js',
@@ -184,6 +201,20 @@ function prepare({ source, output, inventoryFile }) {
 }
 
 function writeCandidate({ source, output, baseline, overlay, inventoryFile }) {
+  // The Founder queue is a locked asset. Extend the same script in a full
+  // candidate and include the edit in the static receipt. Inventory-only
+  // reviews lack its bytes and cannot stand in for this build.
+  const queue = 'portal/v3-founder-review/founder.js';
+  if (!inventoryFile && baseline.has(queue)) {
+    const input = regularFile(source, queue);
+    if (sha(input, 'sha1') !== baseline.get(queue).hash) throw Error('Changed Founder queue input');
+    const script = Buffer.from(require('./founder-queue.cjs').compose(input.toString('utf8')));
+    const page = overlay.get('portal/index.html').toString('utf8');
+    const reference = queue + '?v=' + sha(input).slice(0, 16);
+    if (page.split(reference).length !== 2) throw Error('Missing or duplicate Founder queue');
+    overlay.set(queue, script);
+    overlay.set('portal/index.html', Buffer.from(page.replace(reference, queue + '?v=' + sha(script).slice(0, 16))));
+  }
   const receipt = {
     stage: inventoryFile ? 'overlay-only' : 'static-only-candidate',
     production_ready: false, function_bundles_included: false,

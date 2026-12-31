@@ -1,0 +1,66 @@
+PostgreSQL 17 on loopback
+$ RVA_TEST_PGPORT=55439 node --test tests/weekly-checkin-db.cjs
+▶ RVA weekly submission, history, Progress and coach review
+  ✔ only an active member can open or submit their own check-in (149.6934ms)
+  ✔ the server owns the marker and rejects attempts to set it in answers (367.838325ms)
+  ✔ retrying a check-in originally submitted on time last week never relabels it (55.947223ms)
+  ✔ only the previous local Monday is eligible, including at a change of week (504.220292ms)
+  ✔ backfill before this week leaves the current form open and dates all readings to last week (274.989625ms)
+  ✔ only the new questions and closing fields are offered, with no invented history (0.530244ms)
+  ✔ invalid and incomplete payloads leave the week open (1292.624569ms)
+  ✔ a failed metric insert rolls back the submission, review task and all readings (207.55282ms)
+  ✔ concurrent submissions and exact retries produce one receipt, dated series and review (180.40074ms)
+  ✔ only the scoped coach can read and review, and an exact retry preserves review (88.938182ms)
+  ✔ smart sleep is scoped to the member and week, and optional measurements are omittable (267.335164ms)
+  ✔ a late draft resumes once after this week was submitted, with both weeks in history (268.325907ms)
+✔ RVA weekly submission, history, Progress and coach review (4957.545092ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5272.955939
+
+$ node --test tests/member-weekly-checkin.cjs tests/coaching-review.cjs
+✔ Weekly review follows template order and shows all answers, units and legacy weeks as text (2635.719953ms)
+✔ Weekly review is private and late reads cannot restore revoked access (2191.461549ms)
+✔ Coach review labels late answers by the missed week and keeps reviews attached to their rows (1927.949611ms)
+✔ A stale or denied weekly review never completes a task for another contact (1209.450621ms)
+✔ Coach sees the paginated transcript, not a preview placeholder. Send refreshes both views. (2078.895873ms)
+✔ Upload keeps workspace visibility valid while private Storage is pending, then shares only on success (839.737876ms)
+✔ Work Desk creates stand-alone, staff and client tasks and keeps completion history separate (864.746945ms)
+✔ Dashboard keeps all six Quick Actions immediately before Follow-Up and Tasks (570.381292ms)
+✔ Weekly Work Desk creation previews the chosen local weekday, rolls to the next occurrence on completion and can stop (688.768701ms)
+✔ Weekly check-in is a staff reminder with an explicit due time and no member delivery (670.510164ms)
+✔ Check-in shortcut respects permissions, missing staff directory entries and unsaved work (454.480969ms)
+✔ Assign and Take It use a guarded task write and show actor, recipient and prior owner in Task History (565.063404ms)
+✔ Stale assignments fail closed, client tasks cannot be reassigned, and sign-out discards delayed choices (535.255157ms)
+✔ An unconfirmed task assignment unlocks the dialog without retrying or claiming success (525.249923ms)
+✔ Migrated clients use the existing scoped RPCs for the whole conversation and their own idempotent replies (217.021208ms)
+✔ Task details edit a linked follow-up and read persisted changes and completion back from Team Work (868.724623ms)
+✔ Task details respect client and view-only boundaries and discard late notes after sign-out (2815.923807ms)
+✔ Task details preserve an unchanged precise due time and reject stale saves without replay (872.218942ms)
+✔ Task details recover from timeouts and clear private content if staff access changes (515.462544ms)
+✔ Team Work combines staff and advocate assignments with existing filters and scoped counts (539.402509ms)
+✔ Contact editor writes changed fields only, checks the row version and refreshes the open record (682.794618ms)
+✔ Contact editor handles SMS opt-in, stale saves, cancellation and lost permissions (987.515102ms)
+✔ The 12 prompts and closing values stay together across tab changes and an unsuccessful submission (1336.55759ms)
+✔ Only synced sleep skips manual hours. Optional fields stay omitted and text remains inert (257.636862ms)
+✔ An old or incomplete template cannot show a form. Submitted and reviewed weeks expose only a receipt and history (352.70867ms)
+✔ Submission uses the signed-in RPC and reloads the weekly series and latest metrics from the member views (184.488337ms)
+✔ A device sync during the check-in preserves the answers and requires confirmation before retrying (97.73478ms)
+✔ A missed week saves against its Monday and survives reload without crossing into the current form (352.765451ms)
+✔ A submitted current week still allows a previous draft, with its own sleep and dated history (139.772971ms)
+✔ Last week rejects stale dates, earlier forms and malformed responses without breaking the current week (216.863201ms)
+✔ A previous-week save across a rollover requires a reload and never retries against another period (230.23625ms)
+✔ A late read cannot replace a current draft or restore answers after sign-out (91.198912ms)
+ℹ tests 32
+ℹ suites 0
+ℹ pass 32
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 25369.01185

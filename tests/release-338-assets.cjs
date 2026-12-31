@@ -45,6 +45,9 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.equal(digest(release.review_338.join('\n')), 'd2c15093def5d6bf2cea787c768fe8c9eef1ef0f48d5bbca732612cf857c8953');
   const prior = new Set(require('../config/locked-deploy-6b12a2469d7be62c85611dff.json').files.map(f => f.path));
   assert.equal(release.review_338.filter(file => !prior.has(file)).length, 58);
+  assert.deepEqual(release.coaching_checkout, ['pay/coaching/index.html', 'pay/coaching/membership.js']);
+  assert.deepEqual(all.filter(file => file.startsWith('pay/coaching/')), release.coaching_checkout);
+  assert.deepEqual(all.filter(file => file.includes('invoice')), ['portal/portal-invoices.js']);
   assert.deepEqual(release.program_library, ['client-program-library.css', 'index.html', 'route.js'].map(x => 'member/program-library/' + x));
   assert.deepEqual(release.nmi_only, [
     'journey/index.html', 'journey/journey107.js', 'js/environment.js',
@@ -57,7 +60,7 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js']);
   assert.deepEqual(release.homepage_hero, ['index.html', 'css/hero54.css', 'css/header-glass.css', 'js/app.js']);
   for (const file of release.homepage_hero) assert.ok(paths.includes(file), file);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 5);
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 5 + 2 + 1 + 4 + 1);
   for (const file of release.foundations_pricing) {
     assert.ok(require('../config/public-files.json').includes(file), file);
     assert.ok(paths.includes(file), file);
@@ -177,6 +180,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   const expectedHomepage = read('index.html').replace('</footer>', '<!-- locked footer --></footer>');
   const inputs = {
     'unrelated.html': 'unrelated locked bytes',
+    'portal/portal-invoices.js': '// Locked fixed-price enrollment dialog',
     'index.html': expectedHomepage
       .replace('css/hero54.css?v=55', 'css/hero54.css?v=54')
       .replace(/<h1 id="hero54-title">.*?<\/h1>/, '<h1 id="hero54-title">Chronic Health<br>Struggles Don’t<br>Have to Define Your<br><span>Family’s Future</span></h1>')
@@ -192,9 +196,12 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       .replace(/    const saved=state.enrollment_plan[\s\S]*?(?=\n    const payment=)/, '    const saved=state.enrollment_plan;')
       .replace('Plan:planName,Market:', "Plan:saved?.display_name||state.plan_code||'Not selected',Market:"),
     'portal/portal-agreements.js': read('portal/portal-agreements.js')
+      .replace(/  let reader=null;[\s\S]*?(?=  function renderLibrary)/, '')
+      .replace(/      addAgreementView.*\n/g, '')
+      .replace('meta.textContent=instanceDetails(row);', 'meta.textContent=row.template_version;')
       .replace(/  function prefillFoundations\([\s\S]*?(?=  async function prefillClientContract\()/, '')
       .replace('if(prefillFoundations(intent))return;', 'const agreementBillingInterval=intent.offer_billing_interval_months;'),
-    'journey/index.html': read('journey/index.html'),
+    'journey/index.html': read('journey/index.html').replace('  <script defer src="/js/roadmap-copy.js?v=20261228"></script>\n', ''),
     'js/environment.js': read('js/environment.js'),
     'css/dashboard-splash.css': read('css/dashboard-splash.css'),
     'portal/portal.js': '// Locked staff session logic',
@@ -206,8 +213,8 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       .replace('REFERRALS &amp; AMBASSADORS', 'REFERRALS &amp; ADVOCATES')
       .replace('portal-payment-requests.js?v=nmi-20261214', 'portal-payment-requests.js?v=locked')
       .replace('portal-coaching.css?v=weekly-20261217', 'portal-coaching.css?v=115')
-      .replace('portal-coaching.js?v=weekly-20261217', 'portal-coaching.js?v=locked')
-      .replace('src="portal-health-mission.js?v=2', 'src="/portal/portal-health-mission.js?v=1')
+      .replace('portal-coaching.js?v=weekly-20261228', 'portal-coaching.js?v=locked')
+      .replace('src="portal-health-mission.js?v=mission-dates-462', 'src="/portal/portal-health-mission.js?v=1')
       .replace('portal.js?v=69bbafd9e1dcd7fb', 'portal.js?v=locked'),
     'portal/portal-programs.js': read('portal/portal-programs.js').replace('let courseBuilderModal=null;', 'let courseBuilderModal=null; function saveCourseLesson(){}'),
     'portal/portal-programs.css': '.course-builder-lesson-actions{display:flex}\n',
@@ -271,7 +278,21 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     assert.match(output('portal/index.html'), /id="advocate-workspace"/);
     assert.match(output('css/review-standard.css'), /--office-control-border: 2px solid #b29349;/i);
   });
+  for (const page of ['journey/index.html', 'member/app/index.html', 'member/roadmap/index.html']) {
+    assert.equal(output(page).split('/js/roadmap-copy.js').length, 2);
+  }
+  assert.equal(output('js/roadmap-copy.js'), read('js/roadmap-copy.js'));
   assert.equal(output('unrelated.html'), inputs['unrelated.html']);
+  const invoice = 'portal/portal-invoices.js';
+  assert.notEqual(output(invoice), inputs[invoice]);
+  assert.equal(output(invoice), read(invoice));
+  const shell = output('portal/index.html');
+  assert.equal(shell.split('src="portal-invoices.js?v=cad-terms-1"').length, 2);
+  assert.ok(shell.indexOf('src="/js/foundations-pricing.js') >= 0 &&
+    shell.indexOf('src="/js/foundations-pricing.js') < shell.indexOf('src="portal-invoices.js'));
+  assert.doesNotMatch(output(invoice), /\$\s*89\b|\b8900\b/);
+  for (const file of release.coaching_checkout) assert.equal(output(file), read(file));
+  assert.match(output('pay/coaching/index.html'), /name="saved_method_consent" type="checkbox" required/);
   for (const file of ['portal/portal.js', 'portal/portal-people.js']) {
     assert.equal(output(file), inputs[file]);
   }
@@ -279,11 +300,12 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   for (const page of ['enrollment-thank-you.html', 'member/app/index.html', 'member/roadmap/index.html']) {
     assert.match(output(page), /src="\/member\/app\/pending-agreement\.js"/);
   }
-  assert.match(output('member/progress/index.html'), /weekly-checkin\.css\?v=20261221/);
-  assert.match(output('member/progress/index.html'), /bowel-logging\.js\?v=20261221[\s\S]+progress\.js\?v=history-20261222/);
+  assert.match(output('member/progress/index.html'), /weekly-checkin\.css\?v=20261228/);
+  assert.match(output('member/progress/index.html'), /bowel-logging\.js\?v=20261221[\s\S]+progress\.js\?v=weekly-20261228/);
   assert.match(output('member/progress/index.html'), /page\.js\?v=history-20261222/);
   assert.match(output('portal/index.html'), /href="portal-coaching\.css\?v=weekly-20261217"/);
-  assert.match(output('portal/index.html'), /src="portal-coaching\.js\?v=weekly-20261217"/);
+  assert.match(output('portal/index.html'), /src="portal-coaching\.js\?v=weekly-20261228"/);
+  assert.match(output('portal/index.html'), /src="portal-executive\.js\?v=167-weekly-20261228"/);
   assert.match(output('portal/portal-coaching.js'), /async function loadWeeklyCheckins/);
   assert.match(output('portal/portal-coaching.js'), /clearWeeklyCheckins\(\);/);
   assert.match(output('portal/portal-coaching.js'), /portal\.captureStaffSession\(\)/);
@@ -292,7 +314,10 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.match(output('portal/index.html'), /portal-community\.js\?v=wins-2"/);
   assert.match(output('portal/index.html'), /portal-programs\.js\?v=343-articles-2-pricing"/);
   assert.match(output('portal/portal-programs.js'), /\/member\/courses\/\?view=articles/);
-  assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=20261215-event-details"/);
+  for (const file of release.coaching_links) assert.equal(output(file), read(file));
+  assert.match(output('portal/index.html'), /portal-people-directory\.js\?v=20261228-record"/);
+  assert.match(output('portal/portal-people-directory.js'), /clientRecordUrl/);
+  assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=20261228-appointments"/);
   await t.test('the standalone switcher and both profile pages ship their reviewed scripts together', () => {
     const onboarding = 'member/onboarding/onboarding.js';
     assert.ok(receipt.packaged_files.includes(onboarding));
@@ -377,7 +402,8 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   });
   assert.match(output('portal/index.html'), /id="client-starting-score"/);
   for (const module of ['portal-billing', 'portal-overrides', 'portal-client-billing', 'portal-payment-requests']) {
-    const version = module === 'portal-overrides' ? 'nmi-20261214' : 'nmi-20261214-pricing';
+    const version = module === 'portal-overrides' ? 'nmi-20261214'
+      : module === 'portal-payment-requests' ? 'nmi-20261214-pricing' : '20261223-billing-pricing';
     assert.ok(output('portal/index.html').includes(module + '.js?v=' + version));
   }
   await t.test('the released pages load tier labels before rendering pinned staff and member records', () => {
@@ -385,6 +411,12 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       const scripts = [...output(page).matchAll(/<script defer src="([^"?]+)/g)].map(m => m[1]);
       assert.equal(scripts[0], '/js/foundations-pricing.js', page);
     }
+    const agreements = output('portal/portal-agreements.js');
+    assert.match(agreements, /meta.textContent=instanceDetails\(row\)/);
+    assert.match(agreements, /function instanceText\(row\)/);
+    assert.match(agreements, /addAgreementView\(item,actions,row,true\)/);
+    assert.match(agreements, /addAgreementView\(item,actions,row,false\)/);
+    assert.match(output('portal/index.html'), /portal-agreements\.js\?v=[\w-]+-view-1"/);
     assert.match(output('portal/portal-agreements.js'), /prefillFoundations\(intent,agreementBillingInterval\)/);
     assert.match(output('portal/portal-client-lifecycle.js'), /Plan:planName,Market:/);
     assert.match(output('portal/portal-client-foundation.js'), /summary\(membership\)/);
@@ -405,7 +437,8 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   }
   assert.match(output('portal/portal-programs.js'), /function openCourseModuleEditor/);
   assert.match(output('portal/portal-programs.css'), /course-builder-module-actions/);
-  assert.match(output('portal/index.html'), /portal-health-mission\.js\?v=2/);
+  assert.match(output('portal/index.html'), /portal-health-mission\.js\?v=mission-dates-462/);
+  assert.match(output('member/app/index.html'), /health-mission\.js\?v=mission-dates-462/);
   assert.match(output('portal/index.html'), /2,000 characters per target/);
   assert.equal(output('portal/index.html').split('portal-health-mission.js').length, 2);
   assert.ok(all.includes('member/intake/health-guide.js') && all.includes('member/intake/health-questions.js'));
@@ -459,6 +492,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   requests.length = 0;
   await recover('netlify');
   assert.ok(requests.includes('https://' + release.deploy_id + '--revitalizedacademy.netlify.app/' + page));
+  assert.ok(!requests.some(url => url.endsWith('/' + invoice)), 'Do not fetch the obsolete locked invoice');
   for (const name of ['local', 'netlify']) {
     for (const file of [...all, 'unrelated.html']) {
       assert.deepEqual(fs.readFileSync(path.join(dir, name + '-out/public', file)), fs.readFileSync(path.join(published, file)), file);
@@ -469,5 +503,9 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.equal(fs.existsSync(path.join(dir, 'bad-out')), false);
   fs.appendFileSync(path.join(locked, 'unrelated.html'), 'changed');
   assert.throws(() => build('production'), /inventory differs/);
+  for (const page of ['journey/index.html', 'member/app/index.html', 'member/roadmap/index.html']) {
+    assert.equal(output(page).split('/js/roadmap-copy.js').length, 2);
+  }
+  assert.equal(output('js/roadmap-copy.js'), read('js/roadmap-copy.js'));
   assert.equal(output('unrelated.html'), inputs['unrelated.html']);
 });

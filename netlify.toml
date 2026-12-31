@@ -697,3 +697,245 @@
 
 [[context."refs/pull/420/head".plugins]]
   package = "./scripts/staging/bowel-preview"
+
+[context."codex/rva-founder-queue-v4-20261223"]
+  command = "node scripts/staging/founder-queue/build.cjs"
+  publish = "queue-review-dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-founder-queue-v4-20261223".environment]
+  NODE_VERSION = "24"
+
+[context."codex/rva-founder-queue-v4-20261223".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."codex/rva-founder-queue-v4-20261223".plugins]]
+  package = "./scripts/staging/founder-queue"
+
+[context."codex/rva-renewals-ready-20261224"]
+  # A restored production install can omit the browser test dependency.
+  command = '(test -f node_modules/jsdom/package.json || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && env -i PATH="$PATH" node scripts/staging/managed-renewals/preview.cjs "$COMMIT_REF" "$DEPLOY_ID"'
+  publish = "dist/review-451"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-renewals-ready-20261224".environment]
+  NODE_VERSION = "24"
+  NPM_FLAGS = "--include=dev"
+
+[context."codex/rva-renewals-ready-20261224".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."codex/rva-renewals-ready-20261224".plugins]]
+  package = "./scripts/staging/subscription-proof"
+
+[context."pull/432/head"]
+  command = "node scripts/staging/founder-queue/build.cjs"
+  publish = "queue-review-dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."pull/432/head".environment]
+  NODE_VERSION = "24"
+
+[context."pull/432/head".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."pull/432/head".plugins]]
+  package = "./scripts/staging/founder-queue"
+
+[context."refs/pull/432/head"]
+  command = "node scripts/staging/founder-queue/build.cjs"
+  publish = "queue-review-dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/432/head".environment]
+  NODE_VERSION = "24"
+
+[context."refs/pull/432/head".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."refs/pull/432/head".plugins]]
+  package = "./scripts/staging/founder-queue"
+
+# Static synthetic results only. No payment endpoints or scheduled functions.
+[context."codex/rva-managed-ready-20261224"]
+  # A restored production install can omit the browser test dependency.
+  command = '(test -f node_modules/jsdom/package.json || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && env -i PATH="$PATH" node scripts/staging/managed-setup/build.cjs "$COMMIT_REF" "$DEPLOY_ID"'
+  publish = "dist/review-449"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-managed-ready-20261224".environment]
+  NODE_VERSION = "24"
+  NPM_FLAGS = "--include=dev"
+
+[context."codex/rva-managed-ready-20261224".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."codex/rva-managed-ready-20261224".plugins]]
+  package = "./scripts/staging/subscription-proof"
+
+# PR #455 only. Authenticated invoice drafts against isolated hosted TEST.
+[context."codex/rva-enrollment-invoice-20261224"]
+  command = '(test -f node_modules/jsdom/package.json || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && npm ci --prefix scripts/staging/invoice-preview --ignore-scripts --no-audit --no-fund && env -i PATH="$PATH" node scripts/staging/invoice-preview/build.cjs "$COMMIT_REF" "$DEPLOY_ID" "$CONTEXT" "$REVIEW_ID" "${HEAD:-$BRANCH}" "$SITE_ID"'
+  publish = "dist/review-invoice"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-enrollment-invoice-20261224".environment]
+  NODE_VERSION = "24"
+  NPM_FLAGS = "--include=dev"
+
+[context."codex/rva-enrollment-invoice-20261224".functions]
+  directory = "scripts/staging/invoice-preview/functions"
+
+[[context."codex/rva-enrollment-invoice-20261224".plugins]]
+  package = "./scripts/staging/invoice-preview"
+
+# Temporary owner page. Only this function runs on the diagnostic preview.
+[context."codex/rva-owner-binding-page-20261224".functions]
+  directory = "netlify/owner-page-preview-functions"
+
+[[context."codex/rva-owner-binding-page-20261224".plugins]]
+  package = "./scripts/staging/owner-page"
+
+# Run synthetic fixtures before the normal isolated preview build.
+[context."codex/rva-owner-binding-status-20261224"]
+  command = 'env -i PATH="$PATH" node --test tests/owner-binding.test.mjs tests/owner-binding-page.test.mjs && npm run build'
+
+[context."codex/rva-owner-binding-status-20261224".functions]
+  directory = "netlify/owner-page-preview-functions"
+
+[[context."codex/rva-owner-binding-status-20261224".plugins]]
+  package = "./scripts/staging/owner-page"
+
+[context."codex/rva-owner-binding-structure-20261224"]
+  command = 'env -i PATH="$PATH" node --test tests/owner-binding.test.mjs tests/owner-binding-page.test.mjs && npm run build'
+
+[context."codex/rva-owner-binding-structure-20261224".functions]
+  directory = "netlify/owner-page-preview-functions"
+
+[[context."codex/rva-owner-binding-structure-20261224".plugins]]
+  package = "./scripts/staging/owner-page"
+
+[context."codex/rva-owner-binding-company-20261224"]
+  command = 'env -i PATH="$PATH" node --test tests/owner-binding.test.mjs tests/owner-binding-page.test.mjs && npm run build'
+
+[context."codex/rva-owner-binding-company-20261224".functions]
+  directory = "netlify/owner-page-preview-functions"
+
+[[context."codex/rva-owner-binding-company-20261224".plugins]]
+  package = "./scripts/staging/owner-page"
+
+[context."codex/rva-founder-items-20261228"]
+  command = "node scripts/staging/weekly-checkin/build.cjs --review"
+  publish = "weekly-review-dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-founder-items-20261228".environment]
+  NODE_VERSION = "24"
+
+[context."codex/rva-founder-items-20261228".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[context."pull/470/head"]
+  command = "node scripts/staging/weekly-checkin/build.cjs --review"
+  publish = "weekly-review-dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."pull/470/head".environment]
+  NODE_VERSION = "24"
+
+[context."pull/470/head".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/470/head"]
+  command = "node scripts/staging/weekly-checkin/build.cjs --review"
+  publish = "weekly-review-dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/470/head".environment]
+  NODE_VERSION = "24"
+
+[context."refs/pull/470/head".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+# PR 462 only. Serve the isolated TEST screens and verify their deployed bytes.
+[context."codex/rva-mission-editor-20261227"]
+  command = '(test -f node_modules/@supabase/supabase-js/dist/umd/supabase.js || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && node scripts/staging/mission-editor/build.cjs --preview'
+  publish = "dist/mission-editor"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-mission-editor-20261227".environment]
+  NODE_VERSION = "24"
+  NPM_FLAGS = "--include=dev"
+
+[context."codex/rva-mission-editor-20261227".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."codex/rva-mission-editor-20261227".plugins]]
+  package = "./scripts/staging/mission-editor"
+
+[context."pull/462/head"]
+  command = '(test -f node_modules/@supabase/supabase-js/dist/umd/supabase.js || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && node scripts/staging/mission-editor/build.cjs --preview'
+  publish = "dist/mission-editor"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."pull/462/head".environment]
+  NODE_VERSION = "24"
+  NPM_FLAGS = "--include=dev"
+
+[context."pull/462/head".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."pull/462/head".plugins]]
+  package = "./scripts/staging/mission-editor"
+
+[context."refs/pull/462/head"]
+  command = '(test -f node_modules/@supabase/supabase-js/dist/umd/supabase.js || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && node scripts/staging/mission-editor/build.cjs --preview'
+  publish = "dist/mission-editor"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/462/head".environment]
+  NODE_VERSION = "24"
+  NPM_FLAGS = "--include=dev"
+
+[context."refs/pull/462/head".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."refs/pull/462/head".plugins]]
+  package = "./scripts/staging/mission-editor"
+
+# PR 473 needs the pinned Supabase browser client, which is a development dependency.
+[context."codex/rva-nutrition-priorities-20261230"]
+  command = '(test -f node_modules/@supabase/supabase-js/dist/umd/supabase.js || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && node scripts/staging/nutrition-priorities/build.cjs --preview'
+  publish = "dist/nutrition-preview"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-nutrition-priorities-20261230".environment]
+  NODE_VERSION = "24"
+  NPM_FLAGS = "--include=dev"
+
+[context."codex/rva-nutrition-priorities-20261230".functions]
+  directory = "netlify/nutrition-preview-functions"
+
+[context."pull/473/head"]
+  command = '(test -f node_modules/@supabase/supabase-js/dist/umd/supabase.js || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && node scripts/staging/nutrition-priorities/build.cjs --preview'
+  publish = "dist/nutrition-preview"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."pull/473/head".environment]
+  NODE_VERSION = "24"
+  NPM_FLAGS = "--include=dev"
+
+[context."pull/473/head".functions]
+  directory = "netlify/nutrition-preview-functions"
+
+[context."refs/pull/473/head"]
+  command = '(test -f node_modules/@supabase/supabase-js/dist/umd/supabase.js || npm ci --include=dev --ignore-scripts --no-audit --no-fund) && node scripts/staging/nutrition-priorities/build.cjs --preview'
+  publish = "dist/nutrition-preview"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/473/head".environment]
+  NODE_VERSION = "24"
+  NPM_FLAGS = "--include=dev"
+
+[context."refs/pull/473/head".functions]
+  directory = "netlify/nutrition-preview-functions"

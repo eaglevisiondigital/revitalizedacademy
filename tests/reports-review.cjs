@@ -163,6 +163,22 @@ test('A restricted directory cannot reveal names through reports',async t=>{
   assert.equal(el('executive-detail').querySelector('.report-name'),null);
 });
 
+test('Pulse shows the week covered alongside the actual submission date in each check-in list',async t=>{
+  const submitted=new Date();
+  const monday=new Date(submitted);
+  monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7-7);
+  const week=monday.toISOString().slice(0,10);
+  const {d,el}=await fixture(t,p=>{
+    p.data.client_checkins=[{id:'late',contact_id:'r',status:'submitted',
+      period_start:week,submitted_at:submitted.toISOString()}];
+  });
+  const [checked,,unreviewed]=el('executive-checkins').querySelectorAll('button');
+  for(const button of [d.querySelectorAll('#executive-pulse-metrics button')[2],checked,unreviewed]){
+    button.click();
+    assert.ok(el('executive-detail').textContent.includes('Submitted '+submitted.toISOString().slice(0,10)+' · Week of '+week));
+  }
+});
+
 function billingOwner(rpc){
   return portal=>{
     portal.currentStaffRole=()=>'owner';

@@ -331,6 +331,16 @@
     return card;
   }
 
+  function diaryCounts(document, counts) {
+    const list = element(document, 'dl', 'rva-progress-nutrition-counts');
+    for (const [label, value] of counts) {
+      const entry = element(document, 'div');
+      entry.append(element(document, 'dt', '', label), element(document, 'dd', '', value));
+      list.append(entry);
+    }
+    return list;
+  }
+
   function nutritionCard(document, nutrition, headingTag) {
     const card = element(document, 'section', 'rva-progress-card rva-progress-nutrition');
     cardHeading(document, card, headingTag, 'Nutrition adherence');
@@ -360,15 +370,50 @@
     const hasReportedAverage = loggedEntries > 0 && Number.isFinite(average) && average >= 0 && average <= 100;
     if (validCount(loggedEntries)) counts.push(['Nutrition log entries', loggedEntries]);
     if (hasReportedAverage) counts.push(['Average self-reported adherence', withUnit(average, '%')]);
-    if (counts.length) {
-      const list = element(document, 'dl', 'rva-progress-nutrition-counts');
-      for (const [label, value] of counts) {
-        const entry = element(document, 'div');
-        entry.append(element(document, 'dt', '', label), element(document, 'dd', '', value));
-        list.append(entry);
-      }
-      card.append(list);
+    if (counts.length) card.append(diaryCounts(document, counts));
+    return card;
+  }
+
+  async function detoxWeek(client, day) {
+    const last = dateStamp(day);
+    if (!Number.isFinite(last)) return null;
+    const first = last - 6 * 86400000;
+    // The member RPC also serves the full marker page. Keep only totals here.
+    const data = await read(client.rpc('get_my_detox_markers', { p_date: day }));
+    if (data?.date !== day || !Array.isArray(data.counts)) return null;
+    const seen = new Set();
+    let bowel = 0, urine = 0;
+    for (const row of data.counts) {
+      const stamp = dateStamp(row?.log_date);
+      if (!Number.isFinite(stamp) || stamp > last || seen.has(stamp) ||
+          !validCount(row.bowel) || !validCount(row.urine)) return null;
+      seen.add(stamp);
+      if (stamp < first) continue;
+      bowel += row.bowel;
+      urine += row.urine;
     }
+    if (!validCount(bowel) || !validCount(urine)) return null;
+    return { day, first, last, bowel, urine };
+  }
+
+  function detoxCard(document, headingTag, loadDetox, isCurrent) {
+    const card = element(document, 'section', 'rva-progress-card rva-progress-detox');
+    cardHeading(document, card, headingTag, 'Detox history');
+    const status = element(document, 'p', 'rva-progress-note', 'Loading your marker history…');
+    status.setAttribute('role', 'status');
+    card.append(status);
+    loadDetox().catch(() => null).then(week => {
+      if (!isCurrent() || !card.isConnected) return;
+      if (!week) {
+        status.textContent = 'Detox history is unavailable.';
+        return;
+      }
+      status.textContent = 'Last 7 days · ' + shortDate.formatRange(week.first, week.last);
+      const list = diaryCounts(document, [['Bowel movements logged', week.bowel], ['Urinations logged', week.urine]]);
+      const link = element(document, 'a', 'rva-progress-habit-link', 'View Detox frequency graphs');
+      link.href = '/member/detox/?date=' + week.day + '#frequency';
+      card.append(list, link);
+    });
     return card;
   }
 
@@ -804,39 +849,101 @@
   const closingMetrics = ['sleep_hours', 'cognitive_clarity', 'stress', 'weight'];
   const optionalBody = ['waist', 'thigh', 'arm', 'neck'];
 
-  function weeklyCheckinCard(document, checkin, saveCheckin, isSaved) {
+  function weeklyCheckinCard(document, checkin, saveCheckin, saved, loadPrevious, drafts) {
     const card = element(document, 'section', 'rva-progress-card rva-progress-measurement rva-progress-weekly');
     const details = element(document, 'details');
     const summary = element(document, 'summary', '', 'Weekly check-in');
+    const weeks = element(document, 'div', 'rva-checkin-weeks');
+    weeks.setAttribute('role', 'group');
+    weeks.setAttribute('aria-label', 'Check-in week');
+    const current = element(document, 'button', '', 'This week');
+    const previous = element(document, 'button', '', 'Last week');
+    current.type = previous.type = 'button';
+    const body = element(document, 'div');
+    details.open = Boolean(saved);
+    details.append(summary, weeks, body);
+    card.append(details);
+
+    async function submit(responses, period, backfill) {
+      current.disabled = previous.disabled = true;
+      try {
+        return await saveCheckin(responses, period, backfill);
+      } finally {
+        current.disabled = previous.disabled = false;
+      }
+    }
+
+    // Keep one form in the document. Switching weeks or Progress tabs never
+    // copies answers into a different period or discards unfinished work.
+    const thisWeek = checkinContent(document, checkin, false, submit, drafts);
+    const monday = dateStamp(checkin?.period_start);
+    let lastWeek;
+    async function selectWeek(backfill) {
+      current.setAttribute('aria-pressed', String(!backfill));
+      previous.setAttribute('aria-pressed', String(backfill));
+      if (!backfill) return body.replaceChildren(thisWeek);
+      if (lastWeek) return body.replaceChildren(lastWeek);
+      const loading = element(document, 'p', 'rva-progress-note', "Loading last week's check-in…");
+      loading.setAttribute('role', 'status');
+      body.replaceChildren(loading);
+      const entry = await loadPrevious();
+      if (!body.contains(loading)) return;
+      const day = 86400000; // Date-only strings are parsed at UTC midnight.
+      if (dateStamp(entry?.period_start) !== monday - 7 * day ||
+          dateStamp(entry?.period_end) !== monday - day ||
+          !['not_started', 'draft', 'submitted', 'reviewed'].includes(entry.status)) {
+        loading.textContent = "Last week's check-in is unavailable. Reload Progress to try again.";
+        return;
+      }
+      lastWeek = checkinContent(document, entry, true, submit, drafts);
+      body.replaceChildren(lastWeek);
+      if (saved === 'previous') lastWeek.querySelector('[data-checkin-receipt]')?.focus();
+    }
+    if (loadPrevious && checkin?.version === 'rva-weekly-v2' && new Date(monday).getUTCDay() === 1) {
+      weeks.append(current, previous);
+      current.addEventListener('click', () => selectWeek(false));
+      previous.addEventListener('click', () => selectWeek(true));
+      selectWeek(saved === 'previous');
+    } else body.append(thisWeek);
+    return card;
+  }
+
+  function checkinContent(document, checkin, previous, saveCheckin, drafts) {
+    const content = element(document, 'div');
     const status = element(document, 'p', 'rva-progress-note');
     status.setAttribute('role', 'status');
-    details.open = isSaved;
-    details.append(summary, status);
-    card.append(details);
+    content.append(status);
     const first = dateStamp(checkin?.period_start);
     const last = dateStamp(checkin?.period_end);
     if (checkin?.version !== 'rva-weekly-v2' || !Number.isFinite(first) || !Number.isFinite(last)) {
       status.textContent = 'Weekly check-in is temporarily unavailable. Reload Progress to try again.';
-      return card;
+      return content;
     }
     status.textContent = `${shortDate.format(first)} – ${longDate.format(last)}`;
     if (['submitted', 'reviewed'].includes(checkin.status)) {
-      const message = element(document, 'p', 'rva-progress-note', 'Your check-in for this week is submitted. See your measurements and question 10 history in Metrics.');
+      const message = element(document, 'p', 'rva-progress-note', previous
+        ? "Last week's check-in is submitted. See your question 10 history in Metrics."
+        : 'Your check-in for this week is submitted. See your measurements and question 10 history in Metrics.');
       message.tabIndex = -1;
-      message.dataset.checkinReceipt = '';
-      details.append(message);
-      return card;
+      message.dataset.checkinReceipt = checkin.period_start;
+      content.append(message);
+      return content;
     }
 
     const fields = new Map(Array.isArray(checkin.fields) ? checkin.fields.map(field => [field?.field_key, field]) : []);
     const closing = checkin.smart_sleep === true ? closingMetrics.slice(1) : closingMetrics;
     if (![...weeklyQuestions, ...closing, ...optionalBody].every(key => fields.get(key)?.label)) {
       status.textContent = 'Weekly check-in is temporarily unavailable. Reload Progress to try again.';
-      return card;
+      return content;
     }
     const form = element(document, 'form');
     form.autocomplete = 'off';
     const inputs = new Map();
+    const draft = drafts.get(checkin.period_start) || {};
+    form.addEventListener('input', event => {
+      draft[event.target.name] = event.target.value;
+      drafts.set(checkin.period_start, draft);
+    });
 
     function section(title, keys, note) {
       const group = element(document, 'fieldset');
@@ -847,7 +954,8 @@
         const written = field.field_type === 'textarea' || field.field_type === 'text';
         const rating = field.field_type === 'rating';
         const label = element(document, 'label', written ? 'rva-checkin-written' : '');
-        const prompt = element(document, 'span', 'rva-checkin-prompt', field.label);
+        const question = previous && key === 'best_health' ? field.label.replace('this week?', 'last week?') : field.label;
+        const prompt = element(document, 'span', 'rva-checkin-prompt', question);
         prompt.id = `rva-checkin-${instance}-${key}`;
         if (keys === weeklyQuestions) {
           const number = element(document, 'span', 'rva-checkin-number', String(index + 1));
@@ -878,7 +986,7 @@
             label.append(hint);
           }
         }
-        const existing = checkin.responses?.[key];
+        const existing = draft[key] ?? checkin.responses?.[key];
         if (typeof existing === 'number' || typeof existing === 'string') input.value = String(existing);
         label.append(input);
         group.append(label);
@@ -887,17 +995,18 @@
       form.append(group);
     }
 
-    const syncedSleep = 'Average Sleep comes from your synced device this week.';
-    section('This week', weeklyQuestions, 'Answer all 12 questions. Use whole numbers from 1 to 10 for ratings.');
+    const syncedSleep = previous ? "Last week's average sleep comes from your synced device."
+      : 'Average Sleep comes from your synced device this week.';
+    section(previous ? 'Last week' : 'This week', weeklyQuestions, 'Answer all 12 questions. Use whole numbers from 1 to 10 for ratings.');
     section('Closing metric updates', closing, checkin.smart_sleep === true ? syncedSleep : '');
     section('Optional body measurements', optionalBody);
 
-    const submit = element(document, 'button', '', 'Submit weekly check-in');
+    const submit = element(document, 'button', '', previous ? "Submit last week's check-in" : 'Submit weekly check-in');
     submit.type = 'submit';
     const outcome = element(document, 'p', 'rva-progress-note rva-progress-weekly-outcome');
     outcome.setAttribute('role', 'status');
     form.append(submit, outcome);
-    details.append(form);
+    content.append(form);
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (submit.disabled) return;
@@ -910,9 +1019,11 @@
       if (!form.reportValidity()) return;
       submit.disabled = true;
       outcome.textContent = 'Submitting check-in…';
-      const result = await saveCheckin(responses);
+      const result = await saveCheckin(responses, checkin.period_start, previous);
       if (result === 'conflict') {
-        outcome.textContent = 'This week’s check-in was already submitted with different answers. Reload Progress to see your submission.';
+        outcome.textContent = 'This check-in was already submitted with different answers. Reload Progress to see your submission.';
+      } else if (result === 'week-changed') {
+        outcome.textContent = 'The week has changed. Reload Progress to check the dates before submitting.';
       } else if (result === 'sleep-synced' && inputs.has('sleep_hours')) {
         // A device may finish syncing while the member is answering. Keep the
         // other answers in the form and ask before resubmitting without hours.
@@ -928,7 +1039,7 @@
         submit.disabled = false;
       }
     });
-    return card;
+    return content;
   }
 
   function quickTrack(document) {
@@ -970,8 +1081,9 @@
 
   function render(target, data, {
     headingLevel = 2, usesPageHeader = false, loadPhotos, uploadPhoto, initialPhotoView = false,
-    recordMeasurement, measurementSaved = false, submitCheckin, checkinSaved = false, initialTab = 0,
-    program = false, initialBowelView = false, openBowelLog, loadHeight, loadHistory, pending, isCurrent
+    recordMeasurement, measurementSaved = false, submitCheckin, checkinSaved = false, loadPreviousCheckin,
+    checkinDrafts = new Map(), initialTab = 0,
+    program = false, initialBowelView = false, openBowelLog, loadHeight, loadHistory, loadDetox, pending, isCurrent
   } = {}) {
     const document = target.ownerDocument;
     const heading = `h${headingLevel}`;
@@ -1028,7 +1140,7 @@
     }
     let checkinCard;
     function checkin(entry) {
-      return checkinCard ||= weeklyCheckinCard(document, entry, submitCheckin, checkinSaved);
+      return checkinCard ||= weeklyCheckinCard(document, entry, submitCheckin, checkinSaved, loadPreviousCheckin, checkinDrafts);
     }
 
     function select(index) {
@@ -1058,7 +1170,9 @@
         }
         if (loadHeight) loadHeight().then(value => { if (grid.isConnected) showHeight(value); });
         else showHeight(data?.height_cm);
-        grid.append(habitCard(document, habits, cardHeadingTag), nutritionCard(document, data?.nutrition, cardHeadingTag));
+        grid.append(habitCard(document, habits, cardHeadingTag));
+        const nutrition = nutritionCard(document, data?.nutrition, cardHeadingTag);
+        if (!loadDetox) grid.append(nutrition);
         grid.append(whenReady('workout_count', value => {
           if (!Number.isSafeInteger(value) || value < 0) return document.createDocumentFragment();
           const workouts = element(document, 'section', 'rva-progress-card');
@@ -1070,6 +1184,11 @@
         panel.replaceChildren(whenReady('metrics', rows => metricGrid(document, rows, cardHeadingTag, true)));
         if (submitCheckin) panel.append(whenReady('checkin', entry => healthHistoryCard(document, entry?.history, cardHeadingTag)));
         panel.append(weightCard(document, weight, cardHeadingTag, false, loadHistory), grid);
+        if (loadDetox) {
+          const diary = element(document, 'div', 'rva-progress-grid');
+          diary.append(nutrition, detoxCard(document, cardHeadingTag, loadDetox, isCurrent));
+          panel.append(diary);
+        }
         if (recordMeasurement) panel.append(measurementCard(document, (key, value) => recordMeasurement(key, value, 1), measurementSaved));
         if (pending?.additionalMeasurements || (data && Object.hasOwn(data, 'additionalMeasurements'))) {
           panel.append(whenReady('additionalMeasurements', rows => additionalMeasurementsCard(document, rows, cardHeadingTag)));
@@ -1140,7 +1259,7 @@
   }
 
   function mount({ root, client, contactId, isCurrent: sessionCurrent, usesPageHeader, initialPhotoView = false, photoIntake = false,
-    program = false, initialBowelView = false, overview = summary(client, program) },
+    program = false, initialBowelView = false, overview = summary(client, program), checkinDrafts = new Map() },
     { measurementSaved = false, checkinSaved = false, initialTab = 0, bowelDay, bowelReceipt } = {}) {
     unmount();
     const document = root.ownerDocument;
@@ -1177,7 +1296,7 @@
       additionalMeasurements: read(optionalReadings).then(rows => Array.isArray(rows) ? rows : null),
       checkin: read(client.rpc('get_my_weekly_progress_checkin', { p_time_zone: dates.p_time_zone }))
     };
-    const pageOptions = { root, client, contactId, isCurrent: sessionCurrent, usesPageHeader, photoIntake, program };
+    const pageOptions = { root, client, contactId, isCurrent: sessionCurrent, usesPageHeader, photoIntake, program, checkinDrafts };
     const isCurrent = () => currentProgress?.refresh === refresh && sessionCurrent();
     // Intake is optional on TEST. Only Metrics uses height, once per member view.
     let heightRequest;
@@ -1223,19 +1342,28 @@
         return 'uncertain';
       }
     }
-    async function submitCheckin(responses) {
+    async function loadPreviousCheckin() {
+      if (!isCurrent()) return null;
+      const entry = await read(client.rpc('get_my_previous_weekly_progress_checkin', { p_time_zone: dates.p_time_zone }));
+      return isCurrent() ? entry : null;
+    }
+    async function submitCheckin(responses, period, previous) {
       if (!isCurrent()) return 'inactive';
       try {
-        const result = await client.rpc('submit_my_weekly_progress_checkin', {
-          p_responses: responses, p_time_zone: dates.p_time_zone
-        });
+        const args = { p_responses: responses, p_time_zone: dates.p_time_zone };
+        const result = previous
+          ? await client.rpc('submit_my_previous_weekly_progress_checkin', { ...args, p_period_start: period })
+          : await client.rpc('submit_my_weekly_progress_checkin', args);
         if (!isCurrent()) return 'inactive';
+        if (result.error?.code === 'PT409') return 'week-changed';
         if (result.error?.code === '23505') return 'conflict';
         if (result.error?.code === '22023' && result.error.message?.startsWith('Sleep has synced.')) return 'sleep-synced';
         if (result.error || !['submitted', 'reviewed'].includes(result.data?.status)) {
           return result.status >= 400 && result.status < 500 ? 'rejected' : 'uncertain';
         }
-        mount(pageOptions, { checkinSaved: true, initialTab: 1 });
+        if (previous && result.data.period_start !== period) return 'uncertain';
+        checkinDrafts.delete(period);
+        mount(pageOptions, { checkinSaved: previous ? 'previous' : 'current', initialTab: 1 });
         return 'saved';
       } catch {
         return 'uncertain';
@@ -1251,7 +1379,8 @@
     snapshot.then(data => {
       if (!isCurrent()) return;
       render(root, { ...data }, {
-        pending, isCurrent, loadHistory,
+        pending, isCurrent, loadHistory, loadPreviousCheckin, checkinDrafts,
+        loadDetox: async () => isCurrent() ? detoxWeek(client, data?.end_date ?? day) : null,
         headingLevel: usesPageHeader ? 1 : 2, usesPageHeader, measurementSaved, recordMeasurement, submitCheckin, checkinSaved, initialTab,
         initialPhotoView, program, initialBowelView, loadHeight,
         openBowelLog() {

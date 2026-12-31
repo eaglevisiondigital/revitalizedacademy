@@ -115,7 +115,7 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
   const enrollmentOptions=page.getByRole('group',{name:'Choose how to pay'});
   if(option){
    await enrollmentOptions.waitFor();
-   assert.equal(await enrollmentOptions.getByRole('radio',{name:/default/}).isChecked(),true);checks++;
+   assert.equal(await enrollmentOptions.getByRole('radio',{name:/Pay the first installment of/}).isChecked(),true);checks++;
   }else{assert.equal(await enrollmentOptions.isHidden(),true);checks++;}
   await page.evaluate(()=>{
    window.immediateSummary=window.paymentSummary;
@@ -130,7 +130,7 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
   if(option==='prepaid'){
    await page.locator('#consent').check();
    await page.locator('#recurring-consent').check();
-   await enrollmentOptions.getByRole('radio',{name:/first three months/}).check();
+   await enrollmentOptions.getByRole('radio',{name:/for 3 months paid up front/}).check();
    assert.equal(await page.locator('#consent').isChecked(),false);checks++;
    assert.equal(await page.locator('#recurring-consent').isChecked(),false);checks++;
    assert.match(await page.locator('#payment-consent-text').textContent(),/now of \$267\.00 CAD/);checks++;
@@ -205,15 +205,15 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
 
  await page.setContent(read('portal/index.html').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link[^>]*>/gi,''));for(const f of ['portal.css','portal-polish.css','portal-shell.css','portal-programs.css','portal-payment-requests.css'])await page.addStyleTag({content:read('portal/'+f)});
  await page.evaluate(()=>{document.getElementById('auth-view').classList.add('hidden');document.getElementById('portal-view').classList.remove('hidden');document.querySelectorAll('.portal-tab').forEach(e=>e.classList.add('hidden'));const panel=document.getElementById('program-access-panel');for(let p=panel;p;p=p.parentElement)p.classList.remove('hidden');document.getElementById('program-access-list').innerHTML='<article class="program-access-card"><div class="program-access-card-head"><div><strong>Holistic Foundations</strong><span>Program Access</span></div><div class="program-access-count">26 Benefits Included</div></div><div class="program-access-sections"><div class="program-access-block"><h3>Included Benefits</h3><div class="program-access-chip-list"><span class="program-access-chip">Wellness Guidance</span><span class="program-access-chip">Fitness Programs</span></div></div><div class="program-access-block"><div class="program-access-course-row"><div class="program-access-course-copy"><strong>Holistic Foundations Course</strong></div><button>Add Course</button></div></div></div><div class="program-access-actions"><button>Manage Benefits</button><button>Manage Course Access</button></div></article>';
-  window.RA_PORTAL={authClient:{auth:{getSession:async()=>({data:{session:{access_token:'local-fixture'}}}),onAuthStateChange:()=>{}},rpc:async(name)=>({data:name==='production_client_enrollment_state'?{plan_code:'holistic_foundations_3_month',market_code:'CA',currency:'CAD',amount_cents:8900,billing_cadence:'monthly'}:null,error:null})},hasPermission:()=>true};window.fixtureWrites=[];window.fetch=async(url,opts)=>{window.fixtureWrites.push({url,body:JSON.parse(opts.body)});return{ok:true,json:async()=>[]}};
+  window.RA_PORTAL={authClient:{auth:{getSession:async()=>({data:{session:{access_token:'local-fixture'}}}),onAuthStateChange:()=>{}},rpc:async(name)=>({data:name==='production_client_enrollment_state'?{plan_code:'holistic_foundations_monthly_99',market_code:'CA',currency:'CAD',amount_cents:9900,billing_cadence:'monthly'}:null,error:null})},hasPermission:()=>true};window.fixtureWrites=[];window.fetch=async(url,opts)=>{window.fixtureWrites.push({url,body:JSON.parse(opts.body)});return{ok:true,json:async()=>[]}};
  });await page.addScriptTag({content:read('portal/portal-payment-requests.js')});
  for(const size of [{width:1440,height:1000},{width:768,height:1024},{width:390,height:844}]){
   await page.setViewportSize(size);const measurement=await page.evaluate(()=>{const c=document.querySelector('.program-access-card');return {card:c.scrollWidth,client:c.clientWidth,page:document.documentElement.scrollWidth,viewport:innerWidth,offenders:Array.from(document.querySelectorAll('.program-access-panel *')).filter(e=>e.scrollWidth>e.clientWidth+1||e.getBoundingClientRect().right>c.getBoundingClientRect().right-10).map(e=>({class:e.className,width:e.getBoundingClientRect().width,right:e.getBoundingClientRect().right,scroll:e.scrollWidth,client:e.clientWidth,whiteSpace:getComputedStyle(e).whiteSpace})).slice(0,30)}});assert(measurement.card<=measurement.client+1&&measurement.page<=measurement.viewport+1,JSON.stringify(measurement));checks++;
   await page.evaluate(()=>document.dispatchEvent(new CustomEvent('ra:contact-opened',{detail:{contact:{id:'local-client',state:'ON',sales_rep_name:'Approved Rep',referral_source:'Friend / Family',first_source:'Beta Campaign'},contactId:'local-client'}})));await page.waitForFunction(()=>!document.getElementById('payment-requests-section').classList.contains('hidden'));await page.evaluate(()=>{document.getElementById('contact-content').classList.remove('hidden');document.getElementById('contact-drawer').classList.remove('hidden');document.getElementById('contact-drawer').setAttribute('aria-hidden','false');});await page.locator('#payment-request-create').click();await page.locator('dialog.payment-request-dialog').waitFor();const form=page.locator('dialog.payment-request-dialog');
   assert.deepEqual(await form.locator('select[name=product] option').evaluateAll(options=>options.map(o=>o.value)),['program_plan']);checks++;
   assert(await form.locator('select[name=product]').isDisabled());checks++;
-  await page.waitForFunction(()=>document.querySelector('dialog.payment-request-dialog input[name=total]').value==='89.00');
-  assert.equal(await form.locator('input[name=description]').inputValue(),'holistic_foundations_3_month');checks++;
+  await page.waitForFunction(()=>document.querySelector('dialog.payment-request-dialog input[name=total]').value==='99.00');
+  assert.equal(await form.locator('input[name=description]').inputValue(),'holistic_foundations_monthly_99');checks++;
   assert.equal(await form.locator('input[name=market]').inputValue(),'CA');checks++;
   assert.equal(await form.locator('input[name=currency]').inputValue(),'CAD');checks++;
   assert.match(await form.locator('[data-gate]').textContent(),/re-resolved by the server/);checks++;

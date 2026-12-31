@@ -81,6 +81,67 @@
     if(portal.currentStaffRole?.()!=="owner")clearReviewHints();
   });
 
+  // The URL always identifies the contact, never a row position, name or appointment.
+  portal.clientRecordUrl=(id,from)=>"/portal/?record="+encodeURIComponent(id)+
+    (from==="calendar"?"#calendar":"#people");
+
+  // A direct record visit gets the complete, permission-scoped contact workspace.
+  // Reuse its existing loaders and controls, with no backdrop or modal semantics.
+  function setupRecord(){
+    const query=new URLSearchParams(location.search);
+    const id=query.get("record");
+    if(query.has("contact")||query.getAll("record").length!==1||
+       !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))return;
+    const content=document.querySelector("#portal-view .portal-content");
+    const record=el("contact-drawer");
+    const panel=record.querySelector(".contact-drawer-panel");
+    const back=el("contact-close");
+    const origin=location.hash==="#calendar"?"Calendar":"People";
+    const header=el("ra-header-title");
+    let active=false;
+    function leave(){
+      if(!active)return;
+      active=false;
+      record.classList.add("hidden");
+      // A normal workspace keeps the drawer for quick actions.
+      location.replace(location.pathname+location.hash);
+    }
+    function open(){
+      if(!portal.captureStaffSession()||portal.staffAgreementRequired?.())return;
+      if(!canRead()&&!portal.hasPermission("coaching.view")){
+        if(active)leave();
+        return;
+      }
+      if(active)return;
+      active=true;
+      record.querySelector("[data-contact-close]").remove();
+      record.classList.replace("contact-drawer","client-record-page");
+      record.classList.add("portal-content","office-main");
+      panel.classList.remove("contact-drawer-panel");
+      panel.setAttribute("role","region");
+      panel.removeAttribute("aria-modal");
+      panel.querySelector(".eyebrow").textContent="CLIENT RECORD";
+      back.className="secondary-button";
+      back.textContent="Back to "+origin;
+      back.removeAttribute("aria-label");
+      content.classList.add("hidden");
+      content.after(record);
+      header.textContent="Client record";
+      document.title="Client record | ReVitalized Academy";
+      document.addEventListener("ra:contact-closed",leave);
+      document.addEventListener("ra:workspace-changed",leave);
+      document.addEventListener("ra:staff-access-reset",()=>{
+        active=false;
+        document.removeEventListener("ra:permissions-loaded",open);
+        record.classList.add("hidden");
+      },{once:true});
+      portal.openContact(id);
+      back.focus();
+    }
+    document.addEventListener("ra:permissions-loaded",open);
+  }
+  setupRecord();
+
   function render(rows){
     const body=el("contacts-body");
     body.replaceChildren();
@@ -116,7 +177,14 @@
       const wrap=document.createElement("div");
       wrap.className="people-directory-name";
       const strong=document.createElement("strong");
-      strong.textContent=portal.personName(row);
+      const link=document.createElement("a");
+      link.href=portal.clientRecordUrl(row.id);
+      link.textContent=portal.personName(row);
+      link.addEventListener("click",event=>{
+        event.stopPropagation();
+        if(!link.isConnected||!canRead())event.preventDefault();
+      });
+      strong.append(link);
       const small=document.createElement("span");
       small.textContent=[row.email,row.phone].filter(Boolean).join(" · ");
       wrap.append(strong,small); name.append(wrap);

@@ -206,3 +206,171 @@ test('A device sync during the check-in preserves the answers and requires confi
   assert.match(form.textContent, /already submitted with different answers/);
   assert.equal(form.querySelector('button').disabled, true);
 });
+
+const thisWeek = { ...week, period_start: '2026-12-28', period_end: '2027-01-03', status: 'not_started' };
+const lastWeek = { ...week, period_start: '2026-12-21', period_end: '2026-12-27', status: 'not_started' };
+
+async function openWeeks(t, rpc) {
+  const tools = fixture(t);
+  const { main, mount, one, all } = tools;
+  const open = async () => {
+    mount({ root: main, client: { rpc }, contactId: 'member-a', isCurrent: () => true });
+    await tick();
+    one('.rva-progress-weekly summary').click();
+  };
+  await open();
+  const switchTo = async index => {
+    all('.rva-checkin-weeks button')[index].click();
+    await tick();
+  };
+  return { ...tools, open, switchTo, form: () => one('.rva-progress-weekly form') };
+}
+
+test('A missed week saves against its Monday and survives reload without crossing into the current form', async t => {
+  const submissions = [];
+  let history = week.history;
+  let timeZone;
+  const { main, one, all, open, switchTo, form } = await openWeeks(t, (name, args) => {
+    if (name === 'get_my_weekly_progress_checkin') {
+      timeZone = args.p_time_zone;
+      return { data: { ...thisWeek, history } };
+    }
+    if (name === 'get_my_previous_weekly_progress_checkin') {
+      assert.equal(args.p_time_zone, timeZone);
+      return { data: submissions.length ? { ...lastWeek, status: 'submitted', history } : lastWeek };
+    }
+    if (name.startsWith('submit_')) {
+      submissions.push([name, { ...args, p_responses: { ...args.p_responses } }]);
+      history = [...history, { period_start: args.p_period_start, value: args.p_responses.felt_healthy }];
+      return { data: { ...lastWeek, status: 'submitted', history } };
+    }
+    return { data: null };
+  });
+  assert.deepEqual(all('.rva-checkin-weeks button').map(b => b.textContent), ['This week', 'Last week']);
+  assert.match(one('.rva-progress-weekly').textContent, /Dec 28.*Jan 3, 2027/);
+  const current = form();
+  current.elements.best_health.value = 'A new week.';
+  current.elements.best_health.dispatchEvent(new main.ownerDocument.defaultView.Event('input', { bubbles: true }));
+  await switchTo(1);
+  assert.match(one('.rva-progress-weekly').textContent, /Dec 21.*Dec 27, 2026/);
+  const previous = form();
+  assert.equal(previous.elements.best_health.value, '');
+  assert.equal(previous.querySelector('legend').textContent, 'Last week');
+  assert.match(previous.querySelector('.rva-checkin-prompt').textContent, /last week\?$/);
+  assert.equal(previous.querySelector('button').textContent, "Submit last week's check-in");
+  for (const [key, value] of Object.entries(answers)) previous.elements[key].value = value;
+  await switchTo(0);
+  assert.equal(form(), current);
+  assert.equal(form().elements.best_health.value, 'A new week.');
+  await switchTo(1);
+  all('[role=tab]')[1].click();
+  assert.equal(form(), previous);
+  previous.requestSubmit();
+  previous.requestSubmit();
+  assert.ok(all('.rva-checkin-weeks button').every(b => b.disabled));
+  await tick();
+  assert.deepEqual(submissions, [['submit_my_previous_weekly_progress_checkin', {
+    p_time_zone: timeZone, p_period_start: lastWeek.period_start, p_responses: answers
+  }]]);
+  assert.equal(form(), null);
+  assert.equal(one('.rva-checkin-weeks [aria-pressed=true]').textContent, 'Last week');
+  assert.equal(one('[data-checkin-receipt]').dataset.checkinReceipt, lastWeek.period_start);
+  assert.equal(main.ownerDocument.activeElement, one('[data-checkin-receipt]'));
+  assert.deepEqual(all('.rva-progress-health-history tbody tr').map(tr => [...tr.cells].map(c => c.textContent)),
+    [['Dec 21, 2026', '7/10'], ['Dec 7, 2026', '5/10']]);
+  await switchTo(0);
+  assert.equal(form().elements.best_health.value, 'A new week.');
+  await open();
+  assert.equal(form().elements.best_health.value, '');
+  await switchTo(1);
+  assert.equal(form(), null);
+  assert.match(one('[data-checkin-receipt]').textContent, /submitted/);
+});
+
+test('A submitted current week still allows a previous draft, with its own sleep and dated history', async t => {
+  const history = [{ period_start: thisWeek.period_start, value: 9 }];
+  const { form, one, switchTo, all } = await openWeeks(t, name => {
+    if (name === 'get_my_weekly_progress_checkin') return { data: { ...thisWeek, history, status: 'reviewed' } };
+    if (name === 'get_my_previous_weekly_progress_checkin') return { data: {
+      ...lastWeek, history, status: history.length === 1 ? 'draft' : 'submitted', responses: answers, smart_sleep: true
+    } };
+    if (name === 'submit_my_previous_weekly_progress_checkin') {
+      history.push({ period_start: lastWeek.period_start, value: answers.felt_healthy });
+      return { data: { ...lastWeek, status: 'submitted' } };
+    }
+  });
+  assert.equal(form(), null);
+  await switchTo(1);
+  assert.equal(form().elements.sleep_hours, undefined);
+  assert.equal(form().elements.best_health.value, answers.best_health);
+  form().requestSubmit();
+  await tick();
+  assert.deepEqual(all('.rva-progress-health-history tbody tr').map(tr => tr.cells[1].textContent), ['9/10', '7/10']);
+  assert.equal(one('.rva-progress-health-history strong').textContent, '9/10');
+  await switchTo(0);
+  assert.equal(form(), null);
+  assert.equal(one('[data-checkin-receipt]').dataset.checkinReceipt, thisWeek.period_start);
+});
+
+test('Last week rejects stale dates, earlier forms and malformed responses without breaking the current week', async t => {
+  const cases = [null, { ...week, status: 'not_started' }, thisWeek, { ...lastWeek, period_end: thisWeek.period_end },
+    { ...lastWeek, status: 'unknown' }, { ...lastWeek, status: 'reviewed' }];
+  let current;
+  const { form, one, switchTo } = await openWeeks(t, name => {
+    if (name === 'get_my_weekly_progress_checkin') return { data: thisWeek };
+    if (name === 'get_my_previous_weekly_progress_checkin') return { data: current };
+  });
+  for (current of cases) {
+    await switchTo(1);
+    assert.equal(form(), null);
+    assert.match(one('.rva-progress-weekly').textContent, current?.status === 'reviewed' ? /submitted/ : /unavailable/);
+    await switchTo(0);
+    assert.equal(form().querySelector('legend').textContent, 'This week');
+  }
+});
+
+test('A previous-week save across a rollover requires a reload and never retries against another period', async t => {
+  const writes = [];
+  const { form, switchTo } = await openWeeks(t, (name, args) => {
+    if (name === 'get_my_weekly_progress_checkin') return { data: thisWeek };
+    if (name === 'get_my_previous_weekly_progress_checkin') return { data: { ...lastWeek, responses: answers } };
+    if (name.startsWith('submit_')) {
+      writes.push([name, args.p_period_start]);
+      return { error: { code: 'PT409' }, status: 409 };
+    }
+  });
+  await switchTo(1);
+  form().requestSubmit();
+  await tick();
+  assert.match(form().textContent, /week has changed/);
+  assert.equal(form().querySelector('button').disabled, true);
+  assert.deepEqual(writes, [['submit_my_previous_weekly_progress_checkin', lastWeek.period_start]]);
+});
+
+test('A late read cannot replace a current draft or restore answers after sign-out', async t => {
+  const { main, one, all, mount } = fixture(t);
+  let active = true;
+  let finish;
+  const client = { rpc(name) {
+    if (name === 'get_my_weekly_progress_checkin') return { data: thisWeek };
+    if (name === 'get_my_previous_weekly_progress_checkin') return new Promise(resolve => { finish = resolve; });
+  } };
+  mount({ root: main, client, contactId: 'member-a', isCurrent: () => active });
+  await tick();
+  assert.equal(finish, undefined);
+  const [current, previous] = all('.rva-checkin-weeks button');
+  const form = one('.rva-progress-weekly form');
+  form.elements.best_health.value = 'Current draft';
+  const reply = { data: { ...lastWeek, status: 'draft', responses: answers } };
+  previous.click();
+  current.click();
+  finish(reply);
+  await tick();
+  assert.equal(one('.rva-progress-weekly form'), form);
+  assert.equal(form.elements.best_health.value, 'Current draft');
+  previous.click();
+  active = false;
+  finish(reply);
+  await tick();
+  assert.equal(one('.rva-progress-weekly form'), null);
+});

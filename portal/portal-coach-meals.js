@@ -142,6 +142,66 @@
   }
   attachWorkSignals();
 
+  // The full coach workspace already dispatches the programming event.
+  // The standalone contact drawer needs the same entry point.
+  function attachMealPlan() {
+    const review = document.getElementById('client-nutrition-review-toggle');
+    const section = document.getElementById('client-nutrition-review-section');
+    if (!review || !section || document.querySelector('script[src*="portal-coach-workspace.js"]')) return;
+    const button = make('button', 'Meal plan', 'secondary-button compact-action');
+    const host = make('section');
+    host.id = 'client-meal-plan';
+    button.type = 'button';
+    button.id = 'client-meal-plan-toggle';
+    button.setAttribute('aria-controls', host.id);
+    button.hidden = true;
+    review.before(button);
+    section.querySelector('.client-nutrition-review-head').after(host);
+    let contactId, controller;
+    const allowed = () => contactId && ['health.private.view', 'coaching.view'].every(key =>
+      window.RA_PORTAL?.hasPermission?.(key));
+    function close() {
+      controller?.abort();
+      controller = null;
+      host.hidden = true;
+      host.replaceChildren();
+      button.setAttribute('aria-expanded', 'false');
+      button.textContent = 'Meal plan';
+    }
+    close();
+    button.addEventListener('click', () => {
+      if (controller || button.hidden || !allowed()) return close();
+      if (review.getAttribute('aria-expanded') === 'true') review.click();
+      controller = new AbortController();
+      host.hidden = false;
+      button.setAttribute('aria-expanded', 'true');
+      button.textContent = 'Close plan';
+      document.dispatchEvent(new CustomEvent('ra:coach-programming-open', {
+        detail:{action:'meals', contactId, panel:host, signal:controller.signal}
+      }));
+    });
+    review.addEventListener('click', close);
+    document.addEventListener('ra:contact-opened', event => {
+      close();
+      contactId = event.detail?.contactId;
+      button.hidden = !allowed();
+    });
+    document.addEventListener('ra:contact-closed', () => {
+      contactId = null;
+      button.hidden = true;
+      close();
+    });
+    for (const name of ['ra:permissions-refresh','ra:staff-access-reset','ra:staff-access-refreshing','ra:staff-access-unavailable']) {
+      document.addEventListener(name, () => { button.hidden = true; close(); });
+    }
+    document.addEventListener('ra:permissions-loaded', () => {
+      button.hidden = !allowed();
+      if (button.hidden) close();
+    });
+    window.addEventListener('pagehide', close);
+  }
+  attachMealPlan();
+
   document.addEventListener('ra:coach-programming-open', async ({ detail }) => {
     if (detail?.action !== 'meals') return;
     const { contactId, panel, signal } = detail;
@@ -153,7 +213,8 @@
         <label>Plan date <input type="date" id="coach-meal-day" required></label>
         <section aria-label="Client meal plan" data-coach-meals="plan"></section>
         <form data-coach-meals="form" class="form-grid" hidden>
-          <h4 class="full-width">Program a meal</h4>
+          <h4 class="full-width">Add a meal</h4>
+          <label class="full-width" hidden>New plan name <input type="text" id="coach-plan-title" maxlength="160" placeholder="Meal plan"></label>
           <label>Meal <select id="coach-meal-slot">
             <option value="breakfast">Breakfast</option><option value="lunch">Lunch</option>
             <option value="dinner">Dinner</option><option value="snack">Snack</option><option value="other">Other</option>
@@ -207,6 +268,83 @@
       else if (!portal.hasPermission('plan.override') && diary.querySelector('input[data-target-key]:enabled')) void load();
     }, { signal });
 
+    // Older installations have the scoped diary RPC and Wellness assignment
+    // tables. Use those only if the Meals RPC is absent, never on a denial.
+    const canAssign = () => canReview() && portal.hasPermission('health.progress.manage') &&
+      portal.hasPermission('coaching.view');
+    const requireResult = async request => {
+      const {data, error} = await request;
+      if (error) throw error;
+      return data;
+    };
+    const planOnFile = () => requireResult(client.from('client_meal_plans')
+      .select('id,title,notes,starts_on,ends_on,membership_id')
+      .eq('contact_id',contactId).eq('status','active').order('starts_on',{ascending:false})
+      .limit(1).maybeSingle());
+    const membership = () => requireResult(client.from('client_access').select('membership_id')
+      .eq('contact_id',contactId).eq('status','active').eq('needs_onboarding_claim',false).maybeSingle());
+
+    async function loadAssignment(date, current) {
+      const day = await requireResult(client.rpc('admin_get_client_nutrition_day', {
+        p_contact_id:contactId, p_log_date:date
+      }));
+      if (!day || (day.date ?? day.log_date ?? date) !== date || !Array.isArray(day.items) ||
+          !canReview() || current !== revision) throw Error('Diary unavailable');
+      const active = await planOnFile();
+      const inRange = !active || (date >= active.starts_on && (!active.ends_on || date <= active.ends_on));
+      const entries = active && inRange ? await requireResult(client.from('client_meal_plan_items')
+        .select('meal_slot,custom_title,notes,recipes:recipe_id(title)')
+        .eq('contact_id',contactId).eq('meal_plan_id',active.id).eq('scheduled_date',date)
+        .order('sort_order').order('id')) : [];
+      let access = null;
+      if (inRange && canAssign() && current === revision) access = await membership();
+      return {
+        day:{...day,date},
+        plan:active && { ...active, items:entries.map(item => ({
+          title:item.custom_title || item.recipes?.title, meal_slot:item.meal_slot, notes:item.notes
+        })) },
+        can_program:Boolean(access?.membership_id && (!active?.membership_id || active.membership_id === access.membership_id)),
+        assignment:{inRange, membership:access?.membership_id}
+      };
+    }
+
+    async function addAssignment(entry, id, current, snapshot) {
+      const active = await planOnFile();
+      const access = await membership();
+      const allowed = () => current === revision && canAssign() && day.value === entry.p_day;
+      if (!allowed() || !access?.membership_id || access.membership_id !== snapshot.assignment.membership ||
+          (active?.membership_id && active.membership_id !== access.membership_id) ||
+          (active && (entry.p_day < active.starts_on || (active.ends_on && entry.p_day > active.ends_on))) ||
+          snapshot.plan?.id !== active?.id) throw Error('Reload this plan');
+      let planId = active?.id;
+      if (!planId) {
+        const {user} = await requireResult(client.auth.getUser());
+        if (!user?.id || !allowed()) throw Error('Coach access required');
+        const created = await requireResult(client.from('client_meal_plans').insert({
+          contact_id:contactId, membership_id:access.membership_id, assigned_by:user.id,
+          title:form.querySelector('#coach-plan-title').value.trim() || 'Meal plan',
+          starts_on:entry.p_day, status:'active'
+        }).select('id').single());
+        planId = created.id;
+        // Keep the assigned plan if the item write must be retried.
+        snapshot.plan = {id:planId};
+      }
+      if (!allowed()) throw Error('Coach access required');
+      const row = {
+        id, meal_plan_id:planId, contact_id:contactId, scheduled_date:entry.p_day,
+        meal_slot:entry.p_slot, recipe_id:entry.p_recipe_id, custom_title:entry.p_name,
+        notes:entry.p_notes, status:'planned'
+      };
+      const saved = await client.from('client_meal_plan_items').insert(row).select('id').single();
+      if (saved.error?.code === '23505' && allowed()) {
+        // An interrupted request can have succeeded. Require an exact readback.
+        const existing = await requireResult(client.from('client_meal_plan_items')
+          .select(Object.keys(row).join(',')).eq('contact_id',contactId).eq('id',id).single());
+        if (Object.keys(row).every(key=>existing[key] === row[key])) return {data:id};
+      }
+      return {data:saved.data?.id,error:saved.error};
+    }
+
     async function load(message = '') {
       clear();
       if (!canReview()) {
@@ -218,12 +356,15 @@
       status.textContent = date ? 'Loading meals…' : 'Choose a plan date.';
       if (!date) return;
       try {
-        const { data, error } = await client.rpc('coach_get_client_meals', {p_contact_id: contactId, p_day: date});
+        const response = await client.rpc('coach_get_client_meals', {p_contact_id: contactId, p_day: date});
+        if (!canReview() || current !== revision || date !== day.value) return;
+        const {data, error} = response.error?.code === 'PGRST202'
+          ? {data:await loadAssignment(date,current)} : response;
         if (!canReview() || current !== revision || date !== day.value) return;
         if (error || data?.day?.date !== date) throw error || new Error('Invalid nutrition response');
         dayData = data;
         describePlan(plan, data.plan);
-        // The care-team RPC authorizes this client and date before any
+        // The scoped diary read authorizes this client and date before any
         // private target or trend reads. Do not fall back on a denied read.
         diary.append(make('h4', 'Nutrition diary'));
         if (portal.mountMealReview) {
@@ -240,6 +381,11 @@
           });
         } else diary.append(make('p', 'Reload the portal to review nutrition.'));
         form.hidden = !data.can_program;
+        form.querySelector('#coach-plan-title').parentElement.hidden = !data.assignment || !!data.plan;
+        if (data.assignment && !data.assignment.inRange) {
+          status.textContent = 'Choose a date within this meal plan to add a meal.';
+          return;
+        }
         status.textContent = message || (data.can_program ? '' : 'Meal programming requires an active client membership and coaching access.');
       } catch {
         if (!signal.aborted && current === revision) status.textContent = 'Client nutrition could not be loaded. Reopen Meals to try again.';
@@ -265,7 +411,9 @@
       for (const field of form.elements) field.disabled = true;
       status.textContent = 'Saving meal…';
       try {
-        const { data, error } = await client.rpc('coach_add_client_meal', { ...entry, p_request_id:requestKey });
+        const { data, error } = dayData.assignment
+          ? await addAssignment(entry,requestKey,current,dayData)
+          : await client.rpc('coach_add_client_meal', { ...entry, p_request_id:requestKey });
         if (!canReview() || current !== revision) return;
         if (error || data !== requestKey) throw error || new Error('Save could not be verified');
         requestKey = lastInput = null;

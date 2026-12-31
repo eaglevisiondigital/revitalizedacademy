@@ -72,6 +72,7 @@ before(async () => {
     $$;
     REVOKE ALL ON FUNCTION private.client_nutrition_membership() FROM PUBLIC, anon, authenticated`);
   await query(readFileSync(join(directory, files[0]), 'utf8'));
+  await query(readFileSync(join(directory, '20261226144224_member_detox_markers.sql'), 'utf8'));
 
   await query(`INSERT INTO public.staff_permission_catalog
     SELECT * FROM jsonb_populate_recordset(NULL::public.staff_permission_catalog,$1) ON CONFLICT DO NOTHING`,
@@ -281,4 +282,67 @@ test('anonymous cannot use the table or any RPC', async () => {
   await assert.rejects(review(null), denied);
   await assert.rejects(save(null), denied);
   await assert.rejects(remove(null, id), denied);
+});
+
+const markers = (uid, when = date) => rpc(uid, 'get_my_detox_markers($1)', [when]);
+const urine = uid => rpc(uid, "save_my_detox_marker($1,'04:10','urine',1,2,null,null,'TEST urine')", [date]);
+const stool = uid => rpc(uid, "save_my_detox_marker($1,'07:00','bowel',3,null,4,1,'TEST bowel')", [date]);
+const removeUrine = (uid, id) => rpc(uid, 'delete_my_urination($1)', [id]);
+const answers = { colon:'AAAAAAAA', kidneys:'AAAAAA', liver:'BBBBBBB', lymph:'AAAAAAA', brain:'AAAAAAA', men:'BBBB', lungs:'CCCC' };
+const submitCheckin = (uid, values = answers) => rpc(uid, 'save_my_detox_checkin($1,$2)', [date, values]);
+
+test('Detox combines existing bowel history and new private events, scoped to the diary member', async () => {
+  const old = await save(member, { when: '2024-02-29', note: 'Historical note' });
+  await save(member, { when: '2023-01-01' });
+  await save(member, { when: '2022-12-31' });
+  await save(member, { when: '2024-03-02' });
+  const bowelId = await stool(member);
+  const urineId = await urine(member);
+  await submitCheckin(member);
+  const history = await markers(member);
+  assert.deepEqual(history.items.map(row => row.id), [bowelId, urineId]);
+  assert.equal(history.items[0].duration, 1);
+  assert.equal(history.items[1].color, 2);
+  assert.deepEqual(history.counts, [
+    { log_date:'2023-01-01', bowel:1, urine:0 },
+    { log_date:'2024-02-29', bowel:1, urine:0 },
+    { log_date:date, bowel:1, urine:1 },
+  ]);
+  assert.deepEqual(history.checkin, { date, answers });
+  assert.equal((await markers(member, '2024-02-29')).checkin, null);
+  assert.ok(!JSON.stringify(history).includes('Historical note'));
+  assert.deepEqual((await day(member, '2024-02-29')).items.map(row => row.id), [old]);
+  assert.deepEqual((await day()).items.map(row => row.id), [bowelId]);
+  assert.deepEqual(await review(coach), { items:(await day()).items });
+  assert.equal((await review(coach)).items[0].duration, undefined);
+  assert.deepEqual(await markers(other), { date, items:[], counts:[], checkin:null });
+  assert.equal(await removeUrine(other, urineId), false);
+  assert.equal(await remove(other, bowelId), false);
+  assert.deepEqual(await markers(member), history);
+  assert.equal(await removeUrine(member, urineId), true);
+  assert.equal(await remove(member, bowelId), true);
+  assert.equal((await markers(member)).items.length, 0);
+  assert.equal((await query('SELECT 1 FROM private.detox_bowel_details WHERE bowel_id=$1',[bowelId])).rowCount, 0);
+});
+
+test('Detox rejects malformed choices and denies direct table reads, anonymous, coach and inactive access', async () => {
+  const invalid = { code:'22023' };
+  for (const choices of ["'urine',5,1","'urine',1,6","'urine',1,1,4","'bowel',2,null,8,2","'bowel',2,null,3,0","'bogus',1,2"]) {
+    await assert.rejects(rpc(member, "save_my_detox_marker($1,'06:45'," + choices + ')', [date]), invalid);
+  }
+  for (const bad of [{...answers,extra:'AAAA'},{...answers,men:'XAAA'},{...answers,women:'AAAA'},{...answers,lungs:null},{...answers,colon:'A'}]) {
+    await assert.rejects(submitCheckin(member, bad), invalid);
+  }
+  const id = await urine(member);
+  for (const table of ['detox_bowel_details','urination_entries','detox_checkins']) {
+    await assert.rejects(asUser(member, 'SELECT * FROM private.' + table), denied);
+  }
+  await query("UPDATE public.client_access SET status='inactive' WHERE user_id=$1", [member]);
+  for (const uid of [null, coach, member]) {
+    await assert.rejects(markers(uid), denied);
+    await assert.rejects(urine(uid), denied);
+    await assert.rejects(stool(uid), denied);
+    await assert.rejects(submitCheckin(uid), denied);
+    await assert.rejects(removeUrine(uid,id), denied);
+  }
 });

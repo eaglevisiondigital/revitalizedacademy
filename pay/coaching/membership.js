@@ -26,19 +26,24 @@
     coaching_quebec_unavailable: 'This membership is unavailable in Québec.',
     coaching_province_mismatch: 'Your billing province must match your membership details. Contact ReVitalized Academy to update them.',
     coaching_market_unavailable: 'Your billing country must match your membership details.',
-    verified_sign_in_required: 'Sign in to your verified member account to cancel online.',
-    sign_in_required: 'Sign in to your verified member account to cancel online.',
+    verified_sign_in_required: 'Sign in with the verified email for this membership to continue.',
+    sign_in_required: 'Sign in with the verified email for this membership to continue.',
+    plan_not_available: 'This membership is unavailable for payment. Contact ReVitalized Academy.',
     payment_processing: states.processing,
     nothing_due: 'Check your membership status to see the next billing step.',
-    consent_required: 'Authorize today’s payment and monthly billing to continue.',
+    consent_required: 'Confirm both the payment and the use of a saved card to continue.',
     provider_response_uncertain: states.review,
   };
   const canCharge = value => ['pending', 'retry_scheduled', 'payment_method_required'].includes(value);
+  const live = location.origin === 'https://revitalizedacademy.com';
+  const currentPrice = value => value?.provider_mode === 'live' && value.amount_cents === 9900 &&
+    value.country === 'CA' && value.currency === 'CAD';
   const date = value => new Date(value).toLocaleDateString();
   let busy = false;
   let cleanup;
   let current;
   let country;
+  let revision = 0;
 
   async function api(action, data = {}, authenticated = false) {
     const session = authenticated && client ? (await client.auth.getSession()).data.session : null;
@@ -63,19 +68,25 @@
   }
 
   function closeCard() {
+    revision++;
     cleanup?.();
     cleanup = undefined;
   }
 
   function render(membership) {
     closeCard();
+    form.elements.consent.checked = false;
+    form.elements.saved_method_consent.checked = false;
     current = membership;
     byId('coaching-details').hidden = false;
     status.textContent = states[membership.status];
     const price = new Intl.NumberFormat(undefined, {
       style: 'currency', currency: membership.currency, currencyDisplay: 'code',
     }).format(membership.amount_cents / 100);
-    byId('coaching-price').textContent = (membership.provider_mode === 'sandbox' ? 'Sandbox · ' : '') + price + ' per month';
+    const available = live ? currentPrice(membership) : membership.provider_mode === 'sandbox';
+    byId('coaching-price').textContent = available
+      ? (membership.provider_mode === 'sandbox' ? 'Sandbox · ' : '') + price + ' per month' : '';
+    if (!available && canCharge(membership.status)) status.textContent = errors.plan_not_available;
     byId('coaching-next').textContent = membership.next_retry_at
       ? 'Next retry ' + date(membership.next_retry_at)
       : membership.status === 'active' && membership.next_charge_at ? 'Next payment ' + date(membership.next_charge_at) : '';
@@ -85,7 +96,7 @@
       form.elements.region.value = membership.region || '';
     }
     toggleProvince();
-    form.hidden = !canCharge(membership.status);
+    form.hidden = !available || !canCharge(membership.status);
     cancel.hidden = !['active', 'retry_scheduled', 'payment_method_required', 'review'].includes(membership.status);
     signIn.hidden = true;
   }
@@ -108,33 +119,52 @@
   form.elements.country.addEventListener('change', () => { closeCard(); toggleProvince(); });
   form.elements.region.addEventListener('change', closeCard);
   form.elements.consent.addEventListener('change', closeCard);
+  form.elements.saved_method_consent.addEventListener('change', closeCard);
+
+  function approvals() {
+    if (!form.elements.consent.checked || !form.elements.saved_method_consent.checked) {
+      throw new Error(errors.consent_required);
+    }
+    return {consent: true, saved_method_consent: true};
+  }
 
   form.addEventListener('submit', event => {
     event.preventDefault();
     run(async () => {
       closeCard();
+      if (form.hidden || !canCharge(current?.status)) throw new Error(errors.plan_not_available);
       if (form.elements.country.value === 'CA' && form.elements.region.value === 'QC') {
         throw new Error(errors.coaching_quebec_unavailable);
       }
-      const config = await api('checkout');
+      const started = revision;
       const billing = {country: form.elements.country.value, region: form.elements.region.value};
-      cleanup = await window.RVANmiCard.mount(card, config, {
+      const config = await api('checkout', {...billing, ...approvals()}, live);
+      if (started !== revision) return;
+      if (live && (config.mode !== 'live' || !currentPrice(config.membership) ||
+          config.membership.id !== current.id || config.membership.region !== billing.region)) {
+        throw new Error(errors.plan_not_available);
+      }
+      const unmount = await window.RVANmiCard.mount(card, config, {
         buttonLabel: current.status === 'pending' ? 'Start membership' : 'Pay with this card',
         onToken: async paymentToken => {
-          if (!form.elements.consent.checked) throw new Error(errors.consent_required);
-          try {
-            render(await api('charge', {...billing, consent: true, payment_token: paymentToken}));
-          } catch (error) {
-            closeCard();
-            status.textContent = error.message;
-            if (['provider_response_uncertain', 'payment_processing'].includes(error.code)) {
+          if (started !== revision || busy) return;
+          const consent = approvals();
+          closeCard();
+          await run(async () => {
+            try {
+              render(await api('charge', {...billing, ...consent, payment_token: paymentToken}, live));
+            } catch (error) {
+              if (!['provider_response_uncertain', 'payment_processing'].includes(error.code)) throw error;
               const latest = await api('status').catch(() => null);
-              if (latest) render(latest);
+              if (!latest) throw error;
+              render(latest);
             }
-          }
+          });
         },
         onError: message => { status.textContent = message; },
       });
+      if (started !== revision) unmount();
+      else cleanup = unmount;
     });
   });
 

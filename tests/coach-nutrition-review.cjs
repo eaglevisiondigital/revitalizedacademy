@@ -18,7 +18,7 @@ test('review asset and accessible independent private-health section are publish
 });
 test('private access uses only the approved nutrition and assigned coach RPCs, never direct tables',()=>{
  assert.doesNotMatch(script,/\.from\s*\(|\.insert\s*\(|\.update\s*\(|\.delete\s*\(/);
- assert.deepEqual([...script.matchAll(/\.rpc\("([^"]+)"/g)].map(m=>m[1]).sort(),['admin_clear_client_nutrient_target','admin_get_client_nutrition_day','admin_get_client_nutrition_targets','admin_get_client_nutrition_trends','admin_set_client_nutrient_target','coach_get_bowel_day']);
+ assert.deepEqual([...script.matchAll(/(?:\.rpc|preferences)\("([^"]+)"/g)].map(m=>m[1]).sort(),['admin_clear_client_nutrient_target','admin_get_client_nutrition_day','admin_get_client_nutrition_targets','admin_get_client_nutrition_trends','admin_set_client_nutrient_target','coach_get_bowel_day','coach_get_diary_highlights','coach_set_diary_highlights']);
 });
 test('long-text styles wrap rather than truncate review content',()=>{
  const css=fs.readFileSync(root+'/portal/portal-wellness.css','utf8');

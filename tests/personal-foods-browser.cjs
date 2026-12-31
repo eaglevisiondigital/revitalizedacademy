@@ -40,6 +40,8 @@ async function day(db, date) {
 async function rpc(db, name, args = {}) {
   switch (name) {
     case 'get_my_client_nutrition_contact': return member;
+    case 'get_my_diary_highlights': return [];
+    case 'get_my_bowel_day': return { items: [], count_7: 0, count_30: 0 };
     case 'get_my_client_nutrition':
       return { day: await day(db, args.p_log_date), sources: { foods: [], recipes: [] }, trends: [] };
     case 'lookup_my_nutrition_barcode': return null;
@@ -48,6 +50,7 @@ async function rpc(db, name, args = {}) {
   }
   const params = {
     get_my_nutrition_library: [], get_my_meal_templates: [],
+    browse_my_usda_foods: ['p_query','p_terms','p_offset'],
     save_my_personal_food: ['p_request_id', 'p_food'],
     save_my_meal_template: ['p_meal_slot', 'p_source_type', 'p_source_id', 'p_quantity', 'p_note',
       'p_weekdays', 'p_label', 'p_nutrients'],
@@ -98,7 +101,7 @@ async function open(browser, db, width) {
     }
     if (url.pathname === '/.netlify/functions/meal-photo-analysis') return route.fulfill({ json: { available: false } });
     const asset = url.pathname.replace(/\/$/, '/index.html');
-    if (!/^\/(member|assets|css)\/[\w/-]+\.(html|js|css|woff2|png)$/.test(asset)) return route.abort();
+    if (asset !== '/js/diary-preferences.js' && !/^\/(member|assets|css)\/[\w/-]+\.(html|js|css|woff2|png)$/.test(asset)) return route.abort();
     const file = path.join(assets, asset);
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.abort();
   });
@@ -209,6 +212,36 @@ async function walkthrough(browser, db, width) {
     assert.equal(saved.serving_quantity, 1);
     assert.equal(saved.serving_unit, 'serving');
     assert.equal(saved.nutrients.protein_g, 0.984492);
+
+    // The member's recipe makes two servings. Log one whole serving, then
+    // expand a second serving into its two measured ingredients in Lunch 2.
+    await diary('next').click();
+    await field('new-recipe').waitFor();
+    await page.locator('[data-hot=meal]').click();
+    await diary('meal-select').selectOption('dinner');
+    await diary('meal-picker').locator('[data-meal-recipe]').click();
+    await diary('diary-list').getByText('Fruit salad',{exact:true}).waitFor();
+    await diary('add-type').click();
+    await diary('type-name').fill('Lunch 2');
+    await diary('type-slot').selectOption('lunch');
+    await submit(diary('type-form'));
+    await page.getByRole('button',{name:'Add to Lunch 2',exact:true}).click();
+    await check(diary('meal-picker'),'meal-picker');
+    await diary('meal-picker').getByRole('button',{name:'Add all ingredients'}).click();
+    await diary('diary-list').getByText('Lunch 2',{exact:true}).waitFor();
+    const logged = await day(db,'2026-12-19');
+    assert.equal(logged.items.length,3);
+    const dinner = logged.items.find(row=>row.meal_slot==='dinner');
+    const parts = logged.items.filter(row=>row.meal_slot==='lunch');
+    assert.equal(dinner.label,'Fruit salad');
+    assert.equal(dinner.nutrients.energy_kcal,88.152295);
+    assert.deepEqual(parts.map(row=>row.quantity).sort(),[0.5,0.75]);
+    assert.ok(parts.every(row=>row.note.startsWith('Meal · Lunch 2\nRecipe · Fruit salad\n')));
+    assert.equal(Number(parts.reduce((total,row)=>total+row.nutrients.energy_kcal,0).toFixed(6)),dinner.nutrients.energy_kcal);
+    await check(diary('diary-list'),'meal-ingredients');
+    await page.goto(origin + '/member/nutrition/?date=2026-12-19');
+    await diary('diary-list').getByText('Lunch 2',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Add to Lunch 2',exact:true}).waitFor();
     assert.deepEqual(errors, []);
     console.log(width, 'px · private label, recipe, quick add, recent, favorite, meal and day copy, repeatable template passed');
   } catch (error) {
@@ -227,5 +260,81 @@ test('the diary saves, retrieves and copies personal foods on mobile and desktop
   for (const width of [390, 1440]) {
     await db.exec('truncate nutrition_diary_items, private.member_personal_foods, private.member_nutrition_copies, private.member_saved_meals');
     await walkthrough(browser, db, width);
+  }
+});
+
+test('full-page search finds USDA names and brands, filters and repeats a private saved lunch', async t => {
+  const db = await nutritionDb({ fullCatalog: true });
+  t.after(() => db.close());
+  await db.exec(read('supabase/environment-migrations/client-nutrition/20261216001540_member_personal_foods.sql'));
+  await db.exec(read('supabase/migrations/20261216001235_usda_reference_foods.sql'));
+  await db.exec(read('supabase/migrations/20261228004839_member_food_browse.sql'));
+  await db.query('select public.import_usda_foods($1::jsonb)', [JSON.stringify(foods.map(normalize))]);
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' });
+  t.after(() => browser.close());
+  for (const width of [320, 390, 1440]) {
+    await db.exec('truncate nutrition_diary_items, private.member_saved_meals, private.member_personal_foods');
+    const { page, errors } = await open(browser, db, width);
+    const search = page.locator('.rvan-food-browser');
+    const term = search.locator('input[type=search]');
+    const results = search.locator('[data-food=results]');
+    const diary = key => page.locator('[data-nutrition="' + key + '"]');
+    const meal = diary('quick-slots').locator('[value=lunch]');
+    const filter = name => search.locator('[data-food=categories]').getByRole('button',{name,exact:true}).click();
+    const proof = async name => {
+      if (evidence) await page.screenshot({ path: path.join(evidence, name + '-' + width + '.png') });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    };
+    try {
+      await meal.click();
+      await diary('save-slot').click();
+      await term.fill('Fuji');
+      await term.press('Enter');
+      await results.getByText(/Apples, fuji/i).waitFor();
+      assert.equal(await search.locator('[data-food=slot]').inputValue(),'lunch');
+      assert.equal(await search.locator('[data-food=categories] button').count(),13);
+      await results.locator('article button:last-child').first().click();
+      await diary('quick-items').getByText(/Apples, fuji/i).waitFor();
+      assert.equal((await day(db, '2026-12-15')).items.length, 0);
+      await page.reload();
+      await meal.click();
+      await proof('quick-add');
+      await diary('quick-items').getByText(/Apples, fuji/i).click();
+      await diary('diary-list').getByText(/Apples, fuji/i).waitFor();
+      await diary('browse').click();
+      assert.equal(new URL(page.url()).hash, '#food-search');
+      await page.goBack();
+      await search.waitFor({ state: 'hidden' });
+      await page.locator('#nutrition-open-search').click();
+      await filter('Processed');
+      await results.getByText(/Bread, white/).waitFor();
+      await filter('Vegetables & Fruits');
+      await results.getByText(/Bananas, raw/).waitFor();
+      assert.equal(await results.getByText(/Bread, white/).count(),0);
+      await term.fill('Treecrisp');
+      await term.press('Enter');
+      const brand = results.locator('[data-fdc-id="454004"]');
+      await brand.getByText(/TREECRISP 2 GO/).waitFor();
+      await proof('search-brand');
+      assert.ok(await search.evaluate(n => n.clientWidth >= innerWidth - 20 && n.scrollWidth === n.clientWidth && n.clientHeight === innerHeight));
+      await brand.locator('button:last-child').click();
+      await diary('diary-list').getByText(/TREECRISP 2 GO/).waitFor();
+      await page.reload();
+      await diary('diary-list').getByText(/TREECRISP 2 GO/).waitFor();
+      const entries = (await day(db, '2026-12-15')).items;
+      assert.deepEqual(entries.map(row => [row.meal_slot, row.serving_quantity, row.quantity]), [['lunch',100,1],['lunch',100,1]]);
+      assert.deepEqual(entries.map(row => row.note).sort(), ['USDA FDC #1750340','USDA FDC #454004']);
+      await page.locator('[data-personal=library] > summary').click();
+      await page.locator('[data-personal=lists]').getByText(/^Recent \(/).click();
+      await page.locator('[data-personal=lists] article:visible').getByText('Favorite',{exact:true}).first().click();
+      await page.locator('[data-personal=library]').getByText('Favorites (1)').waitFor({state:'attached'});
+      await diary('browse').click();
+      await filter('Favorites');
+      assert.equal(await results.locator('article').count(),1);
+      assert.deepEqual(errors, []);
+    } catch (error) {
+      console.error(width, errors, await search.innerText().then(text => text.slice(0, 900)));
+      throw error;
+    } finally { await page.close(); }
   }
 });

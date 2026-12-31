@@ -1,0 +1,237 @@
+{
+  "mode": "Supabase SQL, authenticated role with original synthetic member and assigned coach subjects, rolled back",
+  "zone": "America/Chicago",
+  "ledger": "20261229192554",
+  "fixture": "912eb5a9-ffe3-4d21-85a0-69b353993f13",
+  "observed_at": "2026-12-29T19:31:17.452063+00:00",
+  "observations": [
+    {
+      "rpc": "submit_my_previous_weekly_progress_checkin",
+      "answers": 20,
+      "checkin": {
+        "id": "482bd073-af36-482e-aeca-41f4a625c14e",
+        "sha256": "b8968cd91a58fe327287506d73ef0de0930f949b37fa9bb441260a78d3714a4c",
+        "status": "submitted",
+        "period_end": "2026-12-27",
+        "is_backfill": true,
+        "period_start": "2026-12-21",
+        "submitted_at": "2026-12-29T19:31:17.070144+00:00",
+        "matches_answers": true
+      },
+      "changed_retry": "23505",
+      "initial_status": "not_started",
+      "contact_activity": [
+        {
+          "id": "4283c697-9174-479c-854b-eda9552d4b06",
+          "metadata": {
+            "checkin_id": "482bd073-af36-482e-aeca-41f4a625c14e",
+            "is_backfill": true
+          },
+          "activity_type": "weekly_checkin_submitted"
+        }
+      ],
+      "progress_entries": [
+        {
+          "id": "5b77042a-1d6d-47c3-b1cf-da5eb295692d",
+          "metadata": {
+            "checkin_id": "482bd073-af36-482e-aeca-41f4a625c14e",
+            "is_backfill": true
+          },
+          "metric_key": "arm",
+          "recorded_at": "2026-12-27T18:00:00+00:00"
+        },
+        {
+          "id": "a345e4e3-dc69-416d-85f6-9897994f25c4",
+          "metadata": {
+            "checkin_id": "482bd073-af36-482e-aeca-41f4a625c14e",
+            "is_backfill": true
+          },
+          "metric_key": "cognitive_clarity",
+          "recorded_at": "2026-12-27T18:00:00+00:00"
+        },
+        {
+          "id": "3ed86a1a-5fb3-4cba-9494-a0e984886e7f",
+          "metadata": {
+            "checkin_id": "482bd073-af36-482e-aeca-41f4a625c14e",
+            "is_backfill": true
+          },
+          "metric_key": "energy",
+          "recorded_at": "2026-12-27T18:00:00+00:00"
+        },
+        {
+          "id": "bd85b169-477c-4759-8b68-4f954a1784cc",
+          "metadata": {
+            "checkin_id": "482bd073-af36-482e-aeca-41f4a625c14e",
+            "is_backfill": true
+          },
+          "metric_key": "mood",
+          "recorded_at": "2026-12-27T18:00:00+00:00"
+        },
+        {
+          "id": "b02593e7-9152-48e6-8a9e-4d46e2b5d738",
+          "metadata": {
+            "checkin_id": "482bd073-af36-482e-aeca-41f4a625c14e",
+            "is_backfill": true
+          },
+          "metric_key": "neck",
+          "recorded_at": "2026-12-27T18:00:00+00:00"
+        },
+        {
+          "id": "1e62f069-e692-4953-9f5b-0fa791f17e26",
+          "metadata": {
+            "checkin_id": "482bd073-af36-482e-aeca-41f4a625c14e",
+            "is_backfill": true
+          },
+          "metric_key": "sleep_hours",
+          "recorded_at": "2026-12-27T18:00:00+00:00"
+        },
+        {
+          "id": "682f42f5-4353-4acc-b0f3-a7db6ed234bd",
+          "metadata": {
+            "checkin_id": "482bd073-af36-482e-aeca-41f4a625c14e",
+            "is_backfill": true
+          },
+          "metric_key": "stress",
+          "recorded_at": "2026-12-27T18:00:00+00:00"
+        },
+        {
+          "id": "041c1540-047f-42cb-82ad-c472eb460def",
+          "metadata": {
+            "checkin_id": "482bd073-af36-482e-aeca-41f4a625c14e",
+            "is_backfill": true
+          },
+          "metric_key": "thigh",
+          "recorded_at": "2026-12-27T18:00:00+00:00"
+        },
+        {
+          "id": "bc314eb6-55c0-4099-947d-92684396b587",
+          "metadata": {
+            "checkin_id": "482bd073-af36-482e-aeca-41f4a625c14e",
+            "is_backfill": true
+          },
+          "metric_key": "waist",
+          "recorded_at": "2026-12-27T18:00:00+00:00"
+        },
+        {
+          "id": "43edb828-96c9-4123-ae75-42ade1d5238a",
+          "metadata": {
+            "checkin_id": "482bd073-af36-482e-aeca-41f4a625c14e",
+            "is_backfill": true
+          },
+          "metric_key": "weight",
+          "recorded_at": "2026-12-27T18:00:00+00:00"
+        }
+      ],
+      "identical_retry_same_sample": true
+    },
+    {
+      "rpc": "submit_my_weekly_progress_checkin",
+      "answers": 20,
+      "checkin": {
+        "id": "27684b04-53a7-46fc-ab6e-1e59f7bab8ab",
+        "sha256": "a7a30bdf8b7d2f6e008b21a1b1934b989292d9a00040efbb71b60032cc1af2c2",
+        "status": "submitted",
+        "period_end": "2027-01-03",
+        "is_backfill": false,
+        "period_start": "2026-12-28",
+        "submitted_at": "2026-12-29T19:31:17.070144+00:00",
+        "matches_answers": true
+      },
+      "changed_retry": "23505",
+      "initial_status": "not_started",
+      "contact_activity": [
+        {
+          "id": "09d0760e-b391-43ce-a86e-b02b13b213e3",
+          "metadata": {
+            "checkin_id": "27684b04-53a7-46fc-ab6e-1e59f7bab8ab"
+          },
+          "activity_type": "weekly_checkin_submitted"
+        }
+      ],
+      "progress_entries": [
+        {
+          "id": "3a7e4748-7b36-411c-999c-e568f763da06",
+          "metadata": {
+            "checkin_id": "27684b04-53a7-46fc-ab6e-1e59f7bab8ab"
+          },
+          "metric_key": "arm",
+          "recorded_at": "2026-12-29T19:31:17.070144+00:00"
+        },
+        {
+          "id": "cd0929d0-73ac-4126-bf7f-dbf417ea7c53",
+          "metadata": {
+            "checkin_id": "27684b04-53a7-46fc-ab6e-1e59f7bab8ab"
+          },
+          "metric_key": "cognitive_clarity",
+          "recorded_at": "2026-12-29T19:31:17.070144+00:00"
+        },
+        {
+          "id": "c0ddf7e1-3bc0-403d-9083-2083fc294cff",
+          "metadata": {
+            "checkin_id": "27684b04-53a7-46fc-ab6e-1e59f7bab8ab"
+          },
+          "metric_key": "energy",
+          "recorded_at": "2026-12-29T19:31:17.070144+00:00"
+        },
+        {
+          "id": "b9796d7d-1a07-4fab-a637-6296fca0e58b",
+          "metadata": {
+            "checkin_id": "27684b04-53a7-46fc-ab6e-1e59f7bab8ab"
+          },
+          "metric_key": "mood",
+          "recorded_at": "2026-12-29T19:31:17.070144+00:00"
+        },
+        {
+          "id": "5e65383d-5a50-42f1-ae20-5bdfcafd8821",
+          "metadata": {
+            "checkin_id": "27684b04-53a7-46fc-ab6e-1e59f7bab8ab"
+          },
+          "metric_key": "neck",
+          "recorded_at": "2026-12-29T19:31:17.070144+00:00"
+        },
+        {
+          "id": "452fc066-bdf3-48d8-8b22-86f31d2db5c8",
+          "metadata": {
+            "checkin_id": "27684b04-53a7-46fc-ab6e-1e59f7bab8ab"
+          },
+          "metric_key": "sleep_hours",
+          "recorded_at": "2026-12-29T19:31:17.070144+00:00"
+        },
+        {
+          "id": "991e0849-e182-4d0a-a86a-4f57f025476e",
+          "metadata": {
+            "checkin_id": "27684b04-53a7-46fc-ab6e-1e59f7bab8ab"
+          },
+          "metric_key": "stress",
+          "recorded_at": "2026-12-29T19:31:17.070144+00:00"
+        },
+        {
+          "id": "ca96c0d4-f9d1-4ed9-bccd-0b603d911e2c",
+          "metadata": {
+            "checkin_id": "27684b04-53a7-46fc-ab6e-1e59f7bab8ab"
+          },
+          "metric_key": "thigh",
+          "recorded_at": "2026-12-29T19:31:17.070144+00:00"
+        },
+        {
+          "id": "6ac64e85-03dd-4d78-a3f9-aef3ad20307d",
+          "metadata": {
+            "checkin_id": "27684b04-53a7-46fc-ab6e-1e59f7bab8ab"
+          },
+          "metric_key": "waist",
+          "recorded_at": "2026-12-29T19:31:17.070144+00:00"
+        },
+        {
+          "id": "b06d781f-8be4-4bba-8558-5c438408efa7",
+          "metadata": {
+            "checkin_id": "27684b04-53a7-46fc-ab6e-1e59f7bab8ab"
+          },
+          "metric_key": "weight",
+          "recorded_at": "2026-12-29T19:31:17.070144+00:00"
+        }
+      ],
+      "identical_retry_same_sample": true
+    }
+  ],
+  "original_restored_and_trial_rows_absent": true
+}

@@ -1,0 +1,20 @@
+{
+  "project_id": "ferlxtisjxdvkjkgkqiy",
+  "at": "2026-12-29 13:29:02 UTC",
+  "count": 389,
+  "latest": {
+    "version": "20261228203722",
+    "name": "usda_category_page_order"
+  },
+  "exact": [],
+  "weekly": [
+    {
+      "version": "20261217134100",
+      "name": "rva_weekly_checkin"
+    },
+    {
+      "version": "20261217134233",
+      "name": "protect_weekly_answers"
+    }
+  ]
+}

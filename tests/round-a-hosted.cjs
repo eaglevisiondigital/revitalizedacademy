@@ -170,9 +170,10 @@ async function memberWalk(browser) {
             await page.locator('.shell-dock a[aria-current], #shell-more a[aria-current]').getByText(label,{exact:true}).waitFor({state:'attached'});
             assert.equal(new URL(page.url()).pathname, new URL(target,after).pathname);
             if (label==='Detox') {
-              await page.locator('#course-workspace h1:text-is("Detox")').waitFor();
-              await page.getByRole('link',{name:'Open bowel log'}).waitFor();
-              assert.equal(page.url(),after+'/member/courses/?view=detox');
+              await page.locator('h1:text-is("Detox Markers Tracking")').waitFor();
+              await page.locator('[data-marker="bowel"]').waitFor();
+              await page.getByRole('link',{name:'Assigned guides'}).waitFor();
+              assert.equal(page.url(),after+'/member/detox/');
             }
             console.log(section,label,target);
           }

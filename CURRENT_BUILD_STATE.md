@@ -1,3 +1,59 @@
+## Coach nutrition tools and the member Diary | December 30, 2026
+
+Assigned coaches can set targets, plan meals and choose which nutrients appear first in a client's Diary. Members can log water, a meal, a food or a supplement from the top of the page. Each meal has a plus button for recipes. Recipes with measured ingredients also let members add the ingredients separately.
+
+The [nutrient audit](docs/engineering/nutrition/nutrient-coverage.md) lists the source corrections. Existing TEST foods still need a reviewed repair. The Diary preferences migration is included for review. Until it runs on TEST, the isolated preview stores only the synthetic member's ordered nutrient keys for that deploy. Nothing in this draft publishes the site.
+
+## Staff agreement viewing | December 30, 2026 | Draft
+
+Staff with finance view access can open a library version or a client agreement from its title or View button. The client reader uses the rendered snapshot. Unmerged agreements require a template ID, version and hash match. The row and reader use the email request timestamp (`client_agreements.sent_at`), which can be empty for portal assignments. This does not confirm provider delivery. No schema or data changes. The reported historical date remains unverified. Local desktop and mobile browser fixtures cover both readers. Hosted TEST verification is pending.
+
+## Member Detox Markers and food search | Draft #465 | December 28, 2026
+
+The [founder review](docs/engineering/nutrition/detox-tracking.md#justyn-olivers-detox-material) covers the two +1 buttons, repeatable seven-section check-in, guidance by color, supplement logging and Progress history. My Program opens tracking directly. Assigned guides retain their existing access rules.
+
+The TEST preview combines bowel movements, urination, four frequency ranges, a logging score, intake answers and diary totals. Meal Plans adds saved meals by category and a full-page name and brand search. The TEST catalog now has 355,000 distinct USDA FDC IDs. The hosted workflow checks the paid Progress history card and food searches beyond the original 11,373 records. [Review notes and verification](docs/engineering/nutrition/detox-tracking.md) describe the data boundary and the signed-in walks. Draft only. No production change or merge.
+
+## Start dates and all four mission targets | December 30, 2026
+
+[PR #462](https://github.com/eaglevisiondigital/revitalizedacademy/pull/462) now lets the assigned coach correct the start date and the Day 10, 20, 30 and 40 targets during an active mission. TEST migration `20261230094516_health_mission_schedule_targets` retains the existing RPCs. Two signed-in coach saves and ten fresh reads on a local build against hosted TEST confirmed the new schedule and targets for both roles. Both member writes returned HTTP 403 with SQLSTATE `42501`. The [verification record](docs/engineering/mission-editor.md#mission-verification-december-30-utc) covers the checks and preview limitation. No production, release or hold changes.
+
+## Team Calendar and client records | December 29, 2026
+
+The draft adds in-place appointment editing, rescheduling, shared booking notices and coach approval of member time requests. People and Team Calendar names route to a full client record by contact ID. Appointment types remain fixed for linked journey and coaching records. The [walk and data model](docs/engineering/appointment-changes/README.md) cover the synthetic signed-in TEST checks and the scope of the enrollment fixture.
+
+The [TEST compatibility migration and signed-in walk](docs/engineering/appointment-changes/test/README.md) cover the #459 and #460 schema on `ferlxtisjxdvkjkgkqiy`. The ledger gained only `20261229133157_test_calendar_changes_compat`. The local frontend used hosted TEST accounts and data. Edit, Reschedule, both Zoom links and both record routes passed. The standalone `20261228185445_calendar_changes.sql` remains local-only. Keep the two migration paths separate. No production rollout or #434 inbox changes.
+
+## Dec 29 hosted TEST acceptance | Draft #470
+
+The shared TEST ledger records `previous_weekly_checkin` as `20261229135358` for the source migration dated `20261228201116`. The member saved one missed week, and retry, date limits and coach history passed. The follow-on migration `20261229192554_weekly_checkin_backfill_marker` passed a [rollback-only TEST check](docs/engineering/dec28-founder-items/dec29-marker/receipt.json). The check-in, all ten linked readings and the submission activity carried the flag. The current-week control and existing history stayed unmarked.
+
+P.A.T.H.S. removal passed on member and coach surfaces and both private Founder plan views. Version 1, the original document and history stayed intact. The synthetic case remains held and its temporary reviewer seat has expired. See the [signed-in evidence and ledger reads](docs/engineering/dec28-founder-items/README.md). No production change or merge.
+
+## Active missions and held V4 section editing | December 27, 2026
+
+[TEST review notes](docs/engineering/mission-editor.md) cover the assigned coach's current milestone, member readback and 14 Founder tabs. The mission uses the installed TEST schema. TEST migration `20261228023617_held_roadmap_sections` stores held edits by section without adding a version or changing approvals. Signed-in Chromium walks against hosted Supabase TEST passed on a local build. The Cloud allowlist blocked direct walks on the Netlify preview for draft #462. The [editable preview scope](docs/engineering/mission-editor-preview.md) explains why the reading view stays read-only. DT review is pending. No production changes.
+
+## V4 Driver source answers | Dec 24, 2026
+
+Every new private V4 completion builds the 12 answer lists and the Whole Person snapshot from a single submitted questionnaire. Each Driver carries its own answers on the card and in Founder Source answers. Cross-references are separate. The private worker rechecks both copies. The local regression suite compares a fictional submission with the SQL question catalog and opens every card in the existing Founder viewer.
+
+Local generator and tests only. No site deployment, production writes, approval or release. See [the input and test instructions](docs/ROADMAP_SAVE_LEARNING.md#driver-source-answers).
+
+## V4 fictional lead preview and coaching language | Dec 24, 2026
+
+The shared private generator rejects routine medical directions in Driver copy, overview and plan. It preserves specific safety instructions and the verbatim source answers. The worker checks the completed document again. This wording check does not establish whether medical advice fits an individual.
+
+## Temporary Owner binding check | December 24, 2026
+
+This draft adds independent server-side merchant and gateway company comparisons to the temporary Owner page using the existing single read. The original three outcomes, private names-only view and standalone API contract are preserved. Company matches cannot establish the numeric binding. The profile cannot supply the missing numeric proof. Malformed and ambiguous responses remain blank.
+
+The pinned Owner and Founder authorization checks still run before credential access. The preview runs synthetic tests and expects empty denials from both deployed routes. No production read or credential change is part of this patch. Keep both handlers and hold credential replacement until DT gives a separate direction.
+
+## Saved V4.0 Roadmap in Founder Roadmap review | December 23, 2026
+
+This draft adds a held V4.0 record to the staff queue under People → Vitality Assessments → Founder Roadmap review. It uses the existing portal session and version controls. The migration installs empty private storage and a scoped RPC. The import belongs in TEST only for this review. Proof accounts have a separate copy and history. No member release, member app change, production migration or production deploy is included.
+
 ## Member reset link verification · local only
 
 The member reset page removes the token from the URL on load and waits for Continue before redeeming it. A JavaScript preview previously consumed the link. The People summary now explains unmatched addresses. No migration, eligibility change or deployment. Synthetic TEST Auth reproduced the preview failure and passed the corrected flow with the local Edge handler, local PostgreSQL recovery functions and captured mail. Actual delivery and the cause of the reported member incident remain unverified. See [recovery operations](docs/operations/member-password-recovery.md).
@@ -18,11 +74,19 @@ My Program → Progress → Quick track → Bowel movement opens the Bowel log t
 
 The [signed-in hosted TEST walk](docs/engineering/progress-bowel-log/hosted/README.md) passed all four checks on `2935703`. The saved entry showed Chicago time and survived reload. After deletion, history stayed empty on reload and all three counts returned to zero. Intake loaded with HTTP 200. Both synthetic sessions signed out and cleanup was verified. The separate optional height lookup remains limited to Metrics. No coach, permission, schema or production changes. No merge.
 
+## Managed CAD renewals and Financial retry | December 24, 2026
+
+The [renewal draft](docs/engineering/managed-renewals.md) separates recurring collection, scheduled execution and Financial retries. It retains the existing schedule and requires new explicit switches plus one expiring database permit. The preview runs synthetic checks with sockets disabled. The supplemental claim SQL has only been tested in disposable PostgreSQL. Hosted collection, signed delivery and a real renewal receipt remain unproven. No switch or customer schedule was changed.
+
 ## Member local midnight · December 21, 2026 · Draft #391
 
 Rebased on `c0bc4c6` with the workout player and the Progress shortcut from #419. The [Chicago TEST verification](docs/engineering/local-day/chicago-test.md) covers the existing three-track migration, a synthetic member’s mission and habit receipts, and the 23-hour spring day. Repeated mission saves preserved one credit per local day. All TEST writes rolled back.
 
 The shared drawer retains My Program’s seven-day range and Dashboard’s 30-day range. An open bowel entry stays on its original diary date until saved or canceled. The three [local-day migrations](docs/engineering/member-local-clock.md) were applied and verified in production before this rebase. Their SQL is unchanged. The web client remains a draft.
+
+## Managed subscription setup | December 24, 2026
+
+The pending schedule setup draft keeps all collection off during setup. It guards the payer, signed terms and assigned Financial user, makes an identical pending assignment safe to repeat and binds permits and invoices to the schedule amount. The new release procedure is manual. No SQL installation, setup activation or payment is part of the preview. See [the release checks](docs/engineering/managed-cad-collection.md).
 
 ## Member workout player · December 21, 2026 · draft #419
 

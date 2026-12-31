@@ -99,6 +99,25 @@
   display: none;
 }
 
+.rva-detox-tracker {
+  display: flex;
+  align-items: center;
+  gap: .6rem 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+.rva-client .rva-detox-tracker { padding: 1rem; background: white; }
+.rva-detox-tracker :is(h2,p) { margin: 0; width: 100%; }
+.rva-detox-tracker h2 { font-size: 1.18rem; }
+.rva-detox-tracker a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
+.rva-detox-tracker a:first-of-type {
+  color: white;
+  background: var(--client-green);
+  border-radius: .6rem;
+  padding: .55rem 1rem;
+  text-decoration: none;
+}
+
 .rva-course-list {
   display: grid;
   gap: .55rem;

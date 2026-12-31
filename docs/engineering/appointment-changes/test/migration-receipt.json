@@ -1,0 +1,44 @@
+{
+  "project": "ferlxtisjxdvkjkgkqiy",
+  "before": {
+    "read": "2026-12-29 13:03:53 UTC",
+    "count": 389,
+    "last": {
+      "version": "20261228203722",
+      "name": "usda_category_page_order"
+    }
+  },
+  "after": {
+    "read": "2026-12-29 13:32:18 UTC",
+    "count": 390,
+    "last": {
+      "version": "20261229133157",
+      "name": "test_calendar_changes_compat"
+    }
+  },
+  "unchangedPriorEntries": 389,
+  "runner": "Supabase apply_migration",
+  "result": {
+    "success": true
+  },
+  "submittedSQL_SHA256": "79123ebf9a191cfb11ad210b832523a2ef90a2e6bd334107adb7e110c27884c3",
+  "filename": "20261229133157_test_calendar_changes_compat.sql",
+  "prerequisites": [
+    {
+      "version": "20261227180218",
+      "name": "scoped_coach_calendar"
+    },
+    {
+      "version": "20261228092320",
+      "name": "calendar_series_and_recipients"
+    },
+    {
+      "version": "20261228092833",
+      "name": "appointment_email_delivery"
+    },
+    {
+      "version": "20261228100717",
+      "name": "test_elle_coach_calendar_hold"
+    }
+  ]
+}

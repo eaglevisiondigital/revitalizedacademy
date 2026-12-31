@@ -1,0 +1,19 @@
+PASS preexisting data unchanged across migration: { details: 6, jobs: 10, notices: 7, tasks: 3, credits: 3, calendar: 6 }
+SHA256 79123ebf9a191cfb11ad210b832523a2ef90a2e6bd334107adb7e110c27884c3
+PASS consultation member, coach, secondary delivery + #459 edit + #460 reschedule | three occurrences, same ID, one proposal accepted, two untouched siblings, member/coach/partner email and push retirement
+PASS coaching_session same prep task + reserved credit + member Zoom | three occurrences, same ID, one proposal accepted, two untouched siblings, member/coach/partner email and push retirement
+PASS one coaching confirmation and one reminder with distinct copies. Member email opt-out respected.
+✔ edit a calendar hold in place, reassign it and renew scoped booking notices (3475.642295ms)
+✔ member proposes a time, assigned coach accepts once, original session and credit survive (2340.99124ms)
+✔ calendar edits and proposals enforce actor, scope, active access, status and validation (2983.006246ms)
+✔ capacity rejects competing edit or acceptance atomically and excludes the session itself (2445.432636ms)
+✔ a pending request follows a reassignment and keeps the existing booking channels (4731.014231ms)
+✔ converted coaching requests expose only the session, even if the two dates diverge (6369.907562ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 24177.223005

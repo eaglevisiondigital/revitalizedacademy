@@ -3,6 +3,7 @@
   const portal=window.RA_PORTAL;
   if(!portal?.authClient)return;
   const client=portal.authClient;
+  const preferences=(name,args)=>window.RVADiaryPreferences?.rpc(client,name,args) ?? client.rpc(name,args);
   const reviewPanel=meals?.panel||document.getElementById("client-nutrition-review-panel");
   if(!reviewPanel)return;
   const el=(id)=>{
@@ -34,12 +35,23 @@
   const hasValue=(v)=>typeof v==="number"&&Number.isFinite(v);
   const canReview=()=>Boolean(contactId&&!permissionsRefreshing&&(!meals||meals.current())&&portal.hasPermission?.("health.private.view"));
 
+  // A scoped target response can explicitly grant or deny a coach override.
+  // Legacy reads do not provide that flag and still require plan.override.
+  function canOverride(){
+    if (targetRows.some(row => typeof row.can_override === "boolean")) {
+      return targetRows.every(row => row.can_override === true) &&
+        (portal.hasPermission?.("plan.override") ||
+          (portal.hasPermission?.("coaching.view") && portal.hasPermission?.("health.progress.manage")));
+    }
+    return Boolean(portal.hasPermission?.("plan.override"));
+  }
+
   function currentContext(context,needsOverride=false){
     if(meals&&!meals.current())return false;
     if(!canReview()){updateVisibility();return false;}
     const current=context&&context.sequence===requestSequence&&context.contact===contactId&&
       context.date===date&&context.days===trendDays&&open;
-    if(current&&needsOverride&&!portal.hasPermission?.("plan.override")){
+    if(current&&needsOverride&&!canOverride()){
       clearReview();
       return false;
     }
@@ -294,13 +306,143 @@
     });
   }
 
+  function highlightEditor(context, canEdit) {
+    const details = document.createElement("details");
+    details.dataset.diaryHighlights = "";
+    const body = document.createElement("div");
+    const feedback = textNode("p", "");
+    feedback.setAttribute("role", "status");
+    details.append(textNode("summary", "Diary highlights"), body, feedback);
+
+    const catalog = new Map(targetRows.map(row => [row.nutrient_key, row.name]));
+    const defaults = ["energy_kcal", "protein_g", "fat_g", "carbohydrate_g",
+      "potassium_mg", "calcium_mg", "vitamin_c_mg"].filter(key => catalog.has(key));
+    const current = () => details.isConnected && currentContext(context) &&
+      portal.hasPermission("coaching.view");
+    const editable = () => current() && canEdit && !pendingMutation && currentContext(context, true);
+    let loaded = false, draft = [], reset = false;
+    function button(label, action, title) {
+      const control = textNode("button", label, "secondary-button compact-action");
+      control.type = "button";
+      if (title) control.setAttribute("aria-label", title);
+      control.addEventListener("click", () => {
+        if (!editable()) return;
+        feedback.textContent = "";
+        action();
+      });
+      return control;
+    }
+    function draw(focusSelector) {
+      body.replaceChildren(textNode("p", "Your client sees these nutrients at the top of the diary, in this order."));
+      const list = document.createElement("ol");
+      draft.forEach((key, index) => {
+        const row = document.createElement("li");
+        row.dataset.highlightKey = key;
+        const name = catalog.get(key);
+        row.append(textNode("strong", name));
+        if (canEdit) {
+          const move = delta => {
+            const dest = index + delta;
+            [draft[index], draft[dest]] = [draft[dest], draft[index]];
+            reset = false;
+            draw("li:nth-child(" + (dest+1) + ") button:not(:disabled)");
+          };
+          const up = button("Up", () => move(-1), "Move " + name + " up");
+          const down = button("Down", () => move(1), "Move " + name + " down");
+          up.disabled = index === 0;
+          down.disabled = index === draft.length-1;
+          const remove = button("Remove", () => {
+            draft.splice(index,1);
+            reset = false;
+            draw("[data-highlight-add]");
+          }, "Remove " + name);
+          remove.dataset.highlightRemove = "";
+          row.append(up, down, remove);
+        }
+        list.append(row);
+      });
+      body.append(list);
+      if (!canEdit) return;
+      const add = document.createElement("select");
+      add.setAttribute("aria-label","Add a diary highlight");
+      add.dataset.highlightAdd = "";
+      add.append(new Option("Add a nutrient…",""));
+      for (const [key, name] of catalog) if (!draft.includes(key)) add.append(new Option(name,key));
+      add.disabled = add.options.length === 1;
+      add.addEventListener("change", () => {
+        if (!editable() || !catalog.has(add.value) || draft.includes(add.value)) return;
+        draft.push(add.value);
+        reset = false;
+        feedback.textContent = "";
+        draw("[data-highlight-add]");
+      });
+      const restore = button("Use defaults", () => {
+        draft = [...defaults];
+        reset = true;
+        draw("[data-highlight-save]");
+        feedback.textContent = "Save to restore the default order.";
+      });
+      restore.dataset.highlightReset = "";
+      const save = button("Save highlights", saveHighlights);
+      save.className = "primary-button compact-action";
+      save.dataset.highlightSave = "";
+      save.disabled = !draft.length && !reset;
+      body.append(add,restore,save);
+      if (save.disabled) feedback.textContent = "Choose a nutrient or use the defaults.";
+      if (focusSelector) body.querySelector(focusSelector)?.focus();
+    }
+    async function saveHighlights() {
+      const keys = reset ? [] : [...draft];
+      pendingMutation = context;
+      const controls = [...reviewPanel.querySelectorAll(".client-nutrition-targets :enabled")];
+      controls.forEach(control => { control.disabled = true; });
+      feedback.textContent = "Saving highlights…";
+      try {
+        const result = await preferences("coach_set_diary_highlights", {
+          p_contact_id:context.contact, p_nutrient_keys:keys
+        });
+        if (!current() || !currentContext(context, true)) return;
+        if (result.error || JSON.stringify(result.data) !== JSON.stringify(keys)) throw Error();
+        feedback.textContent = "Diary highlights saved.";
+      } catch {
+        if (current()) feedback.textContent = "Couldn’t confirm the change. Reopen the review to check before trying again.";
+      } finally {
+        if (pendingMutation === context) {
+          pendingMutation = null;
+          if (current() && currentContext(context,true)) controls.forEach(control => { control.disabled = false; });
+        }
+      }
+    }
+    details.addEventListener("toggle", async () => {
+      if (!details.open || !current() || loaded || pendingMutation) return;
+      loaded = true;
+      feedback.textContent = "Loading highlights…";
+      try {
+        const {data:keys,error} = await preferences("coach_get_diary_highlights", {p_contact_id:context.contact});
+        if (!current() || pendingMutation) return;
+        if (error || !Array.isArray(keys) || keys.some(key => !catalog.has(key)) ||
+            new Set(keys).size !== keys.length) throw Error();
+        draft = keys.length ? keys : [...defaults];
+        reset = !keys.length;
+        feedback.textContent = "";
+        draw();
+      } catch {
+        if (!current()) return;
+        loaded = false;
+        feedback.textContent = "Couldn’t load highlights. Close and reopen this section to try again.";
+      }
+    });
+    return details;
+  }
+
   function renderTargets(){
     const root=el("client-nutrition-targets");
     if(!root)return;
     root.replaceChildren();
     const context=loadedContext;
-    const canEdit=Boolean(currentContext(context)&&portal.hasPermission?.("plan.override"));
+    const canEdit=Boolean(currentContext(context)&&canOverride());
     context.canEdit=canEdit;
+    if(portal.hasPermission?.("coaching.view"))root.append(highlightEditor(context,canEdit));
     const access=el("client-nutrition-target-access");
     if(access)access.textContent=canEdit?"Coach Override Enabled":"Read Only";
 
@@ -312,6 +454,7 @@
     function targetEditor(row){
       const item=document.createElement("article");
       item.className="client-nutrition-target-row";
+      item.dataset.nutrientKey=row.nutrient_key;
       const copy=document.createElement("div");
       const name=document.createElement("strong");name.textContent=row.name;
       const meta=document.createElement("span");
@@ -633,7 +776,7 @@
   document.addEventListener("ra:permissions-loaded",()=>{
     permissionsRefreshing=false;
     updateVisibility();
-    if(open&&loadedContext&&!pendingMutation&&loadedContext.canEdit!==Boolean(portal.hasPermission?.("plan.override")))renderTargets();
+    if(open&&loadedContext&&!pendingMutation&&loadedContext.canEdit!==canOverride())renderTargets();
   });
 
   updateVisibility();

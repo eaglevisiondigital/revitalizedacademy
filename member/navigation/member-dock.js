@@ -52,7 +52,7 @@
       actions: [
         ['/member/progress/?section=program', 'Progress', 'progress'],
         ['/member/nutrition/', 'Nutrition', 'food'],
-        ['/member/courses/?view=detox', 'Detox', 'book'],
+        ['/member/detox/', 'Detox', 'book'],
         ['/member/workouts/', 'Workouts', 'workout'],
         ['/member/habits/', 'Habits', 'check'],
         ['/member/recipes/', 'Recipes', 'food'],
@@ -104,7 +104,7 @@
   const params = new URLSearchParams(location.search);
   const route = '/member/' + category + '/';
   const key = category === 'courses' ? (params.get('view') === 'detox' ? 'program' : 'learn')
-    : category === 'program-library' ? 'program'
+    : ['program-library', 'detox'].includes(category) ? 'program'
     : category === 'progress' && params.get('section') === 'program' ? 'program'
     : category === 'challenges' ? 'community'
     : Object.keys(sections).find(id => sections[id].actions.some(([href]) => href.startsWith(route))) || 'dashboard';
@@ -266,7 +266,8 @@
     const query = new URLSearchParams(location.search);
     if (category === 'courses') {
       const view = query.get('view');
-      return view === 'mine' || view === 'resources' || view === 'detox' ? route + '?view=' + view : route;
+      if (view === 'detox') return '/member/detox/';
+      return view === 'mine' || view === 'resources' ? route + '?view=' + view : route;
     }
     if (category === 'community') {
       // Group details keep their original URL when the member changes tabs.

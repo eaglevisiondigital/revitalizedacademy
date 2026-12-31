@@ -66,7 +66,7 @@ export function normalizeNmiEvent(event, mode) {
   };
 }
 
-export function nmiWebhook(env, {fetcher = fetch} = {}) {
+export function nmiWebhook(env, {fetcher = fetch, context} = {}) {
   return async request => {
     if (request.method !== 'POST') return response(405);
     if (Number(request.headers.get('content-length') ?? 0) > maxBodyBytes) return response(413);
@@ -87,6 +87,12 @@ export function nmiWebhook(env, {fetcher = fetch} = {}) {
 
     try {
       paymentMode(env);
+      if (configuredMode === 'live' && event.reference?.startsWith('gift-')) {
+        if (new URL(request.url).origin !== 'https://revitalizedacademy.com') return response(403);
+        const {acceptGiftEvent} = await import('./gift-workflow.mjs');
+        await acceptGiftEvent(env,fetcher,event,raw,request.headers.get('webhook-signature'),context);
+        return response(200, {received: true});
+      }
       await paymentRpc(env, fetcher)('nmi_payment_command', {p_action: 'webhook', p_data: event});
       return response(200, {received: true});
     } catch {

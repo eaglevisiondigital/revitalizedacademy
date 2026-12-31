@@ -1,0 +1,250 @@
+{
+  "scope": "Local TEST, password login via Supabase Auth, PostgREST and PostgreSQL. Synthetic fixture with isolated enrollment gate. No external delivery.",
+  "signins": [
+    {
+      "email": "calendar-1@example.invalid",
+      "id": "68141214-0000-4000-8000-000000000001",
+      "status": 200,
+      "method": "password"
+    },
+    {
+      "email": "calendar-2@example.invalid",
+      "id": "68141214-0000-4000-8000-000000000002",
+      "status": 200,
+      "method": "password"
+    },
+    {
+      "email": "calendar-3@example.invalid",
+      "id": "68141214-0000-4000-8000-000000000003",
+      "status": 200,
+      "method": "password"
+    }
+  ],
+  "changes": [
+    {
+      "step": "Original booking",
+      "item_id": "8b264a76-68fb-408b-b557-92a5a285d610",
+      "contact_id": "47c0f5ea-c0b4-49f5-b635-01e83428779a",
+      "person_name": "Cameron Calendar",
+      "appointment_type": "consultation",
+      "status": "scheduled",
+      "scheduled_start": "2027-01-11T10:00:00.000Z",
+      "scheduled_end": "2027-01-11T11:00:00.000Z",
+      "location": null,
+      "location_url": null,
+      "staff_name": "Calendar owner",
+      "staff_user_id": "68141214-0000-4000-8000-000000000001",
+      "request_id": null,
+      "requested_start": null
+    },
+    {
+      "step": "Edit and reassign",
+      "item_id": "8b264a76-68fb-408b-b557-92a5a285d610",
+      "contact_id": "47c0f5ea-c0b4-49f5-b635-01e83428779a",
+      "person_name": "Cameron Calendar",
+      "appointment_type": "application_interview",
+      "status": "scheduled",
+      "scheduled_start": "2027-01-11T10:00:00.000Z",
+      "scheduled_end": "2027-01-11T11:00:00.000Z",
+      "location": "TEST Room 2",
+      "location_url": "https://zoom.us/j/00000000000?pwd=synthetic",
+      "staff_name": "Calendar coach",
+      "staff_user_id": "68141214-0000-4000-8000-000000000002",
+      "request_id": null,
+      "requested_start": null
+    },
+    {
+      "step": "Staff reschedule",
+      "item_id": "8b264a76-68fb-408b-b557-92a5a285d610",
+      "contact_id": "47c0f5ea-c0b4-49f5-b635-01e83428779a",
+      "person_name": "Cameron Calendar",
+      "appointment_type": "application_interview",
+      "status": "scheduled",
+      "scheduled_start": "2027-01-12T14:30:00.000Z",
+      "scheduled_end": "2027-01-12T15:30:00.000Z",
+      "location": "TEST Room 2",
+      "location_url": "https://zoom.us/j/00000000000?pwd=synthetic",
+      "staff_name": "Calendar coach",
+      "staff_user_id": "68141214-0000-4000-8000-000000000002",
+      "request_id": null,
+      "requested_start": null
+    },
+    {
+      "step": "Client proposal pending",
+      "item_id": "8b264a76-68fb-408b-b557-92a5a285d610",
+      "contact_id": "47c0f5ea-c0b4-49f5-b635-01e83428779a",
+      "person_name": "Cameron Calendar",
+      "appointment_type": "application_interview",
+      "status": "scheduled",
+      "scheduled_start": "2027-01-12T14:30:00.000Z",
+      "scheduled_end": "2027-01-12T15:30:00.000Z",
+      "location": "TEST Room 2",
+      "location_url": "https://zoom.us/j/00000000000?pwd=synthetic",
+      "staff_name": "Calendar coach",
+      "staff_user_id": "68141214-0000-4000-8000-000000000002",
+      "request_id": "1253fe5f-1983-4ca4-b0ab-7279553a10ae",
+      "requested_start": "2027-01-13T16:00:00.000Z"
+    },
+    {
+      "step": "Coach accepted",
+      "item_id": "8b264a76-68fb-408b-b557-92a5a285d610",
+      "contact_id": "47c0f5ea-c0b4-49f5-b635-01e83428779a",
+      "person_name": "Cameron Calendar",
+      "appointment_type": "application_interview",
+      "status": "scheduled",
+      "scheduled_start": "2027-01-13T16:00:00.000Z",
+      "scheduled_end": "2027-01-13T17:00:00.000Z",
+      "location": "TEST Room 2",
+      "location_url": "https://zoom.us/j/00000000000?pwd=synthetic",
+      "staff_name": "Calendar coach",
+      "staff_user_id": "68141214-0000-4000-8000-000000000002",
+      "request_id": null,
+      "requested_start": null
+    }
+  ],
+  "notices": [
+    {
+      "role": "coach",
+      "text": "My recent appointment notices\n\nInterview scheduled · Dec 28, 9:05 PM\nAppointment scheduled for Jan 12, 2027 at 2:30 PM (UTC)."
+    },
+    {
+      "role": "client",
+      "text": "Recent booking notices\nInterview scheduled\nDec 28, 2026, 9:05 PM\n\nAppointment scheduled for Jan 12, 2027 at 2:30 PM (UTC)."
+    }
+  ],
+  "records": [
+    {
+      "from": "people",
+      "staff": "Calendar coach",
+      "url": "http://127.0.0.1:7320/portal/?record=47c0f5ea-c0b4-49f5-b635-01e83428779a#people",
+      "id": "47c0f5ea-c0b4-49f5-b635-01e83428779a",
+      "name": "Cameron Calendar",
+      "email": "calendar-3@example.invalid",
+      "sections": [
+        "Where they are and what happens next",
+        "Secure client files",
+        "Contact details",
+        "SMS permission",
+        "Current Progress",
+        "Status & Ownership",
+        "Internal notes",
+        "Follow-Up Tasks",
+        "Messages & Personal Videos",
+        "Organization",
+        "Recent timeline"
+      ]
+    },
+    {
+      "from": "calendar",
+      "staff": "Calendar coach",
+      "url": "http://127.0.0.1:7320/portal/?record=47c0f5ea-c0b4-49f5-b635-01e83428779a#calendar",
+      "id": "47c0f5ea-c0b4-49f5-b635-01e83428779a",
+      "name": "Cameron Calendar",
+      "email": "calendar-3@example.invalid",
+      "sections": [
+        "Where they are and what happens next",
+        "Secure client files",
+        "Contact details",
+        "SMS permission",
+        "Current Progress",
+        "Status & Ownership",
+        "Internal notes",
+        "Follow-Up Tasks",
+        "Messages & Personal Videos",
+        "Organization",
+        "Recent timeline"
+      ]
+    },
+    {
+      "from": "people",
+      "staff": "Calendar owner",
+      "url": "http://127.0.0.1:7320/portal/?record=32cb4278-6ced-4b00-a522-75fa27f7ff7e#people",
+      "id": "32cb4278-6ced-4b00-a522-75fa27f7ff7e",
+      "name": "Cameron Compare",
+      "email": "calendar-4@example.invalid",
+      "sections": [
+        "Where they are and what happens next",
+        "Session entitlement usage",
+        "Secure client files",
+        "Contact details",
+        "SMS permission",
+        "Current Progress",
+        "Status & Ownership",
+        "Internal notes",
+        "Follow-Up Tasks",
+        "Messages & Personal Videos",
+        "Organization",
+        "Recent timeline"
+      ]
+    },
+    {
+      "from": "calendar",
+      "staff": "Calendar owner",
+      "url": "http://127.0.0.1:7320/portal/?record=32cb4278-6ced-4b00-a522-75fa27f7ff7e#calendar",
+      "id": "32cb4278-6ced-4b00-a522-75fa27f7ff7e",
+      "name": "Cameron Compare",
+      "email": "calendar-4@example.invalid",
+      "sections": [
+        "Where they are and what happens next",
+        "Secure client files",
+        "Contact details",
+        "SMS permission",
+        "Current Progress",
+        "Status & Ownership",
+        "Internal notes",
+        "Follow-Up Tasks",
+        "Messages & Personal Videos",
+        "Organization",
+        "Recent timeline"
+      ]
+    },
+    {
+      "from": "detail",
+      "staff": "Calendar owner",
+      "url": "http://127.0.0.1:7320/portal/?record=47c0f5ea-c0b4-49f5-b635-01e83428779a#calendar",
+      "id": "47c0f5ea-c0b4-49f5-b635-01e83428779a",
+      "name": "Cameron Calendar",
+      "email": "calendar-3@example.invalid",
+      "sections": [
+        "Where they are and what happens next",
+        "Secure client files",
+        "Contact details",
+        "SMS permission",
+        "Current Progress",
+        "Status & Ownership",
+        "Internal notes",
+        "Follow-Up Tasks",
+        "Messages & Personal Videos",
+        "Organization",
+        "Recent timeline"
+      ]
+    }
+  ],
+  "acceptanceNotices": [
+    {
+      "user_id": "68141214-0000-4000-8000-000000000002",
+      "title": "Interview scheduled",
+      "body": "Appointment scheduled for Jan 13, 2027 at 4:00 PM (UTC).",
+      "status": "unread"
+    },
+    {
+      "user_id": "68141214-0000-4000-8000-000000000003",
+      "title": "Interview scheduled",
+      "body": "Appointment scheduled for Jan 13, 2027 at 4:00 PM (UTC).",
+      "status": "unread"
+    }
+  ],
+  "queuedEmails": [
+    {
+      "user_id": "68141214-0000-4000-8000-000000000002",
+      "status": "queued",
+      "channel": "email"
+    },
+    {
+      "user_id": "68141214-0000-4000-8000-000000000003",
+      "status": "queued",
+      "channel": "email"
+    }
+  ],
+  "bookingCountForClient": 1
+}

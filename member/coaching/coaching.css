@@ -1,0 +1,53 @@
+.coaching .card { padding: .85rem; }
+.coaching .coaching-primary { display: flex; align-items: center; gap: .65rem; margin: .2rem 0 .65rem; }
+.coaching .coaching-primary .avatar { width: 2.9rem; height: 2.9rem; }
+.coaching .coaching-primary strong, .coaching .coaching-primary .quiet { display: block; }
+.coaching .coaching-primary > div { min-width: 0; overflow-wrap: anywhere; }
+.coaching .avatar { flex: 0 0 auto; overflow: hidden; background: transparent; }
+.coaching .avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.coaching .coaching-appointment-empty { padding-top: .6rem; border-top: 1px solid #e3e8e0; color: #556358; }
+.coaching .appointment { display: flex; align-items: center; margin: .6rem 0 0; }
+.coaching .appointment .avatar { width: min(34%, 7rem); height: auto; aspect-ratio: 1; border-radius: .65rem; }
+.coaching .appointments time { display: block; margin-top: .2rem; }
+.coaching .appointment p { margin-top: .2rem; }
+.coaching .message { display: flex; }
+.coaching .coaching-message-copy { flex: 1; min-width: 0; }
+.coaching .coaching-message-copy p:not(:has(a)) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.coaching .coaching-more-messages { display: inline-grid; align-items: center; min-height: 2.75rem; color: #005c38; font-size: .9rem; font-weight: 680; }
+.coaching .coaching-message-copy a { color: inherit; text-decoration: underline; overflow-wrap: anywhere; }
+.coaching .card a.primary { min-height: 2.75rem; display: inline-flex; align-items: center; justify-content: center; }
+
+/* The member dock supplies the shared colors, font and navigation. */
+.coaching { margin: 0; line-height: 1.45; }
+.coaching * { box-sizing: border-box; }
+.coaching [hidden] { display: none !important; }
+.coaching :is(h1, h2, p, ul, ol) { margin: 0; }
+.coaching .masthead { display: flex; align-items: center; justify-content: space-between; padding: .5rem 1rem; }
+.coaching h1 { font-size: 1.3rem; }
+.coaching .masthead :is(a, button) { display: grid; place-items: center; border: 0; background: none; width: 2.75rem; min-height: 2.75rem; font-size: 2rem; text-decoration: none; }
+.coaching .masthead svg { width: 1.4rem; height: 1.4rem; stroke: currentColor; stroke-width: 2; fill: none; }
+.coaching main { margin: 1rem auto 2rem; width: min(calc(100% - 2rem), 42rem); overflow-wrap: anywhere; }
+.coaching #workspace { display: grid; gap: 1rem; }
+.coaching .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; }
+.coaching .tabs a { display: grid; place-items: center; text-decoration: none; color: #fff; }
+.coaching main :is(button, a.primary, .tabs a) { min-height: 2.75rem; padding: .6rem; border-radius: .7rem; font: inherit; font-weight: 650; }
+.coaching main button { cursor: pointer; background: transparent; color: var(--rva-action); border: 1px solid var(--rva-action); }
+.coaching main button:disabled { opacity: .65; cursor: wait; }
+.coaching .card a.primary { margin-top: .75rem; text-decoration: none; }
+.coaching main :focus-visible { outline: 3px solid #b18021; outline-offset: 2px; }
+.coaching main h2 { margin-bottom: .7rem; font-size: 1.12rem; }
+.coaching main :is(ul, ol) { list-style: none; padding: 0; }
+.coaching .card li + li, .coaching .booking-notices > div + div { border-top: 1px solid var(--rva-divider); margin-top: .85rem; padding-top: .85rem; }
+.coaching .card time { display: block; }
+.coaching .booking-notices time { font-size: .85rem; margin-bottom: .3rem; }
+.coaching .message, .coaching .appointment { gap: .7rem; }
+.coaching .message .avatar { width: 2.5rem; height: 2.5rem; border-radius: 50%; }
+.coaching .message-heading { display: flex; gap: .5rem; flex-wrap: wrap; font-size: .9rem; }
+.coaching .reschedule { margin-top: .65rem; }
+.coaching .reschedule form { display: grid; gap: .65rem; margin-top: .75rem; }
+.coaching .reschedule p { font-size: .9rem; }
+.coaching .request-status:not(:empty) { padding: .7rem; margin-bottom: .65rem; border-radius: .5rem; background: #e7efe3; }
+.coaching .request-error { color: #982a1c; }
+.coaching .reschedule p:empty { display: none; }
+.coaching main input { display: block; min-width: 0; width: 100%; min-height: 2.8rem; margin-top: .3rem; padding: .55rem; font: inherit; color: var(--rva-ink); background: white; border: 1px solid var(--rva-muted); border-radius: .5rem; }
+.coaching .coaching-search { display: block; margin-bottom: .75rem; }

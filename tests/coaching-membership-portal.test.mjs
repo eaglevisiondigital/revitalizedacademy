@@ -99,7 +99,8 @@ test('payer checkout sends a token, enforces province selection, and supports ve
     if (action === 'status') return Response.json(membership);
     if (action === 'checkout') return Response.json({gateway: 'nmi', mode: 'sandbox', tokenizationKey: 'fixture-public-key'});
     if (action === 'charge') {
-      assert.deepEqual(body, {token: privateToken, country: 'CA', region: 'ON', consent: true, payment_token: 'fixture-token'});
+      assert.deepEqual(body, {token: privateToken, country: 'CA', region: 'ON', consent: true,
+        saved_method_consent: true, payment_token: 'fixture-token'});
       return Response.json({...membership, status: 'active', next_charge_at: '2027-02-01T12:00:00Z'});
     }
     assert.equal(action, 'cancel');
@@ -118,10 +119,206 @@ test('payer checkout sends a token, enforces province selection, and supports ve
 
   form.elements.region.value = 'ON';
   form.dispatchEvent(new window.Event('submit', {cancelable: true}));
+  await waitFor(() => assert.match(el('coaching-status').textContent, /Confirm both/));
+  assert.deepEqual(requests, ['status']);
+  form.elements.saved_method_consent.checked = true;
+  form.dispatchEvent(new window.Event('submit', {cancelable: true}));
   await waitFor(() => assert.equal(typeof onToken, 'function'));
   await onToken('fixture-token');
   assert.match(el('coaching-status').textContent, /active/);
   el('coaching-cancel').click();
   await waitFor(() => assert.match(el('coaching-status').textContent, /cancelled/));
   assert.deepEqual(requests, ['status', 'checkout', 'charge', 'cancel']);
+});
+
+const liveOrigin = 'https://revitalizedacademy.com';
+const consent = {country: 'CA', region: 'ON', consent: true, saved_method_consent: true};
+const payer = 'payer@example.invalid';
+const current = {
+  id: 'local-membership', status: 'pending', provider_mode: 'live',
+  country: 'CA', region: 'ON', currency: 'CAD', amount_cents: 9900,
+};
+
+async function coachingFixture({user, quote, attempt, claim, bindings} = {}) {
+  const {coachingMembershipApp} = await import('../netlify/functions/_shared/coaching-membership.mjs');
+  const vars = {
+    CONTEXT:'production', RVA_PAYMENTS_ORIGIN:liveOrigin, RVA_PAYMENTS_MODE:'live', RVA_PAYMENTS_ENABLED:'true',
+    RVA_PAYMENT_GATEWAY:'nmi', RVA_PAYMENTS_SUPABASE_URL:'https://voalfpxiyznnqfcqcymd.supabase.co',
+    RVA_PAYMENTS_SUPABASE_ANON_KEY:'test-public', RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY:'test-role',
+    RVA_NMI_LIVE_API_KEY:'test-private', RVA_NMI_LIVE_TOKENIZATION_KEY:'test-public-token',
+    RVA_NMI_LIVE_CAD_PROCESSOR_ID:'8520429', RVA_NMI_LIVE_WEBHOOK_SIGNING_KEY:'test-webhook',
+    ...bindings,
+  };
+  const auth = [], calls = [], outbound = [];
+  const app = coachingMembershipApp({get: key => vars[key]}, {
+    // No network. Exercise the real formatter and intercept the dispatch boundary.
+    async fetcher(url, options) {
+      if (url.endsWith('/auth/v1/user')) {
+        auth.push(options.headers.Authorization);
+        return Response.json({id: 'local-payer', email: payer, email_confirmed_at:'2026-12-01', is_anonymous: false, ...user});
+      }
+      if (url.endsWith('/api/transact.php')) {
+        outbound.push(Object.fromEntries(options.body));
+        return new Response('response=1&response_code=100&transactionid=1001&type=sale&amount=99.00&currency=CAD&customer_vault_id=localvault');
+      }
+      const {p_action: action, p_data: data} = JSON.parse(options.body);
+      calls.push({action, data});
+      if (action === 'checkout') return Response.json({...current, payer_email:payer, ...quote});
+      if (action === 'summary') return Response.json({...current,status:'active'});
+      if (action === 'outcome' || action === 'review_stale') return Response.json({status:'succeeded'});
+      if (action === 'token_claim' || action === 'due_claim') {
+        const due = action === 'due_claim';
+        return Response.json({
+          payer_email:payer, country:'CA', region:'ON', tokenized:!due,
+          ...(due && {vault_id:'localvault', initial_transaction_id:'1001'}),
+          attempt:{
+            reference:'local-reference', provider_mode:'live', amount_cents:9900, currency:'CAD',
+            membership_id:current.id, status:'processing', membership_cycle:due ? 2 : 1,
+            purpose:due ? 'membership_renewal' : 'membership_start', ...attempt,
+          },
+          ...claim,
+        });
+      }
+      throw new Error('Unexpected local fixture request');
+    },
+  });
+  const post = (action, overrides = {}, authenticated = true) => app.handle(new Request(
+    liveOrigin + '/api/payments/coaching/' + action, {
+      method:'POST', headers:{Origin:liveOrigin, ...(authenticated && {Authorization:'Bearer local-payer'})},
+      body:JSON.stringify({token:privateToken, ...consent, ...(action === 'charge' && {payment_token:'local-card-token'}), ...overrides}),
+    },
+  ));
+  return {post, worker:app.worker, auth, calls, outbound};
+}
+
+test('live coaching checks a confirmed payer and distinct affirmative choices at both steps', async () => {
+  for (const action of ['checkout','charge']) {
+    for (const [options, body, signed, status] of [
+      [{}, {}, false, 401],
+      [{user:{email_confirmed_at:null}}, {}, true, 403],
+      [{user:{is_anonymous:true}}, {}, true, 403],
+      [{user:{email:'other@example.invalid'}}, {}, true, 403],
+      [{}, {consent:false}, true, 400],
+      [{}, {saved_method_consent:'true'}, true, 400],
+      [{}, {saved_method_consent:undefined}, true, 400],
+      [{}, {actor_email:payer}, true, 400],
+      [{}, {amount_cents:1}, true, 400],
+      [{}, {region:'AB'}, true, 400],
+      [{quote:{amount_cents:8900}}, {}, true, 409],
+      [{quote:{provider_mode:'sandbox'}}, {}, true, 409],
+      [{quote:{currency:'USD'}}, {}, true, 409],
+      [{bindings:{RVA_NMI_LIVE_WEBHOOK_SIGNING_KEY:''}}, {}, true, 503],
+    ]) {
+      const fixture = await coachingFixture(options);
+      assert.equal((await fixture.post(action, body, signed)).status, status);
+      assert.ok(!fixture.calls.some(c => c.action === 'token_claim'));
+      assert.deepEqual(fixture.outbound, []);
+    }
+  }
+});
+
+test('live coaching checks amount, scope and claim ownership before card or worker dispatch', async () => {
+  for (const options of [
+    {attempt:{amount_cents:8900}}, {attempt:{amount_cents:9901}}, {attempt:{amount_cents:'9900'}},
+    {attempt:{provider_mode:'sandbox'}}, {attempt:{currency:'USD'}}, {attempt:{purpose:'sale'}},
+    {attempt:{status:'succeeded'}}, {attempt:{membership_id:null}}, {attempt:{membership_cycle:null}},
+    {attempt:{original_attempt_id:'other'}}, {attempt:{payment_request_id:'other'}},
+    {claim:{region:'QC'}}, {claim:{country:'US'}}, {claim:{tokenized:null}},
+  ]) {
+    const fixture = await coachingFixture(options);
+    assert.equal((await fixture.post('charge')).status,409);
+    await assert.rejects(fixture.worker(),/payment_processing/);
+    assert.deepEqual(fixture.outbound,[]);
+  }
+  for (const extra of [{attempt:{membership_id:'different'}}, {claim:{payer_email:'other@example.invalid'}},
+    {claim:{region:'BC'}}, {claim:{tokenized:false}}]) {
+    const fixture = await coachingFixture(extra);
+    assert.equal((await fixture.post('charge')).status,409);
+    assert.deepEqual(fixture.outbound,[]);
+  }
+  for (const extra of [{attempt:{membership_cycle:1,purpose:'membership_start'}},
+    {claim:{vault_id:null}}, {claim:{initial_transaction_id:null}}, {claim:{tokenized:true}}]) {
+    const fixture = await coachingFixture(extra);
+    await assert.rejects(fixture.worker(),/payment_processing/);
+    assert.deepEqual(fixture.outbound,[]);
+  }
+});
+
+test('the local live-mode adapter sends exactly CAD 99.00 for a valid initial and due claim', async () => {
+  const fixture = await coachingFixture();
+  const form = await fixture.post('checkout');
+  assert.equal(form.status,200);
+  assert.deepEqual((await form.json()).membership,current);
+  assert.equal(fixture.outbound.length,0);
+  assert.equal((await fixture.post('charge')).status,200);
+  assert.deepEqual(fixture.auth,['Bearer local-payer','Bearer local-payer']);
+  for (const {data} of fixture.calls.filter(c => ['checkout','token_claim'].includes(c.action))) {
+    assert.equal(data.actor_id,'local-payer');
+    assert.equal(data.actor_email,payer);
+    assert.equal(data.consent,true);
+    assert.equal(data.saved_method_consent,true);
+    assert.equal(data.provider_mode,'live');
+    assert.ok(!Object.hasOwn(data,'payment_token'));
+  }
+  assert.equal(fixture.outbound.length,1);
+  assert.equal(fixture.outbound[0].payment_token,'local-card-token');
+  assert.equal(fixture.outbound[0].customer_vault,'add_customer');
+  assert.equal((await fixture.worker()).processed,1);
+  assert.equal(fixture.outbound.length,2);
+  assert.equal(fixture.outbound[1].customer_vault_id,'localvault');
+  assert.equal(fixture.outbound[1].initial_transaction_id,'1001');
+  assert.equal(fixture.outbound[1].payment_token,undefined);
+  for (const sale of fixture.outbound) {
+    assert.equal(sale.currency,'CAD');
+    assert.equal(sale.amount,'99.00');
+  }
+});
+
+test('live payer UI requires two decisions, invalidates stale card callbacks and signs both requests', async t => {
+  const {window} = new JSDOM(asset('pay/coaching/index.html'), {
+    url:liveOrigin+'/pay/coaching/index.html#'+privateToken,runScripts:'outside-only',
+  });
+  t.after(() => window.close());
+  const form = window.document.getElementById('coaching-card-form');
+  const requests = [], callbacks = [];
+  window.RVA_PUBLIC_CONFIG = {supabaseUrl:'https://example.invalid',supabaseKey:'test'};
+  window.supabase = {createClient:() => ({auth:{getSession:async () => ({data:{session:{access_token:'payer'}}})}})};
+  window.RVANmiCard = {mount:async (_container,_config,options) => {
+    callbacks.push(options.onToken);
+    return () => {};
+  }};
+  window.fetch = async (url,options) => {
+    const action = url.split('/').at(-1);
+    if (action === 'status') return Response.json(current);
+    requests.push({action,header:options.headers.Authorization,body:JSON.parse(options.body)});
+    return action === 'checkout' ? Response.json({mode:'live',membership:current}) : Response.json({...current,status:'active'});
+  };
+  window.eval(asset('pay/coaching/membership.js'));
+  await waitFor(() => assert.equal(form.hidden,false));
+  const submit = () => form.dispatchEvent(new window.Event('submit',{cancelable:true}));
+  assert.equal(form.elements.consent.checked,false);
+  assert.equal(form.elements.saved_method_consent.checked,false);
+  form.elements.consent.checked = true;
+  submit();
+  await waitFor(() => assert.match(window.document.getElementById('coaching-status').textContent,/Confirm both/));
+  assert.equal(requests.length,0);
+  form.elements.saved_method_consent.click();
+  submit();
+  await waitFor(() => assert.equal(callbacks.length,1));
+  form.elements.saved_method_consent.click();
+  await callbacks[0]('old-token');
+  assert.equal(requests.length,1);
+  form.elements.saved_method_consent.click();
+  submit();
+  await waitFor(() => assert.equal(callbacks.length,2));
+  await callbacks[1]('valid-token');
+  await callbacks[1]('duplicate-token');
+  assert.deepEqual(requests.map(r => r.action),['checkout','checkout','charge']);
+  for (const req of requests) {
+    assert.equal(req.header,'Bearer payer');
+    assert.equal(req.body.consent,true);
+    assert.equal(req.body.saved_method_consent,true);
+  }
+  assert.equal(requests[2].body.payment_token,'valid-token');
+  assert.equal(form.hidden,true);
 });

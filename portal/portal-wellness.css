@@ -139,3 +139,16 @@
 #client-member-profile .contact-info-grid > div:last-child { grid-column: 1 / -1; border-right: none; }
 #client-member-profile .contact-info-grid strong { display: block; white-space: pre-line; }
 #client-member-profile img { display: block; width: 100%; max-height: 24rem; object-fit: contain; margin-top: .65rem; border-radius: .5rem; }
+
+.client-nutrition-review-head { flex-wrap:wrap; }
+#client-meal-plan[hidden], #client-meal-plan-toggle[hidden] { display:none !important; }
+#client-meal-plan :is(input,select,textarea) { max-width:100%; min-width:0; }
+#client-meal-plan :is(label,.coach-meal-workspace) { min-width:0; overflow-wrap:anywhere; }
+[data-diary-highlights] { padding:12px; border:1px solid #cfdcd4; border-radius:12px; background:#fff; color:#214b39; font-size:.875rem; }
+[data-diary-highlights] summary { cursor:pointer; font-weight:650; }
+[data-diary-highlights] ol { padding:0; margin:0; }
+[data-diary-highlights] li { display:flex; align-items:center; flex-wrap:wrap; gap:5px; padding:7px 0; border-top:1px solid #e0e8e3; }
+[data-diary-highlights] li strong { flex:1 1 7rem; overflow-wrap:anywhere; }
+[data-diary-highlights] button { min-height:36px; }
+[data-diary-highlights] [data-highlight-reset] { margin:10px 6px 0 0; }
+[data-diary-highlights] p:empty { margin:0; }

@@ -65,6 +65,18 @@
   gap: 1rem;
 }
 
+.rva-checkin-weeks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.rva-checkin-weeks button[aria-pressed="false"] {
+  background: transparent;
+  color: var(--rva-progress-forest);
+  border-color: var(--rva-progress-line);
+}
+
 .rva-progress-weekly fieldset {
   min-width: 0;
   margin: 0;

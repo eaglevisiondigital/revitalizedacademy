@@ -14,6 +14,13 @@
   const stageDays = [10, 20, 30, 40];
   const nativeSizing = window.CSS?.supports('field-sizing', 'content');
   const details = byId('client-health-mission-details');
+  const dateHint = node('small');
+  dateHint.id = 'mission-date-hint';
+  dateHint.setAttribute('aria-live', 'polite');
+  start.closest('label').after(dateHint);
+  start.setAttribute('aria-describedby', dateHint.id);
+  start.min = '0001-01-01';
+  start.max = '9999-11-22';
   let scope;
 
   function node(kind, text) {
@@ -66,12 +73,12 @@
     }
   }
 
-  function field(label, value, limit) {
+  function field(label, value, limit, required = true) {
     const caption = node('label');
     const input = node('textarea');
     input.rows = 2;
-    input.required = true;
-    if (typeof value === 'string') input.value = value;
+    input.required = required;
+    if (typeof value === 'string') input.defaultValue = value.replace(/\r\n?/g, '\n');
     input.addEventListener('input', () => {
       // Match Postgres char_length and keep oversized pastes visible for editing.
       const excess = Array.from(input.value).length - limit;
@@ -82,32 +89,93 @@
     return { caption, input };
   }
 
+  function canReviseMission(data) {
+    return data.state === 'active' && data.revision != null;
+  }
+
+  function previewDate() {
+    const data = scope?.data;
+    dateHint.hidden = !scope?.editStart || data.state !== 'active' || !start.value || start.value === data.starts_on;
+    if (dateHint.hidden) return;
+    const day = 1 + (Date.parse(data.today) - start.valueAsNumber) / 86400000;
+    const effect = day > 40 ? 'This date will end the mission and lock further edits.'
+      : day < 1 ? 'This date will move the mission back to Upcoming. Some edits may lock until Day 1.'
+      : `Today will be Day ${day} of 40.`;
+    dateHint.textContent = effect + ' Saved check-ins keep their original dates.';
+  }
+  start.addEventListener('input', previewDate);
+
   function stage(data, day, row) {
     const group = node('fieldset');
     const target = field('Target', row?.target, 2000);
-    group.append(node('legend', day === 40 ? 'Day 40 end goal' : `Day ${day}`), target.caption);
-    if (row?.can_edit === false && data.can_manage === true) group.append(node('small', 'This milestone is locked.'));
+    const active = canReviseMission(data);
+    const manage = data.can_manage === true && (data.state !== 'active' || active);
+    const revise = active && manage && row?.can_revise === true && row.status === 'active';
+    const editStage = manage && (row ? row.can_edit === true && row.status !== 'elapsed' : !data.milestones.length);
+    const editHabits = revise || editStage;
+    // A coach can correct a past target without reopening the habits or notes.
+    const editTarget = active && row?.can_edit_target !== undefined
+      ? manage && row.can_edit_target === true : editStage;
+    const title = day === 40 ? 'Day 40 end goal' : `Day ${day}`;
+    group.append(node('legend', active && row?.status === 'active' ? title + ' · Current' : title), target.caption);
+    const editable = editTarget || editHabits;
+    target.input.disabled = !editTarget;
+    if (manage && !editHabits) {
+      group.append(node('small', editTarget ? 'Habits and notes are locked for this milestone.' : 'This milestone is locked.'));
+    } else if (revise && !editStage) {
+      group.append(node('small', (editTarget ? '' : 'The target is locked. ') + 'Saved check-ins stay with each habit.'));
+    }
+    const notes = {};
+    if (revise || (data.state !== 'upcoming' && (row?.focus_areas || row?.recommendations))) {
+      for (const [key, label] of [['focus_areas', 'Focus areas'], ['recommendations', 'Recommendations']]) {
+        const note = field(label, row?.[key], 2000, false);
+        note.input.disabled = !revise;
+        group.append(note.caption);
+        notes[key] = note.input;
+      }
+    }
     const habits = Array.from({ length: 4 }, (_, index) => {
       const existing = row?.habits?.[index];
       const habit = field(`Non-negotiable habit ${index + 1}`, existing?.title, 1000);
+      habit.input.disabled = !editHabits;
       if (data.can_view_completion === true && Number.isInteger(existing?.completed_days)) {
         habit.caption.append(node('small', `${existing.completed_days} of ${existing.target_days} days completed`));
       }
       group.append(habit.caption);
       return habit.input;
     });
-    const editable = data.can_manage === true && (row ? row.can_edit === true : data.milestones.length === 0);
     group.disabled = !editable;
-    return { day, group, target: target.input, habits, editable };
+    return { day, group, target: target.input, habits, editable, notes, original: row };
+  }
+
+  // The active writer compares one revision across all four milestones. A
+  // textarea normalizes line endings, so keep untouched server text verbatim.
+  function milestone({ day, target, habits, original, notes }, data) {
+    if (!canReviseMission(data)) {
+      return { day, target: target.value.trim(), habits: habits.map(habit => habit.value.trim()) };
+    }
+    const text = (input, previous) => !input || input.matches(':disabled') || input.value === input.defaultValue
+      ? previous : input.value.trim();
+    return {
+      day, revision: data.revision, target: text(target, original.target),
+      habits: habits.map((habit, index) => text(habit, original.habits[index].title)),
+      focus_areas: text(notes.focus_areas, original.focus_areas),
+      recommendations: text(notes.recommendations, original.recommendations),
+    };
   }
 
   function display(current, data) {
     if (!data || !Array.isArray(data.milestones) || (!data.milestones.length && data.can_manage !== true)) return;
+    if (canReviseMission(data) && !stageDays.every(day =>
+      data.milestones.find(stage => stage.day === day)?.habits?.length === 4)) throw Error('Incomplete mission');
     current.data = data;
+    current.editStart = data.can_manage === true && data.can_edit_start === true &&
+      (data.state !== 'active' || canReviseMission(data));
     current.stages = stageDays.map(day => stage(data, day, data.milestones.find(row => row.day === day)));
     start.value = data.starts_on || '';
+    previewDate();
     stages.replaceChildren(...current.stages.map(row => row.group));
-    save.hidden = !current.stages.some(row => row.editable) && data.can_edit_start !== true;
+    save.hidden = !current.stages.some(row => row.editable) && !current.editStart;
     setBusy(current, false);
     panel.hidden = false;
     fitAll();
@@ -115,7 +183,7 @@
 
   function setBusy(current, busy) {
     current.saving = busy;
-    start.disabled = busy || current.data.can_edit_start !== true;
+    start.disabled = busy || !current.editStart;
     save.disabled = busy;
     for (const row of current.stages) row.group.disabled = busy || !row.editable;
   }
@@ -138,27 +206,38 @@
     event.preventDefault();
     const current = scope;
     if (!current?.data?.can_manage || current.saving || save.hidden || !form.reportValidity()) return;
-    const milestones = current.stages.map(({ day, target, habits }) => ({
-      day, target: target.value.trim(), habits: habits.map(habit => habit.value.trim()),
-    }));
+    const milestones = current.stages.map(stage => milestone(stage, current.data));
     const invalid = milestones.find(stage => !stage.target || stage.habits.some(habit => !habit) ||
       new Set(stage.habits.map(habit => habit.replace(/\s+/g, ' ').toLowerCase())).size !== 4);
     if (invalid) {
       message.textContent = `Enter a target and four different habits for Day ${invalid.day}.`;
       return;
     }
+    const active = canReviseMission(current.data);
+    const startsOn = current.editStart ? start.value : current.data.starts_on;
+    if (active && startsOn === current.data.starts_on &&
+      !Array.from(stages.querySelectorAll('textarea:enabled')).some(input => input.value !== input.defaultValue)) {
+      message.textContent = 'There are no changes to save.';
+      return;
+    }
     setBusy(current, true);
     message.textContent = 'Saving mission…';
     try {
       const data = await rpc('set_client_health_mission', {
-        p_contact_id: current.contactId, p_starts_on: start.value, p_milestones: milestones,
+        p_contact_id: current.contactId, p_starts_on: startsOn, p_milestones: milestones,
       });
       if (scope !== current) return;
-      if (!data?.starts_on) throw Error('No health mission returned');
+      if (!data?.starts_on || (active && (data.id !== current.data.id || data.revision == null ||
+        data.revision === current.data.revision || data.starts_on !== startsOn || data.milestones?.length !== 4 ||
+        milestones.some(({ day, target }) => data.milestones.find(row => row.day === day)?.target !== target)))) {
+        throw Error('No health mission returned');
+      }
       display(current, data);
       message.textContent = 'Health Mission saved.';
-    } catch {
-      if (scope === current) message.textContent = 'The mission couldn’t save. Reopen the client to refresh milestone access, then try again.';
+    } catch (error) {
+      if (scope === current) message.textContent = error?.code === 'PT409'
+        ? 'This mission changed. Reopen the client to see the latest version before editing.'
+        : 'The mission couldn’t save. Reopen the client to refresh milestone access, then try again.';
     } finally {
       if (scope === current) setBusy(current, false);
     }
