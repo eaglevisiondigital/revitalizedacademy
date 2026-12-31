@@ -62,8 +62,8 @@
       if (!directory.current(task) || !canSummarize()) return;
       if (error) throw error;
       if (data?.failures > 0) {
-        show(summary, "Failed password resets in the last 24 hours · " + data.failures +
-          (data.unmatched ? " (" + data.unmatched + " unmatched)" : ""), "error");
+        show(summary, "Failed password reset requests in the last 24 hours · " + data.failures +
+          (data.unmatched ? " (" + data.unmatched + " unmatched). Unmatched requests had no contact with that email address. No reset email was sent for those requests." : ""), "error");
       }
     } catch {
       if (directory.current(task) && canSummarize()) show(summary, "Password reset activity is unavailable.", "error");

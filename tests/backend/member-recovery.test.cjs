@@ -174,3 +174,14 @@ test('summary counts unmatched, throttled, malformed and interrupted requests wi
   await query("update private.member_recovery_attempts set requested_at=requested_at-interval '25 hours'");
   assert.deepEqual(await summary(owner), {failures:0, unmatched:0});
 });
+
+test('five spaced retries for one unknown address count as five unmatched requests', async () => {
+  for (let i = 0; i < 5; i++) {
+    await coolDown();
+    assert.deepEqual(await self('wrong-address@example.invalid'), {outcome:'no_match'});
+  }
+  assert.deepEqual(await summary(owner), {failures:5, unmatched:5});
+  assert.equal(await value('select count(contact_id)::int from private.member_recovery_attempts'), 0);
+  assert.equal((await self(email)).outcome, 'pending');
+  assert.deepEqual(await summary(owner), {failures:5, unmatched:5});
+});

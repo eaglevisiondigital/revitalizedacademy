@@ -117,6 +117,7 @@ test('record and directory show scoped failures and clear them when permissions 
   app.dispatch('permissions-loaded');
   await app.open('client');
   assert.match(app.summary.textContent, /24 hours.*3.*1 unmatched/);
+  assert.match(app.summary.textContent, /no contact with that email address.*No reset email was sent for those requests/);
   assert.match(app.status.textContent, /Dec 15, noon.*linked login/);
   assert.ok(!app.status.hidden && !app.summary.hidden);
   app.state.summary = () => ({ data: null });
