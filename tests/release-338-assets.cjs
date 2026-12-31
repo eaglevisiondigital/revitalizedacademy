@@ -57,10 +57,10 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   ]);
   assert.deepEqual(release.copy_corrections, ['js/health-profile91-data-2.js']);
   assert.ok(paths.includes('member/community/board.css'));
-  assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js']);
+  assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js', 'member/password-reset.html']);
   assert.deepEqual(release.homepage_hero, ['index.html', 'css/hero54.css', 'css/header-glass.css', 'js/app.js']);
   for (const file of release.homepage_hero) assert.ok(paths.includes(file), file);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 5 + 2 + 1 + 4 + 1);
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 2 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 5 + 2 + 1 + 4 + 1);
   for (const file of release.foundations_pricing) {
     assert.ok(require('../config/public-files.json').includes(file), file);
     assert.ok(paths.includes(file), file);
@@ -179,6 +179,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   // A locked-only footer proves the hero update preserves the rest of the deployed page.
   const expectedHomepage = read('index.html').replace('</footer>', '<!-- locked footer --></footer>');
   const inputs = {
+    'member/password-reset.html': '<p>Older locked reset page</p>',
     'unrelated.html': 'unrelated locked bytes',
     'portal/portal-invoices.js': '// Locked fixed-price enrollment dialog',
     'index.html': expectedHomepage
@@ -252,6 +253,33 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.equal(receipt.production_ready, false);
   assert.deepEqual(receipt.packaged_files.sort(), [...all].sort());
   assert.equal(receipt.files, all.length + 1);
+  await t.test('the packaged reset page replaces locked HTML and waits for Continue', t => {
+    const file = 'member/password-reset.html';
+    const bytes = fs.readFileSync(path.join(published, file));
+    assert.deepEqual(bytes, fs.readFileSync(path.join(root, file)));
+    const calls = [];
+    const { window } = new JSDOM(bytes, {
+      url: 'https://example.test/member/password-reset.html?token_hash=fixture',
+      runScripts: 'dangerously',
+      beforeParse(window) {
+        window.RVA_ENV = {};
+        window.supabase = { createClient: () => ({ auth: {
+          verifyOtp: async ({ token_hash, type }) => {
+            calls.push([token_hash, type]);
+            return { data: { session: {} } };
+          },
+        } }) };
+      },
+    });
+    t.after(() => window.close());
+    const button = window.document.querySelector('#verify-link');
+    assert.equal(button.textContent, 'Continue');
+    assert.equal(button.hidden, false);
+    assert.equal(window.location.search, '');
+    assert.deepEqual(calls, []);
+    button.click();
+    assert.deepEqual(calls, [['fixture', 'recovery']]);
+  });
   await t.test('the packaged homepage keeps four hero lines with single spaces between them', () => {
     assert.equal(output('index.html'), expectedHomepage);
     assert.match(output('js/app.js'), /header-glass\.css\?v=20261218-1/);
