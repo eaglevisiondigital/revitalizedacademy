@@ -10,7 +10,7 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION pg_temp.signed_enrollment(p_plan_code text,p_country text DEFAULT 'CA',
-  p_reissue boolean DEFAULT false,p_unsigned boolean DEFAULT false)
+  p_reissue boolean DEFAULT false,p_unsigned boolean DEFAULT false,p_before_contract boolean DEFAULT false)
 RETURNS jsonb LANGUAGE plpgsql AS $$
 DECLARE
   staff uuid:=gen_random_uuid(); member uuid:=gen_random_uuid(); client uuid;
@@ -48,6 +48,11 @@ BEGIN
   UPDATE public.client_access SET user_id=member,needs_onboarding_claim=false
     WHERE contact_id=client AND status IN ('onboarding','invited','ready');
   IF NOT FOUND THEN RAISE EXCEPTION 'TEST onboarding not provisioned'; END IF;
+  IF p_before_contract THEN
+    PERFORM pg_temp.as_test_user(NULL,NULL);
+    RETURN jsonb_build_object('staff_id',staff,'member_id',member,'email',member_mail,
+      'contact_id',client,'activation_id',a.id,'agreement_sent','PENDING','agreement_signed','PENDING');
+  END IF;
   SELECT t.* INTO STRICT tpl FROM public.program_agreement_requirements r
     JOIN public.agreement_templates t ON t.id=r.agreement_template_id
     WHERE r.program_code=a.program_code AND r.plan_code IS NOT DISTINCT FROM a.plan_code

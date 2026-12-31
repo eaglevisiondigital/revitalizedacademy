@@ -93,6 +93,34 @@ BEGIN
   IF is_open IS DISTINCT FROM expected THEN RAISE EXCEPTION 'Member read mismatch, expected %',expected; END IF;
 END $$;
 
+CREATE OR REPLACE FUNCTION pg_temp.prove_before_agreement()
+RETURNS jsonb LANGUAGE plpgsql AS $$
+DECLARE
+  f jsonb:=pg_temp.signed_enrollment('total_wellness_12_annual','US',false,true,true);
+  act uuid:=(f->>'activation_id')::uuid;
+  original jsonb; item jsonb;
+BEGIN
+  IF EXISTS (SELECT FROM public.client_agreements WHERE activation_id=act AND
+    (status<>'not_sent' OR rendered_content_text IS NOT NULL OR sent_at IS NOT NULL OR signed_at IS NOT NULL))
+    THEN RAISE EXCEPTION 'The test must start before any agreement is prepared'; END IF;
+  SELECT jsonb_agg(to_jsonb(g) ORDER BY id) INTO original FROM public.client_agreements g WHERE activation_id=act;
+  item:=pg_temp.finance_rpc(f,'receipt','TEST receipt before any contract was prepared',
+    jsonb_build_object('method','square','provider','TEST Square','reference',gen_random_uuid(),
+      'currency','USD','amount_cents',1000000,'fx_rate',1,'collected_on',
+      (clock_timestamp() AT TIME ZONE 'America/Toronto')::date));
+  PERFORM pg_temp.finance_access(f,false);
+  IF (item->>'credited_cents')::int IS DISTINCT FROM 1000000 OR item->>'agreement_status'='signed'
+    THEN RAISE EXCEPTION 'Unexpected pre-contract status'; END IF;
+  item:=pg_temp.finance_rpc(f,'signature','TEST staff confirmed an original paper agreement',
+    jsonb_build_object('signer_name','TEST member','signed_at',clock_timestamp(),
+       'method','Paper','reference',gen_random_uuid(),'expected_revision',1));
+  PERFORM pg_temp.finance_access(f,true);
+  IF (item->>'balance_cents')::int IS DISTINCT FROM 2000000 OR item->>'agreement_status' IS DISTINCT FROM 'signed'
+    OR (SELECT jsonb_agg(to_jsonb(g) ORDER BY id) FROM public.client_agreements g WHERE activation_id=act)
+      IS DISTINCT FROM original THEN RAISE EXCEPTION 'Missing evidence or portal copy was modified'; END IF;
+  RETURN jsonb_build_object('payment_before_agreement','PASS','access_after_paper_only','PASS');
+END $$;
+
 CREATE OR REPLACE FUNCTION pg_temp.prove_finance_signature(method text)
 RETURNS jsonb LANGUAGE plpgsql AS $$
 DECLARE

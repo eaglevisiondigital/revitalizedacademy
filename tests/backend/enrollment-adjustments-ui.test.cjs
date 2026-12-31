@@ -35,6 +35,12 @@ test('portal reloads a saved two-payment schedule and preserves a previous signi
     const writeRPC='record_enrollment_finance_action';
     const calls=[];
     let pending;
+    async function rendered() {
+      // jsdom's window adopts the driver's Promise in a separate realm.
+      await pending;
+      await new Promise(resolve=>setImmediate(resolve));
+      assert.ok(query('dl'),text('#adjustment-status')+' '+text('#adjustment-body'));
+    }
     function rpc(name,args) {
       calls.push(name);
       const params=[args.p_contact_id,args.p_activation_id];
@@ -65,7 +71,7 @@ test('portal reloads a saved two-payment schedule and preserves a previous signi
     };
     doc.dispatchEvent(new window.CustomEvent('ra:contact-opened',{detail:{contactId:f.contact_id,contact:{id:f.contact_id}}}));
     click('Open manual override');
-    await pending;
+    await rendered();
     assert.match(text('dl'),/CreditedUSD 10,000\.00Balance dueUSD 20,000\.00/);
     enter('action','plan');
     enter('due_on','2027-05-01');enter('installment','8000');
@@ -75,12 +81,12 @@ test('portal reloads a saved two-payment schedule and preserves a previous signi
     click('Review adjustment');
     assert.deepEqual(calls,[readRPC]);
     click('Confirm and save');
-    await pending;
+    await rendered();
     assert.match(text('#adjustment-status'),/Adjustment saved/);
     click('Close manual override');
     assert.equal(text('#adjustment-body'),'');
     click('Open manual override');
-    await pending;
+    await rendered();
     assert.deepEqual(calls,[readRPC,writeRPC,readRPC]);
     assert.match(text('dl'),/CreditedUSD 10,000\.00Balance dueUSD 20,000\.00/);
     assert.match(text('details'),/Scheduled payments \(2\)2027-05-01 · USD 8,000\.002027-06-01 · USD 12,000\.00/);

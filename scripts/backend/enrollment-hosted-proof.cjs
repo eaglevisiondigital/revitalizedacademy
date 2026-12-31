@@ -27,14 +27,15 @@ if(mode==='legacy'||mode==='adjustments') {
 }
 output.push(migration('20261231160045'));
 if(mode==='invitation')output.push(migration('20261231171759'));
-output.push(migration('20261231181001'),migration('20261231181501'));
+output.push(migration('20261231181001'),migration('20261231181501'),migration('20261231183640'));
 const walks = {
   intensive: ["select pg_temp.prove_signing(pg_temp.signed_enrollment('total_wellness_12_annual','US')) as usd, pg_temp.prove_signing(pg_temp.signed_enrollment('total_wellness_12_annual','CA')) as cad;"],
   terminal: ["select pg_temp.prove_terminal(pg_temp.signed_enrollment('total_wellness_12_annual','US')) as terminal;"],
   legacy: ["select n,case when n=1 then pg_temp.prove_signing(f) else pg_temp.prove_terminal(f) end as result from old_enrollment order by n;"],
-  adjustments: [sql('finance'),"select pg_temp.prove_finance_credit(f) as credit, pg_temp.prove_finance_signature('Paper') as paper, pg_temp.prove_finance_signature('POA') as poa, pg_temp.prove_finance_terms() as revised from old_enrollment where n=1;"],
+  adjustments: [sql('finance'),"select pg_temp.prove_before_agreement() as before_contract, pg_temp.prove_finance_credit(f) as credit, pg_temp.prove_finance_signature('Paper') as paper, pg_temp.prove_finance_signature('POA') as poa, pg_temp.prove_finance_terms() as revised from old_enrollment where n=1;"],
   guard: [sql('catalog'),sql('creation-guard'),sql('external-creation'),"select current_setting('rva.test_creation_result')::jsonb as creation, 'PASS' as external;"],
   foundations: [sql('foundations'),"select pg_temp.prove_foundations(pg_temp.signed_enrollment('holistic_foundations_3_month','CA'),'payment_link') as foundations;"],
+  monthly: [sql('foundations'),"select pg_temp.seed_current_foundations(); select pg_temp.prove_foundations(pg_temp.signed_enrollment('holistic_foundations_monthly_99','CA'),'payment_link') as monthly;"],
   invitation: [sql('signed-invitation')]
 };
 if(!Object.hasOwn(walks,mode)) throw Error('Select one of '+Object.keys(walks).join(', '));

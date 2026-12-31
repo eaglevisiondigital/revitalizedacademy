@@ -75,6 +75,17 @@ BEGIN
     AND r.provider_mode='sandbox' AND private.nmi_enrollment_payer(r,payer))
     THEN RAISE EXCEPTION 'Foundations: payment route or payer mismatch'; END IF;
   summary:=public.payment_service_command('summary',payload);
+  IF a.plan_code='holistic_foundations_monthly_99' THEN
+    IF summary->>'billing_interval_months' IS DISTINCT FROM '1'
+      OR summary->>'minimum_commitment_months' IS DISTINCT FROM '3'
+      OR summary->>'minimum_contract_amount_cents' IS DISTINCT FROM '29700'
+      OR summary->>'monthly_amount_cents' IS DISTINCT FROM '9900'
+      OR summary ? 'enrollment_payment_options' THEN RAISE EXCEPTION 'Incorrect current monthly terms'; END IF;
+    BEGIN
+      UPDATE private.payment_requests SET total_cents=9901 WHERE id=req;
+      RAISE EXCEPTION 'Unexpected amount accepted for CAD 99';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+  END IF;
   BEGIN
     PERFORM public.nmi_checkout_command('context',payload-'recurring_consent');
     RAISE EXCEPTION 'Foundations: missing recurring consent accepted';
@@ -84,6 +95,16 @@ BEGIN
     OR opened->>'product' IS DISTINCT FROM 'program_plan' OR opened->>'plan' IS DISTINCT FROM 'monthly'
     OR opened->>'currency' IS DISTINCT FROM 'CAD' OR (opened->>'amount_cents')::int IS DISTINCT FROM approved
     THEN RAISE EXCEPTION 'Foundations: wrong checkout amount or route'; END IF;
+  -- A receipt entered between viewing a link and submitting the card cannot
+  -- leave the full old amount collectible. Roll back the simulated race.
+  BEGIN
+    PERFORM pg_temp.as_test_user(actor,(SELECT email FROM auth.users WHERE id=actor));
+    PERFORM public.record_enrollment_finance_action(client,activation,'credit','Synthetic pre-checkout credit',
+      '{"amount_cents":100}'::jsonb,gen_random_uuid());
+    PERFORM pg_temp.as_test_user(NULL,NULL);
+    PERFORM public.nmi_checkout_command('claim',payload);
+    RAISE EXCEPTION 'Stale checkout remained collectible';
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'plan_not_available' THEN RAISE; END IF; END;
   claim:=public.nmi_checkout_command('claim',payload);
   IF claim#>>'{attempt,payment_request_id}' IS DISTINCT FROM req::text OR
      (claim#>>'{attempt,amount_cents}')::int IS DISTINCT FROM approved
@@ -121,12 +142,52 @@ BEGIN
       ELSE jsonb_build_object('enrollment_payment_request','PASS') END;
 END $proof$;
 
+-- Synthetic current plan for old TEST restores only. Never change an
+-- existing offer or any existing agreement. Run in the rollback harness.
+CREATE OR REPLACE FUNCTION pg_temp.seed_current_foundations()
+RETURNS void LANGUAGE plpgsql AS $monthly$
+DECLARE product constant text:='holistic_foundations_monthly_99';
+BEGIN
+  IF NOT EXISTS (SELECT FROM private.payment_configuration WHERE singleton AND enabled AND provider_mode='sandbox')
+    THEN RAISE EXCEPTION 'Enabled sandbox required'; END IF;
+  IF EXISTS (SELECT FROM public.program_product_plans WHERE plan_code=product) THEN RETURN; END IF;
+  LOCK TABLE public.program_agreement_requirements IN ACCESS EXCLUSIVE MODE NOWAIT;
+  IF NOT EXISTS (SELECT FROM pg_trigger WHERE tgrelid='public.program_agreement_requirements'::regclass
+      AND tgname='backfill_program_agreement_requirement_trigger' AND tgenabled='O')
+    THEN RAISE EXCEPTION 'Check TEST backfill trigger'; END IF;
+  ALTER TABLE public.program_agreement_requirements DISABLE TRIGGER backfill_program_agreement_requirement_trigger;
+  -- Mirror 20261221144437's current minimum in an isolated fixture. The
+  -- recovered schema lacks this plan. Do not replace the old CAD 89 price.
+  INSERT INTO public.program_product_plans(plan_code,program_code,display_name,billing_cadence,
+    minimum_commitment_months,minimum_contract_amount_cents,post_commitment_behavior,active)
+  VALUES(product,'holistic-foundations','TEST Foundations monthly','monthly',3,29700,
+    'continues_month_to_month',true);
+  INSERT INTO public.program_plan_prices(plan_code,market_code,country_code,currency,
+    amount_cents,merchant_route,checkout_state)
+  SELECT product,market_code,country_code,currency,9900,route_key,'sandbox_ready'
+    FROM public.payment_merchant_routes WHERE market_code='CA' AND currency='CAD';
+  WITH t AS (
+    INSERT INTO public.agreement_templates(agreement_key,name,version,content_text,content_hash,status,
+      audience,document_type,merge_schema)
+    VALUES(gen_random_uuid()::text,'TEST ONLY','TEST','TEST Membership {{client_name}}','computed by trigger',
+      'published','client','client_contract','{"required":["client_name"],"optional":[]}')
+    RETURNING id
+  )
+  INSERT INTO public.program_agreement_requirements(program_code,agreement_template_id,required,active,
+    billing_choice,currency,plan_code)
+  SELECT 'holistic-foundations',id,true,true,'monthly','CAD',product FROM t;
+  ALTER TABLE public.program_agreement_requirements ENABLE TRIGGER backfill_program_agreement_requirement_trigger;
+END $monthly$;
+
 -- Optional replay for a fresh local restore by scripts/test-payment-database.cjs.
 -- Run SELECT pg_temp.prove_local_foundations() inside BEGIN / ROLLBACK after
 -- loading fixtures.sql and this file. The historical baseline contains the
 -- CAD monthly plan but omits managed Auth fields, app data and contracts.
-CREATE OR REPLACE FUNCTION pg_temp.prove_local_foundations()
+CREATE OR REPLACE FUNCTION pg_temp.prove_local_foundations(current_offer boolean DEFAULT false)
 RETURNS jsonb LANGUAGE plpgsql AS $local$
+DECLARE
+  product text:=CASE WHEN current_offer THEN 'holistic_foundations_monthly_99'
+    ELSE 'holistic_foundations_3_month' END;
 BEGIN
   IF current_database() !~ '^rva_gate_[0-9]+_[0-9]+$'
     OR NOT EXISTS (SELECT FROM private.payment_configuration WHERE singleton AND provider_mode='sandbox')
@@ -145,18 +206,22 @@ BEGIN
     SELECT 'owner',k,true FROM unnest(ARRAY['finance.view','finance.manage','crm.view']) k
     ON CONFLICT(role,permission_key) DO UPDATE SET allowed=true;
   UPDATE private.payment_configuration SET enabled=true WHERE singleton AND provider_mode='sandbox';
-  UPDATE public.program_plan_prices SET checkout_state='sandbox_ready'
-    WHERE plan_code='holistic_foundations_3_month' AND market_code='CA';
-  WITH t AS (
-    INSERT INTO public.agreement_templates(agreement_key,name,version,content_text,content_hash,status,
-      audience,document_type,merge_schema)
-    VALUES(gen_random_uuid()::text,'TEST ONLY','TEST','TEST Membership {{client_name}}','computed by trigger',
-      'published','client','client_contract','{"required":["client_name"],"optional":[]}')
-    RETURNING id
-  )
-  INSERT INTO public.program_agreement_requirements(program_code,agreement_template_id,required,active,
-    billing_choice,currency,plan_code)
-  SELECT 'holistic-foundations',id,true,true,'monthly','CAD','holistic_foundations_3_month' FROM t;
-  RETURN pg_temp.prove_foundations(pg_temp.signed_enrollment('holistic_foundations_3_month','CA'),
+  IF current_offer THEN
+    PERFORM pg_temp.seed_current_foundations();
+  ELSE
+    UPDATE public.program_plan_prices SET checkout_state='sandbox_ready'
+      WHERE plan_code=product AND market_code='CA';
+    WITH t AS (
+      INSERT INTO public.agreement_templates(agreement_key,name,version,content_text,content_hash,status,
+        audience,document_type,merge_schema)
+      VALUES(gen_random_uuid()::text,'TEST ONLY','TEST','TEST Membership {{client_name}}','computed by trigger',
+        'published','client','client_contract','{"required":["client_name"],"optional":[]}')
+      RETURNING id
+    )
+    INSERT INTO public.program_agreement_requirements(program_code,agreement_template_id,required,active,
+      billing_choice,currency,plan_code)
+    SELECT 'holistic-foundations',id,true,true,'monthly','CAD',product FROM t;
+  END IF;
+  RETURN pg_temp.prove_foundations(pg_temp.signed_enrollment(product,'CA'),
     'payment_link') - 'activation';
 END $local$;

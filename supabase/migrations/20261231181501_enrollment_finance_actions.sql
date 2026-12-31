@@ -314,4 +314,28 @@ grant execute on function private.production_client_enrollment_state(uuid),
  private.enrollment_finance_context(uuid,uuid),public.enrollment_finance_context(uuid,uuid),
  private.record_enrollment_finance_action(uuid,uuid,text,text,jsonb,uuid),
  public.record_enrollment_finance_action(uuid,uuid,text,text,jsonb,uuid) to authenticated;
+
+-- An old product link can still carry the original total after the owner
+-- records a receipt or revises terms. Serialize checkout with finance writes.
+-- Leave provider outcome and refund ingestion independent of this check.
+alter function public.nmi_checkout_command(text,jsonb) rename to checkout_before_finance;
+alter function public.checkout_before_finance(text,jsonb) set schema private;
+revoke all on function private.checkout_before_finance(text,jsonb) from public,anon,authenticated,service_role;
+create function public.nmi_checkout_command(p_action text,p_data jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare activation uuid;
+begin
+  if p_action in ('context','claim') then
+    select a.id into activation from private.payment_requests q
+      join public.journey_enrollment_activations a on a.id=q.activation_id
+      where q.token_hash=p_data->>'token_hash' for update of a;
+    if activation is not null and exists(
+      select from private.enrollment_finance_actions where activation_id=activation
+      group by activation_id having bool_or(action in ('plan','terms')) or sum(delta_cents)<>0
+    ) then raise exception 'plan_not_available'; end if;
+  end if;
+  return private.checkout_before_finance(p_action,p_data);
+end $$;
+revoke all on function public.nmi_checkout_command(text,jsonb) from public,anon,authenticated;
+grant execute on function public.nmi_checkout_command(text,jsonb) to service_role;
 commit;

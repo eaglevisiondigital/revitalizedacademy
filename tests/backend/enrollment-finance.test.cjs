@@ -36,6 +36,12 @@ async function proof(run) {
   assert.deepEqual(left, {member: false, actions: false});
 }
 
+test('Square payment before agreement preparation stays gated until a paper original is recorded', () =>
+  proof(async () => {
+    const { rows: [{ result }] } = await db.query('SELECT pg_temp.prove_before_agreement() result');
+    assert.deepEqual(result, { payment_before_agreement: 'PASS', access_after_paper_only: 'PASS' });
+  }));
+
 for (const method of ['Paper', 'POA']) {
   test('Payment before ' + method + ' signature stays gated, signed evidence unlocks access once', () =>
     proof(async () => {
@@ -80,6 +86,19 @@ test('Manual payment makes an unclaimed enrollment ready, then verified claim ac
     assert.equal(result.ready_before_claim, 'PASS');
     assert.equal(result.verified_account_claim, 'PASS');
     assert.equal(result.active_after_claim, 'PASS');
+  }));
+
+test('Foundations CAD 99 monthly signs, opens checkout, posts once and schedules the next payment', () =>
+  proof(async () => {
+    await db.query(fixture('foundations'));
+    const { rows: [{ result }] } = await db.query('SELECT pg_temp.prove_local_foundations(true) result');
+    assert.equal(result.plan, 'holistic_foundations_monthly_99');
+    assert.equal(result.amount_cents, 9900);
+    assert.equal(result.currency, 'CAD');
+    for (const step of ['enrollment', 'agreement_sent', 'agreement_signed', 'payment_open',
+      'simulated_sale', 'one_ledger_credit', 'next_installment', 'signature_preserved', 'full_member_access']) {
+      assert.equal(result[step], 'PASS', step);
+    }
   }));
 
 test('Foundations sandbox payment and separate signed account invitation preserve their access gates', () =>
