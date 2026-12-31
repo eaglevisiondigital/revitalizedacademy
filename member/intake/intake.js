@@ -190,7 +190,27 @@
       }
     }),note);
   }
+  if (coach) {
+    root.classList.add('coach-review');
+    // Native printing omits the contents of closed disclosures.
+    window.addEventListener('beforeprint',()=>{
+      for (const group of root.querySelectorAll('details:not([open])')) {
+        group.dataset.printExpanded = '';
+        group.open = true;
+      }
+    });
+    window.addEventListener('afterprint',()=>{
+      for (const group of root.querySelectorAll('details[data-print-expanded]')) {
+        group.open = false;
+        delete group.dataset.printExpanded;
+      }
+    });
+  }
+
   function review(box,record) {
+    const heading = node('h2',root.querySelector('select').selectedOptions[0].textContent);
+    heading.className = 'print-client';
+    box.append(heading,button('Print assessment / Save as PDF',()=>window.print()));
     const group = (title,rows) => {
       const section = node('details'), list = node('dl');
       section.append(node('summary',title),list);
@@ -200,12 +220,12 @@
     const previous = lead.questions.filter(q=>record.answers[q.id] || record.carried[q.id]);
     if(previous.length) group('Earlier responses',previous.map(({id,label})=>[label,record.answers[id] || record.carried[id]]));
     for (const {title,questions} of sectionsFor(record)) {
-      group(title,questions.map(({id,label})=>[label,record.answers[id] ||
+      group(title,questions.map(({id,label})=>[label,record.answers[id] ??
         (record.carried[id] ? record.carried[id]+' · Vitality Roadmap' : 'Unanswered')]));
     }
     const catalog = window.RVA_VITALITY_QUESTION_CATALOG?.Adult.fields;
-    if (record.source) group('Vitality Roadmap',Object.entries(record.roadmap).map(([k,v])=>
-      [catalog?.[k]?.label || k,v.join(', ')]));
+    if (record.source && record.roadmap) group('Vitality Roadmap',Object.entries(record.roadmap).map(([k,v])=>
+      [catalog?.[k]?.label || k,Array.isArray(v) ? v.join(', ') : v]));
   }
   // Saved answers still skip the queue, but the four Basic Info questions
   // remain visible for review on a resumed or completed enrollment.
@@ -222,7 +242,7 @@
   }
   function editor(box,record,editing=false,completeProfile=false) {
     if(guided) basicSummary(box,record);
-    const matches = guided ? window.RVAHealthGuide.matches(record) : {};
+    const matches = guided || (record.source && record.roadmap) ? window.RVAHealthGuide.matches(record) : {};
     const form = node('form'), answers = {...record.answers, ...matches};
     const profilePayload = () => ({
       answers, revision:record.revision, source:record.source,
@@ -384,6 +404,11 @@
     const record = await rpc('read',target);
     if(run!==epoch || !box.isConnected) return;
     if (guided) return guide(box,record);
+    // Only use the linked source returned in this client's authorized read.
+    // The coach review has no save operation. Fill gaps in its local projection.
+    if (coach && record.source && record.roadmap) {
+      record.carried = {...record.carried,...window.RVAHealthGuide.matches(record)};
+    }
     box.replaceChildren();
     const completeProfile = record.completed && (coach || !enrolled.some(s=>s.questions.some(q=>missing(record,q))));
     status.textContent = completeProfile?'Profile complete':record.revision?'Profile in progress':'Profile not started';

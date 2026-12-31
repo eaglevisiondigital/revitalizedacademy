@@ -216,3 +216,15 @@ form[data-roadmap] [role=alert] { padding: 1rem; border-left: 4px solid #983416;
 form[data-roadmap] [hidden] { display: none; }
 #profile form h2 { scroll-margin-top: 3rem; }
 #profile > article a { display: inline-block; padding-block: .5rem; }
+
+.coach-review .print-client { display: none; }
+@media print {
+  body:has(.coach-review) { background: white; color: black; font-size: 10pt; }
+  main:has(.coach-review) { max-width: none; padding: 0; }
+  main:has(.coach-review) header, .coach-review :is(select, button, #coaching-plan) { display: none; }
+  .coach-review .print-client { display: block; }
+  .coach-review details { border: none; padding: 0; margin: 1em 0; }
+  .coach-review summary { display: block; font-size: 13pt; }
+  .coach-review :is(summary, dt, h2) { break-after: avoid; }
+  .coach-review dd { white-space: pre-wrap; overflow-wrap: anywhere; orphans: 2; widows: 2; }
+}
