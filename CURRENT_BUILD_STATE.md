@@ -4,6 +4,10 @@ Assigned coaches can set targets, plan meals and choose which nutrients appear f
 
 The [nutrient audit](docs/engineering/nutrition/nutrient-coverage.md) lists the source corrections. Existing TEST foods still need a reviewed repair. The Diary preferences migration is included for review. Until it runs on TEST, the isolated preview stores only the synthetic member's ordered nutrient keys for that deploy. Nothing in this draft publishes the site.
 
+## Staff agreement viewing | December 30, 2026 | Draft
+
+Staff with finance view access can open a library version or a client agreement from its title or View button. The client reader uses the rendered snapshot. Unmerged agreements require a template ID, version and hash match. The row and reader use the email request timestamp (`client_agreements.sent_at`), which can be empty for portal assignments. This does not confirm provider delivery. No schema or data changes. The reported historical date remains unverified. Local desktop and mobile browser fixtures cover both readers. Hosted TEST verification is pending.
+
 ## Member Detox Markers and food search | Draft #465 | December 28, 2026
 
 The [founder review](docs/engineering/nutrition/detox-tracking.md#justyn-olivers-detox-material) covers the two +1 buttons, repeatable seven-section check-in, guidance by color, supplement logging and Progress history. My Program opens tracking directly. Assigned guides retain their existing access rules.

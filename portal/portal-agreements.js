@@ -208,6 +208,79 @@
     portal.showStatus(el("client-agreement-assign-status"),"");
   }
 
+  let reader=null;
+  function closeReader(){
+    if(!reader)return;
+    reader.close();
+    reader.remove();
+    reader=null;
+  }
+
+  for(const event of ["ra:contact-opened","ra:contact-closed","ra:staff-access-reset",
+    "ra:identity-reset","ra:permissions-reset","ra:staff-access-unavailable"]){
+    document.addEventListener(event,closeReader);
+  }
+
+  function instanceText(row){
+    if(row.rendered_content_text?.trim())return row.rendered_content_text;
+    // Unmerged agreements use the immutable template identified at issuance.
+    // Never substitute another revision or unfilled contract for a lost snapshot.
+    if(row.document_type==="client_contract"||row.rendered_content_hash||!row.content_hash)return;
+    return templates.find(t=>t.id===row.agreement_template_id&&t.version===row.template_version&&
+      t.content_hash===row.content_hash)?.content_text;
+  }
+
+  function instanceDetails(row){
+    const signed=row.signed_at||row.acceptance_signed_at;
+    const count=row.signature_count,required=row.required_client_signatures;
+    return ["v"+row.template_version,
+      row.sent_at?"Sent "+portal.formatDate(row.sent_at):"No email send recorded",
+      signed?"Signed "+portal.formatDate(signed):"",
+      count!=null&&required?count+" of "+required+" client signatures":
+        !signed&&row.status!=="signed"?"Unsigned":""
+    ].filter(Boolean).join(" · ");
+  }
+
+  function addAgreementView(item,actions,row,instance){
+    const user=portal.currentUserId();
+    const title=instance?row.agreement_name:row.name;
+    const view=document.createElement("button");
+    view.type="button";
+    view.textContent="View";
+    view.setAttribute("aria-label","View "+title+" v"+(instance?row.template_version:row.version));
+    actions.prepend(view);
+    item.addEventListener("click",event=>{
+      const button=event.target.closest("button");
+      if(button&&button!==view)return;
+      if(!user||user!==portal.currentUserId()||!portal.hasPermission?.("finance.view"))return;
+      if(instance?(!activeContact||row.contact_id!==activeContact.id||!clientAgreements.includes(row)):
+        !templates.includes(row))return;
+
+      closeReader();
+      const dialog=document.createElement("dialog");
+      reader=dialog;
+      dialog.className="agreement-reader";
+      dialog.setAttribute("aria-labelledby","agreement-reader-title");
+      const close=document.createElement("button");
+      close.type="button";
+      close.textContent="Close";
+      close.addEventListener("click",closeReader);
+      dialog.addEventListener("cancel",event=>{event.preventDefault();closeReader();});
+      const heading=document.createElement("h2");
+      heading.id="agreement-reader-title";
+      heading.textContent=title;
+      const details=document.createElement("p");
+      details.textContent=portal.titleCase(row.status)+" · "+(instance?instanceDetails(row):"v"+row.version);
+      const body=document.createElement("div");
+      body.tabIndex=0;
+      const content=instance?instanceText(row):row.content_text;
+      body.textContent=content?.trim()?content:"The text for this agreement version is unavailable.";
+      dialog.append(close,heading,details,body);
+      document.body.append(dialog);
+      dialog.showModal();
+    });
+  }
+
   function renderLibrary(aggregateAgreements){
     const panel=el("agreement-library-panel");
     if(!(portal.hasPermission?.("finance.view")??false)){
@@ -277,6 +350,7 @@
         }
       }
 
+      addAgreementView(item,actions,row,false);
       item.append(copy,version,status,actions);
       list.append(item);
     });
@@ -460,7 +534,7 @@
 
       const copy=document.createElement("div");copy.className="client-agreement-copy";
       const heading=document.createElement("strong");heading.textContent=row.agreement_name;
-      const meta=document.createElement("span");meta.textContent=["v"+row.template_version,row.acceptance_signed_at?"Signed "+portal.formatDate(row.acceptance_signed_at,true):""].filter(Boolean).join(" · ");
+      const meta=document.createElement("span");meta.textContent=instanceDetails(row);
       copy.append(heading,meta);
 
       const version=document.createElement("div");version.className="client-agreement-state";version.textContent="v"+row.template_version;
@@ -483,6 +557,7 @@
         }
       }
 
+      addAgreementView(item,actions,row,true);
       item.append(copy,version,state,actions);
       list.append(item);
     });
@@ -598,7 +673,8 @@
   }
 
   document.addEventListener("ra:contact-opened",(event)=>{
-    agreementEpoch++;activeContact=event.detail.contact;closeClientModal();
+    agreementEpoch++;activeContact=event.detail.contact;clientAgreements=[];closeClientModal();
+    el("client-agreements-list").replaceChildren();
     loadClientAgreements(event.detail.contactId);
   });
   document.addEventListener("ra:contact-closed",()=>{
