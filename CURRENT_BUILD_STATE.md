@@ -1,3 +1,9 @@
+## Coach nutrition tools and the member Diary | December 30, 2026
+
+Assigned coaches can set targets, plan meals and choose which nutrients appear first in a client's Diary. Members can log water, a meal, a food or a supplement from the top of the page. Each meal has a plus button for recipes. Recipes with measured ingredients also let members add the ingredients separately.
+
+The [nutrient audit](docs/engineering/nutrition/nutrient-coverage.md) lists the source corrections. Existing TEST foods still need a reviewed repair. The Diary preferences migration is included for review. Until it runs on TEST, the isolated preview stores only the synthetic member's ordered nutrient keys for that deploy. Nothing in this draft publishes the site.
+
 ## Staff agreement viewing | December 30, 2026 | Draft
 
 Staff with finance view access can open a library version or a client agreement from its title or View button. The client reader uses the rendered snapshot. Unmerged agreements require a template ID, version and hash match. The row and reader use the email request timestamp (`client_agreements.sent_at`), which can be empty for portal assignments. This does not confirm provider delivery. No schema or data changes. The reported historical date remains unverified. Local desktop and mobile browser fixtures cover both readers. Hosted TEST verification is pending.
