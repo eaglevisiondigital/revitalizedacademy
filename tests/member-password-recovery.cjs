@@ -52,7 +52,7 @@ test('member reset page exchanges and scrubs the one-time recovery credential',(
   assert(manifest.includes('member/password-reset.html'));
   assert.match(reset,/name="referrer" content="no-referrer"/);
   assert.match(reset,/persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"rva-member-password-recovery"/);
-  assert.match(reset,/history\.replaceState\(\{\},document\.title,location\.pathname\);\s*const \{data,error\}=await client\.auth\.verifyOtp/);
+  assert.match(reset,/history\.replaceState\(\{\},document\.title,location\.pathname\);[\s\S]*verifyButton\.addEventListener\("click"[\s\S]*client\.auth\.verifyOtp/);
   assert.match(reset,/verifyOtp\(\{token_hash:tokenHash,type:"recovery"\}\)/);
   assert.doesNotMatch(reset,/auth\.getSession\(\)/);
   assert.match(reset,/auth\.updateUser\(\{password\}\)/);
