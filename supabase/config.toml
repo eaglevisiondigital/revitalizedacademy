@@ -458,6 +458,9 @@ verify_jwt = false
 [functions.staff-password-reset]
 verify_jwt = false
 
+[functions.member-enrollment-signup]
+verify_jwt = false
+
 [functions.member-password-reset]
 verify_jwt = false
 
