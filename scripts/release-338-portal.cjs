@@ -72,7 +72,7 @@ function shell(source, locked) {
     'action-center', 'billing', 'client-billing', 'payment-requests']) {
     const src = result.match(new RegExp('src="portal-' + file + '\\.js\\?v=[\\w-]+"', 'g'));
     if (src?.length !== 1) throw Error('Missing or duplicate pricing script: ' + file);
-    result = replace(result, src[0], src[0].slice(0, -1) + '-pricing"');
+    result = replace(result, src[0], src[0].slice(0, -1) + (file === 'agreements' ? '-view-1"' : '-pricing"'));
   }
   return result;
 }
@@ -220,7 +220,18 @@ module.exports = new Map([
     const helper = section(source, '  function prefillFoundations(', marker);
     const monthly = '      if(intent.billing_choice==="monthly"){';
     // Leave the deployed template selection, period field and merge keys intact.
-    return replace(replace(locked, marker, helper + marker), monthly,
+    // Keep the locked portal-only assignment and waiver guards around the new reader.
+    const library = '  function renderLibrary(';
+    const reader = section(source, '  let reader=null;', library);
+    let result = replace(locked, library, reader + library);
+    for (const [state, instance] of [['status', false], ['state', true]]) {
+      const append = '      item.append(copy,version,' + state + ',actions);';
+      result = replace(result, append, '      addAgreementView(item,actions,row,' + instance + ');\n' + append);
+    }
+    result = preserve(result, source, [
+      ['      const heading=document.createElement("strong");heading.textContent=row.agreement_name;', '      copy.append(heading,meta);'],
+    ]);
+    return replace(replace(result, marker, helper + marker), monthly,
       '      if(prefillFoundations(intent,agreementBillingInterval))return;\n' + monthly);
   }],
   // Use the same runtime configuration and checkout validator on the locked

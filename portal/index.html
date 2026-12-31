@@ -78,6 +78,13 @@
         overflow-y: auto;
       }
     }
+    .agreement-template-item, .client-agreement-item { cursor: pointer; }
+    .agreement-reader { width: min(90vw, 48rem); max-height: 85vh; border: 0; border-radius: 16px; padding: clamp(16px, 4vw, 32px); color: #203c30; overflow-wrap: anywhere; }
+    .agreement-reader::backdrop { background: rgb(15 35 26 / 55%); }
+    .agreement-reader button { float: right; margin-left: 12px; padding: 8px 14px; background: #154734; color: white; border: 0; border-radius: 8px; cursor: pointer; }
+    .agreement-reader h2 { margin: 0; font-size: 1.3rem; }
+    .agreement-reader p { font-size: .9rem; color: #456054; }
+    .agreement-reader div { clear: both; white-space: pre-wrap; font: 1rem/1.6 Georgia, serif; max-height: 57vh; overflow: auto; border-top: 1px solid #cedad2; padding-top: 12px; }
   </style>
   <link rel="stylesheet" href="/css/review-standard.css?v=338">
 </head>
@@ -3616,7 +3623,7 @@
   <script defer src="portal-documents.js?v=review-20261214"></script>
   <script defer src="portal-billing.js?v=20261223-billing"></script>
   <script defer src="portal-client-billing.js?v=20261223-billing"></script>
-  <script defer src="portal-agreements.js?v=library-20261215"></script>
+  <script defer src="portal-agreements.js?v=view-20261230"></script>
   <script defer src="portal-client-lifecycle.js?v=106"></script>
   <script defer src="portal-coaching-membership.js?v=101"></script>
   <script defer src="portal-payment-requests.js?v=nmi-20261214"></script>
