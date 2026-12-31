@@ -159,7 +159,14 @@ async function run(browser, staff) {
   assert.ok(await sql(`select outcome='accepted' and actor_id is not distinct from $2::uuid as result
     from private.member_recovery_attempts where contact_id=$1`,[member.contact,staff?.id]));
   const localLink = fixture+url.pathname+url.search;
+  const previewPage = await context.newPage();
+  await previewPage.goto(localLink);
+  await previewPage.waitForSelector('#verify-link');
+  assert.ok(previewPage.url()===fixture+url.pathname);
+  assert.ok(await previewPage.isHidden('#new-password'));
+  await previewPage.close();
   await page.goto(localLink);
+  await page.click('#verify-link');
   await page.waitForSelector('#new-password');
   assert.ok(page.url()===fixture+url.pathname);
   const newPassword = password();
@@ -173,6 +180,7 @@ async function run(browser, staff) {
   await page.waitForSelector('#account-panel');
   assert.ok(login && check(await admin.getUserById(member.id)).user.email_confirmed_at);
   await page.goto(localLink);
+  await page.click('#verify-link');
   await page.waitForSelector('#loading-status.error');
   assert.ok(await page.isHidden('#new-password'));
   await context.close();

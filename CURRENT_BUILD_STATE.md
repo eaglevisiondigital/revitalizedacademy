@@ -1,3 +1,7 @@
+## Member reset link verification · local only
+
+The member reset page removes the token from the URL on load and waits for Continue before redeeming it. A JavaScript preview previously consumed the link. The People summary now explains unmatched addresses. No migration, eligibility change or deployment. Synthetic TEST Auth reproduced the preview failure and passed the corrected flow with the local Edge handler, local PostgreSQL recovery functions and captured mail. Actual delivery and the cause of the reported member incident remain unverified. See [recovery operations](docs/operations/member-password-recovery.md).
+
 ## Member app fixes · December 22, 2026 · Draft #425
 
 [Round A](https://github.com/eaglevisiondigital/revitalizedacademy/pull/425) restores the main Health Score on Today and lets a member remove the resume prompt across sessions. The dashboard markup disappeared in `7c13b011`, before #417. Detox opens the member’s assigned detox guides and links to the bowel log. The drawer still opens Program library.

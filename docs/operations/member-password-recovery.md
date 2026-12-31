@@ -11,7 +11,7 @@ The production function inspected on December 15 was **v10**, updated December 1
 3. **On v10 today**, open [Member Access](https://revitalizedacademy.com/member/) in a separate signed-out window. Select **Forgot Your Password?**, enter the verified account email, and click **Email My Reset Link** once. The member can do this themselves. Do not use staff login recovery. The generic confirmation only acknowledges receipt of the request.
 4. **Once the PR is released**, the alternative for staff is [Portal](https://revitalizedacademy.com/portal/) → **People → Directory**. Search for the verified address, open the correct contact and click **Send password reset** once. The action is restricted to active, onboarded or waived staff with `crm.view`, `crm.manage` and access to this person. Read the result below the actions. The server selects the destination and checks the linked Auth identity on each attempt. After a failure, reopen the record before retrying. Use only one route per attempt.
 5. Record the request time in UTC. In **Resend → Emails**, filter by the exact recipient and look for **Reset your ReVitalized Academy member password** after that time. Verify **Delivered**, then confirm receipt with the client. A signup confirmation, an HTTP 200 or sender acceptance alone is insufficient. Never copy a link or credential into a ticket or open a client’s link yourself.
-6. Have the client open the **newest** message, choose **Change My Password**, verify the host and path are `https://revitalizedacademy.com/member/password-reset.html`, enter and confirm a new password of at least 10 characters, then choose **Save New Password**. After the success message, have the client sign in at **Member Access → Sign In** with the new password. Do not ask for the password. Pending agreements or onboarding may still appear.
+6. Have the client open the **newest** message, choose **Change My Password**, verify the host and path are `https://revitalizedacademy.com/member/password-reset.html`, select **Continue** on the updated reset page, enter and confirm a new password of at least 10 characters, then choose **Save New Password**. After the success message, have the client sign in at **Member Access → Sign In** with the new password. Do not ask for the password. Pending agreements or onboarding may still appear.
 7. In **Authentication → Users**, look up that address again. Verify email confirmation and a new last sign-in after the request. Ask the client to confirm a fresh password sign-in after closing the recovery window. The OTP exchange can itself update the sign-in timestamp. Record success only when the fresh password sign-in is confirmed. Repeat for the second client. For the other accounts, recheck the roster and use the same procedure individually when recovery is needed. Avoid a blanket resend that could invalidate links already in use.
 
 ### Refresh the affected roster
@@ -41,6 +41,10 @@ where a.status in ('ready','invited','onboarding','active','payment_suspended')
   and trim(u.raw_app_meta_data->>'rva_trial_reservation_id') <> ''
 order by c.last_name, c.first_name;
 ```
+
+### Reading the directory warning
+
+The 24-hour total counts requests, including retries and pending attempts older than two minutes. “Unmatched” counts only `no_match`. The submitted address matched zero contact emails after case and space normalization. Ask the member to check the address used at enrollment. The journal does not store the unmatched address. The warning cannot identify who requested a reset or tell whether an accepted message arrived or a password was changed.
 
 ### If a request fails
 

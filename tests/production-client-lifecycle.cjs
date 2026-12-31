@@ -124,18 +124,23 @@ test('lifecycle auth cleanup tolerates the private portal shell already being re
  w.RA_PORTAL={authClient:db,currentUserId:()=> 'owner-a',currentStaffRole:()=> 'owner',hasPermission:()=>true};
  try{w.eval(read('portal/portal-client-lifecycle.js'));w.document.getElementById('portal-view').remove();assert.doesNotThrow(()=>callback('SIGNED_OUT',null));}finally{dom.window.close();}
 });
-test('secure recovery exchanges once despite repeated Auth events; strips the credential before exchange',async()=>{
- const html=read('member/password-reset.html'),dom=new JSDOM(html,{url:'https://revitalizedacademy.com/member/password-reset.html?token_hash=LOCAL-OPAQUE',runScripts:'outside-only'}),w=dom.window;let handler,verifyCount=0,updates=0,signouts=0;
+test('secure recovery scrubs on preview and exchanges once only after Continue',async()=>{
+ const html=read('member/password-reset.html'),dom=new JSDOM(html,{url:'https://revitalizedacademy.com/member/password-reset.html?token_hash=LOCAL-OPAQUE',runScripts:'outside-only'}),w=dom.window;let verifyCount=0,updates=0,signouts=0;
  w.RVA_ENV={supabaseUrl:'https://voalfpxiyznnqfcqcymd.supabase.co',supabaseKey:'public-fixture'};
- w.supabase={createClient:(url,key,options)=>{assert.equal(options.auth.persistSession,false);assert.equal(options.auth.detectSessionInUrl,false);return {auth:{onAuthStateChange:fn=>{handler=fn;},verifyOtp:async args=>{verifyCount++;assert.equal(w.location.search,'');assert.equal(args.type,'recovery');handler('SIGNED_IN');handler('PASSWORD_RECOVERY');return {data:{session:{user:{id:'local'}}},error:null};},updateUser:async()=>{updates++;return {error:null};},signOut:async()=>{signouts++;return {error:null};}}};}};
- try{w.eval([...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1]);await new Promise(r=>setTimeout(r,200));assert.equal(verifyCount,1);assert.equal(w.document.getElementById('password-panel').classList.contains('hidden'),false);
+ w.supabase={createClient:(url,key,options)=>{assert.equal(options.auth.persistSession,false);assert.equal(options.auth.detectSessionInUrl,false);return {auth:{verifyOtp:async args=>{verifyCount++;assert.equal(w.location.search,'');assert.equal(args.type,'recovery');assert.equal(args.token_hash,'LOCAL-OPAQUE');return {data:{session:{user:{id:'local'}}},error:null};},updateUser:async()=>{updates++;return {error:null};},signOut:async()=>{signouts++;return {error:null};}}};}};
+ try{w.eval([...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1]);await new Promise(r=>setTimeout(r,200));assert.equal(verifyCount,0);
+ assert.equal(w.location.search,'');
+ assert.ok(w.document.getElementById('password-panel').classList.contains('hidden'));
+ const verify=w.document.getElementById('verify-link');
+ verify.click();verify.click();await tick();
+ assert.equal(verifyCount,1);assert.equal(w.document.getElementById('password-panel').classList.contains('hidden'),false);
  w.document.getElementById('new-password').value='local-passphrase';w.document.getElementById('confirm-password').value='local-passphrase';const form=w.document.getElementById('reset-form');form.dispatchEvent(new w.Event('submit',{cancelable:true}));form.dispatchEvent(new w.Event('submit',{cancelable:true}));await tick();assert.equal(updates,1);assert.equal(signouts,1);assert.equal(form.querySelector('input').value,'');assert.match(w.document.getElementById('reset-status').textContent,/sign in with your new password/);
  }finally{dom.window.close();}
 });
 test('invalid recovery does not enable password updates or expose raw provider errors',async()=>{
  const html=read('member/password-reset.html'),dom=new JSDOM(html,{url:'https://revitalizedacademy.com/member/password-reset.html?token_hash=INVALID-CREDENTIAL',runScripts:'outside-only'}),w=dom.window;
  w.RVA_ENV={supabaseUrl:'https://voalfpxiyznnqfcqcymd.supabase.co',supabaseKey:'public-fixture'};w.supabase={createClient:()=>({auth:{onAuthStateChange:()=>{},verifyOtp:async()=>({error:Error('RAW-PRIVATE-PROVIDER'),data:{session:null}})}})};
- try{w.eval([...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1]);await new Promise(r=>setTimeout(r,200));assert.equal(w.location.search,'');assert.equal(w.document.getElementById('password-panel').classList.contains('hidden'),true);assert.match(w.document.getElementById('loading-status').textContent,/invalid, expired/);assert.ok(!w.document.body.textContent.includes('RAW-PRIVATE'));}finally{dom.window.close();}
+ try{w.eval([...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1]);w.document.getElementById('verify-link').click();await tick();assert.equal(w.location.search,'');assert.equal(w.document.getElementById('password-panel').classList.contains('hidden'),true);assert.match(w.document.getElementById('loading-status').textContent,/invalid, expired/);assert.ok(!w.document.body.textContent.includes('RAW-PRIVATE'));}finally{dom.window.close();}
 });
 test('legacy dispatcher excludes private lifecycle jobs; legacy account/sign handlers contain no privileged identity/acceptance writes',()=>{
  const notification=read('supabase/functions/notification-delivery/index.ts');assert.ok(notification.includes('.is("client_agreement_id",null)')&&notification.includes('.is("signer_invitation_id",null)'));
