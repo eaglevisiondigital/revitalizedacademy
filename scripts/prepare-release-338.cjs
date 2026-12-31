@@ -52,8 +52,10 @@ function reviewedPaths() {
   }
   // The Wins controls in portal/index.html require both the manager and member modules.
   if (release.community_wins.length !== 5) throw Error('Incomplete Community Wins replacement');
-  if (release.member_recovery.length !== 1 || release.member_recovery[0] !== 'portal/portal-member-recovery.js') {
-    throw Error('Unexpected member recovery module');
+  if (JSON.stringify(release.member_recovery) !== JSON.stringify([
+    'portal/portal-member-recovery.js', 'member/password-reset.html',
+  ])) {
+    throw Error('Unexpected member recovery assets');
   }
   const paths = [...release.review_338, ...release.program_library, ...release.review_342, ...release.review_343,
     ...release.community_like, ...release.community_wins, ...release.member_recovery];
