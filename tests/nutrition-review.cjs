@@ -394,3 +394,21 @@ test('older diaries can find their saved meals in Favorites unless library acces
     }
   }
 });
+
+test('Water accepts fractional liters and US cups with the same 10 L cap',async t=>{
+  const {el,change,client}=await fixture(t);
+  for(const [unit,value,expected] of [['l','1.5',1500],['cup','1',236.588237],['cup','0.5',118.294118],['l','0.005',5]]){
+    el('add-water').click();
+    change('water-unit',unit);
+    const input=el('water-amount');
+    input.value=unit==='l'?'10.01':'43';
+    assert.equal(input.checkValidity(),false);
+    input.value=value;
+    assert.equal(input.checkValidity(),true);
+    const before=client.diary.length;
+    el('water-form').querySelector('button').click();
+    await tick();
+    assert.equal(client.diary.length,before+1);
+    assert.equal(client.diary.at(-1).nutrients.water_g,expected);
+  }
+});

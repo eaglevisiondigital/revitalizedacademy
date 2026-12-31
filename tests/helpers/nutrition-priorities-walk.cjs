@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const api='https://ferlxtisjxdvkjkgkqiy.supabase.co/rest/v1/';
 const cid='ef8637f6-8b80-4195-a55d-8e17b670924b';
-const expected=['energy_kcal','protein_g','fat_g','carbohydrate_g','potassium_mg','calcium_mg','vitamin_c_mg'];
+const expected=['energy_kcal','protein_g','fat_g','carbohydrate_g','potassium_mg','calcium_mg','vitamin_c_mg','vitamin_b12_ug'];
 const uuid=/^[a-f0-9-]{36}$/;
 const day='2026-12-30';
 const recipe='21566f0e-fac1-462f-a69c-496e589ffefa';
@@ -114,7 +114,10 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
     const item=(await read()).day.items.find(i=>i.id===id);
     assert(item && item.meal_slot===slot);
     Object.assign(record,{label:item.label,note:item.note,kcal:item.nutrients?.energy_kcal,water:item.nutrients?.water_g});
-    if (name==='water')assert.equal(item.nutrients.water_g,250);
+    if (slot==='water') {
+      const expectedMl={water:250,liters:1500,cups:236.588237};
+      assert.equal(item.nutrients.water_g,expectedMl[name]);
+    }
     if (name==='added')assert.equal(item.note,'Meal · Lunch 2');
     if (route==='log_my_client_nutrition_item')assert.equal(args.p_source_id,recipe);
     if (['water','meal','food','supplement','added'].includes(name)) await capture(row,'saved-'+name);
@@ -222,7 +225,7 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
       await editor.locator('[data-highlight-key="fat_g"] [data-highlight-remove]').click();
       await editor.locator('[data-highlight-add]').selectOption('fiber_g');
       const keys=await list();
-      assert.deepEqual(keys,['protein_g','energy_kcal','carbohydrate_g','potassium_mg','calcium_mg','vitamin_c_mg','fiber_g']);
+      assert.deepEqual(keys,['protein_g','energy_kcal','carbohydrate_g','potassium_mg','calcium_mg','vitamin_c_mg','vitamin_b12_ug','fiber_g']);
       await editor.locator('[data-highlight-save]').click();
       highlightChanged=true;
       await status.filter({hasText:'Diary highlights saved.'}).waitFor();
@@ -294,8 +297,14 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
       await capture(field('diary-list'),'single-food-breakfast');
     });
     await step('water',async()=>{
-      await fresh();await hot('water').click();await field('water-amount').fill('250');
-      await saveEntry('water','log_my_client_nutrition_snapshot','water',()=>field('water-form').getByText('Done',{exact:true}).click());
+      for (const [name,unit,value] of [['water','ml','250'],['liters','l','1.5'],['cups','cup','1']]) {
+        await visit();
+        await hot('water').click();
+        await field('water-unit').selectOption(unit);
+        await field('water-amount').fill(value);
+        await saveEntry(name,'log_my_client_nutrition_snapshot','water',
+          ()=>field('water-form').getByText('Done',{exact:true}).click());
+      }
     });
     await step('meal',async()=>{await visit();await logRecipe('meal','breakfast',hot('meal'));});
     await step('food',async()=>{await visit();await fromSearch(false);});

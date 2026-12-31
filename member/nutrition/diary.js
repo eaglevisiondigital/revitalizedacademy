@@ -7,6 +7,7 @@
 
   const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const fluidOunce = 29.5735295625;
+  const waterUnits = new Map([["ml", 1], ["oz", fluidOunce], ["l", 1000], ["cup", 8 * fluidOunce]]);
   const coreFields = new Set(["energy_kcal", "protein_g", "carbohydrate_g", "fat_g"]);
 
   // Targets contain the active catalog, including nutrients with no goal or known intake.
@@ -91,6 +92,7 @@
                   inputmode="decimal" required></label>
                 <label>Unit<select data-nutrition="water-unit">
                   <option value="ml">mL</option><option value="oz">US fl oz</option>
+                  <option value="l">Liters (L)</option><option value="cup">US cups (8 fl oz)</option>
                 </select></label>
                 <button type="submit">Done</button>
               </form>
@@ -1400,12 +1402,14 @@
     }
     el("add-water").addEventListener("click", () => toggleWater(el("water-form").hidden));
     el("water-unit").addEventListener("change", () => {
-      el("water-amount").max = el("water-unit").value === "ml" ? "10000" : String(10000 / fluidOunce);
+      const factor = waterUnits.get(el("water-unit").value);
+      el("water-amount").min = String(0.01 / factor);
+      el("water-amount").max = String(10000 / factor);
     });
     el("water-form").addEventListener("submit", event => {
       event.preventDefault();
       const amount = el("water-amount").valueAsNumber;
-      const ml = Math.round(amount * (el("water-unit").value === "ml" ? 1 : fluidOunce) * 1e6) / 1e6;
+      const ml = Math.round(amount * waterUnits.get(el("water-unit").value) * 1e6) / 1e6;
       if (Number.isFinite(ml) && ml >= 0.01 && ml <= 10000) void addWater(ml);
     });
     el("create-meal").addEventListener("click", () => {

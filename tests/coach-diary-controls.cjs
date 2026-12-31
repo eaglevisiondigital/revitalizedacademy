@@ -6,7 +6,7 @@ const {JSDOM}=require('jsdom');
 const read=file=>readFileSync(__dirname+'/../'+file,'utf8');
 const section=new JSDOM(read('portal/index.html')).window.document.getElementById('client-nutrition-review-section').outerHTML;
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
-const keys=['energy_kcal','protein_g','fat_g','carbohydrate_g','potassium_mg','calcium_mg','vitamin_c_mg'];
+const keys=['energy_kcal','protein_g','fat_g','carbohydrate_g','potassium_mg','calcium_mg','vitamin_c_mg','vitamin_b12_ug'];
 const contact='00000000-0000-4000-8000-000000000001';
 const actor='00000000-0000-4000-8000-000000000002';
 

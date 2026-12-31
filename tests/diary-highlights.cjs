@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {JSDOM} = require('jsdom');
 
-const defaults = ['energy_kcal','protein_g','fat_g','carbohydrate_g','potassium_mg','calcium_mg','vitamin_c_mg'];
+const defaults = ['energy_kcal','protein_g','fat_g','carbohydrate_g','potassium_mg','calcium_mg','vitamin_c_mg','vitamin_b12_ug'];
 const read = 'get_my_diary_highlights';
 const missing = {data:null,error:{code:'PGRST202'}};
 function setup(t) {
@@ -43,13 +43,13 @@ function setup(t) {
   return {w,host,day,client,render,keys,row,requests,calls,sessions,env,rpc:w.RVADiaryPreferences.rpc};
 }
 
-test('A new diary uses the seven defaults in order and reads only the signed-in member',async t=>{
+test('A new diary uses the eight defaults in order and reads only the signed-in member',async t=>{
   const h=setup(t);
   await h.render();
   assert.equal(h.host.hidden,false);
   assert.deepEqual(h.keys(),defaults);
   assert.deepEqual(Array.from(h.host.querySelectorAll('dt'),node=>node.textContent),
-    ['Calories','Protein','Fat','Carbs','Potassium','Calcium','Vitamin C']);
+    ['Calories','Protein','Fat','Carbs','Potassium','Calcium','Vitamin C','Vitamin B12']);
   assert.equal(h.calls.length,1);
   assert.equal(h.calls[0].name,read);
   assert.deepEqual(Object.keys(h.calls[0].args),[]);

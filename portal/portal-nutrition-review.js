@@ -316,7 +316,7 @@
 
     const catalog = new Map(targetRows.map(row => [row.nutrient_key, row.name]));
     const defaults = ["energy_kcal", "protein_g", "fat_g", "carbohydrate_g",
-      "potassium_mg", "calcium_mg", "vitamin_c_mg"].filter(key => catalog.has(key));
+      "potassium_mg", "calcium_mg", "vitamin_c_mg", "vitamin_b12_ug"].filter(key => catalog.has(key));
     const current = () => details.isConnected && currentContext(context) &&
       portal.hasPermission("coaching.view");
     const editable = () => current() && canEdit && !pendingMutation && currentContext(context, true);

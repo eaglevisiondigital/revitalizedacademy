@@ -2,7 +2,8 @@
   'use strict';
   const defaults = new Map([
     ['energy_kcal','Calories'], ['protein_g','Protein'], ['fat_g','Fat'], ['carbohydrate_g','Carbs'],
-    ['potassium_mg','Potassium'], ['calcium_mg','Calcium'], ['vitamin_c_mg','Vitamin C']
+    ['potassium_mg','Potassium'], ['calcium_mg','Calcium'], ['vitamin_c_mg','Vitamin C'],
+    ['vitamin_b12_ug','Vitamin B12']
   ]);
   const format = new Intl.NumberFormat('en-US', {maximumSignificantDigits: 5});
   const jobs = new WeakMap();
