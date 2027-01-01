@@ -1,5 +1,5 @@
 -- Keep the original processor ledger and signed activation immutable. Use
--- #480's effective balance for both readers, including past adjustments.
+-- the finance projection for both readers, including past adjustments.
 begin;
 
 create function private.enrollment_payment_summary(a public.journey_enrollment_activations)
@@ -11,6 +11,18 @@ declare
   reductions bigint;
   on_account boolean;
 begin
+  -- Apply signing and finance first when deploying the full feature.
+  -- Only the baseline schema has no additional credits to report.
+  -- Never treat an incomplete installation as an empty ledger.
+  if to_regclass('private.enrollment_finance_actions') is null
+     and to_regclass('private.intensive_terminal_receipts') is null
+     and to_regprocedure('private.enrollment_finance_projection(public.journey_enrollment_activations)') is null
+     and not exists (select from pg_catalog.pg_attribute
+       where attrelid='public.journey_enrollment_activations'::regclass
+         and attname='signing_credit_cents' and not attisdropped) then
+    return '{}'::jsonb;
+  end if;
+
   select coalesce(sum(delta_cents) filter (where action='receipt' and
            (payload->>'method'='square' or lower(btrim(payload->>'provider'))='square')),0),
          coalesce(sum(least(delta_cents,0)),0),
@@ -65,7 +77,7 @@ grant execute on function private.client_onboarding_context() to authenticated;
 alter function private.production_client_enrollment_state(uuid) rename to state_before_payment_summary;
 revoke all on function private.state_before_payment_summary(uuid) from public,anon,authenticated,service_role;
 create function private.production_client_enrollment_state(p_contact_id uuid)
-returns jsonb language plpgsql stable strict security definer set search_path='' as $$
+returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare result jsonb; payment jsonb;
 begin
   result:=private.state_before_payment_summary(p_contact_id);
