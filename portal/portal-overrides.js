@@ -15,6 +15,32 @@
   let auditRows = [];
   let programs = [];
 
+  // Corrections can withdraw a staff observation. A member's actual
+  // portal acceptance is never an option in this list.
+  function correctableEvidence(entry) {
+    const withdrawn = new Set(entry.history.filter(e => e.action === "withdraw_signature")
+      .map(e => e.details?.evidence_id));
+    return entry.history.filter(e => e.action === "signature" && e.evidence_id && !withdrawn.has(e.evidence_id))
+      .map(e => [e.evidence_id, [e.details?.signer_name, e.details?.reference,
+        e.details?.signed_at, e.evidence_id].join(" · ")]);
+  }
+  (portal.enrollmentAdjustmentExtensions ??= {}).withdraw_signature = {
+    label: "Withdraw staff signature evidence",
+    updatesAgreement: true,
+    available: (entry, currencyChoice) => !currencyChoice && correctableEvidence(entry).length > 0,
+    note: () => "The original stays in history. Any signature made in the portal still applies.",
+    fields(grid, entry, {select,required}) {
+      const prior = select(grid,"Evidence to withdraw","evidence_id",correctableEvidence(entry));
+      return () => ({payload:{evidence_id:required(prior)},lines:[
+        prior.selectedOptions[0].text,"Access may stop if this was the only valid evidence of signing.",
+      ]});
+    },
+    history(row, event, entry, node) {
+      const original = entry.history.find(e => e.action === "signature" && e.evidence_id === event.details?.evidence_id);
+      row.append(node("p",["Withdrawn evidence",original?.details?.reference,event.details?.evidence_id].filter(Boolean).join(" · ")));
+    },
+  };
+
   function title(value) {
     const special = {
       waiting_client: "Waiting on Client",
