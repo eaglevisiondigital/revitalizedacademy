@@ -69,6 +69,7 @@ function reviewedPaths() {
     }
     paths.push(...files);
   }
+  addReviewedFiles(release.vitality_referral, ['js/vitality-resume.js']);
   addReviewedFiles(release.roadmap_copy, ['js/roadmap-copy.js']);
   addReviewedFiles(release.local_day, ['member/navigation/local-day.js', 'member/challenges/index.html']);
   const corrections = release.acceptance_corrections;

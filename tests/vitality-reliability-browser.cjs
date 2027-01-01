@@ -9,7 +9,7 @@ try{for(const size of [{width:1440,height:1000},{width:768,height:1024},{width:3
  const state={starts:0,recoveries:0,redeems:0,reads:0,netlify:0,delay:40,scriptDelay:0,mail:'a'.repeat(64),used:false,identity:null,snapshot:{version:1,section:6,section_label:'Functional Training',percent:40,pathway:'Adult',fields:{additional_context:[{type:'textarea',value:'Synthetic saved answer'}],primary_goals:[{type:'checkbox',value:'Energy',checked:true}]}}};
  await context.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url());
-  if(url.pathname.endsWith('/vitality-resume')){
+  if(url.pathname.endsWith('/vitality-resume')||url.pathname==='/api/affiliate-referral/vitality'){
    const b=req.postDataJSON();await new Promise(r=>setTimeout(r,state.delay));let data={ok:true,retry_after:60,message:'If an unfinished assessment is available, we’ll email a secure link.'},status=200;
    if(b.action==='start'){state.starts++;state.identity=b;}
    if(b.action==='recover'){state.recoveries++;state.mail='c'.repeat(64);state.used=false;}
