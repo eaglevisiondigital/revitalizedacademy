@@ -45,8 +45,8 @@ async function fixture(t, {intercept, past = [], diary = [], entries = []} = {})
           return {data:true};
         }
         case 'save_my_detox_checkin': checkin = {date:args.p_date,answers:args.p_answers}; return {data:true};
-        case 'get_my_client_nutrition': return {data:{day:{date:args.p_log_date,
-          totals:diary.find(row => row.date === args.p_log_date)?.totals || {}}}};
+        case 'get_my_client_nutrition': return {data:{day:{date:args.p_log_date,items:[],targets:[],totals:{},
+          ...diary.find(row => row.date === args.p_log_date)}}};
         case 'get_my_detox_nutrition':
           return {data:diary.filter(row => row.date <= args.p_end_date &&
             (Date.parse(args.p_end_date)-Date.parse(row.date))/86400000 < args.p_days)};
@@ -75,7 +75,7 @@ test('Markers save both types, preserve notes as text, show related intake only,
   const form = get('entry');
   const fields = form.elements;
   const submit = () => form.querySelector('[type=submit]').click();
-  assert.equal(get('points').textContent, '0 / 2');
+  assert.equal(get('points').textContent, '0');
   get('bowel').click();
   assert.equal(form.hidden,false);
   assert.deepEqual(Array.from(fields.type.options, option => option.value),['','1','2','3','4','5','6','7']);
@@ -92,7 +92,7 @@ test('Markers save both types, preserve notes as text, show related intake only,
   assert.equal(items.length,1);
   assert.match(get('list').textContent,/Bristol type 4 · Under 3 minutes · 😐 Neutral/);
   assert.equal(get('list').querySelector('b'),null);
-  assert.equal(get('points').textContent,'1 / 2');
+  assert.equal(get('points').textContent,'1');
   get('urine').click();
   fields.time.value = '18:00';
   fields.urineEase.value = '1';
@@ -102,7 +102,7 @@ test('Markers save both types, preserve notes as text, show related intake only,
   submit();
   await tick();
   assert.match(get('list').textContent,/Deep yellow · Relaxed/);
-  assert.equal(get('points').textContent,'2 / 2');
+  assert.equal(get('points').textContent,'2');
   assert.deepEqual(Array.from(get('chart').querySelectorAll('i'), bar => bar.style.width),
     ['0%','0%','100%','0%','0%','0%','0%','100%']);
   const writes = calls.filter(x=>x.name === 'save_my_detox_marker');
@@ -120,7 +120,7 @@ test('Markers save both types, preserve notes as text, show related intake only,
     get('list').querySelector('button').click();
     await tick();
     assert.equal(items.length,remaining);
-    assert.equal(get('points').textContent,remaining + ' / 2');
+    assert.equal(get('points').textContent,String(remaining));
     assert.equal(get('status').textContent,'Entry deleted.');
   }
   assert.deepEqual(calls.filter(c => c.name.startsWith('delete_')).map(c => c.name),['delete_my_bowel_entry','delete_my_urination']);
@@ -128,20 +128,20 @@ test('Markers save both types, preserve notes as text, show related intake only,
   assert.equal(doc.querySelector('#nutrition-feature').childElementCount,0);
 });
 
-test('All ranges align marker counts, logging coverage and nutrition across leap day and DST', async t => {
+test('All graph ranges align counts and nutrition across leap day and DST while the score stays daily', async t => {
   const dates = ['2023-03-31','2023-04-01','2024-02-10','2024-02-11','2024-02-29','2024-03-04','2024-03-05','2024-03-10',today];
   const past = dates.slice(0,-1).map(log_date => ({log_date,bowel:1,urine:2}));
   const diary = dates.map(date => ({date,totals:{protein_g:2,water_g:250,fiber_g:null}}));
   const entries = ['bowel','urine','urine'].map((kind,i) => ({id:String(i+1),kind,day:today,log_time:'23:59:00'}));
   const {get,range,calls} = await fixture(t,{past,diary,entries});
-  for (const [name,rows,count,possible] of [
-    ['Daily',4,1,2],['Weekly',7,3,14],['Monthly',5,6,60],['Annual',12,8,692],['Daily',4,1,2],
+  for (const [name,rows,count] of [
+    ['Daily',4,1],['Weekly',7,3],['Monthly',5,6],['Annual',12,8],['Daily',4,1],
   ]) {
     await range(name);
     assert.equal(get('chart').children.length,rows);
     assert.equal(get('bowel-count').textContent,'Bowel movements · ' + count);
     assert.equal(get('urine-count').textContent,'Urinations · ' + count*2);
-    assert.equal(get('points').textContent,count*2 + ' / ' + possible);
+    assert.equal(get('points').textContent,'3');
     assert.ok(get('meals').textContent.includes((250*count).toLocaleString() + ' mL water'));
     assert.doesNotMatch(get('meals').textContent,/fiber/);
     if (name !== 'Daily') assert.match(get('chart').lastChild.textContent,/mL water/);
@@ -150,12 +150,84 @@ test('All ranges align marker counts, logging coverage and nutrition across leap
   assert.deepEqual(trends.map(c => c.args),[7,30,346].map(p_days => ({p_days,p_end_date:today})));
 });
 
+test('Every entry scores, grouped meals and daily water goals set separate targets',async t => {
+  const items = [
+    {meal_slot:'breakfast'}, {meal_slot:'breakfast'}, {meal_slot:'lunch'},
+    {meal_slot:'snack',note:'Meal · Afternoon'}, {meal_slot:'snack',note:'Meal · Afternoon\nFruit'},
+    {meal_slot:'snack',note:'Meal · Evening'}, {meal_slot:'supplement'}, {meal_slot:'water'},
+  ];
+  const targets = [
+    {nutrient_key:'water_g',source:'program_reference',target:2000},
+    {nutrient_key:'water_g',source:'coach',unit:'g',target:2500,minimum:1800},
+  ];
+  const entries = Array.from({length:8},(_,i)=>({
+    day:today,id:String(i+1),kind:i<2?'bowel':'urine',log_time:'11:00',
+  }));
+  const {get,range,w,calls} = await fixture(t,{entries,diary:[{date:today,items,targets,totals:{water_g:510}}]});
+  assert.equal(get('points').textContent,'8');
+  assert.equal(get('target').textContent,' / 9');
+  assert.match(get('bowel-target').textContent,/2 \/ 4.*4 meals logged/);
+  assert.match(get('urine-target').textContent,/6 \/ 5.*2.5 L daily water goal/);
+  assert.equal(get('urine-target').querySelector('progress').max,5);
+  assert.equal(get('urine-target').querySelector('progress').value,5);
+  assert.equal(get('bowel-target').querySelector('progress').value,2);
+  await range('Monthly');
+  assert.equal(get('target').textContent,' / 9');
+  assert.equal(calls.filter(c=>c.name==='get_my_client_nutrition').length,1);
+  w.confirm = () => true;
+  get('list').querySelector('button').click();
+  await tick();
+  assert.equal(get('points').textContent,'7');
+  assert.match(get('bowel-target').textContent,/1 \/ 4/);
+});
+
+test('Selected day uses its own meal count. Water references, minimums and unavailable goals are explicit',async t => {
+  const water = {nutrient_key:'water_g',unit:'g'};
+  const {get,doc,w} = await fixture(t,{diary:[
+    {date:today,targets:[{...water,target:2000,source:'program_reference'}]},
+    {date:'2024-03-10',items:[{meal_slot:'dinner'}],targets:[{...water,minimum:2250,source:'coach'}]},
+    {date:'2024-03-09',items:[{meal_slot:'dinner'}],targets:[{...water,maximum:3000}],totals:{water_g:3000}},
+  ]});
+  assert.match(get('bowel-target').textContent,/No meals logged/);
+  assert.match(get('urine-target').textContent,/0 \/ 4.*2 L general water reference/);
+  assert.equal(get('target').textContent,' / 4');
+  const picker = doc.querySelector('input[name=day]');
+  async function select(date) {
+    picker.value = date;
+    picker.dispatchEvent(new w.Event('change'));
+    assert.equal(get('target').textContent,'');
+    await tick();
+  }
+  await select('2024-03-10');
+  assert.match(get('bowel-target').textContent,/0 \/ 1.*1 meal logged/);
+  assert.match(get('urine-target').textContent,/0 \/ 4.5.*2.25 L daily water minimum/);
+  assert.equal(get('target').textContent,' / 5.5');
+  await select('2024-03-09');
+  assert.match(get('urine-target').textContent,/No daily water goal set/);
+  assert.equal(get('target').textContent,' points');
+});
+
+test('A failed nutrition read leaves points and entry controls usable with no fabricated targets',async t => {
+  const {get} = await fixture(t,{
+    entries:[{day:today,id:'1',kind:'urine',log_time:'09:30'}],
+    intercept:name=>name==='get_my_client_nutrition'?{error:{}}:null,
+  });
+  assert.equal(get('points').textContent,'1');
+  assert.equal(get('target').textContent,' point');
+  assert.match(get('score').textContent,/Meal count unavailable.*Water goal unavailable/s);
+  assert.equal(get('score').querySelector('progress'),null);
+  get('bowel').click();
+  assert.equal(get('entry').hidden,false);
+});
+
 const green = {colon:'AAAAAAAA',kidneys:'AAAAAA',liver:'AAAAAAA',lymph:'AAAAAAA',brain:'AAAAAAA',women:'AAAA',lungs:'AAAA'};
 
-test('The seven-step Drainage Markers check-in shows each grade as a section is completed and restores saved answers',async t => {
+test('The seven-step Drainage Markers Assessment shows each grade as a section is completed and restores saved answers',async t => {
   const {get,calls,w} = await fixture(t);
   const result = get('result'), form = get('checkin');
-  assert.match(result.textContent,/Drainage Markers/);
+  assert.equal(result.querySelector('h2').textContent,'Drainage Markers Assessment');
+  assert.equal(get('add').querySelector('a[href="#check-in"]').textContent,'Drainage Markers Assessment');
+  assert.equal(get('start').textContent,'Start assessment');
   assert.match(result.textContent,/before detox/);
   assert.match(result.textContent,/1 to 3 weeks/);
   assert.deepEqual(Array.from(result.querySelectorAll('.checkin-key [data-grade]'),chip=>chip.textContent),
@@ -194,12 +266,12 @@ test('The seven-step Drainage Markers check-in shows each grade as a section is 
   await tick();
   const saves = () => calls.filter(x=>x.name==='save_my_detox_checkin').map(row=>row.args.p_answers);
   assert.deepEqual(saves(),[{...green,kidneys:'ACAAAA'}]);
-  assert.match(result.textContent,/Detox check-in Red/);
+  assert.match(result.textContent,/Drainage Markers Assessment Red/);
   assert.match(result.textContent,/before increasing detox intensity/);
   assert.equal(result.querySelectorAll('dd').length,7);
   assert.match(result.textContent,/Holistic Clarity/);
   assert.match(result.textContent,/bile and lymph/);
-  assert.equal(get('points').textContent,'0 / 2');
+  assert.equal(get('points').textContent,'0');
   get('start').click();
   for (let step=0;step<7;step++) {
     assert.equal(form.querySelectorAll('input:checked').length,[8,6,7,7,7,4,4][step]);
@@ -225,7 +297,7 @@ test('The seven-step Drainage Markers check-in shows each grade as a section is 
   await tick();
   const {women,...unchanged} = green;
   assert.deepEqual(saves()[1],{...unchanged,men:'BBBB'});
-  assert.match(result.textContent,/Detox check-in Green/);
+  assert.match(result.textContent,/Drainage Markers Assessment Green/);
   assert.match(result.textContent,/hormone disruptors/);
   assert.equal(result.querySelectorAll('dd [data-grade=Yellow]').length,1);
 });
@@ -320,7 +392,7 @@ test('Changing date or range clears stale nutrition and markers, even after late
   finish({data:[{date:'2024-03-10',totals:{water_g:999}}]});
   await tick();
   assert.equal(get('meals').textContent,'9 g fiber');
-  assert.equal(get('points').textContent,'0 / 2');
+  assert.equal(get('points').textContent,'0');
   assert.ok(get('diary').href.endsWith('?date=2024-03-09'));
 });
 

@@ -143,7 +143,7 @@ async function compareHistory(page,report,rpc,capture,check) {
   assert.equal(await marker('bowel-count').textContent(),'Bowel movements · '+totals[0]);
   assert.equal(await marker('urine-count').textContent(),'Urinations · '+totals[1]);
   report.points = await marker('points').textContent();
-  assert.equal(report.points,week.reduce((sum,r)=>sum+Number(r.bowel>0)+Number(r.urine>0),0)+' / 14');
+  assert.equal(report.points,String(week[6].bowel + week[6].urine));
   const graph = marker('chart').locator('li');
   assert.deepEqual(await graph.evaluateAll(rows=>rows.map(row=>row.firstElementChild.textContent)),labels.days);
   report.chart = {};

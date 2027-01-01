@@ -36,7 +36,7 @@
   <link rel="stylesheet" href="portal-executive.css?v=review-20261214">
   <link rel="stylesheet" href="portal-community.css?v=wins-1">
   <link rel="stylesheet" href="portal-refuel.css?v=127">
-  <link rel="stylesheet" href="portal-programs.css?v=review-20261214">
+  <link rel="stylesheet" href="portal-programs.css?v=review-20261214-habit-quick-1">
   <link rel="stylesheet" href="portal-exercise-library.css?v=100">
   <link rel="stylesheet" href="portal-food-database.css?v=100">
   <link rel="stylesheet" href="portal-recipe-ingestion.css?v=1">
@@ -3522,13 +3522,21 @@
         <form id="habit-assign-form" class="program-content-form">
           <label><span>Assign by</span>
             <select id="habit-assign-scope">
-              <option value="member">Member</option>
+              <option value="clients">Choose one or more clients</option>
+              <option value="member">Single client</option>
               <option value="program">Program</option>
               <option value="plan">Plan</option>
               <option value="phase">Nutrition phase</option>
             </select>
           </label>
-          <label><span id="habit-assign-label">Member</span><select id="habit-assign-target" required></select></label>
+          <fieldset id="habit-assign-clients" hidden disabled>
+            <legend>Choose clients</legend>
+            <label><span>Find a client</span><input id="habit-assign-search" type="search" autocomplete="off" placeholder="Search by name" aria-controls="habit-assign-options"></label>
+            <div id="habit-assign-options"></div>
+            <p id="habit-assign-empty" role="status" hidden>No clients match your search.</p>
+            <button id="habit-assign-clear" type="button" disabled>Clear selection</button>
+          </fieldset>
+          <label hidden><span id="habit-assign-label">Single client</span><select id="habit-assign-target" required disabled></select></label>
           <p id="habit-assign-roster" aria-live="polite"></p>
           <div class="program-content-form-actions">
             <button id="habit-assign-close" class="secondary-button" type="button">Close</button>
@@ -3609,7 +3617,7 @@
   <script defer src="portal-community.js?v=wins-2"></script>
   <script defer src="portal-refuel.js?v=167"></script>
   <script defer src="portal-exercise-library.js?v=100"></script>
-  <script defer src="portal-programs.js?v=182-articles-2"></script>
+  <script defer src="portal-programs.js?v=182-articles-2-habit-quick-1"></script>
   <script defer src="portal-food-database.js?v=101"></script>
   <script defer src="portal-content-sync.js?v=100"></script>
   <script defer src="portal-people.js?v=133"></script>

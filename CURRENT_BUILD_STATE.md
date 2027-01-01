@@ -1,3 +1,9 @@
+## Member shortcuts, daily Detox score and assigning habits | December 31, 2026
+
+Member Home links to Nutrition, Detox, Habits and Workout in that order. The Drainage Markers Assessment keeps its existing answers and grading. The separate [daily score](docs/engineering/nutrition/detox-tracking.md#what-the-numbers-mean) counts every entry against the selected day's meal count and water goal.
+
+In Content Library, open Habits and select Assign habit. Search for one or more clients and review the selected names before assigning. Staff can also choose an existing program, plan or nutrition phase. The existing permission and roster checks still apply. If a multi-client request stops, only the unconfirmed clients remain selected for retry.
+
 ## Foundations Canadian checkout | December 31, 2026 | Draft
 
 The four Canadian Holistic Foundations tiers can prepare a private NMI link in onboarding for a verified primary payer with an existing eligible, signed enrollment. The one-month Canadian template is checked against the exact plan, price, country and interval. Initial Canadian Foundations sales use the same merchant and processor binding as Canadian one-time invoices. The legacy Authorize.Net route remains disabled. Coaching, renewals and creation of a new enrollment from anonymous intake are outside this draft.

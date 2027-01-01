@@ -67,7 +67,7 @@ module.exports = async function supplements(a,b,folder,receipt,date) {
   assert.equal(a.url(),origin+'/member/detox/');
   const guides = a.getByRole('link',{name:'Assigned guides'});
   assert.equal(await guides.getAttribute('href'),'/member/courses/?view=detox');
-  await a.getByRole('link',{name:'Drainage check-in'}).click();
+  await a.getByRole('link',{name:'Drainage Markers Assessment'}).click();
   assert.equal(a.url(),origin+'/member/detox/#check-in');
   report.dock = a.url();
   await a.goto(page);

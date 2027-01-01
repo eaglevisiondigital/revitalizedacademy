@@ -790,14 +790,12 @@ test('Today accepts a released starting score and a true zero, then clears the c
   }
 });
 
-test('Today shows three shortcuts and only the current member’s notification titles', async t => {
+test('Today shows the four member shortcuts in order and only the current member’s notification titles', async t => {
   const w = dom('member/app/index.html');
   t.after(() => w.close());
   const doc = w.document;
   const titles = doc.getElementById('today-notifications');
-  assert.deepEqual(Array.from(doc.querySelectorAll('.today-shortcuts a'), a => [a.textContent, a.pathname]), [
-    ['Habits', '/member/habits/'], ['Nutrition', '/member/nutrition/'], ['Workouts', '/member/workouts/'],
-  ]);
+  const shortcuts = doc.querySelector('#client-workspace nav.today-shortcuts');
   const reads = [];
   let paid = false, authEvent, response;
   w.RVA_ENV = {};
@@ -830,6 +828,11 @@ test('Today shows three shortcuts and only the current member’s notification t
   };
   paid = true;
   await refresh({ data: [{ title: '<b>Meeting</b>', link_url: 'https://example.org' }, { title: '  ' }, { title: 'Class' }] });
+  assert.equal(shortcuts.closest('[hidden]'), null);
+  assert.deepEqual(Array.from(shortcuts.querySelectorAll('a'), a => [a.textContent, a.getAttribute('href')]), [
+    ['Nutrition', '/member/nutrition/'], ['Detox', '/member/detox/'],
+    ['Habits', '/member/habits/'], ['Workout', '/member/workouts/'],
+  ]);
   assert.deepEqual(reads, [['my_notifications', 'title,created_at', 'created_at', false, 3]]);
   assert.deepEqual(Array.from(titles.children, item => item.textContent), ['<b>Meeting</b>', 'Class']);
   assert.equal(titles.querySelector('b, a'), null);

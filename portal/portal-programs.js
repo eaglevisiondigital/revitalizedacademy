@@ -1526,6 +1526,12 @@
   const habitAssign = document.getElementById("habit-assign");
   const habitScope = document.getElementById("habit-assign-scope");
   const habitTarget = document.getElementById("habit-assign-target");
+  const habitClients = document.getElementById("habit-assign-clients");
+  const habitSearch = document.getElementById("habit-assign-search");
+  const habitOptions = document.getElementById("habit-assign-options");
+  const habitEmpty = document.getElementById("habit-assign-empty");
+  const habitClear = document.getElementById("habit-assign-clear");
+  const habitClose = document.getElementById("habit-assign-close");
   const habitRoster = document.getElementById("habit-assign-roster");
   const habitStatus = document.getElementById("habit-assign-status");
   const habitSubmit = document.getElementById("habit-assign-submit");
@@ -1535,6 +1541,10 @@
   function clearAssignment() {
     assignment = null;
     habitTarget?.replaceChildren();
+    habitOptions?.replaceChildren();
+    if (habitSearch) habitSearch.value = "";
+    if (habitSubmit) habitSubmit.textContent = "Assign habit";
+    if (habitClose) habitClose.textContent = "Close";
     if (habitAssign) {
       document.getElementById("habit-assign-heading").textContent = "Assign habit";
       document.getElementById("habit-assign-detail").textContent = "";
@@ -1545,23 +1555,36 @@
   }
 
   function currentAssignment(request) {
-    return request && request === assignment && request.actor === portal.currentUserId() && canAssignHabit();
+    return request && request === assignment && request.actor === portal.currentUserId() &&
+      portal.isStaffSessionCurrent(request.session) && canAssignHabit();
   }
 
   function previewRecipients() {
     if (!currentAssignment(assignment) || assignment.saving) return;
+    const custom = habitScope.value === "clients";
     const selected = assignment.groups.get(habitTarget.value);
-    assignment.ids = selected ? [...selected.members.keys()] : [];
+    assignment.ids = custom
+      ? Array.from(habitOptions.querySelectorAll("input:checked"), box => box.value)
+      : selected ? [...selected.members.keys()] : [];
     const count = assignment.ids.length;
     habitSubmit.disabled = !count;
     habitSubmit.textContent = count ? "Assign to " + count + (count === 1 ? " member" : " members") : "Assign habit";
-    habitRoster.textContent = selected ? [...selected.members.values()].join(", ") : "";
+    habitClear.disabled = !count;
+    habitRoster.textContent = custom
+      ? assignment.ids.map(id => assignment.groups.get(id).display).join(", ")
+      : selected ? [...selected.members.values()].join(", ") : "";
     habitStatus.textContent = "";
   }
 
   function showHabitTargets() {
     if (!currentAssignment(assignment) || assignment.saving) return;
-    const mode = habitScope.value;
+    const custom = habitScope.value === "clients";
+    const mode = custom ? "member" : habitScope.value;
+    habitSearch.value = "";
+    habitOptions.replaceChildren();
+    habitEmpty.hidden = true;
+    habitClients.hidden = habitClients.disabled = !custom;
+    habitTarget.closest("label").hidden = custom;
     const groupField = {member:"contact_id", program:"program_code", plan:"plan_code", phase:"phase_id"}[mode];
     const labelField = {member:"member_name", program:"program_name", plan:"plan_name", phase:"phase_name"}[mode];
     const groups = new Map();
@@ -1591,20 +1614,33 @@
     for (const [key, group] of groups) {
       const suffix = duplicate.has(group.label) ? " · " + key.slice(-6) : "";
       const count = mode === "member" ? "" : " (" + group.members.size + ")";
-      habitTarget.add(new Option(group.label + suffix + count, key));
+      group.display = group.label + suffix + count;
+      if (custom) {
+        const label = document.createElement("label");
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.value = key;
+        label.append(box, group.display);
+        habitOptions.append(label);
+      } else {
+        habitTarget.add(new Option(group.display, key));
+      }
     }
-    habitTarget.disabled = !groups.size;
+    habitTarget.disabled = custom || !groups.size;
     previewRecipients();
     if (!groups.size) habitStatus.textContent = "No matching active members in your coaching scope.";
   }
 
   async function assignHabit(row) {
     if (!canAssignHabit() || !portal.currentUserId()) return;
-    const request = assignment = {actor:portal.currentUserId(), row, targets:[], ids:[], groups:new Map()};
+    const session = portal.captureStaffSession();
+    if (!portal.isStaffSessionCurrent(session) || habitAssign.open) return;
+    const request = assignment = {actor:portal.currentUserId(), session, row, targets:[], ids:[], groups:new Map()};
     document.getElementById("habit-assign-heading").textContent = "Assign " + row.title;
     document.getElementById("habit-assign-detail").textContent = contentDetail("habits", row) + " · " + row.instructions;
     habitTarget.replaceChildren();
-    habitScope.value = "member";
+    habitScope.value = "clients";
+    habitClients.hidden = habitClients.disabled = habitTarget.closest("label").hidden = true;
     habitSubmit.disabled = habitScope.disabled = habitTarget.disabled = true;
     habitStatus.textContent = "Loading eligible members…";
     habitAssign.showModal();
@@ -1624,30 +1660,88 @@
     event.preventDefault();
     const request = assignment;
     if (!currentAssignment(request) || request.saving || !request.ids.length || habitSubmit.disabled) return;
-    const group = request.groups.get(habitTarget.value);
-    if (!group) return;
-    request.saving = habitSubmit.disabled = habitScope.disabled = habitTarget.disabled = true;
-    habitStatus.textContent = "Assigning habit…";
-    try {
-      const { data, error } = await client.rpc("assign_habit_template", {
-        p_template_id:request.row.id, p_scope:group.scope,
-        p_target:group.id, p_expected:request.ids
-      });
+    // The RPC supports one member or an exact whole scope. Never widen a
+    // hand-picked list to an entire program, plan or phase. Each member is
+    // rechecked by the server and the active assignment is unique there.
+    const custom = habitScope.value === "clients";
+    const groups = (custom ? request.ids : [habitTarget.value]).map(key => request.groups.get(key));
+    if (groups.some(group => !group)) return;
+    request.saving = habitSubmit.disabled = habitScope.disabled = habitTarget.disabled = habitClients.disabled = true;
+    request.stop = false;
+    let added = 0, existing = 0;
+    const unconfirmed = new Set(request.ids);
+    if (groups.length > 1) habitClose.textContent = "Stop after this client";
+    for (const group of groups) {
       if (!currentAssignment(request)) return;
-      if (error || !Number.isInteger(data)) throw error || new Error("Unable to confirm the assignment.");
-      const existing = request.ids.length - data;
-      habitStatus.textContent = "Assigned to " + data + (data === 1 ? " member." : " members.") +
-        (existing ? " Already assigned or paused for " + existing + "." : "");
-    } catch (error) {
-      if (currentAssignment(request)) habitStatus.textContent = error.message || "Close and try again.";
-    } finally {
-      if (currentAssignment(request)) request.saving = habitScope.disabled = habitTarget.disabled = false;
+      if (request.stop) break;
+      const ids = [...group.members.keys()];
+      habitStatus.textContent = groups.length > 1
+        ? "Assigning to client " + (request.ids.length - unconfirmed.size + 1) + " of " + groups.length + "…"
+        : "Assigning habit…";
+      try {
+        const { data, error } = await client.rpc("assign_habit_template", {
+          p_template_id:request.row.id, p_scope:group.scope,
+          p_target:group.id, p_expected:ids
+        });
+        if (error || !Number.isInteger(data) || data < 0 || data > ids.length) break;
+        added += data;
+        existing += ids.length - data;
+        for (const id of ids) unconfirmed.delete(id);
+      } catch {
+        // A lost response may already have committed. Retrying this exact
+        // selection is safe, and no later client is silently skipped.
+        break;
+      }
     }
+    if (!currentAssignment(request)) return;
+    request.saving = habitScope.disabled = false;
+    habitTarget.disabled = custom;
+    habitClients.disabled = !custom;
+    habitClose.textContent = "Close";
+    if (custom) {
+      for (const box of habitOptions.querySelectorAll("input")) box.checked = unconfirmed.has(box.value);
+      habitSearch.value = "";
+      filterHabitClients();
+      previewRecipients();
+    } else {
+      habitSubmit.disabled = !unconfirmed.size;
+    }
+    habitStatus.textContent = "Assigned to " + added + (added === 1 ? " member." : " members.") +
+      (existing ? " Already assigned or paused for " + existing + "." : "") +
+      (unconfirmed.size ? " " + unconfirmed.size + " unconfirmed. Review the remaining selection and retry, or reopen to refresh the roster." : "");
   });
+
+  function filterHabitClients() {
+    const query = habitSearch.value.trim().toLowerCase();
+    let visible = 0;
+    for (const label of habitOptions.children) {
+      label.hidden = !label.textContent.toLowerCase().includes(query);
+      if (!label.hidden) visible++;
+    }
+    habitEmpty.hidden = visible > 0 || !habitOptions.children.length;
+  }
+  habitSearch?.addEventListener("input", filterHabitClients);
+  habitSearch?.addEventListener("keydown", event => {
+    if (event.key === "Enter") event.preventDefault();
+  });
+  habitClear?.addEventListener("click", () => {
+    for (const box of habitOptions.querySelectorAll("input:checked")) box.checked = false;
+    previewRecipients();
+  });
+  habitOptions?.addEventListener("change", previewRecipients);
   habitScope?.addEventListener("change", showHabitTargets);
   habitTarget?.addEventListener("change", previewRecipients);
-  document.getElementById("habit-assign-close")?.addEventListener("click", clearAssignment);
-  habitAssign?.addEventListener("cancel", clearAssignment);
+  function closeAssignment(event) {
+    if (assignment?.saving && assignment.ids.length > 1 && habitScope.value === "clients") {
+      event.preventDefault();
+      assignment.stop = true;
+      habitStatus.textContent = "Waiting for the current client to finish…";
+    } else {
+      clearAssignment();
+    }
+  }
+  habitClose?.addEventListener("click", closeAssignment);
+  habitAssign?.addEventListener("cancel", closeAssignment);
   document.addEventListener("ra:staff-access-reset", clearAssignment);
   document.addEventListener("ra:permissions-refresh", clearAssignment);
   document.addEventListener("ra:staff-access-refreshing", clearAssignment);

@@ -209,7 +209,7 @@
       const tracker = element('section', null, 'rva-course-card rva-detox-tracker');
       const markers = element('a', 'Track detox markers');
       markers.href = '/member/detox/';
-      const checkin = element('a', 'Drainage Markers check-in');
+      const checkin = element('a', 'Drainage Markers Assessment');
       checkin.href = '/member/detox/#check-in';
       tracker.append(element('h2', 'Daily tracking'),
         element('p', 'Log bowel movements, urination and supplements. Compare your history with your food diary.'),
