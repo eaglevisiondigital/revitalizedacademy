@@ -16,6 +16,12 @@ Navigation tests in `tests/member-program-library.cjs` cover Dashboard, Detox an
 
 **Local checks.** Run `npm test` and `npm run test:backend` with the disposable PostgreSQL fixture. With Chromium and Playwright available, run `node --test tests/community-wins-browser.cjs tests/client-wins-coach-browser.cjs` using `RVA_CHROMIUM_EXECUTABLE` for a local Chromium installation. The browser walks use a synthetic transport. The SQL tests separately exercise the member and coach permissions, moderation and paging.
 
+## Staff assignment to Advocate Office | January 1, 2027 | Draft
+
+Open People → Referrals → Leads without an advocate. Review the recorded evidence, choose an eligible advocate and confirm the lead's name and destination. The lead appears in that advocate's Office. A manual assignment does not rewrite the referral, Sales Rep, staff assignee or reward.
+
+Install the [Office assignment migration](supabase/environment-migrations/advocate-office/20270101211000_staff_advocate_lead_assignment.sql) before publishing the reviewed staff assets. See the [checks and staff instructions](docs/engineering/staff-advocate-assignment.md). No lead is assigned on installation.
+
 ## Dashboard Biometrics and My Program Progress | January 1, 2027 | Draft
 
 Dashboard opens Biometrics for Health Score history, measurement trends and updates. My Program keeps Progress for plan adherence. Both Bowel movement shortcuts open Detox. Saved log links still work. Detox no longer requests or displays intake answers.
