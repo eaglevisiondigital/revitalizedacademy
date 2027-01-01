@@ -27,11 +27,11 @@ function harness(t) {
   const rpc={
     coach_get_client_meals:()=>({error:{code:'PGRST202'}}),
     admin_get_client_nutrition_day:args=>({data:{date:args.p_log_date,items:[],totals:{}}}),
-    admin_get_client_nutrition_targets:()=>({data:targets}),
+    admin_get_client_nutrition_targets:()=>({data:targets.map(row=>({...row}))}),
     admin_get_client_nutrition_trends:()=>({data:{series:[],logged_days:0,averages:{}}}),
     admin_set_client_nutrient_target:args=>{
       const row=targets.find(r=>r.nutrient_key===args.p_nutrient_key);
-      row.target=args.p_target;row.source='coach';
+      Object.assign(row,{minimum:args.p_minimum,target:args.p_target,maximum:args.p_maximum,source:'coach'});
       return {data:'target-id'};
     },
     coach_get_diary_highlights:()=>({data:saved}),
@@ -64,9 +64,9 @@ function harness(t) {
   for(const script of ['js/diary-preferences.js','portal/portal-coach-meals.js','portal/portal-nutrition-review.js']){
     w.eval(read(script));
   }
-  const open=async()=>{
-    send('contact-opened',{contactId:contact});
-    q('#client-meal-plan-toggle').click();
+  const open=async(toggle='#client-meal-plan-toggle',contactId=contact)=>{
+    send('contact-opened',{contactId});
+    q(toggle).click();
     await turn();
   };
   const highlights=async()=>{
@@ -77,6 +77,98 @@ function harness(t) {
   };
   return {w,q,send,permissions,tables,reads,mutations,calls,targets,rpc,open,highlights,
     listed:()=>[...d.querySelectorAll('[data-highlight-key]')].map(n=>n.dataset.highlightKey)};
+}
+
+for(const [view,toggle,prefix] of [
+  ['Review Nutrition','#client-nutrition-review-toggle','#client-nutrition-'],
+  ['Meal plan','#client-meal-plan-toggle','#meal-nutrition-']
+]){
+  const energy=h=>h.q(prefix+'targets [data-nutrient-key=energy_kcal]');
+  const writes=h=>h.calls.filter(c=>['admin_set_client_nutrient_target','admin_clear_client_nutrient_target'].includes(c.name));
+
+  test(view+' lets an assigned coach save and clear a calorie goal without plan.override',async t=>{
+    const h=harness(t);
+    assert.equal(h.permissions.has('plan.override'),false);
+    h.rpc.coach_get_client_meals=({p_day})=>({data:{day:{date:p_day,items:[],totals:{}},can_program:true}});
+    const original={name:'Calories',unit:'kcal',source:'program',minimum:1800,target:2000,maximum:2300};
+    Object.assign(h.targets[0],original);
+    h.rpc.admin_clear_client_nutrient_target=()=>{
+      Object.assign(h.targets[0],original);
+      return {data:true};
+    };
+    await h.open(toggle);
+    const goal=()=>energy(h).querySelector('[data-target-key=target]');
+    const clear=()=>energy(h).querySelector('button:last-child');
+    assert.equal(goal().value,'2000');
+    assert.equal(goal().disabled,false);
+    assert.equal(clear().disabled,true);
+    goal().value='2150';
+    energy(h).querySelector('button').click();
+    await turn();
+    assert.match(energy(h).textContent,/Coach override/);
+    assert.equal(goal().value,'2150');
+    h.send('permissions-loaded');
+    await turn();
+    assert.equal(clear().disabled,false);
+    clear().click();
+    await turn();
+    const scope={p_contact_id:contact,p_nutrient_key:'energy_kcal'};
+    assert.deepEqual(writes(h).map(c=>[c.name,{...c.args}]),[
+      ['admin_set_client_nutrient_target',{...scope,p_minimum:1800,p_target:2150,p_maximum:2300}],
+      ['admin_clear_client_nutrient_target',scope]
+    ]);
+    assert.match(energy(h).textContent,/Assigned program/);
+    assert.equal(goal().value,'2000');
+    assert.equal(clear().disabled,true);
+    assert.ok(h.calls.filter(c=>c.name==='admin_get_client_nutrition_targets').length>=3);
+  });
+
+  test(view+' checks fresh client flags and coach permissions when reopened',async t=>{
+    const h=harness(t);
+    Object.assign(h.targets[0],{source:'coach',target:2100});
+    await h.open(toggle);
+    const old=energy(h);
+    assert.equal(old.querySelector('button').disabled,false);
+    for(const flag of [false,undefined,true]){
+      h.send('permissions-refresh');
+      assert.equal(energy(h),null);
+      for(const row of h.targets){
+        if(flag===undefined)delete row.can_override;
+        else row.can_override=flag;
+      }
+      if(flag===true)h.permissions.delete('health.progress.manage');
+      h.send('permissions-loaded');
+      h.q(toggle).click();
+      await turn();
+      assert.equal(h.q(prefix+'target-access').textContent,'Read Only');
+      assert.equal(energy(h).querySelector('input:enabled,button:enabled'),null);
+      for(const button of old.querySelectorAll('button'))button.click();
+      assert.equal(writes(h).length,0);
+    }
+  });
+
+  test(view+' ignores an old calorie save after switching to a read-only client',async t=>{
+    const h=harness(t);
+    const other='00000000-0000-4000-8000-000000000003';
+    let complete;
+    h.rpc.admin_set_client_nutrient_target=()=>new Promise(resolve=>{complete=resolve;});
+    h.rpc.admin_get_client_nutrition_targets=({p_contact_id})=>({data:[{
+      ...h.targets[0],can_override:p_contact_id===contact,source:'coach',target:p_contact_id===contact?2100:1900
+    }]});
+    await h.open(toggle);
+    energy(h).querySelector('[data-target-key=target]').value='2150';
+    energy(h).querySelector('button').click();
+    await h.open(toggle,other);
+    const current=energy(h);
+    assert.equal(current.querySelector('[data-target-key=target]').value,'1900');
+    assert.equal(current.querySelector('input:enabled,button:enabled'),null);
+    const count=h.calls.length;
+    complete({data:'target-id'});
+    await turn();
+    assert.equal(h.calls.length,count);
+    assert.equal(energy(h),current);
+    assert.deepEqual(writes(h).map(c=>c.args.p_contact_id),[contact]);
+  });
 }
 
 test('Contact drawer can set and revise a scoped target, build a new plan and add a second meal to it',async t=>{
