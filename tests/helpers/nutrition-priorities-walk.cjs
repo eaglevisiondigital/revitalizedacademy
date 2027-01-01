@@ -7,7 +7,7 @@ const expected=['energy_kcal','protein_g','fat_g','carbohydrate_g','potassium_mg
 const uuid=/^[a-f0-9-]{36}$/;
 const day='2026-12-30';
 const recipe='21566f0e-fac1-462f-a69c-496e589ffefa';
-module.exports=async function priorities({pages:[member,coach],sessions,origin,folder,receipt,loopback}) {
+module.exports=async function priorities({pages:[member,coach],sessions,origin,folder,receipt,loopback,mealOnly=false}) {
   const results=receipt.checks={}, shots=receipt.screenshots=[], writes=receipt.entries=[];
   const network=receipt.evidence=[], cleanup=receipt.restored={};
   receipt.date=day;
@@ -147,6 +147,79 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
     await capture(dialog,name+'-results');
     await saveEntry(name,'log_my_client_nutrition_snapshot',slot,()=>hit.locator('button:last-child').click());
   }
+  // Run this follow-up separately from the coach and member release walk.
+  async function multiFoodMeal() {
+    const label='Fruit bowl '+receipt.id;
+    const search=member.locator('.rvan-food-browser');
+    const part=key=>search.locator('[data-food="'+key+'"]');
+    const entry=id=>member.locator('[data-entry-id="'+id+'"]');
+    const templates=()=>call(0,'rpc/get_my_meal_templates',{});
+    const before=await templates();
+    assert(!before.some(t=>t.label===label));
+    const expectedTotals={};
+    const ids=async()=> (await read()).day.items.map(i=>i.id).sort();
+    const verify=async id=>{
+      assert.match(id,uuid);
+      assert(!initialIds.includes(id) && !writes.some(w=>w.id===id));
+      writes.push({name:'multiFoodMeal',id,slot:'lunch'});
+      await entry(id).waitFor();
+      await visit();
+      await entry(id).waitFor();
+      const item=(await read()).day.items.find(i=>i.id===id);
+      assert.equal(item.label,label);
+      assert.equal(item.meal_slot,'lunch');
+      assert.equal(item.quantity,1);
+      for(const [key,value] of Object.entries(expectedTotals)) assert.equal(item.nutrients[key],value);
+      assert.deepEqual(await ids(),initialIds.concat(writes.map(w=>w.id)).sort());
+      await capture(entry(id),'meal-reloaded-'+writes.length);
+      return item.nutrients;
+    };
+    await visit();
+    await hot('meal').click();
+    await field('meal-select').selectOption('lunch');
+    await field('build-meal').click();
+    for(const save of [false,true]){
+      if(save){
+        await field('quick-slots').locator('[value=lunch]').click();
+        await field('save-slot').click();
+      }
+      const term=search.locator('input[type=search]');
+      const previous=await ids();
+      for(const [query,fdc,amount] of [['Fuji',1750340,1.5],['Bananas raw',173944,1]]){
+        await term.fill(query);
+        const {data}=await action(member,'rpc/browse_my_usda_foods',()=>term.press('Enter'));
+        const food=data.find(f=>f.fdc_id===fdc);
+        assert(food);
+        if(!save)for(const key of ['energy_kcal','protein_g']){
+          assert(Number.isFinite(food.nutrition[key]));
+          expectedTotals[key]=(expectedTotals[key]||0)+food.nutrition[key]*amount;
+        }
+        await part('results').locator('[data-fdc-id="'+fdc+'"] button:last-child').click();
+        await part('lines').locator('input').last().fill(String(amount));
+      }
+      assert.equal(await part('lines').locator('input').count(),2);
+      await part('name').fill(label);
+      await capture(part('review'),save?'meal-save-review':'meal-log-review');
+      assert.deepEqual(await ids(),previous);
+      if(!save){
+        for(const key in expectedTotals) expectedTotals[key]=+expectedTotals[key].toFixed(6);
+        const logged=await action(member,'rpc/log_my_client_nutrition_snapshot',()=>part('commit').click());
+        receipt.mealTotals=await verify(logged.data);
+      }else{
+        const saved=await action(member,'rpc/save_my_meal_template',()=>part('commit').click());
+        assert.match(saved.data,uuid);
+        assert(!before.some(t=>t.id===saved.data));
+        templateId=saved.data;
+        assert.deepEqual(await ids(),previous);
+        assert.equal((await templates()).filter(t=>t.label===label).length,1);
+        await visit();
+        await field('quick-slots').locator('[value=lunch]').click();
+        const reused=await action(member,'rpc/log_my_meal_template',()=>field('quick-items').getByText(label).click());
+        assert.deepEqual(await verify(reused.data),receipt.mealTotals);
+        assert.equal(reused.args.p_template_id,templateId);
+      }
+    }
+  }
   const baseline=await read(), initialIds=baseline.day.items.map(i=>i.id).sort(),original=targetOf(baseline);
   assert(original.source==='coach' && original.target===140 && original.minimum===null && original.maximum===null);
   const assignments=await call(1,'client_coach_assignments?select=status&contact_id=eq.'+cid+
@@ -157,6 +230,11 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
   assert(calories.source==='coach' && calories.target===2090 && calories.minimum===null && calories.maximum===null);
   receipt.targets={before:original.target,caloriesBefore:calories.target};
   try {
+    if(mealOnly) {
+      await step('multiFoodMeal',multiFoodMeal);
+      assert(results.multiFoodMeal);
+      return;
+    }
     await step('defaults',async()=>{
       await visit();
       receipt.defaults=await highlights();
@@ -295,7 +373,8 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
       await term.press('Enter');
       const hit=picker.locator('[data-fdc-id="1750340"]');
       await capture(hit,'single-food-source');
-      const saved=await action(member,'rpc/save_my_meal_template',()=>hit.locator('button:last-child').click());
+      await hit.locator('button:last-child').click();
+      const saved=await action(member,'rpc/save_my_meal_template',()=>picker.locator('[data-food=commit]').click());
       assert.match(saved.data,uuid);
       assert(!templates.some(t=>t.id===saved.data));
       templateId=saved.data;
@@ -423,7 +502,7 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
         for(const {id} of writes) await call(0,'rpc/delete_my_client_nutrition_item',{p_item_id:id});
         assert.deepEqual((await read()).day.items.map(x=>x.id).sort(),initialIds);
       });
-      if(templateId)await attempt('singleFoodTemplate',async()=>{
+      if(templateId)await attempt(mealOnly?'multiFoodTemplate':'singleFoodTemplate',async()=>{
         assert.equal(await call(0,'rpc/delete_my_meal_template',{p_template_id:templateId}),true);
         assert(!(await call(0,'rpc/get_my_meal_templates',{})).some(t=>t.id===templateId));
       });
@@ -455,6 +534,7 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
       });
       assert.deepEqual(cleanErrors,[]);
     });
+    if(mealOnly)assert(results.cleanup);
   }
   assert(Object.values(results).every(Boolean));
 };

@@ -124,6 +124,7 @@
               </div>
               <p data-nutrition="meal-date"></p>
               <label>Meal type<select data-nutrition="meal-select"></select></label>
+              <button type="button" data-nutrition="build-meal" hidden>Choose multiple foods</button>
               <input data-nutrition="meal-filter" type="search" aria-label="Find a recipe or saved meal" placeholder="Find a recipe or saved meal">
               <p data-nutrition="meal-status" role="status"></p>
               <div data-nutrition="meal-options"></div>
@@ -297,7 +298,19 @@
         el("more-tools").scrollIntoView({block:"start"});
       },
       saved: () => savedMeals?.filter(canLogSaved),
-      logSaved,
+      logSaved, trackedValues,
+      saveGroup({ slot, label, nutrients, note, save }) {
+        if (!canAdd() || !mealSlots.has(slot)) return;
+        quickSlot = slot;
+        const meal = { p_meal_slot:slot, p_quantity:1, p_label:label, p_nutrients:nutrients, p_note:note };
+        // One serving is the entire reviewed meal. Both writers validate the
+        // full snapshot and ownership. Never write each selection separately.
+        return save
+          ? mutate("save_my_meal_template", { ...meal, p_source_type:"manual",
+              p_source_id:null, p_weekdays:[] }, "Meal saved for later.")
+          : mutate("log_my_client_nutrition_snapshot", { ...meal, p_log_date:selectedDate,
+              p_request_id:crypto.randomUUID(), p_basis:"serving" }, "Meal added to your diary.");
+      },
       choose(row, slot, quick, mode) {
         if (!active() || !ready || writing || !mealSlots.has(slot)) return;
         quickSlot = el("slot").value = slot;
@@ -529,6 +542,13 @@
     hot("food").onclick = () => browser?.open(["water","supplement"].includes(quickSlot) ? "breakfast" : quickSlot);
     hot("supplement").onclick = () => browser?.open("supplement");
     if (browser) {
+      el("build-meal").hidden = false;
+      el("build-meal").onclick = () => {
+        const type = mealTypes.get(mealSelect.value);
+        if (!type || !canAdd() || mealSelect.disabled) return;
+        closeMealPicker();
+        browser.open(type.slot, "log", "", type);
+      };
       el("quick").hidden = false;
       el("browse").onclick = () => browser.open(quickSlot);
       el("save-slot").onclick = () => browser.open(quickSlot,"fixed");

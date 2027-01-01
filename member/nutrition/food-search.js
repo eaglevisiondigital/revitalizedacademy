@@ -73,7 +73,7 @@
     return categories[index].match.test(normalize(row.name));
   }
 
-  function mount({ panel, meals, date, available, personal, catalog, lookup, saved, logSaved, moreTools, choose, displayName, foodBasis }) {
+  function mount({ panel, meals, date, available, personal, catalog, lookup, saved, logSaved, trackedValues, saveGroup, moreTools, choose, displayName, foodBasis }) {
     // Keep the member's active diary and date in memory. The route contains
     // no search terms or private food names. Native modal semantics keep
     // keyboard and screen reader navigation inside the full-page view.
@@ -104,6 +104,14 @@
         <button type="button" data-food="options">More options · Barcode, photo, voice or manual entry</button>
         <small data-food="hint"></small>
         <label>Meal category<select data-food="slot"></select></label>
+        <button type="button" data-food="build">Choose multiple foods</button>
+        <section data-food="review" aria-label="Review meal" hidden>
+          <strong data-food="count"></strong>
+          <div data-food="lines"></div>
+          <label>Meal name<input data-food="name" maxlength="120" placeholder="Optional"></label>
+          <p data-food="total" aria-live="polite"></p>
+          <button type="button" data-food="commit"></button>
+        </section>
         <p role="status"></p>
         <section data-food="results" aria-label="Search results"></section>
         <button type="button" data-food="more" hidden>More results</button>
@@ -133,6 +141,116 @@
       control.onclick = click;
       return control;
     }
+    let building = false, mealType, selected = [];
+    const review = get("review"), lines = get("lines"), commit = get("commit");
+    function resetMeal() {
+      building = false;
+      mealType = undefined;
+      selected = [];
+      lines.replaceChildren();
+      get("name").value = "";
+      get("count").textContent = get("total").textContent = "";
+      review.hidden = true;
+      slot.disabled = false;
+    }
+    function startMeal(type) {
+      building = true;
+      mealType = type;
+      slot.disabled = !!type;
+      get("build").hidden = get("options").hidden = true;
+      review.hidden = false;
+      renderMeal();
+    }
+    function summarize() {
+      const nutrients = {};
+      for (const item of selected) {
+        for (const [key, amount] of Object.entries(item.profile)) {
+          nutrients[key] = (nutrients[key] ?? 0) + amount * item.quantity;
+        }
+      }
+      for (const key in nutrients) nutrients[key] = +nutrients[key].toFixed(6);
+      const reported = Object.keys(nutrients).length;
+      const partial = selected.some(item => Object.keys(item.profile).length < reported);
+      const names = selected.map(item => item.name);
+      const label = get("name").value.trim() || names.join(" + ").slice(0,120);
+      // Keep the named meal prefix used to group diary entries on reload.
+      const prefix = [mealType?.note, partial && "Partial nutrient data"].filter(Boolean).join("\n");
+      // Notes have a 240-character database limit. Abbreviate only the
+      // description, never the set of foods contributing to the snapshot.
+      const limit = 240 - prefix.length - 1;
+      const parts = selected.map(({name, quantity, row}) => {
+        const amount = row.fdc_id ? +(quantity * 100).toFixed(4) + " g " : quantity + " × ";
+        return amount + name;
+      });
+      let description = parts.join(" · ");
+      if (description.length > limit) {
+        const suffix = "… (" + parts.length + " foods)";
+        description = description.slice(0,limit - suffix.length) + suffix;
+      }
+      return { label, nutrients, partial, note:[prefix, description].filter(Boolean).join("\n") };
+    }
+    function updateTotal() {
+      const count = selected.length;
+      const categoryName = mealType?.label || slot.selectedOptions[0]?.textContent;
+      get("count").textContent = categoryName + " · " + count + (count === 1 ? " food" : " foods");
+      const invalid = selected.some(item => !(item.quantity >= .01 && item.quantity <= 100));
+      commit.disabled = !count || invalid;
+      commit.textContent = mode === "fixed" ? "Save meal for later" : "Log meal";
+      if (!count || invalid) {
+        get("total").textContent = invalid ? "Enter 0.01 to 100 servings per food." : "Add foods below. Search again to keep adding.";
+        return;
+      }
+      const {nutrients, partial} = summarize();
+      const values = [["energy_kcal","kcal"],["protein_g","g protein"],["carbohydrate_g","g carbs"],["fat_g","g fat"]]
+        .filter(([key]) => key in nutrients)
+        .map(([key,unit]) => +nutrients[key].toFixed(2) + " " + unit);
+      get("total").textContent = values.join(" · ") + (partial ? " · Partial totals from available values" : "");
+    }
+    function renderMeal() {
+      lines.replaceChildren();
+      for (const item of selected) {
+        const row = document.createElement("div");
+        const label = document.createElement("label");
+        label.textContent = item.name + " · " + foodBasis(item.row);
+        const input = document.createElement("input");
+        input.type = "number";
+        input.min = "0.01"; input.max = "100"; input.step = "any";
+        input.value = Number.isFinite(item.quantity) ? item.quantity : "";
+        input.setAttribute("aria-label","Servings of " + item.name);
+        input.oninput = () => { item.quantity = input.valueAsNumber; updateTotal(); };
+        label.append(input);
+        const remove = button("Remove", () => {
+          selected = selected.filter(entry => entry !== item);
+          renderMeal();
+        });
+        remove.setAttribute("aria-label","Remove " + item.name);
+        row.append(label,remove);
+        lines.append(row);
+      }
+      updateTotal();
+    }
+    function addFood(row, name) {
+      const profile = trackedValues(row.nutrition);
+      if (!Object.keys(profile).length) {
+        status.textContent = "No recorded nutrients for this food.";
+        return;
+      }
+      selected.push({ row, name, profile, quantity:1 });
+      renderMeal();
+      review.scrollIntoView({block:"nearest"});
+    }
+    slot.onchange = () => { if (building) updateTotal(); };
+    get("build").onclick = () => { startMeal(); void search(); };
+    commit.onclick = () => {
+      if (!building || !available() || commit.disabled || !selected.length) return;
+      commit.disabled = true;
+      const [single] = selected;
+      const direct = selected.length === 1 && single.quantity === 1 && !mealType?.note && !get("name").value.trim();
+      const meal = { ...summarize(), slot:slot.value, save:mode === "fixed" };
+      leave();
+      if (direct) choose(single.row, meal.slot, true, mode);
+      else void saveGroup(meal);
+    };
     function clear() {
       request++;
       offset = 0;
@@ -141,6 +259,7 @@
       more.hidden = true;
     }
     function close() {
+      resetMeal();
       clear();
       if (dialog.open) {
         dialog.close();
@@ -163,6 +282,7 @@
       const name = displayName(row);
       const action = quick => {
         if (!active(token)) return;
+        if (building) return addFood(row,name);
         leave();
         choose(row, slot.value, quick, mode);
       };
@@ -174,7 +294,7 @@
         row.fdc_id ? "USDA #" + row.fdc_id : row.personal && "My library",
       ].filter(Boolean).join(" · ");
       adjust.append(basis);
-      const quick = button(mode === "log" ? "Add to diary" : "Save meal", () => action(true));
+      const quick = button(building ? "+ Add" : mode === "log" ? "Add to diary" : "Save meal", () => action(true));
       quick.setAttribute("aria-label", quick.textContent + " " + name);
       item.append(adjust, quick);
       return item;
@@ -215,7 +335,7 @@
       const term = relaxed ? match.fallback : original;
       showingBase = relaxed;
       const selectedBrand = categories[category].name === "Supplements" ? brand.value : "";
-      const templates = category === 1 && mode === "log" && personal?.missing?.() ? saved() : null;
+      const templates = !building && category === 1 && mode === "log" && personal?.missing?.() ? saved() : null;
       slot.closest("label").hidden = Boolean(templates);
       if (term.length === 1) {
         status.textContent = "Enter at least two characters.";
@@ -284,7 +404,7 @@
       more.hidden = !page.more && !(append && page.unavailable);
       const count = results.childElementCount;
       status.textContent = count ? count + (count === 1 ? " result. " : " results. ") +
-        "Select a name to adjust the portion. " + (mode === "log" ? "Add to diary logs one serving." : "Save meal keeps one serving for later.")
+        (building ? "Add foods and review the servings above." : "Select a name to adjust the portion. " + (mode === "log" ? "Add to diary logs one serving." : "Save meal keeps one serving for later."))
         : favorites && !personal?.loaded?.() ? "Favorites are unavailable. Refresh the diary to try again."
         : favorites ? "No matching favorites. Mark a recent food as a favorite in your library."
         : term || category ? "No matches here. Try another name or category."
@@ -315,10 +435,14 @@
     dialog.querySelector("form").onsubmit = event => { event.preventDefault(); void search(); };
     query.oninput = clear;
     more.onclick = () => void search(true, showingBase);
-    function open(meal, action = "log", initial = "") {
+    function open(meal, action = "log", initial = "", type) {
       if (!available()) return;
+      resetMeal();
       mode = action;
       slot.value = meal;
+      get("options").hidden = !moreTools;
+      get("build").hidden = !saveGroup || mode !== "log" || !!type;
+      if (saveGroup && (type || mode === "fixed")) startMeal(type);
       query.value = initial;
       if (location.hash !== "#food-search") history.pushState({ foodSearch: true }, "", "#food-search");
       get("day").textContent = date();
