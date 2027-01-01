@@ -13,7 +13,7 @@
   const initialPhotoView = params.get('view') === 'photos';
   const program = params.get('section') === 'program';
   const navTabs = [
-    ['Overview', 'Overview weight trend weight history habit history'],
+    ['Overview', 'Overview weight trend weight history habit history badges achievements medals exercise ranks'],
     ['Metrics', 'Metrics measurements height energy cognitive clarity stress healthy history sleep mood body fat muscle mass waist thigh arm neck habits workout nutrition weekly check-in'],
     ['Photos', 'Photos progress photo gallery'],
     ['Bowel log', 'Bowel log bowel movements bowel history Bristol stool digestion'],

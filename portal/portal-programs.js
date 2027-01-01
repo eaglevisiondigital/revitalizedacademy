@@ -1746,12 +1746,73 @@
   document.addEventListener("ra:permissions-refresh", clearAssignment);
   document.addEventListener("ra:staff-access-refreshing", clearAssignment);
 
+  // The summary read can stop at the API row limit. Only load the full
+  // authoring list, including drafts, when staff open Exercises.
+  const exerciseTools = document.createElement("div");
+  exerciseTools.className = "exercise-library-tools";
+  const exerciseSearch = document.createElement("input");
+  exerciseSearch.type = "search";
+  exerciseSearch.placeholder = "Name, muscle or equipment";
+  exerciseSearch.setAttribute("aria-label", "Find a catalog exercise");
+  const exerciseCount = document.createElement("span");
+  exerciseCount.setAttribute("role", "status");
+  const exerciseMore = document.createElement("button");
+  exerciseMore.type = "button";
+  exerciseMore.className = "secondary-button";
+  exerciseTools.append(exerciseSearch, exerciseCount, exerciseMore);
+  let exerciseLimit = 50;
+  let exerciseLoad;
+  function clearExerciseTools() {
+    exerciseTools.remove();
+    exerciseSearch.value = "";
+    exerciseCount.textContent = "";
+    exerciseLimit = 50;
+  }
+  document.addEventListener("ra:staff-access-reset", clearExerciseTools);
+  exerciseSearch.addEventListener("input", () => { exerciseLimit = 50; renderContent(); });
+  exerciseMore.addEventListener("click", () => {
+    if (exerciseLoad.state === "failed") exerciseLoad.state = "partial";
+    else exerciseLimit += 50;
+    renderContent();
+  });
+  async function loadAllExercises(request) {
+    request.state = "loading";
+    const source = contentSources.exercises;
+    try {
+      const data = await window.RVAExercisePicker.pages(() => client.from(source.table).select(source.select));
+      if (exerciseLoad !== request || !canManagePrograms()) return;
+      contentCache.exercises = data;
+      request.count.textContent = String(data.length);
+      request.state = "ready";
+    } catch {
+      if (exerciseLoad !== request) return;
+      request.state = "failed";
+    }
+    if (activeContent === "exercises") renderContent();
+  }
+  document.addEventListener("ra:staff-access-reset", () => { exerciseLoad = null; });
+  function exercisePage(rows) {
+    if (!exerciseTools.isConnected) contentList.before(exerciseTools);
+    if (exerciseLoad.state === "partial") void loadAllExercises(exerciseLoad);
+    const matches = window.RVAExercisePicker.filter(rows, exerciseSearch.value);
+    const failed = exerciseLoad.state === "failed";
+    exerciseMore.textContent = failed ? "Try again" : "Show more exercises";
+    exerciseMore.hidden = !failed && matches.length <= exerciseLimit;
+    if (failed) exerciseCount.textContent = "Some exercises could not load.";
+    else if (exerciseLoad.state === "loading") exerciseCount.textContent = "Loading all exercises…";
+    else exerciseCount.textContent = Math.min(matches.length, exerciseLimit) + " of " + matches.length;
+    return matches.slice(0, exerciseLimit);
+  }
+
   function renderContent(){
     if(!contentList)return;
     window.RA_FOOD_DATABASE?.tools(activeContent);
     window.RA_EXERCISE_LIBRARY?.tools(activeContent);
     window.RA_CONTENT_SYNC?.tools();
-    const rows=(contentCache[activeContent]||[]).filter(row=>activeContent!=="foods"||!window.RA_FOOD_DATABASE||window.RA_FOOD_DATABASE.matches(row)).filter(row=>activeContent!=="exercises"||!window.RA_EXERCISE_LIBRARY||window.RA_EXERCISE_LIBRARY.matches(row));
+    let rows=(contentCache[activeContent]||[]).filter(row=>activeContent!=="foods"||!window.RA_FOOD_DATABASE||window.RA_FOOD_DATABASE.matches(row)).filter(row=>activeContent!=="exercises"||!window.RA_EXERCISE_LIBRARY||window.RA_EXERCISE_LIBRARY.matches(row));
+    if (activeContent === "exercises" && exerciseLoad && window.RVAExercisePicker && canManagePrograms()) {
+      rows = exercisePage(rows);
+    } else clearExerciseTools();
     contentTabs.forEach(b=>b.classList.toggle("active",b.dataset.programContent===activeContent));
     contentList.replaceChildren();
     if(activeContent==="articles"&&(!canManagePrograms()||contentCache.articles===null)){
@@ -1771,6 +1832,11 @@
     if(!rows.length){
       const empty=document.createElement("div");
       empty.className="program-content-empty";
+      if (activeContent === "exercises" && exerciseTools.isConnected) {
+        if (exerciseLoad.state === "ready") empty.textContent = "No exercises match these filters.";
+        contentList.append(empty);
+        return;
+      }
       empty.textContent=activeContent==="habits"?"No standard habits yet. Choose New Content to add one."
         :"No "+contentSources[activeContent].label.toLowerCase()+" yet. Use New Content to create the first draft.";
       contentList.append(empty);
@@ -1904,6 +1970,10 @@
       const stat=document.createElement(openLearn?"a":"div");stat.className="program-content-stat";
       const l=document.createElement("span");l.textContent=contentSources[key].label;
       const v=document.createElement("strong");v.textContent=error?"—":String(data.length);
+      if (key === "exercises") {
+        exerciseLoad = { count: v, state: error ? "failed" : data.length >= 1000 ? "partial" : "ready" };
+        if (exerciseLoad.state === "partial") v.textContent += "+";
+      }
       if(openLearn){
         stat.href="/member/courses/?view=articles";
         stat.target="_blank";

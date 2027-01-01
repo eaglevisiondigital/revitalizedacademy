@@ -8,6 +8,7 @@
   const svgPaths = {
     search: 'M21 21l-4.6-4.6M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0z',
     workout: 'M3 9v6m3-8v10m12-10v10m3-8v6M6 12h12',
+    walk: 'M16 4a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM5 13l2-4 5-1 4 4 4 1M12 8l-2 6 5 3 1 5M10 14l-2 5-4 2',
     upper: 'M3 16c2-2 4-2 6-1l3-4-1-2 2-4 3 1v4l4 3v5c-5 2-12 2-17 0z',
     lower: 'M8 3h5l2 8 3 6 4 2v2h-6l-5-8L8 9z',
     core: 'M7 3h10l2 5-2 4 1 5-3 4H9l-3-4 1-5-2-4zM12 6v13M8 10h8m-8 5h8',
@@ -54,6 +55,10 @@
     });
     const tabList = node('div', 'client-workouts-tabs');
     const panel = node('div', 'client-workouts-panel');
+    const journal = available && actions.fitness ? window.RVAWorkoutJournal?.create({
+      root, node, button, icon, fitness: actions.fitness,
+      showCompleted: receipt => select(2, { receipt }, !receipt),
+    }) : null;
     let panelRevision = 0;
 
     function node(tag, className, text) {
@@ -265,12 +270,13 @@
       panel.replaceChildren(...Array.from(personal.values(), personalPlan));
       if (featured || !personal.size) panel.append(introduction);
       panel.append(catalogue);
+      journal?.display(panel);
     }
 
     function workoutsView(filters, completedOnly = false) {
       const section = node('section', 'client-workouts-section');
       const heading = node('div', 'client-workouts-section-header');
-      heading.append(node('h2', '', completedOnly ? 'Completed workouts' : filters.label || 'Workout library'));
+      heading.append(node('h2', '', completedOnly ? 'Completed assignments' : filters.label || 'Workout library'));
       if (filters.category) heading.append(button('Show all workouts', 'client-workouts-link', () => select(1, {}, true)));
       else if (!completedOnly && available) heading.append(button('My Plan', 'client-workouts-link',
         () => select(1, { calendar: true }, true)));
@@ -285,12 +291,12 @@
         }
         const rows = workouts.filter(workout => completedOnly ? assignedStatus(workout) === 'completed' : matches(workout));
         if (completedOnly) {
-          listing.replaceChildren(rows.length ? workoutRows(rows, true, filters) : empty('No workouts have been completed yet.'));
+          listing.replaceChildren(rows.length ? workoutRows(rows, true, filters) : empty('No workouts have been completed from your plan yet.'));
           return;
         }
         listing.replaceChildren();
         if (rows.length) listing.append(node('h3', '', 'Assigned workouts'), workoutRows(rows, true, filters));
-        else listing.append(empty(query ? 'No workouts match your search.' : 'No workouts in this view.'));
+        else listing.append(empty(query ? 'No workouts match your search.' : 'No assigned workouts in this view.'));
       }
       if (filters.search) {
         const label = node('label', 'client-workouts-search', 'Search workouts');
@@ -307,6 +313,7 @@
       showRows();
       section.append(listing);
       panel.replaceChildren(section);
+      if (!filters.search && !filters.category) journal?.display(panel, completedOnly, filters.receipt);
     }
 
     function planView(filters) {

@@ -36,7 +36,17 @@ for(const [kind,id,table,child]of [['meal-plans','meals-a','meal_plan_template_i
  h.d.querySelectorAll('.beta-composition-list button')[1].click();await tick();await tick();assert.equal(h.state.tables[table].length,0);
 });
 test('beta composition delayed read cannot repopulate a closed dialog',async t=>{const h=harness(t,[composition]);let finish;h.state.overrides.workout_templates=()=>new Promise(r=>finish=r);const pending=h.w.RA_CONTENT_COMPOSITION.open('workouts',{id:'workout-a'});await tick();h.w.RA_CONTENT_COMPOSITION.close();finish({data:h.state.tables.workout_templates[0]});await pending;assert.equal(h.d.querySelector('.beta-composition'),null);});
-test('beta composition requires content permission and clears on staff reset',async t=>{const h=harness(t,[composition]);h.state.rights.clear();await h.w.RA_CONTENT_COMPOSITION.open('workouts',{id:'workout-a'});assert.equal(h.d.querySelector('dialog'),null);h.state.rights.add('learning.manage');await h.w.RA_CONTENT_COMPOSITION.open('workouts',{id:'workout-a'});h.event('ra:staff-access-reset');assert.equal(h.d.querySelector('dialog'),null);});
+test('beta composition requires content permission and clears on staff reset',async t=>{
+ const h=harness(t,[composition]);
+ h.state.rights.clear();
+ await h.w.RA_CONTENT_COMPOSITION.open('workouts',{id:'workout-a'});
+ assert.equal(h.d.querySelector('dialog.beta-composition'),null);
+ h.state.rights.add('learning.manage');
+ await h.w.RA_CONTENT_COMPOSITION.open('workouts',{id:'workout-a'});
+ assert.ok(h.d.querySelector('dialog.beta-composition'));
+ h.event('ra:staff-access-reset');
+ assert.equal(h.d.querySelector('dialog.beta-composition'),null);
+});
 test('beta Recipe edit hydrates zero nutrition and preserves lifecycle fields',async t=>{const h=harness(t,['portal/portal-programs.js']);await tick();h.d.querySelector('[data-program-content="recipes"]').click();h.d.querySelector('.program-content-row-actions button').click();await tick();assert.equal(h.d.querySelector('[data-nutrient-key="energy_kcal"]').value,'0');h.d.getElementById('program-content-title-input').value='Updated recipe';h.d.getElementById('program-content-form').dispatchEvent(new h.w.Event('submit',{cancelable:true}));await tick();await tick();const call=h.state.calls.find(c=>c.table==='recipes'&&c.op==='update');assert(call);assert.equal(call.payload.title,'Updated recipe');assert.equal(call.payload.nutrition.energy_kcal,0);for(const key of ['status','created_by','methodology_id'])assert(!Object.hasOwn(call.payload,key));assert(call.filters.some(([key])=>key==='updated_at'));});
 test('beta Recipe ingredient delayed load cannot restore closed private DOM',async t=>{const h=harness(t,['portal/portal-recipe-builder.js']);let finish;h.state.overrides.recipe_ingredients=()=>new Promise(r=>finish=r);const pending=h.w.RA_RECIPE_BUILDER.open(h.state.tables.recipes[0]);await tick();h.w.RA_RECIPE_BUILDER.close();finish({data:[{ingredient:'STALE PRIVATE'}]});await pending;assert.equal(h.d.querySelector('.recipe-builder-modal'),null);assert(!h.d.body.textContent.includes('STALE PRIVATE'));});
 for(const kind of ['meal','workout'])test('beta member '+kind+' detail is usable, text-safe and cleared on reset',async t=>{const h=harness(t,['member/member-assigned-content.js']);h.event('ra:member-dashboard-loaded',{healthContext:{contactId:'contact-a',userId:'member-a'}});h.event('ra:member-assignment-open',{kind,id:'assigned-a'});await tick();assert.match(h.d.querySelector('dialog').textContent,kind==='meal'?/Mix carefully/:/Move safely/);assert(h.state.calls.some(c=>c.name==='get_my_assigned_'+kind));assert(!h.state.calls.some(c=>c.table));h.event('ra:member-access-reset');assert.equal(h.d.querySelector('dialog'),null);});

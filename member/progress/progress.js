@@ -1083,7 +1083,7 @@
     headingLevel = 2, usesPageHeader = false, loadPhotos, uploadPhoto, initialPhotoView = false,
     recordMeasurement, measurementSaved = false, submitCheckin, checkinSaved = false, loadPreviousCheckin,
     checkinDrafts = new Map(), initialTab = 0,
-    program = false, initialBowelView = false, openBowelLog, loadHeight, loadHistory, loadDetox, pending, isCurrent
+    program = false, initialBowelView = false, openBowelLog, loadHeight, loadHistory, loadDetox, pending, isCurrent, fitness
   } = {}) {
     const document = target.ownerDocument;
     const heading = `h${headingLevel}`;
@@ -1156,6 +1156,11 @@
           panel.replaceChildren(quickTrack(document), programWeek(document, habits, data?.nutrition, first, last), weightTrend);
         } else {
           panel.replaceChildren(weightTrend, habitCard(document, habits, cardHeadingTag, true));
+        }
+        if (fitness) {
+          const badges = element(document, 'div');
+          panel.append(badges);
+          void fitness.mountRanks(badges);
         }
         panel.append(whenReady('metrics', rows => metricGrid(document, rows, cardHeadingTag, false)));
         if (recordMeasurement) panel.append(measurementCard(document, (key, value) => recordMeasurement(key, value, 0), measurementSaved));
@@ -1380,6 +1385,7 @@
       if (!isCurrent()) return;
       render(root, { ...data }, {
         pending, isCurrent, loadHistory, loadPreviousCheckin, checkinDrafts,
+        fitness: window.RVAFitness?.create(client, isCurrent),
         loadDetox: async () => isCurrent() ? detoxWeek(client, data?.end_date ?? day) : null,
         headingLevel: usesPageHeader ? 1 : 2, usesPageHeader, measurementSaved, recordMeasurement, submitCheckin, checkinSaved, initialTab,
         initialPhotoView, program, initialBowelView, loadHeight,

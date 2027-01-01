@@ -1,0 +1,182 @@
+{
+  "environment": "Local PostgreSQL 17, synthetic identities, Chromium. No hosted access.",
+  "shots": [
+    "01-before",
+    "02-search",
+    "03-saved",
+    "04-builder",
+    "05-after",
+    "06-log",
+    "07-manual",
+    "08-progress",
+    "09-coach-saved",
+    "10-coach",
+    "11-silver"
+  ],
+  "calls": [
+    {
+      "role": "member",
+      "rpc": "member_paid_access_allowed"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_fitness_log"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_fitness_ranks"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_saved_exercises"
+    },
+    {
+      "role": "member",
+      "rpc": "save_my_exercise"
+    },
+    {
+      "role": "member",
+      "rpc": "record_my_fitness"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_fitness_log"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_fitness_ranks"
+    },
+    {
+      "role": "member",
+      "rpc": "record_my_fitness"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_fitness_log"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_fitness_ranks"
+    },
+    {
+      "role": "member",
+      "rpc": "record_my_fitness"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_fitness_log"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_fitness_ranks"
+    },
+    {
+      "role": "member",
+      "rpc": "member_paid_access_allowed"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_fitness_log"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_fitness_ranks"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_saved_exercises"
+    },
+    {
+      "role": "member",
+      "rpc": "save_my_exercise"
+    },
+    {
+      "role": "member",
+      "rpc": "member_paid_access_allowed"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_fitness_ranks"
+    },
+    {
+      "role": "coach",
+      "rpc": "get_my_saved_exercises"
+    },
+    {
+      "role": "coach",
+      "rpc": "save_my_exercise"
+    },
+    {
+      "role": "coach",
+      "rpc": "coach_get_fitness_log"
+    },
+    {
+      "role": "member",
+      "rpc": "member_paid_access_allowed"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_saved_exercises"
+    },
+    {
+      "role": "member",
+      "rpc": "record_my_fitness"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_fitness_log"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_fitness_ranks"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_saved_exercises"
+    },
+    {
+      "role": "member",
+      "rpc": "record_my_fitness"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_fitness_log"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_fitness_ranks"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_saved_exercises"
+    },
+    {
+      "role": "member",
+      "rpc": "record_my_fitness"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_fitness_log"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_fitness_ranks"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_saved_exercises"
+    },
+    {
+      "role": "member",
+      "rpc": "record_my_fitness"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_fitness_log"
+    },
+    {
+      "role": "member",
+      "rpc": "get_my_fitness_ranks"
+    }
+  ]
+}

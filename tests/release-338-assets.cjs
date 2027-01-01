@@ -33,7 +33,12 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(all.slice(-1), release.member_progress);
   assert.deepEqual(release.local_day, ['member/navigation/local-day.js', 'member/challenges/index.html']);
   for (const file of release.local_day) assert.ok(all.includes(file));
-  const paths = all.slice(0, -1).filter(file => !nutrition.includes(file) && !release.local_day.includes(file));
+  for (const file of release.fitness_journal) {
+    assert.ok(all.includes(file), file);
+    assert.ok(require('../config/public-files.json').includes(file), file);
+    assert.ok(fs.lstatSync(path.join(root, file)).isFile(), file);
+  }
+  const paths = all.slice(0, -1).filter(file => !release.fitness_journal.includes(file) && !nutrition.includes(file) && !release.local_day.includes(file));
   const head = '8359afb6a3518ff0c65d0e41e9eb84603cdeb4c4';
   const main = 'dfc919235522376805c90b6cbee633c2b5dfd308';
   // CI checks out full history. An exported tree can use the independent path digest.
@@ -116,7 +121,10 @@ test('Workouts replaces the four locked files together and staging includes the 
   const staging = require('../config/public-files.json');
   const locked = new Set(require('../config/release-338-inventory.json').map(([file]) => file));
   assert.deepEqual(release.member_workouts, expected);
-  assert.deepEqual(reviewedPaths().filter(file => file.startsWith('member/workouts/')), [...expected, ...release.workout_demos]);
+  assert.deepEqual(reviewedPaths().filter(file => file.startsWith('member/workouts/')), [
+    ...expected, 'member/workouts/fitness.js', 'member/workouts/fitness.css',
+    'member/workouts/journal.js', 'member/workouts/journal.css', ...release.workout_demos,
+  ]);
   assert.equal(release.workout_demos.length, 5);
   for (const file of release.workout_demos) {
     assert.ok(staging.includes(file));
@@ -133,7 +141,8 @@ test('Workouts replaces the four locked files together and staging includes the 
     for (const file of files) assert.ok(staging.includes(file), file);
     if (page === expected[0]) {
       assert.deepEqual(files.filter(file => file.startsWith('member/workouts/')), [
-        'member/workouts/client-workouts.css', 'member/workouts/client-workouts.js', 'member/workouts/route.js',
+        'member/workouts/client-workouts.css', 'member/workouts/fitness.css', 'member/workouts/journal.css',
+        'member/workouts/fitness.js', 'member/workouts/journal.js', 'member/workouts/client-workouts.js', 'member/workouts/route.js',
       ]);
     }
     window.close();
@@ -357,7 +366,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.match(output('portal/portal-coaching.css'), /#coaching-checkin-list/);
   assert.match(output('portal/index.html'), /portal\.js\?v=locked/);
   assert.match(output('portal/index.html'), /portal-community\.js\?v=wins-2"/);
-  assert.match(output('portal/index.html'), /portal-programs\.js\?v=343-articles-2-habit-quick-1-pricing"/);
+  assert.match(output('portal/index.html'), /portal-programs\.js\?v=343-articles-2-habit-quick-1-fitness-pricing"/);
   assert.match(output('portal/index.html'), /portal-programs\.css\?v=342-habit-quick-1"/);
   assert.match(output('portal/index.html'), /id="habit-assign-clients"/);
   assert.match(output('portal/portal-programs.js'), /habit-assign-search/);
@@ -368,6 +377,11 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     'member/detox/index.html', 'member/detox/checkin.js', 'member/detox/markers.js', 'member/detox/markers.css'
   ]) assert.equal(output(asset), read(asset), asset);
   assert.match(output('portal/portal-programs.js'), /\/member\/courses\/\?view=articles/);
+  for (const file of release.fitness_journal) assert.equal(output(file), read(file));
+  for (const marker of ['coach-exercises-toggle', 'client-fitness-log', 'portal-coach-fitness.js', 'exercise-picker.js',
+    'member/workouts/fitness.js', 'portal-content-composition.js?v=103']) {
+    assert.ok(output('portal/index.html').includes(marker), marker);
+  }
   for (const file of release.coaching_links) assert.equal(output(file), read(file));
   assert.match(output('portal/index.html'), /portal-people-directory\.js\?v=20261228-record"/);
   assert.match(output('portal/portal-people-directory.js'), /clientRecordUrl/);

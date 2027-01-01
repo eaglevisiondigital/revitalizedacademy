@@ -52,6 +52,7 @@
       return data;
     }
     window.RVAClientWorkouts.render(content, view, {
+      fitness: view.available === true ? window.RVAFitness?.create(client, isCurrent) : null,
       detail: id => assignmentRead('get_my_client_workout_detail', id),
       async complete(id) {
         if (await assignmentRead('complete_my_client_workout', id) !== true) {

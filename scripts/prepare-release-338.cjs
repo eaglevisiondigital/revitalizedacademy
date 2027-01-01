@@ -100,6 +100,15 @@ function reviewedPaths() {
     'member/workouts/index.html', 'member/workouts/route.js',
     'member/workouts/client-workouts.js', 'member/workouts/client-workouts.css',
   ]);
+  addReviewedFiles(release.fitness_journal, [
+    'js/exercise-picker.js',
+    'member/workouts/fitness.js',
+    'portal/portal-coach-fitness.js',
+    'member/workouts/fitness.css',
+    'member/workouts/journal.js',
+    'member/workouts/journal.css',
+    'portal/portal-content-composition.js',
+  ]);
   // The Progress module and coach scripts are already reviewed separately.
   const weekly = [
     'member/progress/index.html', 'member/progress/page.js',

@@ -152,3 +152,49 @@
 [data-diary-highlights] button { min-height:36px; }
 [data-diary-highlights] [data-highlight-reset] { margin:10px 6px 0 0; }
 [data-diary-highlights] p:empty { margin:0; }
+
+#client-fitness-log[hidden], #client-fitness-log [hidden] { display:none !important; }
+#client-fitness-log .contact-section-heading, #client-fitness-log .fitness-pages {
+  display:flex; gap:.6rem; flex-wrap:wrap; align-items:center; margin-bottom:0;
+}
+#client-fitness-log button { min-height:40px; }
+#client-fitness-panel { margin-top:1rem; overflow-wrap:anywhere; }
+#client-fitness-panel :is(ol,ul) { list-style:none; padding:0; margin:0; }
+#client-fitness-panel ol > li {
+  margin-top:.75rem; padding:.85rem; background:#f8fbf9; border:1px solid #dce7e0; border-radius:12px;
+}
+#client-fitness-panel ol > li > div {
+  display:flex; flex-wrap:wrap; gap:.25rem 1rem; align-items:baseline;
+  color:#42604f; font-size:.8rem;
+}
+#client-fitness-panel strong { color:#214b39; margin-left:auto; }
+#client-fitness-panel h4 { color:#214b39; margin:.25rem 0 0; font-size:1rem; }
+#client-fitness-panel ul li {
+  margin-top:.5rem; padding-top:.5rem; border-top:1px solid #dce7e0;
+  font-size:.875rem; font-variant-numeric:tabular-nums;
+}
+
+#coach-exercises-toggle[hidden], #coach-exercise-library[hidden], #coach-exercise-library [hidden] { display:none !important; }
+#coach-exercise-library {
+  padding:1rem; margin:1rem 0; background:#f8fbf9; color:#214b39; border:1px solid #dce7e0; border-radius:12px;
+  overflow-wrap:anywhere; font-size:.9rem;
+}
+#coach-exercise-library p { margin:.6rem 0; }
+#coach-exercise-library p:empty, #coach-exercise-library ul:empty { display:none; }
+#coach-exercise-library :is(form, .coach-exercise-actions) {
+  display:flex; align-items:end; gap:.65rem; flex-wrap:wrap; margin-top:.85rem;
+}
+#coach-exercise-library label { display:grid; gap:.35rem; flex:1 1 12rem; min-width:0; }
+#coach-exercise-library :is(select, input) {
+  width:100%; min-width:0; min-height:42px; padding:.5rem; border:1px solid #bfcec5;
+  background:#fff; color:inherit; border-radius:8px; font:inherit;
+}
+#coach-exercise-library button[aria-pressed="true"] { color:white; background:#154734; }
+#coach-exercise-library button:disabled { opacity:.7; cursor:default; }
+#coach-exercise-library ul { padding:0; margin:.75rem 0; list-style:none; }
+#coach-exercise-library li {
+  display:flex; justify-content:space-between; flex-wrap:wrap; gap:1rem; align-items:center;
+  padding:.65rem 0; border-top:1px solid #dce7e0;
+}
+#coach-exercise-library li div { flex:1 1 7rem; min-width:0; }
+#coach-exercise-library li span { display:block; color:#486256; font-size:.83rem; }
