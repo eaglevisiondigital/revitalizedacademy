@@ -120,6 +120,7 @@
     "portal/portal-challenges.js",
     "portal/portal-shell.js"
   ],
+  "contact_history": ["portal/portal-messaging.js"],
   "review_338": [
     "assets/fonts/noto-sans/noto-sans-cyrillic-ext-wght-normal.woff2",
     "assets/fonts/noto-sans/noto-sans-cyrillic-wght-normal.woff2",
