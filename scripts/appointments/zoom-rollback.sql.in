@@ -45,8 +45,15 @@ declare
     ) from state
   $snapshot$;
 begin
-  if not (current_database() ~ '^rva_gate_[0-9]+_[0-9]+$'
-          and inet_server_addr() is not distinct from inet '127.0.0.1') then
+  -- The test client checks loopback. In CI PostgreSQL sees the service
+  -- container's own address, so require the exact transaction-local fixture
+  -- name instead. A database with a ledger always takes the hosted checks.
+  if to_regclass('supabase_migrations.schema_migrations') is null then
+    if current_database() !~ '^rva_gate_[0-9]+_[0-9]+$'
+       or current_setting('rva.zoom_fixture_database', true) is distinct from current_database() then
+      raise exception 'Expected RVA TEST migration ledger or marked disposable fixture';
+    end if;
+  else
     if not exists (select from supabase_migrations.schema_migrations
                    where version='20261229133157' and name='test_calendar_changes_compat')
        or not exists (select from supabase_migrations.schema_migrations

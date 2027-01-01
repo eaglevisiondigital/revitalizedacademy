@@ -59,11 +59,19 @@ test('rollback restores blank links, versions, confirmations, delivery jobs, tas
       select ${cols},'consultation','team_calendar' from public.client_access where user_id=$7 returning id`,args)).id;
   }
   try {
+    assert.equal(db.connection.stream.remoteAddress, '127.0.0.1');
     for (const file of ['team-calendar-fixture.sql','calendar-changes-fixture.sql']) {
       await query(readFileSync(join(__dirname,file),'utf8'));
     }
     const empty=await preview();
     assert.equal(empty.eligible,0);
+    // A missing ledger alone must never authorize a rehearsal. Bind the
+    // exception to this database and the fixture's rollback-only transaction.
+    await query('savepoint unmarked');
+    await assert.rejects(rehearse(empty.plan), /Expected RVA TEST migration ledger/);
+    await query('rollback to unmarked');
+    await query('release unmarked');
+    await query("select set_config('rva.zoom_fixture_database', $1, true)", [PGDATABASE]);
     assert.equal((await rehearse(empty.plan)).matched_saved_room,0);
     await query(`insert into public.staff_zoom_links(user_id,scope,label,location_url)
       values ($1,'coach','Synthetic coach',$2),($3,'group','Synthetic group',$4)`,[coach,room,owner,custom]);
