@@ -8,9 +8,9 @@ const read = file => fs.readFileSync(path.join(__dirname,'../member',file),'utf8
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const today = '2024-03-11';
 
-async function fixture(t, {intercept, past = [], diary = [], entries = []} = {}) {
+async function fixture(t, {intercept, past = [], diary = [], entries = [], hash = ''} = {}) {
   const w = new JSDOM(read('detox/index.html'),{
-    url:'https://test.invalid/member/detox/?date=' + today, runScripts:'outside-only',
+    url:'https://test.invalid/member/detox/?date=' + today + hash, runScripts:'outside-only',
   }).window;
   t.after(() => w.close());
   const calls = [], items = [...entries];
@@ -24,7 +24,6 @@ async function fixture(t, {intercept, past = [], diary = [], entries = []} = {})
       if (response) return response;
       switch (name) {
         case 'get_my_client_nutrition_contact': return {data:'synthetic'};
-        case 'member_health_questions': return {data:{answers:{health93:'2',health98:'5',lead2:'hidden'},roadmap:{urinary_symptoms:['None of these']}}};
         case 'get_my_detox_markers': {
           const selected = items.filter(row => row.day === args.p_date);
           const counts = past.filter(row => row.log_date <= args.p_date);
@@ -70,7 +69,7 @@ async function fixture(t, {intercept, past = [], diary = [], entries = []} = {})
   return {w,doc,calls,items,auth,get,range,signout:() => auth('SIGNED_OUT')};
 }
 
-test('Markers save both types, preserve notes as text, show related intake only, count and delete',async t => {
+test('Markers save both types, preserve notes as text, count and delete',async t => {
   const {get,w,calls,signout,doc,items} = await fixture(t,{diary:[{date:today,totals:{water_g:0,fiber_g:11}}]});
   const form = get('entry');
   const fields = form.elements;
@@ -108,9 +107,6 @@ test('Markers save both types, preserve notes as text, show related intake only,
   const writes = calls.filter(x=>x.name === 'save_my_detox_marker');
   assert.deepEqual(writes.map(x=>[x.args.p_date,x.args.p_kind,x.args.p_bristol_type,x.args.p_color]),
     [[today,'bowel',4,null],[today,'urine',null,3]]);
-  assert.match(get('intake').textContent,/Bowel movements per day2/);
-  assert.match(get('intake').textContent,/Urinations per day5/);
-  assert.doesNotMatch(get('intake').textContent,/hidden/);
   assert.match(get('meals').textContent,/0 mL water · 11 g fiber/);
   w.confirm = () => false;
   get('list').querySelector('button').click();
@@ -396,18 +392,27 @@ test('Changing date or range clears stale nutrition and markers, even after late
   assert.ok(get('diary').href.endsWith('?date=2024-03-09'));
 });
 
-test('Only absent profile functions fall back. Access failures do not reveal prior or partial records', async t => {
-  const backup = await fixture(t, {intercept:name => {
-    if (name === 'member_health_questions') return {error:{code:'PGRST202'}};
-    if (name === 'review_member_profile') return {data:{carried:{health93:'Carried answer'}}};
-  }});
-  assert.match(backup.get('intake').textContent,/Carried answer/);
+test('Detox ignores old intake links and reads only markers, nutrition and membership', async t => {
+  for (const hash of ['', '#my-intake', '#check-in', '#frequency']) {
+    const {doc,get,calls} = await fixture(t, {hash});
+    assert.equal(doc.querySelector('#my-intake,[data-marker="intake"],a[href*="intake"]'), null);
+    assert.doesNotMatch(doc.body.textContent, /intake questionnaire|review intake|roadmap ·/i);
+    assert.equal(get('assessment').hidden, false);
+    assert.equal(get('result').querySelector('h2').textContent, 'Drainage Markers Assessment');
+    assert.equal(get('add').hidden, false);
+    assert.equal(get('frequency').hidden, false);
+    if (hash === '#check-in' || hash === '#frequency') assert.equal(doc.activeElement.id, hash.slice(1));
+    const reads = ['get_my_client_nutrition_contact','get_my_detox_markers','get_my_client_nutrition'];
+    if (hash === '#frequency') reads.push('get_my_detox_nutrition');
+    assert.deepEqual(calls.map(call => call.name).sort(), reads.sort());
+  }
+});
+
+test('Invalid marker responses do not reveal partial records or fetch the profile', async t => {
   const denied = await fixture(t,{intercept:name => {
-    if (name === 'member_health_questions') return {error:{code:'42501'}};
     if (name === 'get_my_detox_markers') return {data:{date:today,items:[{kind:'urine',note:'hidden'}],counts:[]}};
   }});
-  assert.equal(denied.calls.some(call => call.name === 'review_member_profile'),false);
-  assert.match(denied.get('intake').textContent,/could not be loaded/);
+  assert.deepEqual(denied.calls.map(call => call.name), ['get_my_client_nutrition_contact','get_my_detox_markers']);
   assert.equal(denied.get('add').hidden,true);
   assert.equal(denied.get('frequency').hidden,true);
   assert.equal(denied.get('list').textContent,'');
@@ -426,7 +431,7 @@ test('Losing account scope erases sensitive content before pending requests reso
   finish({data:[{date:'2024-03-09',totals:{water_g:1234}}]});
   await tick();
   assert.equal(doc.querySelector('#nutrition-feature').childElementCount,0);
-  assert.doesNotMatch(doc.body.textContent,/Private note|1,234|Urinary symptoms/);
+  assert.doesNotMatch(doc.body.textContent,/Private note|1,234/);
 });
 
 test('Daily buttons open one entry with centered ease, all five colors, and four urine options',async t => {
@@ -451,7 +456,6 @@ test('Daily buttons open one entry with centered ease, all five colors, and four
 test('Supplements use the selected date, ignore late responses and meals, and clear on logout',async t => {
   let finish;
   const {get,doc,w,calls,range,signout} = await fixture(t,{intercept:(name,args) => {
-    if (name === 'member_health_questions') return {data:{answers:{health67:'Herbs',health109:'Prior note',health118:'Other'}}};
     if (name !== 'get_my_client_nutrition') return;
     if (args.p_log_date === today) return new Promise(resolve=>{finish = resolve;});
     return {data:{day:{date:args.p_log_date,totals:{},items:[
@@ -459,8 +463,6 @@ test('Supplements use the selected date, ignore late responses and meals, and cl
       {label:'Lunch item',meal_slot:'lunch'},
     ]}}};
   }});
-  assert.match(get('intake').textContent,/Herbs.*Prior note/);
-  assert.doesNotMatch(get('intake').textContent,/Other/);
   await range('Weekly');
   const picker = doc.querySelector('input[name=day]');
   picker.value = '2024-03-09';
@@ -474,5 +476,5 @@ test('Supplements use the selected date, ignore late responses and meals, and cl
   assert.equal(get('supplement-list').textContent,'<b>Example</b>1 × 5 g');
   assert.equal(get('supplement-list').querySelector('b'),null);
   signout();
-  assert.doesNotMatch(doc.body.textContent,/Example|Prior note/);
+  assert.doesNotMatch(doc.body.textContent,/Example/);
 });

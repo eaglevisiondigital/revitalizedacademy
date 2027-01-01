@@ -65,7 +65,7 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js', 'member/password-reset.html']);
   assert.deepEqual(release.homepage_hero, ['index.html', 'css/hero54.css', 'css/header-glass.css', 'js/app.js']);
   for (const file of release.homepage_hero) assert.ok(paths.includes(file), file);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 2 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 5 + 2 + 1 + 4 + 1);
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 2 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 5 + 2 + 1 + 4 + 1 + 1);
   for (const file of release.foundations_pricing) {
     assert.ok(require('../config/public-files.json').includes(file), file);
     assert.ok(paths.includes(file), file);
@@ -149,9 +149,10 @@ test('Workouts replaces the four locked files together and staging includes the 
   }
 });
 
-test('the weekly check-in ships the entire Progress page and coach review', () => {
+test('Biometrics, My Program progress and weekly coach review ship together', () => {
   const paths = new Set(reviewedPaths());
   for (const file of [
+    'member/app/index.html', 'member/navigation/member-dock.js', 'member/progress/biometrics.css',
     'member/progress/index.html', 'member/progress/page.js', 'member/progress/progress.js',
     'member/progress/weekly-checkin.css', 'portal/index.html', 'portal/portal-coaching.js', 'portal/portal-coaching.css',
   ]) assert.ok(paths.has(file), file);
@@ -354,9 +355,14 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   for (const page of ['enrollment-thank-you.html', 'member/app/index.html', 'member/roadmap/index.html']) {
     assert.match(output(page), /src="\/member\/app\/pending-agreement\.js"/);
   }
+  assert.ok(output('member/detox/index.html').includes('/member/detox/markers.js?v=5'));
   assert.match(output('member/progress/index.html'), /weekly-checkin\.css\?v=20261228/);
-  assert.match(output('member/progress/index.html'), /bowel-logging\.js\?v=20261221[\s\S]+progress\.js\?v=weekly-20261228/);
-  assert.match(output('member/progress/index.html'), /page\.js\?v=history-20261222/);
+  assert.match(output('member/progress/index.html'), /bowel-logging\.js\?v=20261221[\s\S]+progress\.js\?v=biometrics-20270101/);
+  for (const asset of ['app/member-intake.js', 'progress/biometrics.css', 'progress/page.js', 'progress/progress.js', 'navigation/member-dock.js']) {
+    assert.ok(output('member/progress/index.html').includes('/member/' + asset + '?v=biometrics-20270101'), asset);
+    assert.equal(output('member/' + asset), read('member/' + asset), asset);
+  }
+  assert.match(output('member/app/index.html'), /href="\/member\/progress\/">Biometrics<\/a>/);
   assert.match(output('portal/index.html'), /href="portal-coaching\.css\?v=weekly-20261217"/);
   assert.match(output('portal/index.html'), /src="portal-coaching\.js\?v=weekly-20261228"/);
   assert.match(output('portal/index.html'), /src="portal-executive\.js\?v=167-weekly-20261228"/);

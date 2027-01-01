@@ -28,6 +28,9 @@ async function openProgress(t, query, paid = true, intercept = () => undefined, 
       onAuthStateChange(callback) { authChange = callback; },
     },
     from(view) {
+      if (view === 'progress_metric_catalog') {
+        return {select() {return this;},eq() {return this;},order() {return options.manual ?? {data:null};}};
+      }
       const request = {view, filters:{}, order:[]};
       options.reads?.push(request);
       return {
@@ -43,6 +46,7 @@ async function openProgress(t, query, paid = true, intercept = () => undefined, 
       calls.push([name, args]);
       const response = intercept(name, args);
       if (response) return response;
+      if (name === 'get_my_health_metric_configuration') return {error:{code:'PGRST202'}};
       if (name === 'get_my_bowel_day') return {data:{items:[], count_7:0, count_30:0}};
       if (name === 'member_paid_access_allowed') return {data:paid};
       if (name === 'get_my_client_progress') return {data:{
@@ -55,6 +59,7 @@ async function openProgress(t, query, paid = true, intercept = () => undefined, 
   })};
   run('navigation/member-dock');
   if (find('script[src^="/member/nutrition/bowel-logging.js"]')) run('nutrition/bowel-logging');
+  run('app/member-intake');
   run('progress/progress');
   run('progress/page');
   await settle();
@@ -83,12 +88,13 @@ test('Progress loads the period alongside contact lookup after paid access. Slow
     assert.equal(filters.contact_id, 'member');
     assert.ok(['energy','cognitive_clarity','stress','sleep_hours','mood','body_fat'].every(key => filters.metric_key.includes(key)));
   }
-  assert.equal(find('.rva-progress-habits strong').textContent, '75%');
+  assert.equal(find('.rva-progress-habits'), null);
+  assert.ok(find('.rva-bio-score'));
   assert.equal(find('.rva-progress-metrics'), null);
   find('[role=tab]:nth-child(2)').click();
   const input = find('.rva-progress-measurement input');
   input.value = '161';
-  metrics.resolve({data:[{metric_key:'energy', value_numeric:7, unit:'1-10', recorded_at:'2026-12-17T12:00:00Z'}]});
+  metrics.resolve({data:[{contact_id:'member', metric_key:'energy', value_numeric:7, unit:'1-10', recorded_at:'2026-12-17T12:00:00Z'}]});
   await settle();
   assert.equal(find('.rva-progress-metric strong').textContent, '7/10');
   assert.equal(find('.rva-progress-measurement input'), input);
@@ -107,13 +113,15 @@ test('Weight and habit history reach older entries outside the chart window, inc
     {contact_id:'member', checkin_date:'2026-12-21', value:1, client_habits:{title:'Read <img>', unit:null}},
     {contact_id:'member', checkin_date:'2025-10-10', value:20, client_habits:{title:'Walk', unit:'minutes'}},
   ];
-  const {find} = await openProgress(t, '?section=program', true, undefined, {history(request, first, last) {
+  const options = {history(request, first, last) {
     requests.push({request, first, last});
     return {data:(request.view === 'my_health_metric_timeline' ? weights : habits).slice(first, last+1)};
-  }});
+  }};
+  const {find} = await openProgress(t, '', true, undefined, options);
+  const program = await openProgress(t, '?section=program', true, undefined, options);
   assert.equal(requests.length, 0);
   const weight = find('.rva-progress-weight details');
-  const habit = find('.rva-progress-habits details');
+  const habit = program.find('.rva-progress-habits details');
   await expand(weight);
   const rows = weight.querySelector('tbody').rows;
   assert.equal(rows.length, 25);
@@ -138,7 +146,8 @@ test('Weight and habit history reach older entries outside the chart window, inc
   ]);
   find('[role=tab]:nth-child(2)').click();
   assert.equal(find('.rva-progress-weight summary').textContent, 'Weight history');
-  assert.match(find('.rva-progress-habits').textContent, /Habit history/);
+  program.find('[role=tab]:nth-child(2)').click();
+  assert.match(program.find('.rva-progress-habits').textContent, /Habit history/);
 });
 
 test('History distinguishes empty data from a failed read, refuses another member and drops a late response', async t => {
@@ -157,26 +166,29 @@ test('History distinguishes empty data from a failed read, refuses another membe
   retry.click();
   await settle();
   assert.match(weight.textContent, /No weights recorded yet/);
-  const habit = find('.rva-progress-habits details');
-  await expand(habit);
   signOut();
+  const program = await openProgress(t, '?section=program', true, undefined, {history:() => results.shift()});
+  const habit = program.find('.rva-progress-habits details');
+  await expand(habit);
+  program.signOut();
   late.resolve({data:[{contact_id:'member', checkin_date:'2026-11-29', value:5, client_habits:{title:'Walk'}}]});
   await settle();
   assert.equal(habit.querySelector('tbody tr'), null);
   assert.equal(find('#progress-workspace').childElementCount, 0);
 });
 
-test('My Program opens four tracking tools and summarizes seven days without changing Dashboard Progress', async t => {
+test('My Program opens four tracking tools and summarizes seven days separately from dashboard Biometrics', async t => {
   const {find, calls, signOut} = await openProgress(t, '?section=program');
   assert.equal(calls.find(([name]) => name === 'get_my_client_progress')[1].p_days, 7);
   assert.deepEqual([...find('.rva-quick-track').querySelectorAll('a')].map(a => [a.textContent, a.pathname + a.search]), [
     ['Water', '/member/nutrition/?action=water'], ['Meal', '/member/nutrition/?action=meal'],
-    ['Workout', '/member/workouts/?action=start'], ['Bowel movement', '/member/progress/?section=program&action=bowel'],
+    ['Workout', '/member/workouts/?action=start'], ['Bowel movement', '/member/detox/'],
   ]);
   assert.equal(find('.rva-program-week .rva-progress-habits strong').textContent, '75%');
   assert.match(find('.rva-program-week .rva-progress-habits').textContent, /1 of 2 scheduled days/);
   assert.equal(find('.rva-program-week .rva-progress-nutrition strong').textContent, '40%');
-  assert.equal(find('.rva-progress-measurement details').open, false);
+  assert.equal(find('.rva-progress-weekly details').open, false);
+  assert.equal(find('.bio-content, .rva-progress-weight, .rva-bio-score'), null);
   signOut();
   assert.equal(find('.rva-quick-track, .rva-program-week'), null);
   const dashboard = await openProgress(t, '');
@@ -204,7 +216,7 @@ test('A local midnight keeps the drawer and the selected Progress range', async 
   }
 });
 
-test('Quick track and the previous daily link open the member log without saving, after the paid access check', async t => {
+test('Saved bowel and daily links still open the member log without saving, after the paid access check', async t => {
   for (const action of ['bowel', 'daily']) {
     const query = '?section=program&action=' + action;
     const denied = await openProgress(t, query, false);
@@ -387,12 +399,14 @@ test('Metrics requests only my Detox history on selection and links the seven-da
   await settle();
   assert.deepEqual(reads().map(([,args]) => ({...args})), [{p_date:'2026-12-21'}]);
   const card = find('.rva-progress-detox');
-  assert.ok(card.previousElementSibling.classList.contains('rva-progress-nutrition'));
+  assert.equal(find('.rva-progress-nutrition'), null);
   assert.match(card.querySelector('[role=status]').textContent, /Last 7 days.*Dec 15.*21/);
   assert.deepEqual([...card.querySelectorAll('dt,dd')].map(node => node.textContent),
     ['Bowel movements logged','3','Urinations logged','6']);
   assert.equal(card.querySelector('a').getAttribute('href'), '/member/detox/?date=2026-12-21#frequency');
   assert.equal(card.querySelector('a').textContent, 'View Detox frequency graphs');
+  assert.equal(card.querySelector('a:last-child').textContent, 'Bowel movement');
+  assert.equal(card.querySelector('a:last-child').getAttribute('href'), '/member/detox/');
   assert.doesNotMatch(card.outerHTML, /private|input|textarea/);
   counts.length = 0;
   find('[role=tab]:first-child').click();
@@ -417,7 +431,7 @@ test('Denied and invalid marker reads leave other Metrics available without disp
     await settle();
     assert.match(find('.rva-progress-detox').textContent, /unavailable/);
     assert.equal(find('.rva-progress-detox dl'), null);
-    assert.equal(find('.rva-progress-nutrition strong').textContent, '40%');
+    assert.ok(find('.rva-progress-metrics'));
     find('[role=tab]:first-child').click();
   }
 });
@@ -440,7 +454,7 @@ test('Late Detox reads never populate a previous tab or a signed-out workspace',
 });
 
 test('Only Metrics requests optional intake height, once per Progress mount', async t => {
-  const {find, calls} = await openProgress(t, '?section=program', true, name => {
+  const {find, calls} = await openProgress(t, '', true, name => {
     if (name === 'get_my_intake_body_measurements') return {data:{height_cm:172}};
   });
   const reads = () => calls.filter(([name]) => name === 'get_my_intake_body_measurements').length;
@@ -466,8 +480,15 @@ test('An absent intake module leaves Metrics usable and the direct bowel route m
   assert.ok(find('[data-bowel=details]'));
   find('[role=tab]:nth-child(2)').click();
   await settle();
-  assert.ok(find('.rva-progress-measurement'));
-  assert.doesNotMatch(find('.rva-progress-panel').textContent, /Height/);
+  assert.equal(find('.bio-content'), null);
+  assert(!calls.some(([name]) => name === 'get_my_intake_body_measurements'));
+  const bio = await openProgress(t, '', true, name => {
+    if (name === 'get_my_intake_body_measurements') return {status:404,error:{code:'PGRST202'}};
+  });
+  bio.find('[role=tab]:nth-child(2)').click();
+  await settle();
+  assert.ok(bio.find('.bio-content .rva-progress-measurement'));
+  assert.match(bio.find('.bio-intake').textContent, /HeightUnavailable/);
 });
 
 test('Late intake height cannot populate a previous tab or a signed-out workspace', async t => {
@@ -478,7 +499,7 @@ test('Late intake height cannot populate a previous tab or a signed-out workspac
     });
     find('[role=tab]:nth-child(2)').click();
     await settle();
-    const grid = find('.rva-progress-habits').parentElement;
+    const grid = find('.bio-intake');
     if (leave === 'tab') find('[role=tab]:last-child').click();
     else signOut();
     finish({data:{height_cm:172}});
@@ -497,7 +518,8 @@ test('Other measurements keep their numeric form and earlier Bristol readings st
   });
   find('[role=tab]:nth-child(2)').click();
   assert.match(find('.rva-progress-reading-list').textContent, /Bristol.*Type 3/);
-  assert.equal(find('option[value="bristol_stool_type"]'), null);
+  assert.equal(find('.rva-progress-measurement option[value="bristol_stool_type"]'), null);
+  assert.ok(find('.bio-trends option[value="bristol_stool_type"]'));
   find('.rva-progress-measurement summary').click();
   const select = find('.rva-progress-measurement select');
   select.value = 'waist';
@@ -518,7 +540,7 @@ test('Progress reserves 100% for all scheduled check-ins and meals, including gr
   for (const [completed, rate] of [[199,99],[200,100],[125,63],[0,0]]) {
     w.RVAClientProgress.render(find('main'), {
       habits:[{date:'2026-12-14', completed, total:200}], nutrition:{completed, planned:200}
-    });
+    }, {program:true});
     assert.equal(find('.rva-progress-habits strong').textContent,rate+'%');
     assert.equal(find('.rva-progress-habit-bar').position,completed/200);
     find('[role=tab]:nth-child(2)').click();
@@ -535,11 +557,11 @@ test('Missing or invalid habit counts cannot turn a partial history into perfect
   const valid = {date:'2026-12-14',completed:1,total:1};
   for (const habits of [null, [valid, {date:'2026-12-15',completed:null,total:2}],
     [valid,{date:'2026-12-15',completed:1,total:0}]]) {
-    w.RVAClientProgress.render(find('main'), {habits});
+    w.RVAClientProgress.render(find('main'), {habits}, {program:true});
     assert.match(find('.rva-progress-habits').textContent,/unavailable/);
     assert.equal(find('.rva-progress-habit-bar'), null);
   }
-  w.RVAClientProgress.render(find('main'), {habits:[{...valid,total:0,completed:0}]});
+  w.RVAClientProgress.render(find('main'), {habits:[{...valid,total:0,completed:0}]}, {program:true});
   assert.match(find('.rva-progress-habits').textContent,/No habit check-ins/);
 });
 
@@ -591,4 +613,115 @@ test('Habit Tracker meter uses exact check-in counts', async t => {
   await settle();
   assert.equal(find('#habit-completion-label').textContent,'199 of 200 complete');
   assert.equal(find('#habit-completion-progress').position,199/200);
+});
+
+test('Biometrics keeps a genuine zero, labels the released baseline and never substitutes a weekly rating', async t => {
+  const {find, calls} = await openProgress(t,'',true,name=>{
+    if (name === 'get_my_client_dashboard') return {data:{health_score:0}};
+    if (name === 'member_health_questions') return {error:{code:'PGRST202'}};
+    if (name === 'review_member_profile') return {data:{starting_score:72, score_source:'coach'}};
+  });
+  assert.equal(find('h1').textContent,'Biometrics');
+  assert.equal(find('.bio-score-number').textContent,'0 / 100');
+  assert.match(find('.bio-baseline').textContent,/Starting score72Coach/);
+  assert.equal(find('.bio-link').pathname,'/member/intake/');
+  assert.equal(calls.filter(([name])=> name==='review_member_profile').length,1);
+  const denied = await openProgress(t,'',true,name=>{
+    if (name === 'member_health_questions') return {error:{code:'42501'}};
+    if (name === 'get_my_client_dashboard') return {data:{health_score:110}};
+    if (name === 'get_my_health_metric_configuration') return {error:{code:'42501'}};
+  });
+  assert.equal(denied.find('.bio-score-number,.bio-content'),null);
+  assert.equal(denied.calls.some(([name])=>name==='review_member_profile'),false);
+  assert.match(denied.find('#progress-workspace').textContent,/Measurement settings are unavailable/);
+  const locked = await openProgress(t,'',false);
+  assert.deepEqual(locked.calls.map(([name])=>name),['member_paid_access_allowed']);
+  assert.equal(locked.find('#progress-workspace').hidden, true);
+});
+
+test('History excludes mismatched units from the graph and discards late or foreign score rows', async t => {
+  const pending = Promise.withResolvers();
+  const rows = [160,72,158].map((value_numeric,i)=>({
+    recorded_at:'2026-12-1'+(9-i)+'T13:20:00Z', value_numeric, unit:i===1?'kg':'lb',
+    metric_key:'weight',contact_id:'member',origin:'manual'
+  }));
+  const {find, w, signOut} = await openProgress(t,'',true,undefined,{history(request) {
+    assert.equal(request.filters.contact_id, 'member');
+    if (request.view==='wellness_score_snapshots') {
+      assert.equal(request.filters.score_type,'revitalized_health_score');
+      return pending.promise;
+    }
+    assert.deepEqual([...request.filters.metric_key],['weight']);
+    return {data:rows};
+  }});
+  find('[role=tab]:nth-child(2)').click();
+  const picker = find('.bio-trends select');
+  picker.value = 'weight';
+  picker.dispatchEvent(new w.Event('change'));
+  await settle();
+  assert.equal(find('.bio-trends tbody').rows.length,3);
+  assert.equal(w.document.querySelectorAll('.bio-trends .rva-progress-point').length,2);
+  assert.match(find('.bio-trends table').textContent,/72 kg/);
+  find('[role=tab]:first-child').click();
+  await expand(find('.rva-bio-score details'));
+  const privateTable = find('.rva-bio-score tbody');
+  signOut();
+  pending.resolve({data:[{contact_id:'member',score_type:'revitalized_health_score',score:84,calculated_at:rows[0].recorded_at}]});
+  await settle();
+  assert.equal(privateTable.rows.length,0);
+  const foreign = await openProgress(t,'',true,undefined,{history:()=>({data:[
+    {contact_id:'elsewhere',score_type:'revitalized_health_score',score:84,calculated_at:rows[0].recorded_at}
+  ]})});
+  await expand(foreign.find('.rva-bio-score details'));
+  assert.equal(foreign.find('.rva-bio-score tbody').rows.length,0);
+  assert.match(foreign.find('.rva-bio-score').textContent,/Couldn’t load/);
+});
+
+test('Effective visibility, recording permissions and connected sources apply to cards and history', async t => {
+  const settings = [
+    {metric_key:'energy_level',tracking_mode:'hidden',source_preference:'manual',allow_manual:true},
+    {metric_key:'steps',label:'Steps',tracking_mode:'highlighted',source_preference:'connected',allow_manual:false,display_order:0},
+    {metric_key:'mood_score',label:'Mood',tracking_mode:'available',source_preference:'manual',allow_manual:true}
+  ];
+  const measurements = ['manual','wearable'].map((origin,i)=>({
+    metric_key:'steps',recorded_at:'2026-12-1'+(9-i)+'T14:00:00Z',unit:'steps',contact_id:'member',value_numeric:i?6012:8000,origin
+  }));
+  const {find,w}=await openProgress(t,'',true,name=>name==='get_my_health_metric_configuration'?{data:settings}:undefined,{
+    metrics:{data:measurements},
+    manual:{data:['energy','mood','steps'].map(metric_key=>({metric_key,value_type:'number',unit:'1-10',minimum_value:1,maximum_value:10}))}
+  });
+  assert.match(find('.rva-progress-metric').textContent,/Steps6,?012 steps/);
+  assert.deepEqual([...find('.bio-content select').options].map(o=>o.value),['mood']);
+  find('[role=tab]:nth-child(2)').click();
+  assert.equal(w.document.querySelector('option[value=energy]'),null);
+  assert.ok(find('.bio-trends option[value=steps]'));
+  assert.doesNotMatch(find('.bio-content').textContent,/8,?000/);
+});
+
+test('Biometrics verifies profile saves and guards blood pressure, duplicate submissions and lost responses', async t=>{
+  const write = Promise.withResolvers();
+  const {find,calls}=await openProgress(t,'',true,name=>{
+    if (name==='get_my_biometrics_vitals') return {data:{systolic:120,diastolic:80,resting_pulse:61}};
+    if (name==='save_my_member_intake_vitals') return write.promise;
+  });
+  find('[role=tab]:nth-child(2)').click();
+  await settle();
+  const form = find('.bio-intake input[name=systolic]').form;
+  form.closest('details').open = true;
+  form.elements.systolic.value = '60';
+  form.elements.diastolic.value = '80';
+  const saves = () => calls.filter(([name])=>name==='save_my_member_intake_vitals');
+  form.requestSubmit();
+  assert.equal(saves().length,0);
+  form.elements.systolic.value = '119';
+  form.requestSubmit();
+  form.requestSubmit();
+  assert.equal(saves().length,1);
+  assert.equal(saves()[0][1].p_systolic,119);
+  assert.match(saves()[0][1].p_submission_id,/^[0-9a-f-]{36}$/);
+  write.resolve({data:true});
+  await settle();
+  assert.match(form.closest('section').textContent,/Save unconfirmed/);
+  assert.equal(form.querySelector('button').disabled,true);
+  assert.match(form.closest('section').textContent,/120\/80 mmHg/);
 });

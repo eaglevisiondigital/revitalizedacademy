@@ -64,7 +64,8 @@ function publicFiles(memberOnly) {
     'member/navigation/member-dock.css', 'member/navigation/member-dock.js', 'member/navigation/local-day.js', 'member/profile-photo/profile-photo.js',
     'member/profile-preferences.js', 'member/app/index.html', 'member/progress/index.html', 'member/progress/page.js', 'member/progress/page.css',
     'member/workouts/fitness.js', 'member/workouts/fitness.css',
-    'member/nutrition/bowel-logging.js', 'member/progress/progress.js', 'member/progress/progress.css', 'member/progress/weekly-checkin.css'
+    'member/nutrition/bowel-logging.js', 'member/progress/progress.js', 'member/progress/progress.css',
+    'member/progress/weekly-checkin.css', 'member/progress/biometrics.css'
   ]) files.add(file);
   for (const name of fs.readdirSync(path.join(root, 'member/app'))) {
     if (/^[\w-]+\.(css|js)$/.test(name)) files.add('member/app/' + name);
@@ -140,7 +141,7 @@ function build({ commit, publishableKey, origin, immutable }, out) {
 </head><body><main><h1>${title}</h1>
 <a href="/member/">Member sign-in</a><a href="/member/app/">Member Home</a>
 ${memberOnly ? '<a href="/member/progress/?section=program">My Program progress</a>'
-    : '<a href="/member/roadmap/">Vitality Roadmap</a><a href="/member/progress/">Progress and weekly check-in</a><a href="/portal/">Coach portal</a>'}
+    : '<a href="/member/roadmap/">Vitality Roadmap</a><a href="/member/progress/">Biometrics</a><a href="/member/progress/?section=program">My Program progress</a><a href="/portal/">Coach portal</a>'}
 </main></body></html>\n`, files));
   write('_headers', `/*\n  Content-Security-Policy: ${policy}; frame-ancestors 'none'\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Cache-Control: no-store\n`);
   const receipt = { commit, projectRef };

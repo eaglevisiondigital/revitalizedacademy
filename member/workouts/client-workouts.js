@@ -600,7 +600,7 @@
                 returnToPlan.focus();
               }
               const progress = node('a', 'client-workouts-link', 'View Progress');
-              progress.href = '/member/progress/';
+              progress.href = '/member/progress/?section=program';
               body.append(progress);
               if (!plan) progress.focus();
             } catch {

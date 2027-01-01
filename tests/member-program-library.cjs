@@ -181,8 +181,10 @@ test('shared member drawer keeps the staff return and chooses the correct sectio
   for (const [route, section, current] of [
     ['app/', 'Dashboard', 'Today'], ['program-library/', 'My Program', null],
     ['courses/?view=detox', 'My Program', 'Detox'], ['detox/', 'My Program', 'Detox'],
-    ['progress/', 'Dashboard', 'Progress'], ['progress/?section=program', 'My Program', 'Progress'],
-    ['progress/?section=__proto__', 'Dashboard', 'Progress'], ['community/?tab=groups', 'Community', 'Groups'],
+    ['progress/', 'Dashboard', 'Biometrics'], ['progress/?section=program', 'My Program', 'Progress'],
+    ['progress/?view=photos#progress-photo-intake', 'Dashboard', 'Biometrics'],
+    ['progress/?section=program&action=bowel', 'My Program', 'Progress'],
+    ['progress/?section=__proto__', 'Dashboard', 'Biometrics'], ['community/?tab=groups', 'Community', 'Groups'],
     ['community/?tab=challenges', 'Community', 'Challenges'], ['events/?section=dashboard', 'Community', 'Events'],
     ['courses/', 'Learn', 'Library'], ['courses/?view=mine', 'Learn', 'My Courses'],
     ['courses/?view=resources', 'Learn', 'Core Content'], ['courses/?view=articles', 'Learn', 'Library'],
@@ -205,10 +207,19 @@ test('shared member drawer keeps the staff return and chooses the correct sectio
     assert.equal(doc.querySelector('#shell-menu a[href="/member/program-library/"]').textContent, 'Program library');
     assert.deepEqual(Array.from(doc.querySelectorAll('.shell-dock a[aria-current], #shell-more a[aria-current]'),
       a => a.textContent), current ? [current] : [], route);
-    if (section === 'My Program') assert.equal(nav.querySelector('a[href="/member/detox/"]').textContent,'Detox');
+    if (section === 'Dashboard') {
+      assert.equal(nav.querySelector('a[href="/member/progress/"]').textContent, 'Biometrics');
+      assert.equal(nav.querySelector('a[href="/member/progress/?section=program"]'), null);
+    }
+    if (section === 'My Program') {
+      assert.equal(nav.querySelector('a[href="/member/detox/"]').textContent, 'Detox');
+      assert.equal(nav.querySelector('a[href="/member/progress/?section=program"]').textContent, 'Progress');
+      assert.equal(nav.querySelector('a[href="/member/progress/"]'), null);
+    }
     assert.equal(doc.querySelectorAll('.shell-toggle').length, 1);
     assert.doesNotMatch(nav.textContent, /Sample account/);
     if (route === 'app/') {
+      assert.equal(doc.querySelector('#more-links a[href="/member/progress/"]').textContent, 'Biometrics');
       assert.equal(doc.querySelector('a[href="/member/roadmap/"]'), null);
       assert(doc.querySelector('#shell-menu #client-sign-out'));
     }

@@ -118,6 +118,7 @@ function reviewedPaths() {
     throw Error('Incomplete or unexpected weekly check-in assets');
   }
   paths.push(...weekly);
+  addReviewedFiles(release.biometrics, ['member/progress/biometrics.css']);
   addReviewedFiles(release.justyn_round, [
     'portal/portal-contact-details.js', 'portal/affiliate-office/live-operations.mjs',
     'plans.html', 'js/enrollment88-family.js', 'health-profile.html', 'js/health-profile107-bridge.js', 'js/health-profile91-data-3.js', 'js/health-profile91-engine.js',

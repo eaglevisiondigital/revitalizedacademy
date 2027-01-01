@@ -34,15 +34,15 @@
     return svg;
   }
 
-  // The first action is the landing URL. Progress and the course catalog
-  // each serve two sections. Match their query parameters first.
+  // Biometrics and My Program's Progress share a path. Match the program
+  // query first so saved photo links still open under Dashboard.
   const sections = {
     dashboard: {
       name: 'Dashboard', icon: 'home',
       actions: [
         ['/member/app/', 'Today', 'home'],
         ['/member/coaching/', 'Coaching', 'coaching'],
-        ['/member/progress/', 'Progress', 'progress'],
+        ['/member/progress/', 'Biometrics', 'progress'],
         ['/member/files/', 'My Files', 'file'],
         ['/member/messages/', 'Messaging', 'message'],
       ],
@@ -105,7 +105,7 @@
   const route = '/member/' + category + '/';
   const key = category === 'courses' ? (params.get('view') === 'detox' ? 'program' : 'learn')
     : ['program-library', 'detox'].includes(category) ? 'program'
-    : category === 'progress' && params.get('section') === 'program' ? 'program'
+    : category === 'progress' && params.get('section') === 'program' && params.get('view') !== 'photos' ? 'program'
     : category === 'challenges' ? 'community'
     : Object.keys(sections).find(id => sections[id].actions.some(([href]) => href.startsWith(route))) || 'dashboard';
   const section = sections[key];

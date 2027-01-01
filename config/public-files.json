@@ -246,6 +246,7 @@
   "member/onboarding/index.html",
   "member/onboarding/onboarding.css",
   "member/onboarding/onboarding.js",
+  "member/progress/biometrics.css",
   "member/progress/index.html",
   "member/progress/page.css",
   "member/progress/page.js",

@@ -11,13 +11,22 @@
   const results = document.getElementById('progress-search-results');
   const params = new URLSearchParams(window.location.search);
   const initialPhotoView = params.get('view') === 'photos';
-  const program = params.get('section') === 'program';
-  const navTabs = [
-    ['Overview', 'Overview weight trend weight history habit history badges achievements medals exercise ranks'],
-    ['Metrics', 'Metrics measurements height energy cognitive clarity stress healthy history sleep mood body fat muscle mass waist thigh arm neck habits workout nutrition weekly check-in'],
+  const program = params.get('section') === 'program' && !initialPhotoView;
+  const title = program ? 'Progress' : 'Biometrics';
+  document.title = title + ' | ReVitalized Academy';
+  document.querySelector('.progress-page-header h1').textContent = title;
+  const prompt = 'Find a ' + title + ' view';
+  toggle.setAttribute('aria-label', prompt);
+  searchPanel.querySelector('label').textContent = prompt;
+  const navTabs = program ? [
+    ['Overview', 'Overview quick track water meals habits workouts weekly check-in badges achievements medals exercise ranks'],
+    ['History', 'History habit completion workouts nutrition adherence detox weekly check-in'],
+  ] : [
+    ['Overview', 'Overview health score weight trend weight history profile weekly check-in badges achievements medals exercise ranks'],
+    ['Metrics', 'Metrics measurements trends height weight energy cognitive clarity stress sleep mood body fat muscle mass waist thigh arm neck history weekly check-in detox'],
     ['Photos', 'Photos progress photo gallery'],
-    ['Bowel log', 'Bowel log bowel movements bowel history Bristol stool digestion'],
   ];
+  navTabs.push(['Bowel log', 'Bowel log bowel movements bowel history Bristol stool digestion']);
 
   function closeSearch() {
     searchPanel.hidden = true;
@@ -44,7 +53,7 @@
     });
     if (!matches.length) {
       const empty = document.createElement('p');
-      empty.textContent = 'No Progress views match your search.';
+      empty.textContent = 'No ' + title + ' views match your search.';
       matches.push(empty);
     }
     results.replaceChildren(...matches);
@@ -61,7 +70,7 @@
 
   const config = window.RVA_ENV;
   if (!config || !window.supabase || !window.RVAClientProgress) {
-    status.textContent = 'Progress is unavailable. Reload the page to try again.';
+    status.textContent = title + ' is unavailable. Reload the page to try again.';
     return;
   }
 
@@ -93,7 +102,7 @@
       const user = auth.data?.user;
       if (!user) {
         if (auth.error && auth.error.name !== 'AuthSessionMissingError' && ![400,401,403].includes(auth.error.status)) throw auth.error;
-        lock('Sign in through your account to view your progress.');
+        lock('Sign in through your account to view ' + title + '.');
         return;
       }
       if (identity !== user.id) lock('Checking your account access…');
@@ -101,7 +110,7 @@
       if (run !== attempt) return;
       if (paid.error) throw paid.error;
       if (paid.data !== true) {
-        lock('Progress is available once your membership is active.');
+        lock(title + ' is available once your membership is active.');
         return;
       }
       if (identity === user.id) return;
@@ -123,7 +132,7 @@
         isCurrent:() => view === opened && identity === user.id,
       });
     } catch {
-      if (run === attempt) lock('Progress access could not be checked. Reload the page to try again.');
+      if (run === attempt) lock(title + ' access could not be checked. Reload the page to try again.');
     }
   }
 

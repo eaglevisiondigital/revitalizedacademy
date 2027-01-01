@@ -129,6 +129,7 @@ test('Submission uses the signed-in RPC and reloads the weekly series and latest
   const reads = [];
   const client = {
     rpc(name, args) {
+      if (name === 'get_my_health_metric_configuration') return {error:{code:'PGRST202'}};
       if (name === 'get_my_weekly_progress_checkin') {
         return { data: saved ? { ...week, status: 'submitted',
           history: [...week.history, { period_start: week.period_start, value: saved.felt_healthy }] } : { ...week, responses: answers } };
@@ -140,6 +141,7 @@ test('Submission uses the signed-in RPC and reloads the weekly series and latest
       return { data: null };
     },
     from(view) {
+      if (view === 'progress_metric_catalog') return {select(){return this;},eq(){return this;},order(){return {data:null};}};
       return {
         select() { return this; },
         eq(key, value) { reads.push([key, value]); return this; },
@@ -148,7 +150,7 @@ test('Submission uses the signed-in RPC and reloads the weekly series and latest
         limit() {
           const keys = this.keys.filter(key => ['stress', 'cognitive_clarity', 'energy'].includes(key));
           return { data: !saved ? [] : keys.map(metric_key => ({
-            metric_key, unit: '1-10', value_numeric: view === 'my_recent_progress' ? saved[metric_key] : 1,
+            contact_id: 'member-a', metric_key, unit: '1-10', value_numeric: view === 'my_recent_progress' ? saved[metric_key] : 1,
             recorded_at: view === 'my_recent_progress' ? '2026-12-17T16:00:00Z' : '2026-12-16T16:00:00Z',
           })) };
         },

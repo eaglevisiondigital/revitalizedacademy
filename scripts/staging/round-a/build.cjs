@@ -10,7 +10,7 @@ const profileReminder = require('../../profile-reminder.cjs');
 
 const root = path.resolve(__dirname, '../../..');
 const roundA = 'codex/rva-round-a-20261222';
-const tracking = 'codex/rva-detox-nutrition-20261227';
+const trackingBranches = new Set(['codex/rva-detox-nutrition-20261227', 'codex/biometrics-progress-split']);
 const projectRef = 'ferlxtisjxdvkjkgkqiy';
 const suffix = '--revitalizedacademy.netlify.app';
 const sdk = 'node_modules/@supabase/supabase-js';
@@ -19,7 +19,7 @@ function previewConfig(env) {
   assert.equal(env.NETLIFY, 'true');
   assert.equal(env.CONTEXT, 'deploy-preview');
   assert.equal(env.SITE_ID, 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06');
-  assert([env.HEAD, env.BRANCH].some(ref => [roundA,tracking].includes(ref)));
+  assert([env.HEAD, env.BRANCH].some(ref => ref === roundA || trackingBranches.has(ref)));
   assert.match(env.COMMIT_REF, /^[0-9a-f]{40}$/);
   assert.match(env.REVIEW_ID, /^[1-9]\d*$/);
   assert.match(env.DEPLOY_ID, /^[0-9a-f]{24}$/);
@@ -40,7 +40,7 @@ function previewConfig(env) {
 
 function memberFiles(inventory) {
   const files = new Set([
-    'js/environment.js', 'js/exercise-picker.js', 'js/foundations-pricing.js', 'css/dashboard-splash.css', 'css/review-standard.css',
+    'js/environment.js', 'js/exercise-picker.js', 'js/foundations-pricing.js', 'js/roadmap-copy.js', 'css/dashboard-splash.css', 'css/review-standard.css',
     'assets/images/revitalized-icon-approved.png', 'assets/images/revitalized-logo-dark-approved-v69.png',
     'assets/images/revitalized-logo-light-approved.png', 'assets/images/approved-hero-justyn-elle.png',
     'assets/images/justyn-elle-approved-untouched.png', 'assets/social-share/website.png',
@@ -68,7 +68,7 @@ async function build(env, output) {
   const config = previewConfig(env);
   const target = path.resolve(output);
   assert.equal(target, path.join(root, 'dist'));
-  const trackingPreview = [env.HEAD, env.BRANCH].includes(tracking);
+  const trackingPreview = [env.HEAD, env.BRANCH].some(ref => trackingBranches.has(ref));
   const receiptFile = trackingPreview ? 'tracking-build.json' : 'round-a.json';
   const rows = require('../../../config/release-338-inventory.json');
   const inventory = verifyInventory(rows.map(([file, size, sha]) => ({ path: '/' + file, size, sha })));

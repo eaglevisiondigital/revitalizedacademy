@@ -2,6 +2,7 @@
   'use strict';
 
   const svgNS = 'http://www.w3.org/2000/svg';
+  const readingDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
   const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
   const longDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
   const measurement = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
@@ -123,7 +124,7 @@
     const { data, error } = await query.eq('contact_id', contactId).range(offset, offset + historyPage);
     if (error || !Array.isArray(data)) throw Error('History unavailable');
     // A weight timestamp is an instant. A habit date is already a local day.
-    const dateLabel = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+    const dateLabel = readingDate;
     return data.map(row => {
       if (row?.contact_id !== contactId) throw Error('Member mismatch');
       if (weight) {
@@ -177,7 +178,7 @@
     more.addEventListener('click', next);
   }
 
-  function renderChart(document, rows, ticks, { habit = false, unit = '' } = {}) {
+  function renderChart(document, rows, ticks, { habit = false, unit = '', localTime = false } = {}) {
     const chart = element(document, 'div', 'rva-progress-chart');
     chart.setAttribute('aria-hidden', 'true');
     const plot = element(document, 'div', 'rva-progress-plot');
@@ -228,8 +229,9 @@
 
     const dates = element(document, 'div', 'rva-progress-dates');
     const labels = last - first >= 10 * day ? [first, first + (last - first) / 2, last] : [...new Set([first, last])];
+    const format = localTime ? new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }) : shortDate;
     for (const date of labels) {
-      const label = element(document, 'span', '', shortDate.format(date));
+      const label = element(document, 'span', '', format.format(date));
       label.style.left = `${x(date) / width * 100}%`;
       if (first !== last && date === first) label.className = 'rva-progress-date-first';
       if (first !== last && date === last) label.className = 'rva-progress-date-last';
@@ -246,7 +248,8 @@
     const approximateStep = Math.max((high - low) / 3, 0.25);
     const scale = 10 ** Math.floor(Math.log10(approximateStep));
     const step = [1, 2, 2.5, 5, 10].map((value) => value * scale).find((value) => value >= approximateStep);
-    const bottom = Math.max(0, Math.floor(low / step) - Number(low % step === 0));
+    const lowerTick = Math.floor(low / step) - Number(low % step === 0);
+    const bottom = low < 0 ? lowerTick : Math.max(0, lowerTick);
     const top = Math.max(bottom + 3, Math.ceil(high / step) + Number(high % step === 0));
     return Array.from({ length: top - bottom + 1 }, (_, index) => (bottom + index) * step);
   }
@@ -401,7 +404,9 @@
     cardHeading(document, card, headingTag, 'Detox history');
     const status = element(document, 'p', 'rva-progress-note', 'Loading your marker history…');
     status.setAttribute('role', 'status');
-    card.append(status);
+    const log = element(document, 'a', 'rva-progress-habit-link', 'Bowel movement');
+    log.href = '/member/detox/';
+    card.append(status, log);
     loadDetox().catch(() => null).then(week => {
       if (!isCurrent() || !card.isConnected) return;
       if (!week) {
@@ -412,23 +417,338 @@
       const list = diaryCounts(document, [['Bowel movements logged', week.bowel], ['Urinations logged', week.urine]]);
       const link = element(document, 'a', 'rva-progress-habit-link', 'View Detox frequency graphs');
       link.href = '/member/detox/?date=' + week.day + '#frequency';
-      card.append(list, link);
+      log.before(list, link);
     });
     return card;
   }
 
-  function metricGrid(document, rows, headingTag, showDate) {
+  // The two score sources are the same ones used on Today. Weekly ratings
+  // and measurement changes never produce a calculated Health Score here.
+  function scoreValue(value) {
+    if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
+    const n = Number(value);
+    return Number.isFinite(n) && n >= 0 && n <= 100 ? n : null;
+  }
+
+  async function profileSummary(client, isCurrent) {
+    const result = await client.rpc('member_health_questions', { op: 'summary' });
+    if (isCurrent() && result.error?.code === 'PGRST202') {
+      return client.rpc('review_member_profile', { op: 'summary' });
+    }
+    return result;
+  }
+
+  function scoreCard(document, heading, scores, loadSeries) {
+    const section = element(document, 'section', 'rva-progress-card rva-bio-score');
+    const [dashboard, profile] = scores;
+    const current = scoreValue(dashboard?.health_score);
+    const start = scoreValue(profile?.starting_score);
+    const main = current ?? start;
+    const row = element(document, 'div', 'bio-score-row');
+    const copy = element(document, 'div');
+    copy.append(element(document, heading, '', 'Health Score'));
+    if (main === null) {
+      copy.append(element(document, 'p', '', dashboard && profile
+        ? 'No score recorded yet. You can still track your measurements.'
+        : 'Your Health Score is unavailable right now.'));
+    } else {
+      const number = element(document, 'strong', 'bio-score-number', String(Math.round(main)));
+      number.append(element(document, 'small', '', ' / 100'));
+      const source = profile?.score_source === 'coach' ? 'Coach' : 'Vitality Roadmap';
+      const caption = typeof dashboard?.health_score_caption === 'string' && dashboard.health_score_caption.trim();
+      copy.append(number, element(document, 'p', '', current === null ? 'Starting score · ' + source : caption || 'Current score'));
+      if (current !== null && start !== null) {
+        const baseline = element(document, 'div', 'bio-baseline');
+        baseline.append(element(document, 'span', '', 'Starting score'), element(document, 'strong', '', String(start)),
+          element(document, 'span', '', source));
+        row.append(baseline);
+      }
+    }
+    row.prepend(copy);
+    const profileLink = element(document, 'a', 'bio-link', 'Review or update health answers');
+    profileLink.href = '/member/intake/';
+    section.append(row, element(document, 'p', 'rva-progress-note',
+      'Compare your recorded scores with your measurements over time. Weekly ratings are shown separately.'));
+    if (loadSeries) {
+      const details = element(document, 'details', 'rva-progress-details');
+      details.append(element(document, 'summary', '', 'Health Score history'));
+      details.addEventListener('toggle', () => {
+        if (details.open && !details.querySelector('.bio-series')) details.append(seriesPanel(document, loadSeries, null));
+      });
+      section.append(details);
+    }
+    section.append(profileLink);
+    return section;
+  }
+
+  // Chart only like-for-like readings. Paginate individual observations,
+  // including multiple entries on the same date. Never infer missing days.
+  function seriesPanel(document, loadSeries, field) {
+    const region = element(document, 'div', 'bio-series');
+    const plot = element(document, 'div');
+    const status = element(document, 'p', 'rva-progress-note');
+    status.setAttribute('role', 'status');
+    const table = element(document, 'table', 'rva-progress-table');
+    table.setAttribute('aria-label', field?.label || 'Health Score history');
+    const head = table.createTHead().insertRow();
+    for (const name of ['Recorded', field?.label || 'Health Score']) {
+      const th = element(document, 'th', '', name);
+      th.scope = 'col';
+      head.append(th);
+    }
+    table.hidden = true;
+    const body = table.createTBody();
+    const time = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    const more = element(document, 'button', 'bio-action', 'Show earlier readings');
+    more.type = 'button';
+    const rows = [];
+    async function next() {
+      if (more.disabled) return;
+      more.disabled = true;
+      status.textContent = 'Loading history…';
+      try {
+        const batch = await loadSeries(field, rows.length);
+        if (!region.isConnected) return;
+        if (!batch) throw Error();
+        rows.push(...batch.slice(0, historyPage));
+        appendRows(body, batch.slice(0, historyPage).map(row => [time.format(row.date),
+          typeof row.value === 'boolean' ? (row.value ? 'Yes' : 'No') : withUnit(row.value, row.unit)]));
+        more.hidden = batch.length <= historyPage;
+        more.textContent = 'Show earlier readings';
+        table.hidden = !rows.length;
+        status.textContent = rows.length ? '' : 'No readings recorded yet.';
+        const latest = rows[0];
+        const points = rows.filter(row => typeof row.value === 'number' && row.unit === latest.unit).reverse();
+        if (points.length > 1) {
+          plot.replaceChildren(renderChart(document, points, field ? weightTicks(points) : [0,25,50,75,100], { localTime: true }));
+          status.textContent = 'Trend for the readings shown below' + (points.length < rows.length ? ' in the latest unit.' : '.');
+        } else if (points.length) status.textContent = 'A trend appears after two readings in the same unit.';
+      } catch {
+        status.textContent = 'Couldn’t load this history.';
+        more.textContent = 'Try again';
+      } finally { more.disabled = false; }
+    }
+    more.addEventListener('click', next);
+    region.append(plot, status, table, more);
+    void next();
+    return region;
+  }
+
+  async function readSeries(client, contactId, field, offset) {
+    const query = field
+      ? client.from('my_health_metric_timeline').select('contact_id,metric_key,recorded_at,unit,value_numeric,value_boolean,origin')
+        .in('metric_key', field.keys).order('recorded_at', { ascending: false })
+        .order('metric_key').order('origin').order('unit').order('value_numeric').order('value_boolean')
+      : client.from('wellness_score_snapshots').select('contact_id,score_type,score,calculated_at')
+        .eq('score_type', 'revitalized_health_score').order('calculated_at', { ascending: false }).order('id');
+    if (field?.origin) query.eq('origin', field.origin);
+    const { data, error } = await query.eq('contact_id', contactId).range(offset, offset + historyPage);
+    if (error || !Array.isArray(data)) throw Error('History unavailable');
+    return data.map(row => {
+      const date = Date.parse(field ? row.recorded_at : row.calculated_at);
+      if (row.contact_id !== contactId || !Number.isFinite(date)) throw Error('Unexpected reading');
+      if (!field) {
+        const value = scoreValue(row.score);
+        if (row.score_type !== 'revitalized_health_score' || value === null) throw Error('Unexpected score');
+        return { date, value, unit: '' };
+      }
+      const value = row.value_numeric ?? row.value_boolean;
+      if (!field.keys.includes(row.metric_key) || (field.origin && field.origin !== row.origin) ||
+          (!Number.isFinite(value) && typeof value !== 'boolean')) throw Error('Unexpected reading');
+      return { date, value, unit: row.unit || '' };
+    });
+  }
+
+  function trendsCard(document, heading, fields, loadSeries) {
+    const section = element(document, 'section', 'rva-progress-card bio-trends');
+    const title = element(document, heading, '', 'Measurement history');
+    const picker = element(document, 'select');
+    picker.setAttribute('aria-label', 'Choose a measurement to chart');
+    const first = element(document, 'option', '', 'Choose a measurement');
+    first.value = '';
+    picker.append(first);
+    for (const field of fields) {
+      const option = element(document, 'option', '', field.label);
+      option.value = field.keys[0];
+      picker.append(option);
+    }
+    const region = element(document, 'div');
+    picker.addEventListener('change', () => {
+      region.replaceChildren();
+      const field = fields.find(item => item.keys[0] === picker.value);
+      if (field) region.append(seriesPanel(document, loadSeries, field));
+    });
+    section.append(title, picker, region);
+    return section;
+  }
+
+  // Older member deployments have the manual Progress catalog only. When a
+  // configuration is available, use its source and visibility restrictions.
+  async function biometricCatalog(client) {
+    const { data, error } = await client.rpc('get_my_health_metric_configuration');
+    const legacy = error?.code === 'PGRST202';
+    if (!legacy && (error || !Array.isArray(data))) return null;
+    const configured = new Map((legacy ? [] : data).map(row => [row.metric_key, row]));
+    const definitions = [
+      { keys: ['weight'], label: 'Weight' },
+      ...metricDefinitions,
+      ...additionalMeasurements.map(key => ({ keys: [key], label: measurementFields.get(key)?.label || 'Earlier Bristol reading' })),
+    ];
+    const used = new Set(definitions.flatMap(field => field.keys));
+    for (const [key, spec] of configured) {
+      if (!used.has(key)) definitions.push({ keys: [key], label: spec.label });
+    }
+    const fields = [];
+    const writable = new Map();
+    const manual = await read(client.from('progress_metric_catalog')
+      .select('metric_key,label,unit,value_type,minimum_value,maximum_value')
+      .eq('active', true).eq('member_trackable', true).order('display_order'));
+    if (legacy && Array.isArray(manual)) {
+      for (const row of manual) {
+        if (!used.has(row.metric_key)) definitions.push({ keys: [row.metric_key], label: row.label });
+      }
+    }
+    for (const definition of definitions) {
+      const spec = definition.keys.map(key => configured.get(key)).find(Boolean);
+      if (spec && !['available', 'highlighted'].includes(spec.tracking_mode)) continue;
+      if (spec && !['manual', 'connected', 'connected_or_manual'].includes(spec.source_preference)) continue;
+      const origin = spec?.source_preference === 'connected' ? 'wearable' : spec?.source_preference === 'manual' ? 'manual' : null;
+      const field = { ...definition, origin, order: spec?.display_order ?? Infinity };
+      fields.push(field);
+      if (spec && (!spec.allow_manual || origin === 'wearable')) continue;
+      const key = field.keys[0];
+      if (key === 'bristol_stool_type') continue;
+      const input = manual?.find(entry => field.keys.includes(entry.metric_key) && entry.value_type === 'number');
+      if (input) {
+        writable.set(input.metric_key, {
+          label: field.label, unit: input.unit, min: input.minimum_value, max: input.maximum_value,
+          step: measurementFields.get(key)?.step
+        });
+      } else if (measurementFields.has(key) && legacy && manual === null) {
+        writable.set(key, measurementFields.get(key));
+      }
+    }
+    return { fields: fields.sort((a,b) => a.order - b.order), writable };
+  }
+
+  // Keep self-reported intake values (cm/kg) separate from the running
+  // measurement diary (in/lb). Reuse the same editors and member-only saves.
+  const profileReadings = [
+    ['age', 'Age', 'get_my_member_intake_age', ['age_years'], 'years'],
+    ['height', 'Height', 'get_my_intake_body_measurements', ['height_cm'], 'cm'],
+    ['weight', 'Intake weight', 'get_my_intake_body_measurements', ['weight_kg'], 'kg'],
+    ['blood_pressure', 'Blood pressure', 'get_my_biometrics_vitals', ['systolic', 'diastolic'], 'mmHg'],
+    ['resting_pulse', 'Resting pulse', 'get_my_biometrics_vitals', ['resting_pulse'], 'bpm']
+  ];
+
+  function intakeCards(document, heading, client, isCurrent) {
+    const grid = element(document, 'section', 'rva-progress-grid bio-intake');
+    grid.append(element(document, heading, '', 'Health profile'));
+    const requests = new Map();
+    async function load(name) {
+      if (!isCurrent()) return null;
+      try {
+        const { data, error } = await client.rpc(name);
+        if (error) return null;
+        return name === 'get_my_member_intake_age' ? { age_years: data } : data || {};
+      } catch { return null; }
+    }
+    for (const [key, label, name, keys, unit] of profileReadings) {
+      const card = element(document, 'section', 'rva-progress-card bio-reading');
+      const value = element(document, 'strong', '', 'Loading…');
+      const status = element(document, 'p', 'rva-progress-note');
+      status.setAttribute('role', 'status');
+      card.append(element(document, 'span', '', label), value);
+      grid.append(card);
+      const paint = data => {
+        value.textContent = !data ? 'Unavailable' : keys.every(k => Number.isFinite(data[k]) && data[k] > 0)
+          ? keys.map(k => measurement.format(data[k])).join('/') + ' ' + unit : 'No reading yet';
+      };
+      if (!requests.has(name)) requests.set(name, load(name));
+      requests.get(name).then(data => {
+        if (!isCurrent()) return;
+        // Never fill a detached tab. Rebuild it on return if a read landed late.
+        if (!grid.isConnected) { grid.dataset.stale = 'true'; return; }
+        paint(data);
+        if (!data) return;
+        const editor = window.RVAMemberIntake?.measurementEditor(key);
+        if (!editor) return;
+        const { form, operation } = editor;
+        const details = element(document, 'details');
+        const summary = element(document, 'summary', '', 'Update');
+        summary.setAttribute('aria-label', 'Update ' + label);
+        const save = element(document, 'button', 'bio-action', 'Save ' + label.toLowerCase());
+        save.type = 'submit';
+        form.append(save);
+        details.append(summary, form);
+        card.append(details, status);
+        form.addEventListener('submit', async event => {
+          event.preventDefault();
+          if (!isCurrent() || save.disabled || !form.reportValidity()) return;
+          const { payload, problem } = editor.read();
+          if (problem) { status.textContent = problem; return; }
+          if (operation === 'save_my_member_intake_vitals') payload.p_submission_id = crypto.randomUUID();
+          save.disabled = true;
+          status.textContent = 'Saving…';
+          try {
+            const result = await client.rpc(operation, payload);
+            if (!isCurrent()) return;
+            if (result.error && result.status >= 400 && result.status < 500) {
+              status.textContent = 'Could not save this reading. Check the value and try again.';
+              save.disabled = false;
+              return;
+            }
+            if (result.error) throw Error();
+            const updated = await load(name);
+            if (!isCurrent()) return;
+            if (!updated || keys.some(k => updated[k] !== payload['p_' + k])) throw Error();
+            paint(updated);
+            form.reset();
+            details.open = false;
+            save.disabled = false;
+            status.textContent = label + ' saved.';
+            if (grid.isConnected) summary.focus();
+          } catch {
+            if (isCurrent()) status.textContent = 'Save unconfirmed. Reload to check your readings before trying again.';
+          }
+        });
+      });
+    }
+    return grid;
+  }
+
+  function metricGrid(document, rows, headingTag, fields, writable) {
     const grid = element(document, 'div', 'rva-progress-grid rva-progress-metrics');
-    for (const [index, definition] of metricDefinitions.entries()) {
+    for (const [index, definition] of fields.entries()) {
       const card = element(document, 'section', `rva-progress-card rva-progress-metric rva-progress-metric-${index}`);
       const icon = svgElement(document, 'svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
       icon.append(svgElement(document, 'path', { d: definition.icon }));
       const copy = element(document, 'div');
       const reading = rows?.find(row => definition.keys.includes(row.metric_key));
-      const value = reading ? withUnit(reading.value_numeric, reading.unit) : rows ? 'Awaiting data' : 'Unavailable';
+      const value = reading ? (typeof reading.value_boolean === 'boolean'
+        ? (reading.value_boolean ? 'Yes' : 'No') : withUnit(reading.value_numeric, reading.unit))
+        : rows ? 'Awaiting data' : 'Unavailable';
       cardHeading(document, copy, headingTag, definition.label);
       copy.append(element(document, 'strong', 'rva-progress-metric-value', value));
-      if (reading && showDate) copy.append(element(document, 'p', 'rva-progress-note', longDate.format(reading.timestamp)));
+      if (reading) copy.append(element(document, 'p', 'rva-progress-note', readingDate.format(reading.timestamp)));
+      const inputKey = definition.keys.find(key => writable?.has(key));
+      if (inputKey) {
+        const button = element(document, 'button', 'bio-log', reading ? 'Update' : 'Log');
+        button.type = 'button';
+        button.setAttribute('aria-label', button.textContent + ' ' + definition.label);
+        button.addEventListener('click', () => {
+          const details = card.closest('[role=tabpanel]').querySelector('.rva-progress-measurement details');
+          const picker = details?.querySelector('select');
+          if (!picker || picker.disabled) return;
+          details.open = true;
+          if (picker.value !== inputKey) {
+            picker.value = inputKey;
+            picker.dispatchEvent(new document.defaultView.Event('change'));
+          }
+          details.querySelector('input').focus();
+        });
+        copy.append(button);
+      }
       card.append(icon, copy);
       grid.append(card);
     }
@@ -654,14 +974,14 @@
     return section;
   }
 
-  function measurementCard(document, recordMeasurement, measurementSaved) {
+  function measurementCard(document, recordMeasurement, measurementSaved, fields) {
     const card = element(document, 'section', 'rva-progress-card rva-progress-measurement');
     const details = element(document, 'details');
     details.append(element(document, 'summary', '', 'Record a measurement'));
     const form = element(document, 'form');
     const metricLabel = element(document, 'label');
     const picker = element(document, 'select');
-    for (const [key, field] of measurementFields) {
+    for (const [key, field] of fields) {
       const option = element(document, 'option', '', field.label);
       option.value = key;
       picker.append(option);
@@ -686,9 +1006,9 @@
     card.append(details, status);
 
     function setUnit() {
-      const field = measurementFields.get(picker.value);
-      unit.textContent = `Value (${field.unit})`;
-      value.min = field.min;
+      const field = fields.get(picker.value);
+      unit.textContent = field.unit ? 'Value (' + field.unit + ')' : 'Value';
+      value.min = field.min ?? '';
       value.max = field.max ?? '';
       value.step = field.step ?? 'any';
       value.value = '';
@@ -700,16 +1020,16 @@
       event.preventDefault();
       const measurementValue = value.valueAsNumber;
       if (submit.disabled || !form.reportValidity() || !Number.isFinite(measurementValue)) return;
-      submit.disabled = true;
+      submit.disabled = picker.disabled = value.disabled = true;
       status.hidden = false;
       status.textContent = 'Saving measurement…';
       const outcome = await recordMeasurement(picker.value, measurementValue);
       if (!card.isConnected) return;
       if (outcome === 'rejected') {
         status.textContent = 'Measurement could not be saved. Check the value and try again.';
-        submit.disabled = false;
+        submit.disabled = picker.disabled = value.disabled = false;
       } else if (outcome === 'uncertain') {
-        status.textContent = 'The save could not be confirmed. Reload Progress and check your readings.';
+        status.textContent = 'The save could not be confirmed. Reload Biometrics and check your readings.';
       }
     });
     return card;
@@ -785,7 +1105,7 @@
     };
   }
 
-  function additionalMeasurementsCard(document, rows, headingTag) {
+  function additionalMeasurementsCard(document, rows, headingTag, fields) {
     const card = element(document, 'section', 'rva-progress-card');
     cardHeading(document, card, headingTag, 'Body measurements');
     if (!rows) {
@@ -795,6 +1115,7 @@
     const byKey = new Map(rows.map(row => [row.metric_key, row]));
     const list = element(document, 'dl', 'rva-progress-reading-list');
     for (const key of additionalMeasurements) {
+      if (!fields.some(field => field.keys.includes(key))) continue;
       const field = measurementFields.get(key);
       const reading = byKey.get(key);
       const collectedOn = Date.parse(reading?.recorded_at);
@@ -812,6 +1133,7 @@
       item.append(element(document, 'dt', '', key === 'bristol_stool_type' ? 'Earlier Bristol reading' : field.label), value);
       list.append(item);
     }
+    if (!list.childElementCount) return document.createDocumentFragment();
     card.append(list);
     return card;
   }
@@ -1050,7 +1372,7 @@
       ['Water', 'nutrition/?action=water', 'M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13ZM8 15a4 4 0 0 0 4 4'],
       ['Meal', 'nutrition/?action=meal', 'M3 3v5a3 3 0 0 0 6 0V3M6 3v18m9-18c-2 3-3 6-3 9h5m0-9v18'],
       ['Workout', 'workouts/?action=start', 'M3 9v6m3-8v10m12-10v10m3-8v6M6 12h12'],
-      ['Bowel movement', 'progress/?section=program&action=bowel', 'M7 4h10v3H7zM7 6H4v15h16V6h-3m-9 7 3 3 5-6'],
+      ['Bowel movement', 'detox/', 'M7 4h10v3H7zM7 6H4v15h16V6h-3m-9 7 3 3 5-6'],
     ];
     for (const [name, route, path] of actions) {
       const link = element(document, 'a', 'rva-progress-card');
@@ -1083,7 +1405,7 @@
     headingLevel = 2, usesPageHeader = false, loadPhotos, uploadPhoto, initialPhotoView = false,
     recordMeasurement, measurementSaved = false, submitCheckin, checkinSaved = false, loadPreviousCheckin,
     checkinDrafts = new Map(), initialTab = 0,
-    program = false, initialBowelView = false, openBowelLog, loadHeight, loadHistory, loadDetox, pending, isCurrent, fitness
+    program = false, initialBowelView = false, openBowelLog, buildIntake, loadHistory, loadSeries, loadDetox, pending, isCurrent, fitness
   } = {}) {
     const document = target.ownerDocument;
     const heading = `h${headingLevel}`;
@@ -1093,9 +1415,11 @@
     const first = dateStamp(data?.start_date);
     const last = dateStamp(data?.end_date);
     const root = element(document, 'div', 'rva-progress');
+    const title = program ? 'Progress' : 'Biometrics';
+    root.classList.add(program ? 'rva-adherence' : 'rva-biometrics');
     const header = element(document, 'header', 'rva-progress-header');
     const intro = element(document, 'div', 'rva-progress-intro');
-    if (!usesPageHeader) intro.append(element(document, heading, '', 'Progress'));
+    if (!usesPageHeader) intro.append(element(document, heading, '', title));
     if (Number.isFinite(first) && Number.isFinite(last) && first <= last) {
       const range = first === last ? longDate.format(last) : `${shortDate.format(first)} – ${longDate.format(last)}`;
       intro.append(element(document, 'p', '', range));
@@ -1104,12 +1428,12 @@
 
     const tabs = element(document, 'div', 'rva-progress-tabs');
     tabs.setAttribute('role', 'tablist');
-    tabs.setAttribute('aria-label', 'Progress views');
+    tabs.setAttribute('aria-label', title + ' views');
     const panel = element(document, 'div', 'rva-progress-panel');
     panel.setAttribute('role', 'tabpanel');
     panel.tabIndex = 0;
     panel.id = `rva-progress-panel-${++instance}`;
-    const views = ['Overview', 'Metrics', 'Photos'];
+    const views = program ? ['Overview', 'History'] : ['Overview', 'Metrics', 'Photos'];
     if (openBowelLog) views.push('Bowel log');
     const buttons = views.map((name, index) => {
       const button = element(document, 'button', '', name);
@@ -1143,6 +1467,67 @@
       return checkinCard ||= weeklyCheckinCard(document, entry, submitCheckin, checkinSaved, loadPreviousCheckin, checkinDrafts);
     }
 
+    let profileCards;
+    let measurementForm;
+    function biometrics(index) {
+      const content = document.createDocumentFragment();
+      const overview = index === 0;
+      if (overview && loadSeries) content.append(whenReady('scores', scores =>
+        scoreCard(document, cardHeadingTag, scores, loadSeries)));
+      content.append(whenReady('catalog', catalog => {
+        const group = element(document, 'div', 'bio-content');
+        if (catalog === null) return empty(document, 'Measurement settings are unavailable. Reload to try again.');
+        const { fields, writable } = catalog || { fields: metricDefinitions, writable: measurementFields };
+        if (recordMeasurement && writable.size) {
+          measurementForm ||= measurementCard(document, (key, value) =>
+            recordMeasurement(key, value, buttons.findIndex(button => button.getAttribute('aria-selected') === 'true')),
+            measurementSaved, writable);
+          group.append(measurementForm);
+        }
+        const weightField = fields.find(field => field.keys.includes('weight'));
+        if (weightField && !weightField.origin) {
+          group.append(weightCard(document, weight, cardHeadingTag, false, loadHistory));
+        }
+        if (!overview && loadSeries && fields.length) group.append(trendsCard(document, cardHeadingTag, fields, loadSeries));
+        const cards = fields.filter(field => !additionalMeasurements.includes(field.keys[0]) &&
+          (field !== weightField || field.origin));
+        group.append(whenReady('metrics', rows =>
+          metricGrid(document, rows, cardHeadingTag, cards, recordMeasurement && writable)));
+        if (!overview && (pending?.additionalMeasurements || (data && Object.hasOwn(data, 'additionalMeasurements')))) {
+          group.append(whenReady('additionalMeasurements', rows =>
+            additionalMeasurementsCard(document, rows, cardHeadingTag, fields)));
+        }
+        return group;
+      }));
+      if (!overview) {
+        if (buildIntake) {
+          if (!profileCards || profileCards.dataset.stale) profileCards = buildIntake(cardHeadingTag);
+          content.append(profileCards);
+        }
+        if (submitCheckin) content.append(whenReady('checkin', entry => healthHistoryCard(document, entry?.history, cardHeadingTag)));
+        if (loadDetox) content.append(detoxCard(document, cardHeadingTag, loadDetox, isCurrent));
+      }
+      if (submitCheckin) content.append(whenReady('checkin', checkin));
+      return content;
+    }
+
+    function adherence(index) {
+      if (index === 0) {
+        panel.replaceChildren(quickTrack(document), programWeek(document, habits, data?.nutrition, first, last));
+      } else {
+        panel.replaceChildren(habitCard(document, habits, cardHeadingTag), nutritionCard(document, data?.nutrition, cardHeadingTag));
+        panel.append(whenReady('workout_count', value => {
+          if (!Number.isSafeInteger(value) || value < 0) return document.createDocumentFragment();
+          const workouts = element(document, 'section', 'rva-progress-card');
+          cardHeading(document, workouts, cardHeadingTag, 'Workouts');
+          workouts.append(element(document, 'p', 'rva-progress-note', `${value} completed in the last 30 days`));
+          return workouts;
+        }));
+      }
+      if (loadHistory) appendHistory(document, panel.querySelector('.rva-progress-habits'), 'habit', loadHistory);
+      if (submitCheckin) panel.append(whenReady('checkin', checkin));
+    }
+
     function select(index) {
       buttons.forEach((button, position) => {
         button.tabIndex = position === index ? 0 : -1;
@@ -1150,56 +1535,15 @@
       });
       panel.setAttribute('aria-labelledby', buttons[index].id);
       panel.classList.toggle('rva-progress-panel-overview', index === 0);
-      if (index === 0) {
-        const weightTrend = weightCard(document, weight, cardHeadingTag, true, loadHistory);
-        if (program) {
-          panel.replaceChildren(quickTrack(document), programWeek(document, habits, data?.nutrition, first, last), weightTrend);
-        } else {
-          panel.replaceChildren(weightTrend, habitCard(document, habits, cardHeadingTag, true));
-        }
-        if (fitness) {
+      if (index < 2) {
+        if (program) adherence(index);
+        else panel.replaceChildren(biometrics(index));
+        if (index === 0 && fitness) {
           const badges = element(document, 'div');
           panel.append(badges);
           void fitness.mountRanks(badges);
         }
-        panel.append(whenReady('metrics', rows => metricGrid(document, rows, cardHeadingTag, false)));
-        if (recordMeasurement) panel.append(measurementCard(document, (key, value) => recordMeasurement(key, value, 0), measurementSaved));
-        if (submitCheckin) panel.append(whenReady('checkin', checkin));
-      } else if (index === 1) {
-        const grid = element(document, 'div', 'rva-progress-grid');
-        function showHeight(value) {
-          if (!Number.isFinite(value)) return;
-          const height = element(document, 'section', 'rva-progress-card');
-          cardHeading(document, height, cardHeadingTag, 'Height', withUnit(value, 'cm'));
-          grid.prepend(height);
-        }
-        if (loadHeight) loadHeight().then(value => { if (grid.isConnected) showHeight(value); });
-        else showHeight(data?.height_cm);
-        grid.append(habitCard(document, habits, cardHeadingTag));
-        const nutrition = nutritionCard(document, data?.nutrition, cardHeadingTag);
-        if (!loadDetox) grid.append(nutrition);
-        grid.append(whenReady('workout_count', value => {
-          if (!Number.isSafeInteger(value) || value < 0) return document.createDocumentFragment();
-          const workouts = element(document, 'section', 'rva-progress-card');
-          cardHeading(document, workouts, cardHeadingTag, 'Workouts');
-          workouts.append(element(document, 'p', 'rva-progress-note',
-            `${value} completed in the last 30 days`));
-          return workouts;
-        }));
-        panel.replaceChildren(whenReady('metrics', rows => metricGrid(document, rows, cardHeadingTag, true)));
-        if (submitCheckin) panel.append(whenReady('checkin', entry => healthHistoryCard(document, entry?.history, cardHeadingTag)));
-        panel.append(weightCard(document, weight, cardHeadingTag, false, loadHistory), grid);
-        if (loadDetox) {
-          const diary = element(document, 'div', 'rva-progress-grid');
-          diary.append(nutrition, detoxCard(document, cardHeadingTag, loadDetox, isCurrent));
-          panel.append(diary);
-        }
-        if (recordMeasurement) panel.append(measurementCard(document, (key, value) => recordMeasurement(key, value, 1), measurementSaved));
-        if (pending?.additionalMeasurements || (data && Object.hasOwn(data, 'additionalMeasurements'))) {
-          panel.append(whenReady('additionalMeasurements', rows => additionalMeasurementsCard(document, rows, cardHeadingTag)));
-        }
-        if (submitCheckin) panel.append(whenReady('checkin', checkin));
-      } else if (index === 3) {
+      } else if (views[index] === 'Bowel log') {
         panel.replaceChildren(openBowelLog());
       } else {
         const card = element(document, 'section', 'rva-progress-card');
@@ -1216,7 +1560,6 @@
         if (loadPhotos) loadPhotos(gallery);
         else gallery.append(empty(document, 'Your progress photos will appear here.'));
       }
-      if (index < 2 && loadHistory) appendHistory(document, panel.querySelector('.rva-progress-habits'), 'habit', loadHistory);
     }
 
     buttons.forEach((button, index) => {
@@ -1234,11 +1577,11 @@
         buttons[destination].focus();
       });
     });
-    select(initialPhotoView ? 2 : initialBowelView ? 3 : initialTab);
+    select(initialPhotoView ? 2 : initialBowelView ? views.length - 1 : initialTab);
     header.append(tabs);
     root.append(header, panel);
     target.replaceChildren(root);
-    if (initialBowelView) buttons[3].focus();
+    if (initialBowelView) buttons.at(-1).focus();
   }
 
   // The pinned release supplies this route's HTML. Optional loading keeps
@@ -1268,53 +1611,59 @@
     { measurementSaved = false, checkinSaved = false, initialTab = 0, bowelDay, bowelReceipt } = {}) {
     unmount();
     const document = root.ownerDocument;
-    const status = empty(document, 'Loading progress…');
+    const status = empty(document, program ? 'Loading progress…' : 'Loading biometrics…');
     status.setAttribute('role', 'status');
     root.replaceChildren(status);
     const { dates, snapshot } = overview;
     const day = dates.p_end_date;
     let bowel;
-    const metricKeys = metricDefinitions.flatMap(({ keys }) => keys);
-    const reading = async view => {
-      const { data, error } = await client.from(view).select('metric_key,unit,value_numeric,recorded_at')
-        .eq('contact_id', contactId).in('metric_key', metricKeys).not('value_numeric', 'is', null)
-        .order('recorded_at', { ascending: false }).limit(100);
-      if (error) throw error;
-      return data.map(row => ({ ...row, timestamp: Date.parse(row.recorded_at) }))
-        .filter(row => Number.isFinite(row.value_numeric) && Number.isFinite(row.timestamp));
-    };
-    // my_recent_progress already caps its rows at 100. Fetch it once and
-    // combine it with the latest reading per key from the second view.
-    const metrics = Promise.allSettled([reading('my_health_metric_latest'), reading('my_recent_progress')])
-      .then(results => results.some(result => result.status === 'fulfilled')
-        ? results.flatMap(result => result.value || []).sort((left, right) => right.timestamp - left.timestamp) : null);
-    // Older TEST schemas expose the same member-scoped latest readings but
-    // lack the dedicated measurements RPC. Never fall back on an access denial.
-    const optionalReadings = Promise.resolve(client.rpc('get_my_progress_measurement_fields')).then(result => {
-      if (result.error?.code !== 'PGRST202' || !isCurrent()) return result;
-      return client.from('my_health_metric_latest').select('metric_key,unit,value_numeric,recorded_at')
-        .eq('contact_id', contactId).in('metric_key', additionalMeasurements).not('value_numeric', 'is', null);
-    });
+    const isCurrent = () => currentProgress?.refresh === refresh && sessionCurrent();
     const pending = {
-      metrics,
-      workout_count: read(client.rpc('get_my_client_workout_progress', dates)),
-      additionalMeasurements: read(optionalReadings).then(rows => Array.isArray(rows) ? rows : null),
       checkin: read(client.rpc('get_my_weekly_progress_checkin', { p_time_zone: dates.p_time_zone }))
     };
-    const pageOptions = { root, client, contactId, isCurrent: sessionCurrent, usesPageHeader, photoIntake, program, checkinDrafts };
-    const isCurrent = () => currentProgress?.refresh === refresh && sessionCurrent();
-    // Intake is optional on TEST. Only Metrics uses height, once per member view.
-    let heightRequest;
-    async function loadHeight() {
-      if (!isCurrent()) return;
-      try {
-        heightRequest ??= Promise.resolve(client.rpc('get_my_intake_body_measurements'));
-        const { data, error } = await heightRequest;
-        if (isCurrent() && !error) return data?.height_cm;
-      } catch {
-        return null;
-      }
+    if (program) {
+      pending.workout_count = read(client.rpc('get_my_client_workout_progress', dates));
+    } else {
+      pending.scores = Promise.all([
+        read(client.rpc('get_my_client_dashboard', { p_date: day })),
+        read(profileSummary(client, isCurrent))
+      ]);
+      pending.catalog = biometricCatalog(client).catch(() => null);
+      pending.metrics = pending.catalog.then(async catalog => {
+        if (!catalog || !isCurrent()) return null;
+        const keys = catalog.fields.flatMap(field => field.keys);
+        if (!keys.length) return [];
+        async function reading(view) {
+          const manual = view === 'my_recent_progress';
+          const columns = 'contact_id,metric_key,unit,value_numeric,value_boolean,recorded_at';
+          const { data, error } = await client.from(view).select(manual ? columns : columns + ',origin')
+            .eq('contact_id', contactId).in('metric_key', keys)
+            .order('recorded_at', { ascending: false }).limit(100);
+          if (error || !Array.isArray(data)) throw Error('Readings unavailable');
+          return data.filter(row => {
+            const field = catalog.fields.find(item => item.keys.includes(row.metric_key));
+            return row.contact_id === contactId && field && (!field.origin || field.origin === (manual ? 'manual' : row.origin)) &&
+              (Number.isFinite(row.value_numeric) || typeof row.value_boolean === 'boolean') && Number.isFinite(Date.parse(row.recorded_at));
+          }).map(row => ({ ...row, timestamp: Date.parse(row.recorded_at) }));
+        }
+        const results = await Promise.allSettled([reading('my_health_metric_latest'), reading('my_recent_progress')]);
+        return results.some(result => result.status === 'fulfilled')
+          ? results.flatMap(result => result.value || []).sort((left, right) => right.timestamp - left.timestamp) : null;
+      });
+      pending.additionalMeasurements = pending.catalog.then(async catalog => {
+        if (!catalog || !isCurrent()) return null;
+        let result = await client.rpc('get_my_progress_measurement_fields');
+        if (result.error?.code === 'PGRST202' && isCurrent()) {
+          result = await client.from('my_health_metric_latest').select('contact_id,metric_key,unit,value_numeric,recorded_at,origin')
+            .eq('contact_id', contactId).in('metric_key', additionalMeasurements).not('value_numeric', 'is', null);
+        }
+        return !result.error && Array.isArray(result.data) ? result.data.filter(row =>
+          (!row.contact_id || row.contact_id === contactId) && catalog.fields.some(field =>
+            field.keys.includes(row.metric_key) && (!field.origin || field.origin === (row.origin || 'manual')))) : null;
+      }).catch(() => null);
     }
+    const catalog = pending.catalog;
+    const pageOptions = { root, client, contactId, isCurrent: sessionCurrent, usesPageHeader, photoIntake, program, checkinDrafts };
     let draft = false;
     let dayChangePending = false;
     function refresh(message) {
@@ -1334,7 +1683,7 @@
     }
     currentProgress = { refresh, clear: () => bowel?.clear?.() };
     async function recordMeasurement(metricKey, value, activeTab) {
-      if (!isCurrent() || !measurementFields.has(metricKey)) return 'inactive';
+      if (!isCurrent() || program || !(await catalog)?.writable.has(metricKey) || !isCurrent()) return 'inactive';
       try {
         const result = await client.rpc('record_my_progress', { p_metric_key: metricKey, p_value_numeric: value });
         if (!isCurrent()) return 'inactive';
@@ -1388,7 +1737,9 @@
         fitness: window.RVAFitness?.create(client, isCurrent),
         loadDetox: async () => isCurrent() ? detoxWeek(client, data?.end_date ?? day) : null,
         headingLevel: usesPageHeader ? 1 : 2, usesPageHeader, measurementSaved, recordMeasurement, submitCheckin, checkinSaved, initialTab,
-        initialPhotoView, program, initialBowelView, loadHeight,
+        initialPhotoView, program, initialBowelView,
+        buildIntake: heading => intakeCards(document, heading, client, isCurrent),
+        loadSeries: (field, offset) => isCurrent() ? readSeries(client, contactId, field, offset) : null,
         openBowelLog() {
           if (!bowel) {
             bowel = bowelLog(document, client, isCurrent, bowelDay ?? day, bowelReceipt,
@@ -1404,7 +1755,9 @@
       root.querySelector('.rva-progress')?.addEventListener('input', event => {
         if (!bowel?.card.contains(event.target) && event.target.closest('form') && event.target.type !== 'file') draft = true;
       });
-      if (measurementSaved) root.querySelector('.rva-progress-measurement [role="status"]')?.focus();
+      if (measurementSaved) catalog.then(() => {
+        if (isCurrent()) root.querySelector('.rva-progress-measurement [role="status"]')?.focus();
+      });
       if (checkinSaved) pending.checkin.then(() => {
         if (isCurrent()) root.querySelector('[data-checkin-receipt]')?.focus();
       });
