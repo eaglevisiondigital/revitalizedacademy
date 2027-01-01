@@ -975,6 +975,21 @@
 #habit-assign select { min-width: 0; max-width: 100%; font: inherit; }
 #habit-assign label { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 #habit-assign .form-status { font-size: .875rem; }
+#habit-assign [hidden] { display: none; }
+#habit-assign :focus-visible { outline: 2px solid #157749; outline-offset: 2px; }
+#habit-assign label > span, #habit-assign legend { font-size: .85rem; font-weight: 700; }
+#habit-assign-clients { min-width: 0; margin: 0; padding: 0; border: 0; }
+#habit-assign-search { font: inherit; }
+#habit-assign-options { max-height: min(14rem, 31vh); margin: .5rem 0; overflow: auto; overscroll-behavior: contain; }
+#habit-assign-options label {
+  display: flex; align-items: center; gap: .625rem;
+  min-height: 2.75rem; padding: .25rem .5rem; cursor: pointer;
+  border-radius: .5rem; font-size: .95rem;
+}
+#habit-assign-options label:has(:checked) { background: #e3efe6; }
+#habit-assign-options input { flex: none; width: 1.25rem; height: 1.25rem; accent-color: #154734; }
+#habit-assign-clear { background: none; border: 0; padding: .375rem 0; font: inherit; text-decoration: underline; color: #154734; }
+#habit-assign-clear:disabled { opacity: .6; }
 #habit-assign-submit:disabled { cursor: default; opacity: .58; }
 #content-habit-instructions { font: inherit; }
 

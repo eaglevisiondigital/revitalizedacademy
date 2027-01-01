@@ -68,9 +68,14 @@ html { scroll-padding-top:4.5rem; }
 .markers li i { display:block; height:.6rem; border-radius:.2rem; }
 .markers li small { grid-column:1 / -1; font-size:.8rem; margin-top:.3rem; }
 .markers .visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-.markers .score { margin-block:1rem; padding:.9rem; border-radius:.75rem; background:#e6f0e5; font-size:.9rem; }
-.markers .score h3 { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.5rem; }
+.markers .score { margin-bottom:1rem; padding:.9rem; border-radius:.75rem; background:#e6f0e5; font-size:.9rem; }
+.markers .score h2 { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.5rem; }
 .markers .score strong { font-size:1.35rem; font-variant-numeric:tabular-nums; }
+.markers .score-targets { display:grid; gap:.75rem; margin-block:.75rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); }
+.markers .score-targets > div { padding:.7rem; border-radius:.55rem; background:var(--rva-paper); }
+.markers .score-targets > div > div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.3rem; font-variant-numeric:tabular-nums; }
+.markers .score-targets progress { display:block; width:100%; height:.75rem; margin:.4rem 0; accent-color:#0b5136; }
+.markers [data-marker=urine-target] progress { accent-color:#824d0f; }
 @media (max-width:24rem) {
   .markers .marker-add button { font-size:.86rem; }
   .markers .marker-actions input[type=date] { padding:.4rem; }

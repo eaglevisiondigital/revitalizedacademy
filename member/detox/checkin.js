@@ -154,7 +154,7 @@
 
   function summary(container, checkin) {
     const result = score(checkin?.answers);
-    const title = node('h2','Detox check-in');
+    const title = node('h2','Drainage Markers Assessment');
     container.replaceChildren(title);
     if (!result) {
       const key = node('ul');
@@ -170,7 +170,7 @@
         key.append(row);
       }
       container.append(
-        node('p','Take the Drainage Markers check-in when you join, before detox and again as you go. Review symptoms across seven pathways and see what to discuss with your coach.'),
+        node('p','Take the Drainage Markers Assessment when you join, before detox and again as you go. Review symptoms across seven pathways and see what to discuss with your coach.'),
         node('p','Think about the past 1 to 3 weeks. There are no wrong answers. Answer every question in a section to see its color.'),
         key,
         node('small','Your answers determine these colors. Your daily logging score is separate.')
@@ -178,7 +178,7 @@
       return;
     }
     title.append(' ',chip(result.color));
-    container.append(node('small','Based on your check-in from ' + checkin.date),
+    container.append(node('small','Based on your assessment from ' + checkin.date),
       node('h3','Final reflection and next steps'),node('p',descriptions[result.color]));
     const list = node('dl');
     for (const { key, color } of result.systems) {
@@ -190,7 +190,7 @@
       node('small','A red flag overrides the other answers in that section. Without a red flag, a section is green if you chose A more than half the time. Mostly B answers or a split count as yellow. Any red section makes the overall result red. Otherwise, the color shared by at least four sections sets the result.'),
       node('h3','Your next coaching session'),
       node('p','Bring these results to discuss your symptoms, review your pace and choose a Holistic Clarity topic with your coach.'),
-      node('small','Choose an earlier diary date to review a past check-in. Choose a new date to check in again.')
+      node('small','Choose an earlier diary date to review a past assessment. Choose a new date to take it again.')
     );
   }
 
@@ -249,7 +249,7 @@
       updateGrade();
       const nav = node('div');
       nav.className = 'marker-actions';
-      const next = node('button',step === 6 ? 'Save check-in' : 'Continue');
+      const next = node('button',step === 6 ? 'Save assessment' : 'Continue');
       next.type = 'submit';
       next.className = 'primary';
       nav.append(next);

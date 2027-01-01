@@ -22,7 +22,7 @@ The seven sections cover colon, kidneys, liver and bile, lymphatic, glymphatic, 
 
 ## What the numbers mean
 
-Each day with a bowel movement logged earns one point. Each day with a urination logged earns one more. Repeat entries count on the graph. They do not earn extra points. This score measures logging coverage. It has no clinical interpretation.
+The Daily Detox score gives one point per logged bowel movement or urination on the selected date. Its two targets are one bowel movement per meal logged in Nutrition and two urinations per liter of the daily water goal. Foods in the same meal count together. Water and supplement entries do not count as meals. The score uses the goal even if no water has been logged. A general water reference is labeled when the diary supplies one. If the diary is unavailable, the tracker keeps showing the counts without inventing targets. The graph period does not change the daily score. The Drainage Markers Assessment keeps its separate grading rules.
 
 The date uses the diary's Chicago calendar. Daily shows four six-hour windows. Weekly shows seven days. Monthly covers thirty days in five six-day groups. Annual covers twelve calendar months through the selected date. The denominator reflects only the days covered so far.
 

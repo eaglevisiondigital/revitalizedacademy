@@ -44,10 +44,9 @@
       }
     }
     const start = rows[0].start || day;
-    let points = 0, bowel = 0, urine = 0;
+    let bowel = 0, urine = 0;
     for (const item of data.counts) {
       if (item.log_date < start || item.log_date > day) continue;
-      points += Number(item.bowel > 0) + Number(item.urine > 0);
       bowel += item.bowel;
       urine += item.urine;
       if (range !== 'Daily') {
@@ -56,7 +55,7 @@
         bucket.urine += item.urine;
       }
     }
-    return { start, end:day, rows, bowel, urine, points, possible:2 * (daysApart(day, start) + 1) };
+    return { start, end:day, rows, bowel, urine };
   }
 
   function graph(root, rows) {
@@ -143,7 +142,7 @@
             <button type="button" data-marker="urine"><b aria-hidden="true">🚽 +1</b>Urination<span></span></button>
           </div>
           <nav class="marker-links" aria-label="Detox tools">
-            <a href="#check-in">Drainage check-in</a>
+            <a href="#check-in">Drainage Markers Assessment</a>
             <a href="#frequency">History and score</a>
             <a href="#my-intake">Intake</a>
             <a href="/member/courses/?view=detox">Assigned guides</a>
@@ -174,6 +173,15 @@
         <div data-marker="supplement-list" role="status"></div>
       </section>
       <section class="rvan-panel" data-marker="frequency" id="frequency" tabindex="-1" hidden>
+        <div class="score" data-marker="score" aria-live="polite" aria-atomic="true">
+          <h2>Daily Detox score <strong><span data-marker="points"></span><span data-marker="target"></span></strong></h2>
+          <div data-marker="score-date"></div>
+          <div class="score-targets">
+            <div data-marker="bowel-target"></div>
+            <div data-marker="urine-target"></div>
+          </div>
+          <small>Each entry earns one point. Daily targets are 1 bowel movement per logged meal and 2 urinations per liter of your water goal. This score tracks your entries. It cannot measure how well your body clears waste.</small>
+        </div>
         <div class="marker-actions">
           <h2>Frequency</h2>
           <select data-marker="range" aria-label="Frequency period">
@@ -184,10 +192,6 @@
         <div class="marker-key"><span data-marker="bowel-count"></span><span data-marker="urine-count"></span></div>
         <ol data-marker="chart" aria-label="Number of logged events"></ol>
         <small>Zero means you didn’t log an event.</small>
-        <div class="score" data-marker="score">
-          <h3 aria-live="polite">Detox score <strong data-marker="points"></strong></h3>
-          <p>Each day, you get one point for logging a bowel movement and one for logging urination. Repeat entries only change the counts. This score measures how often you log. It can’t tell you how well your body clears waste.</p>
-        </div>
         <h3>Nutrition for the same period</h3>
         <p data-marker="meals" role="status"></p>
         <small>Compare the amounts you logged with the graph. A pattern can’t tell you whether a food caused a change.</small>
@@ -196,7 +200,7 @@
       <section class="rvan-panel" data-marker="assessment" id="check-in" tabindex="-1" hidden>
         <div data-marker="result" tabindex="-1"></div>
         <p>This self-check is for coaching. It cannot diagnose a condition or confirm that a detox is safe.</p>
-        <button type="button" class="primary" data-marker="start">Start check-in</button>
+        <button type="button" class="primary" data-marker="start">Start assessment</button>
         <form data-marker="checkin" autocomplete="off" hidden></form>
       </section>
       <section class="rvan-panel" id="my-intake" tabindex="-1">
@@ -284,16 +288,79 @@
       if (!entries.length) list.textContent = 'No supplements logged for this day.';
     }
 
-    // The daily graph and supplement list share one diary read per refresh.
+    // Count the same meal groups as Nutrition, not servings or individual foods.
+    function mealCount(items) {
+      if (!Array.isArray(items)) return null;
+      const groups = new Set();
+      for (const item of items) {
+        if (!item?.meal_slot) return null;
+        if (['water','supplement'].includes(item.meal_slot)) continue;
+        const label = item.note?.match(/^Meal · ([^\r\n]{1,36})(?:\n|$)/)?.[1];
+        groups.add(label ? item.meal_slot + ':' + label : item.meal_slot);
+      }
+      return groups.size;
+    }
+
+    // The diary represents water in grams (1 g = 1 mL). Only show a
+    // general reference when returned in place of an assigned target.
+    function waterGoal(targets) {
+      if (!Array.isArray(targets)) return null;
+      const rows = targets.filter(row => row?.nutrient_key === 'water_g');
+      const water = rows.find(row => row.source !== 'program_reference') || rows[0];
+      if (!water || (water.unit && water.unit !== 'g')) return null;
+      const grams = water.target ?? water.minimum;
+      if (!Number.isFinite(grams) || grams <= 0) return null;
+      const label = water.source === 'program_reference' ? 'general water reference' :
+        water.target == null ? 'daily water minimum' : 'daily water goal';
+      return {grams,label};
+    }
+
+    const formatGoal = new Intl.NumberFormat(undefined, { maximumFractionDigits: 9 });
+    function scoreRow(kind, count, goal, text) {
+      const title = node('div');
+      const label = kind === 'bowel' ? 'Bowel movements' : 'Urinations';
+      title.append(node('b',label),node('b',goal ? count + ' / ' + formatGoal.format(goal) : count));
+      const box = el(kind + '-target');
+      box.replaceChildren(title);
+      if (goal) {
+        const progress = node('progress');
+        progress.max = goal;
+        progress.value = Math.min(count, goal);
+        progress.setAttribute('aria-label',label);
+        progress.setAttribute('aria-valuetext',count + ' against a target of ' + formatGoal.format(goal));
+        box.append(progress);
+      }
+      box.append(node('small',text));
+    }
+
+    // The score always follows the selected day. The graph range changes
+    // historical totals only. Each entry earns a point even above target.
+    function dailyScore(diary) {
+      const bowel = data.items.filter(row => row.kind === 'bowel').length;
+      const meals = mealCount(diary?.items);
+      const water = waterGoal(diary?.targets);
+      const urinations = water && water.grams / 500;
+      el('target').textContent = meals != null && urinations ? ' / ' + formatGoal.format(meals + urinations)
+        : data.items.length === 1 ? ' point' : ' points';
+      scoreRow('bowel',bowel,meals,meals == null ? 'Meal count unavailable' :
+        meals === 0 ? 'No meals logged' : meals + (meals === 1 ? ' meal logged' : ' meals logged'));
+      scoreRow('urine',data.items.length - bowel,urinations,water ? formatGoal.format(water.grams / 1000) + ' L ' + water.label :
+        Array.isArray(diary?.targets) ? 'No daily water goal set' : 'Water goal unavailable');
+    }
+
+    // The daily graph, score and supplement list share one diary read per refresh.
     async function loadDiary(token, date) {
       try {
         const {day:diary} = await rpc('get_my_client_nutrition', {p_log_date:date, p_time_zone:local().zone});
         if (!current(token)) return;
         if (diary?.date !== date) throw Error();
         supplements(diary);
+        dailyScore(diary);
         return diary;
       } catch {
-        if (current(token)) el('supplement-list').textContent = 'Could not load supplements. Check your diary.';
+        if (!current(token)) return;
+        dailyScore(null);
+        el('supplement-list').textContent = 'Could not load supplements. Check your diary.';
       }
     }
 
@@ -352,7 +419,6 @@
       el('dates').textContent = periodLabel(view.start, view.end);
       el('bowel-count').textContent = 'Bowel movements · ' + view.bowel;
       el('urine-count').textContent = 'Urinations · ' + view.urine;
-      el('points').textContent = view.points + ' / ' + view.possible;
       graph(el('chart'),view.rows);
       void loadMeals(view, run, ++graphRun);
     }
@@ -370,7 +436,7 @@
       el('meals').replaceChildren();
       el('supplement-list').textContent = 'Loading supplements…';
       el('chart').replaceChildren();
-      for (const field of ['dates','points','bowel-count','urine-count','result']) el(field).replaceChildren();
+      for (const field of ['dates','points','target','score-date','bowel-target','urine-target','bowel-count','urine-count','result']) el(field).replaceChildren();
       el('assessment').hidden = el('frequency').hidden = true;
       el('refresh').hidden = true;
     }
@@ -391,13 +457,16 @@
         el('assessment').hidden = el('frequency').hidden = false;
         el('diary').href = '/member/nutrition/?date=' + day;
         el('log-supplement').href = el('diary').href + '&slot=supplement#food-search';
+        el('points').textContent = data.items.length;
+        el('score-date').textContent = longDate.format(Date.parse(day));
+        el('bowel-target').textContent = 'Loading daily targets…';
         selectedDiary = loadDiary(token, day);
-        el('start').textContent = data.checkin?.date === day ? 'Edit check-in' : 'Start check-in';
+        el('start').textContent = data.checkin?.date === day ? 'Edit assessment' : 'Start assessment';
         window.RVADetoxCheckin.summary(el('result'),data.checkin);
         lock();
         renderGraph();
         report(message || '');
-        if (message === 'Check-in saved.') el('result').focus();
+        if (message === 'Assessment saved.') el('result').focus();
         else if (token === 1 && ['check-in','frequency','my-intake'].includes(initialSection)) {
           page.querySelector('#' + initialSection).focus();
         }
@@ -487,7 +556,7 @@
       checkin.hidden = false;
       lock();
       window.RVADetoxCheckin.editor(checkin,data.checkin?.date === day ? data.checkin.answers : {},
-        answers => write('save_my_detox_checkin',{p_date:day,p_answers:answers},'Check-in saved.'),() => {
+        answers => write('save_my_detox_checkin',{p_date:day,p_answers:answers},'Assessment saved.'),() => {
           close();
           el('start').focus();
         });

@@ -96,7 +96,7 @@ async function track(a,b,folder,receipt,date) {
   await item('urine').getByText(/Pale yellow · Relaxed/).waitFor();
   await shot(log,folder,'markers-reloaded');
   const expected=receipt.nutrition.totals;
-  for (const [period,buckets,days] of [['Daily',4,1],['Weekly',7,7],['Monthly',5,30],['Annual',12,361]]) {
+  for (const [period,buckets] of [['Daily',4],['Weekly',7],['Monthly',5],['Annual',12]]) {
     const response=period==='Daily' ? await daily : (await Promise.all([
       rpc(a,'get_my_detox_nutrition'),mi('range').selectOption(period)
     ]))[0];
@@ -114,7 +114,7 @@ async function track(a,b,folder,receipt,date) {
       assert(text.includes(amount.toLocaleString('en-US',{maximumFractionDigits:1})+' '+unit));
     }
     assert.equal(await mi('chart').locator('li').count(),buckets);
-    assert.equal(await mi('points').innerText(),'2 / '+(days*2));
+    assert.equal(await mi('points').innerText(),'2');
     const counts={};
     for (const kind of ['bowel','urine']) {
       const values=await mi('chart').locator('.count.'+kind).evaluateAll(list=>list.map(n=>Number(n.lastChild.textContent)));
@@ -131,14 +131,14 @@ async function track(a,b,folder,receipt,date) {
   assert.deepEqual(other.data.items,[]);
   assert.deepEqual(other.data.counts,[]);
   await field(b,'list').getByText('No entries for this day.').waitFor();
-  assert.equal(await field(b,'points').innerText(),'0 / 2');
+  assert.equal(await field(b,'points').innerText(),'0');
   await field(b,'meals').filter({hasText:'No water'}).waitFor();
   await shot(field(b,'frequency'),folder,'second-member-markers');
   const [week]=await Promise.all([rpc(b,'get_my_detox_nutrition'),field(b,'range').selectOption('Weekly')]);
   assert(week.ok());
   assert.deepEqual(await week.json(),[]);
   await field(b,'meals').filter({hasText:'No water'}).waitFor();
-  assert.equal(await field(b,'points').innerText(),'0 / 14');
+  assert.equal(await field(b,'points').innerText(),'0');
   await shot(field(b,'frequency'),folder,'second-member-week');
   const templates=rpc(b,'get_my_meal_templates');
   const empty=await pageRead(b,diary,'get_my_client_nutrition');
@@ -146,7 +146,7 @@ async function track(a,b,folder,receipt,date) {
   assert.deepEqual(await (await templates).json(),[]);
   await b.locator('[data-nutrition=quick-slots] [value=lunch]').click();
   await shot(b.locator('[data-nutrition=quick]'),folder,'second-member-lunch');
-  receipt.isolation={markers:0,score:'0 / 2',weeklyScore:'0 / 14',weeklyDiaryDays:0,diaryEntries:0,savedMeals:0,request:other.request,diaryRequest:empty.request};
+  receipt.isolation={markers:0,score:'0',scoreOnWeeklyView:'0',weeklyDiaryDays:0,diaryEntries:0,savedMeals:0,request:other.request,diaryRequest:empty.request};
   for(const kind of ['urine','bowel']){
     a.once('dialog',dlg=>dlg.accept());
     const [del]=await Promise.all([rpc(a,kind==='bowel'?'delete_my_bowel_entry':'delete_my_urination'),
@@ -161,7 +161,7 @@ async function track(a,b,folder,receipt,date) {
   const final=await pageRead(a,route,read);
   assert.equal(final.data.items.length,0);
   await mi('list').getByText('No entries for this day.').waitFor();
-  assert.equal(await mi('points').innerText(),'0 / 2');
+  assert.equal(await mi('points').innerText(),'0');
   await mi('meals').filter({hasText:/kcal/}).waitFor();
   await shot(mi('frequency'),folder,'after-delete');
   report.deletedAfterReload=true;

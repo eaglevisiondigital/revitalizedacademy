@@ -357,7 +357,16 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.match(output('portal/portal-coaching.css'), /#coaching-checkin-list/);
   assert.match(output('portal/index.html'), /portal\.js\?v=locked/);
   assert.match(output('portal/index.html'), /portal-community\.js\?v=wins-2"/);
-  assert.match(output('portal/index.html'), /portal-programs\.js\?v=343-articles-2-pricing"/);
+  assert.match(output('portal/index.html'), /portal-programs\.js\?v=343-articles-2-habit-quick-1-pricing"/);
+  assert.match(output('portal/index.html'), /portal-programs\.css\?v=342-habit-quick-1"/);
+  assert.match(output('portal/index.html'), /id="habit-assign-clients"/);
+  assert.match(output('portal/portal-programs.js'), /habit-assign-search/);
+  assert.match(output('portal/portal-programs.css'), /#habit-assign-clients/);
+  for (const asset of [
+    'member/app/index.html', 'member/app/health-mission.css',
+    'member/courses/index.html', 'member/courses/catalog.js',
+    'member/detox/index.html', 'member/detox/checkin.js', 'member/detox/markers.js', 'member/detox/markers.css'
+  ]) assert.equal(output(asset), read(asset), asset);
   assert.match(output('portal/portal-programs.js'), /\/member\/courses\/\?view=articles/);
   for (const file of release.coaching_links) assert.equal(output(file), read(file));
   assert.match(output('portal/index.html'), /portal-people-directory\.js\?v=20261228-record"/);
