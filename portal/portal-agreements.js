@@ -40,16 +40,59 @@
     if(amount===""||amount===null||amount===undefined)return "";
     const value=Number(amount);
     if(!Number.isFinite(value))return "";
-    return new Intl.NumberFormat(undefined,{style:"currency",currency:currency||"USD"}).format(value);
+    return new Intl.NumberFormat("en-US",{style:"currency",currency:currency||"USD",currencyDisplay:"code"}).format(value);
   }
 
-  function prefillFoundations(intent,periodField=null){
+  function prefillEnrollmentTerms(intent,periodField=null){
+    // Pricing overlays also call this after the saved external schedule branch.
+    // Never fall through to the generic flexible monthly copy for fixed plans.
+    const review=message=>{
+      preparedTemplate=null;
+      portal.showStatus(el("client-agreement-assign-status"),message,"error");
+      return true;
+    };
+    const lockTerms=()=>{
+      for(const field of ["monthly-fee","term-duration","good-faith-deposit","adjusted-monthly-payment","appendix-a"]){
+        el("contract-"+field).readOnly=true;
+      }
+    };
+    if(intent.program_code==="total-wellness-12"&&intent.plan_code==="total_wellness_12_annual"){
+      if(intent.amount_cents!==3000000||intent.minimum_contract_amount_cents!==3000000||
+         intent.commitment_months!==12||intent.coverage_months!==12||intent.billing_choice!=="one_time"||
+         intent.billing_cadence!=="annual"||!["CAD","USD"].includes(intent.currency)){
+        return review("Review the saved Intensive total, duration and currency before assigning the agreement.");
+      }
+      lockTerms();
+      el("contract-good-faith-deposit").value="10000.00";
+      el("contract-term-duration").value="12 months";
+      el("contract-appendix-a").value=[intent.program_name+" · Total "+intent.currency+" 30000.00",
+        "Due at signing: "+intent.currency+" 10000.00",
+        "Remaining after signing payment: "+intent.currency+" 20000.00"].join("\n");
+      return true;
+    }
+    if(intent.program_code==="holistic-foundations"&&intent.amount_cents===8900&&
+       ["CAD","USD"].includes(intent.currency)){
+      return review("Retired Foundations price. Review and correct the saved plan before assigning new terms.");
+    }
     const tier=window.RVAFoundationsPricing?.tier(intent);
+    const period={
+      holistic_foundations_monthly_99:1,holistic_foundations_3_month:3,
+      holistic_foundations_6_month:6,holistic_foundations_annual:12
+    }[intent.plan_code];
+    if(intent.program_code==="holistic-foundations"&&period&&["CAD","USD"].includes(intent.currency)&&
+       (tier?.months!==period||intent.billing_choice!=="monthly"||
+        (periodField!=null&&Number(periodField)!==period))){
+      return review("Check the current Foundations plan, price and interval before assigning the agreement.");
+    }
     if(!tier)return false;
     if(tier.savedTerm){
-      portal.showStatus(el("client-agreement-assign-status"),
-        "The advertised 3-month minimum differs from the saved minimum of "+tier.savedTerm+". Review the saved terms before assigning this agreement.","error");
-      return false;
+      return review("The advertised 3-month minimum differs from the saved minimum of "+tier.savedTerm+
+        ". Review the saved terms before assigning this agreement.");
+    }
+    if(period&&(intent.billing_cadence!=="monthly"||intent.commitment_months!==Math.max(3,period)||
+      intent.minimum_contract_amount_cents!==(period===1?29700:intent.amount_cents)||
+      Number(intent.billing_interval_months??1)!==period)){
+      return review("Review the saved Foundations price, interval and minimum before assigning the agreement.");
     }
     const monthly=tier.months===1;
     const recurring=intent.billing_choice==="monthly";
@@ -61,10 +104,9 @@
       // Only the deployed interval-aware form has a per-period merge field.
       el("contract-adjusted-monthly-payment").value=amount;
     }
-    const cadence=recurring?(monthly?"monthly":"every "+tier.name):"one payment";
+    lockTerms();
     el("contract-term-duration").value=monthly?"3-month minimum":tier.name+(tier.months===3?" paid up front":"");
-    el("contract-appendix-a").value=["Program: "+intent.program_name,"Plan: "+intent.plan_code,
-      "Billing cadence: "+cadence,"Selected amount: "+tier.label].join("\n");
+    el("contract-appendix-a").value=intent.program_name+"\n"+tier.label;
     return true;
   }
 
@@ -122,7 +164,7 @@
         el("contract-appendix-a").value=appendix.join("\n");
         return;
       }
-      if(prefillFoundations(intent))return;
+      if(prefillEnrollmentTerms(intent))return;
       if(intent.billing_choice==="monthly"){
         el("contract-monthly-fee").value=moneyInput(intent.amount_cents,intent.currency);
         el("contract-adjusted-monthly-payment").value=moneyInput(intent.amount_cents,intent.currency);
@@ -138,6 +180,7 @@
     const secondary=el("contract-secondary-client-name").value.trim();
     const currency=(subscriptionsCurrencyCache||"USD");
     return {
+      currency,
       effective_date:displayDateFromInput(el("contract-effective-date").value),
       client_name:el("contract-client-name").value.trim(),
       secondary_client_name:secondary,

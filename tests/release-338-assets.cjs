@@ -226,8 +226,8 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       .replace(/  let reader=null;[\s\S]*?(?=  function renderLibrary)/, '')
       .replace(/      addAgreementView.*\n/g, '')
       .replace('meta.textContent=instanceDetails(row);', 'meta.textContent=row.template_version;')
-      .replace(/  function prefillFoundations\([\s\S]*?(?=  async function prefillClientContract\()/, '')
-      .replace('if(prefillFoundations(intent))return;', 'const agreementBillingInterval=intent.offer_billing_interval_months;'),
+      .replace(/  function prefillEnrollmentTerms\([\s\S]*?(?=  async function prefillClientContract\()/, '')
+      .replace('if(prefillEnrollmentTerms(intent))return;', 'const agreementBillingInterval=intent.offer_billing_interval_months;'),
     'journey/index.html': read('journey/index.html').replace('  <script defer src="/js/roadmap-copy.js?v=20261228"></script>\n', ''),
     'js/environment.js': read('js/environment.js'),
     'css/dashboard-splash.css': read('css/dashboard-splash.css'),
@@ -487,11 +487,14 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     }
     const agreements = output('portal/portal-agreements.js');
     assert.match(agreements, /meta.textContent=instanceDetails\(row\)/);
+    assert.match(agreements, /Due at signing:/);
+    assert.match(agreements, /Retired Foundations price/);
+    assert.match(agreements, /currencyDisplay:"code"/);
     assert.match(agreements, /function instanceText\(row\)/);
     assert.match(agreements, /addAgreementView\(item,actions,row,true\)/);
     assert.match(agreements, /addAgreementView\(item,actions,row,false\)/);
-    assert.match(output('portal/index.html'), /portal-agreements\.js\?v=[\w-]+-view-1"/);
-    assert.match(output('portal/portal-agreements.js'), /prefillFoundations\(intent,agreementBillingInterval\)/);
+    assert.match(output('portal/index.html'), /portal-agreements\.js\?v=[\w-]+-terms-2"/);
+    assert.match(output('portal/portal-agreements.js'), /prefillEnrollmentTerms\(intent,agreementBillingInterval\)/);
     assert.match(output('portal/portal-client-lifecycle.js'), /Plan:planName,Market:/);
     assert.match(output('portal/portal-client-foundation.js'), /summary\(membership\)/);
     assert.match(output('enroll.html'), /holistic_foundations_3_month">\$267 for 3 months paid up front/);

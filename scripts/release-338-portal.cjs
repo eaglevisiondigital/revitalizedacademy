@@ -72,7 +72,7 @@ function shell(source, locked) {
     'action-center', 'billing', 'client-billing', 'payment-requests']) {
     const src = result.match(new RegExp('src="portal-' + file + '\\.js\\?v=[\\w-]+"', 'g'));
     if (src?.length !== 1) throw Error('Missing or duplicate pricing script: ' + file);
-    result = replace(result, src[0], src[0].slice(0, -1) + (file === 'agreements' ? '-view-1"' : '-pricing"'));
+    result = replace(result, src[0], src[0].slice(0, -1) + (file === 'agreements' ? '-terms-2"' : '-pricing"'));
   }
   return result;
 }
@@ -234,7 +234,7 @@ module.exports = new Map([
   }],
   ['portal/portal-agreements.js', (source, locked) => {
     const marker = '  async function prefillClientContract()';
-    const helper = section(source, '  function prefillFoundations(', marker);
+    const helper = section(source, '  function prefillEnrollmentTerms(', marker);
     const monthly = '      if(intent.billing_choice==="monthly"){';
     // Leave the deployed template selection, period field and merge keys intact.
     // Keep the locked portal-only assignment and waiver guards around the new reader.
@@ -248,8 +248,12 @@ module.exports = new Map([
     result = preserve(result, source, [
       ['      const heading=document.createElement("strong");heading.textContent=row.agreement_name;', '      copy.append(heading,meta);'],
     ]);
+    // Preserve cadence fields and any adjacent deployed helpers.
+    const formatter = /  function currencyText\(amount,currency\)\{[\s\S]*?\n  \}/;
+    if (!formatter.test(result)) throw Error('Review the locked agreement currency formatter');
+    result = replace(result, result.match(formatter)[0], source.match(formatter)[0]);
     return replace(replace(result, marker, helper + marker), monthly,
-      '      if(prefillFoundations(intent,agreementBillingInterval))return;\n' + monthly);
+      '      if(prefillEnrollmentTerms(intent,agreementBillingInterval))return;\n' + monthly);
   }],
   // Use the same runtime configuration and checkout validator on the locked
   // Journey page as on the other pages. Keep the existing environment checks.
