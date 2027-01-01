@@ -27,6 +27,34 @@
     return { name, terms, match: new RegExp("\\b(?:" + variants.join("|") + ")\\b", "i") };
   });
   const normalize = value => value.toLowerCase().replace(/[-_]/g, " ");
+  // Full text search drops "of" and can match unrelated words across name
+  // and brand. Keep joined names together and check every result source.
+  const tokens = text => normalize(text).match(/[\p{L}\p{N}]+/gu) || [];
+  function foodQuery(term) {
+    const words = tokens(term);
+    // Relax only "organic". Never silently drop dietary or allergy terms.
+    const base = words.filter(word => word !== "organic");
+    const descriptor = words.length > base.length && !/\b(?:non|not) organic\b/.test(words.join(" ")) &&
+      base.some(word => word.length > 1 && word !== "of");
+    const required = descriptor ? base : words;
+    const phrases = [];
+    required.forEach((word,i) => {
+      if (word === "of" && i && i+1 < required.length) phrases.push(required.slice(i-1,i+2).join(" "));
+    });
+    return {
+      fallback: descriptor ? base.join(" ") : "",
+      accepts(row, relaxed) {
+        if (words.length < 2) return true;
+        const name = tokens(row.name || row.title || "");
+        if (descriptor && !relaxed && (!name.includes("organic") ||
+            /\b(?:non|not) organic\b/.test(name.join(" ")))) return false;
+        if (!phrases.every(phrase => (" " + name.join(" ") + " ").includes(" " + phrase + " "))) return false;
+        const labels = [...name, ...tokens(row.brand || "")];
+        return required.every(word => labels.some(label => label.includes(word)));
+      },
+    };
+  }
+
   function matches(row, index) {
     if (index === 0) return true;
     if (index === 1) return row.kind === "favorite";
@@ -177,11 +205,15 @@
       status.textContent = rows.length ? "Your saved meals keep their original portion and category."
         : "No matching favorites. Save a meal to a category to see it here.";
     }
-    async function search(append = false) {
+    let showingBase = false;
+    async function search(append = false, relaxed = false) {
       if (!append) clear();
       const token = request;
       if (!active(token)) return;
-      const term = query.value.trim();
+      const original = query.value.trim();
+      const match = foodQuery(original);
+      const term = relaxed ? match.fallback : original;
+      showingBase = relaxed;
       const selectedBrand = categories[category].name === "Supplements" ? brand.value : "";
       const templates = category === 1 && mode === "log" && personal?.missing?.() ? saved() : null;
       slot.closest("label").hidden = Boolean(templates);
@@ -215,7 +247,7 @@
       if (!active(token)) return;
       const hits = new Map();
       function include(row) {
-        if (row.can_log === false || hits.has(row.id)) return;
+        if (row.can_log === false || hits.has(row.id) || !match.accepts(row, relaxed)) return;
         const supplement = matches(row,indexOf("Supplements")) ||
           brands.some(name => normalize(row.brand || "") === normalize(name));
         if (group.value === "Foods" && (supplement || row.kind === "recipe" || row.recipe)) return;
@@ -240,6 +272,11 @@
             serving_size: 100, serving_unit: "mL", nutrition: { water_g: 100 } });
         }
       }
+      // Retry once with the same category, brand and permissions, only after
+      // a successful lookup. More results must continue the same query.
+      if (!append && !relaxed && !hits.size && match.fallback && !page.unavailable && !page.more) {
+        return search(false, true);
+      }
       const entries = [...hits.values()].map(row => result(row, token));
       results.append(...entries);
       if (append && entries.length) entries[0].querySelector("button").focus();
@@ -252,6 +289,7 @@
         : favorites ? "No matching favorites. Mark a recent food as a favorite in your library."
         : term || category ? "No matches here. Try another name or category."
         : "Enter a name or brand, or choose a category to browse.";
+      if (relaxed && count) status.textContent = "Organic status not confirmed. Showing matches for “" + term + "”. " + status.textContent;
       if (page.unavailable) status.textContent += " The online food database is unavailable. Try again.";
     }
     function select(index, keepFoods = false) {
@@ -276,7 +314,7 @@
     dialog.oncancel = event => { event.preventDefault(); leave(); };
     dialog.querySelector("form").onsubmit = event => { event.preventDefault(); void search(); };
     query.oninput = clear;
-    more.onclick = () => void search(true);
+    more.onclick = () => void search(true, showingBase);
     function open(meal, action = "log", initial = "") {
       if (!available()) return;
       mode = action;

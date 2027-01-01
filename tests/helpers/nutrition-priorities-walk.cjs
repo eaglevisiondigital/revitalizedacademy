@@ -165,6 +165,42 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
         Array.from(document.querySelectorAll('[data-hot]')).every(b=>b.getBoundingClientRect().bottom<=innerHeight)));
       await capture(member,'diary-default');
     });
+    await step('foodSearchMatching',async()=>{
+      await visit();
+      await hot('food').click();
+      const dialog=member.locator('.rvan-food-browser');
+      const input=dialog.locator('input[type=search]');
+      const entries=dialog.locator('[data-food=results] article');
+      const report=receipt.foodSearch=[];
+      try {
+        for (const query of ['cream of tartar','organic cream of tartar']) {
+          await input.fill(query);
+          const response=await action(member,'rpc/browse_my_usda_foods',()=>input.press('Enter'));
+          assert.equal(response.args.p_query,query);
+          await dialog.locator('[role=status]').filter({hasText:/result|no matches|unavailable/i}).waitFor();
+          const message=await dialog.locator('[role=status]').innerText();
+          const labels=await entries.evaluateAll(rows=>rows.map(row=>({
+            name:row.querySelector('button').firstChild.textContent,
+            fdcId:row.dataset.fdcId || null,
+          })));
+          report.push({query,message,labels});
+          await capture(dialog,query.replaceAll(' ','-'));
+        }
+        for (const result of report) {
+          assert.doesNotMatch(result.message,/unavailable/i);
+          assert(result.labels.length>0);
+          for(const {name} of result.labels)assert.match(name,/\bcream[\s-]+of[\s-]+tartar\b/i);
+        }
+        const [base,organic]=report;
+        if (/organic status not confirmed/i.test(organic.message)) {
+          assert.deepEqual(organic.labels,base.labels);
+        } else {
+          for(const {name} of organic.labels)assert.match(name.split(' · ').at(-1),/\borganic\b/i);
+        }
+      } finally {
+        if(await dialog.isVisible()) await dialog.locator('[data-food=close]').click();
+      }
+    });
     await step('searchToolsAndDailyPanel',async()=>{
       assert.equal(await field('more-tools').evaluate(el=>el.open),false);
       assert(await field('full-profile').evaluate(el=>el.querySelector('details').open &&

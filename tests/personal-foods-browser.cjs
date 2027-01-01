@@ -362,3 +362,46 @@ test('full-page search finds USDA names and brands, filters and repeats a privat
     } finally { await page.close(); }
   }
 });
+
+test('cream of tartar stays relevant with organic, with and without an explicit match', async t=>{
+  const db=await nutritionDb({fullCatalog:true});
+  t.after(()=>db.close());
+  for(const file of [
+    'supabase/environment-migrations/client-nutrition/20261216001540_member_personal_foods.sql',
+    'supabase/migrations/20261216001235_usda_reference_foods.sql',
+    'supabase/migrations/20261228004839_member_food_browse.sql',
+  ]) await db.exec(read(file));
+  // Synthetic names and measurements exercise the real PostgreSQL search.
+  const add=async(fdcId,description)=>{
+    const food=normalize({fdcId,description,dataType:'Branded',
+      foodNutrients:[{nutrient:{id:1092,unitName:'mg'},amount:1}]});
+    await db.query('select public.import_usda_foods($1::jsonb)',[JSON.stringify([food])]);
+  };
+  await add(901,'Cream of tartar');
+  await add(902,'Baking ingredients, cream of tartar');
+  await add(903,'Organic sour cream with tartar sauce');
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium'});
+  t.after(()=>browser.close());
+  const {page,errors}=await open(browser,db,390);
+  await page.locator('[data-hot=food]').click();
+  const dialog=page.locator('.rvan-food-browser');
+  const term=dialog.locator('input[type=search]');
+  async function run(query){
+    await term.fill(query);
+    await term.press('Enter');
+    const hits=dialog.locator('[data-food=results] article');
+    await hits.first().waitFor();
+    return hits.evaluateAll(rows=>rows.map(row=>row.dataset.fdcId));
+  }
+  const base=await run('cream of tartar');
+  const described=await run('organic cream of tartar');
+  console.log('Synthetic USDA matches', {base,described});
+  assert.deepEqual(base,['901','902']);
+  assert.deepEqual(described,base);
+  assert.match(await dialog.locator('[role=status]').innerText(),/organic status not confirmed/i);
+  await add(904,'Organic cream of tartar');
+  assert.deepEqual(await run('cream of tartar'),['901','904','902']);
+  assert.deepEqual(await run('organic cream of tartar'),['904']);
+  assert.doesNotMatch(await dialog.locator('[role=status]').innerText(),/not confirmed/i);
+  assert.deepEqual(errors,[]);
+});

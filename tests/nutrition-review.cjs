@@ -412,3 +412,82 @@ test('Water accepts fractional liters and US cups with the same 10 L cap',async 
     assert.equal(client.diary.at(-1).nutrients.water_g,expected);
   }
 });
+
+async function descriptorSearch(t, data) {
+  const queries=[];
+  const {root,el,w}=await fixture(t,(client,w)=>{
+    enableFoodSearch(w);
+    const original=client.rpc;
+    client.rpc=(name,args)=>{
+      if(name==='browse_my_usda_foods'){
+        queries.push([args.p_query,args.p_offset]);
+        return data(args.p_query,args.p_offset);
+      }
+      if(name==='search_my_nutrition_foods')return {data:[{id:'other',name:'Organic sour cream'}]};
+      return original(name,args);
+    };
+  });
+  el('browse').click();
+  const dialog=root.querySelector('.rvan-food-browser');
+  const input=dialog.querySelector('input[type=search]');
+  const results=dialog.querySelector('[data-food=results]');
+  const search=async term=>{
+    input.value=term;
+    dialog.querySelector('form').requestSubmit();
+    await tick();
+    return [...results.querySelectorAll('article')].map(el=>el.dataset.fdcId);
+  };
+  return {search,queries,dialog,results,w};
+}
+const tartarFoods=[
+  {id:'usda:1',fdc_id:1,name:'Cream of tartar'},
+  {id:'usda:2',fdc_id:2,name:'Leavening agents, cream of tartar'},
+];
+const unrelated={id:'usda:3',fdc_id:3,name:'Organic sour cream with tartar sauce'};
+
+test('organic cream of tartar keeps the food identity when the descriptor has no match', async t=>{
+  const h=await descriptorSearch(t,q=>({data:q.startsWith('organic')?[unrelated]:tartarFoods}));
+  const base=await h.search('cream of tartar');
+  const organic=await h.search('organic cream of tartar');
+  console.log('Base and descriptor result IDs',base,organic);
+  assert.deepEqual(base,['1','2']);
+  assert.deepEqual(organic,base);
+  assert.match(h.dialog.querySelector('[role=status]').textContent,/not confirmed/i);
+  assert.doesNotMatch(h.results.textContent,/sour cream/i);
+});
+
+test('organic matches narrow the list and exclude other foods or brand-only organic claims',async t=>{
+  const exact={id:'usda:4',fdc_id:4,name:'Cream of Tartar, Organic'};
+  const h=await descriptorSearch(t,()=>({data:[{...tartarFoods[0],brand:'Organic Valley'},unrelated,exact]}));
+  assert.deepEqual(await h.search(' Organic  CREAM of Tartar '),['4']);
+  assert.deepEqual(await h.search('cream of tartar organic'),['4']);
+  assert.equal(h.queries.length,2);
+});
+
+test('descriptor fallback never retries a denied lookup',async t=>{
+  const h=await descriptorSearch(t,()=>({error:{code:'42501'}}));
+  assert.deepEqual(await h.search('organic cream of tartar'),[]);
+  assert.equal(h.queries.length,1);
+  assert.match(h.dialog.querySelector('[role=status]').textContent,/unavailable/);
+});
+
+test('More results keeps the base search and disclosure, then resets for a new query',async t=>{
+  const page=Array.from({length:25},(_,i)=>({id:'usda:'+i,fdc_id:i+1,name:'Cream of tartar '+i}));
+  const h=await descriptorSearch(t,(q,offset)=>({data:q==='cream of tartar'?page.slice(offset):[]}));
+  assert.equal((await h.search('organic cream of tartar')).length,24);
+  h.dialog.querySelector('[data-food=more]').click();
+  await tick();
+  assert.equal(h.results.childElementCount,25);
+  assert.match(h.dialog.querySelector('[role=status]').textContent,/organic status not confirmed/i);
+  assert.deepEqual(h.queries.at(-1),['cream of tartar',24]);
+  await h.search('cream of tartar');
+  assert.doesNotMatch(h.dialog.querySelector('[role=status]').textContent,/organic status not confirmed/i);
+});
+
+test('do not discard allergy restrictions or treat non-organic as organic',async t=>{
+  const h=await descriptorSearch(t,()=>({data:[{...tartarFoods[0],name:'Non-organic cream of tartar'}]}));
+  await h.search('organic cream of tartar');
+  assert.match(h.dialog.querySelector('[role=status]').textContent,/organic status not confirmed/i);
+  assert.deepEqual(await h.search('gluten free cream of tartar'),[]);
+  assert.equal(h.queries.at(-1)[0],'gluten free cream of tartar');
+});
