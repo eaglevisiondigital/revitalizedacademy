@@ -139,6 +139,36 @@
     }
     return price+' / month';
   }
+  function showRecordedBalance(card,enrollment,fullAccess){
+    const payment=enrollment.payment_summary;
+    if(!payment)return false;
+    const {currency,credited_cents:credited,balance_cents:balance,square_cents:square}=payment;
+    if(!['CAD','USD','GBP'].includes(currency)||![credited,balance,square].every(Number.isSafeInteger)){
+      card.append(node('p','Contact ReVitalized Academy to confirm your payment record before paying again.'));
+      return true;
+    }
+    const format=new Intl.NumberFormat(undefined,{style:'currency',currency,currencyDisplay:'code'});
+    const money=cents=>format.format(cents/100);
+    if(square>0)card.append(node('p','Paid via Square · '+money(square)));
+    card.append(node('p',money(credited)+' credited · '+money(Math.abs(balance))+(balance<0?' surplus credit':' remaining')));
+    if(payment.schedule?.length){
+      const schedule=node('ol');
+      for(const row of payment.schedule)schedule.append(node('li',row.due_on+' · '+money(row.amount_cents)));
+      card.append(node('h3','Scheduled payments'),schedule);
+    }
+    if(enrollment.payment_satisfied!==true){
+      card.append(node('p','Contact ReVitalized Academy to confirm the next payment. Do not reuse a previous payment link.'));
+    }else if(enrollment.requirements_complete!==true){
+      card.append(node('p','Payment requirement satisfied. Review the agreement status to complete enrollment.'));
+    }else if(fullAccess===true){
+      const dashboard=node('a','Open Member Dashboard');
+      dashboard.href='/member/app/';
+      card.append(dashboard);
+    }else{
+      card.append(node('p','Refresh your status or contact ReVitalized Academy to confirm account access.'));
+    }
+    return true;
+  }
   function checkoutTerms(enrollment){
     const tier=window.RVAFoundationsPricing?.tier(enrollment);
     const period=tier?.months>1?'every '+tier.name:tier?'monthly':'';
@@ -148,6 +178,7 @@
     const card=node('article');
     card.append(node('h2',enrollment.program_name));
     showProgramCopy(card,packages.get(enrollment.program_code));
+    if(showRecordedBalance(card,enrollment,fullAccess))return card;
     if(enrollment.external_payment){
       showExternalPayment(card,enrollment);
       if(enrollment.payment_satisfied!==true||enrollment.requirements_complete!==true)return card;

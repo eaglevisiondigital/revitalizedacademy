@@ -180,6 +180,9 @@ function invitationHandlers(source, locked) {
 
 function onboarding(source, locked) {
   locked = invitationHandlers(source, locked);
+  const copy = '    showProgramCopy(card,packages.get(enrollment.program_code));';
+  const summary = '    if(showRecordedBalance(card,enrollment,fullAccess))return card;';
+  if (!locked.includes(summary)) locked = replace(locked, copy, copy + '\n' + summary);
   const remind = require('./profile-reminder.cjs');
   const retry = section(source, "else if(event==='SIGNED_IN'", 'else if(session?.user?.id&&identity');
   const resume = section(source, '  // An assignment may have arrived', '  async function openAccount(){');

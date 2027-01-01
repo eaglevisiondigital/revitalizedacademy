@@ -209,7 +209,9 @@
     el("override-access-panel").classList.toggle("hidden", !accessStep);
 
     if (paymentStep) {
-      el("override-current-payment").textContent = title(activation?.payment_status || "pending");
+      const balance = portal.enrollmentPaymentStatus?.(activation?.id);
+      el("override-current-payment").textContent = title(balance?.status || activation?.payment_status || "pending")
+        + (balance?.viaSquare ? " · Paid via Square" : "");
       el("override-current-agreement").textContent = title(activation?.agreement_status || "not_sent");
       el("override-current-access").textContent = title(activation?.access_status || "pending");
 

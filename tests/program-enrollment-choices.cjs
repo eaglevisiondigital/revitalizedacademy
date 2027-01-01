@@ -952,3 +952,46 @@ test('Late permissions cannot reopen a closed contact and a failed read can be r
   assert.deepEqual(calls(optionsRpc).map(call=>call.p_contact_id),['TEST current','TEST current']);
   assert.equal(calls(saveRpc).length,0);
 });
+
+test('Staff can distinguish a Square receipt from generic credit in the enrollment summary', async t => {
+  const {record,open,summary,el,payments,emit}=drawer(t);
+  Object.assign(record,{program_code:'total-wellness-12',activation_id:'TEST',agreement_status:'signed',
+    currency:'USD',amount_cents:3000000,enrollment_created:true,agreement_mapping_ready:true,
+    payment_satisfied:true,payment_status:'partially_paid',staff_finance_review:true,
+    total_cents:3000000,balance_cents:2000000,credited_cents:1000000,payment_summary:{square_cents:1000000}});
+  await open();
+  assert.match(summary()['Paid via Square'],/10,000/);
+  assert.match(summary().Payment,/10,000.*credited.*20,000.*still owed/);
+  el('request-payment').click();
+  assert.equal(payments.length,0);
+  const projection=el('state').ownerDocument.defaultView.RA_PORTAL.enrollmentPaymentStatus;
+  assert.equal(projection('TEST').viaSquare,true);
+  assert.equal(projection('other'),null);
+  record.payment_summary.square_cents=0;
+  emit('ra:lifecycle-enrollment-saved',{activationId:'TEST',contactId:'TEST client'});
+  await tick();
+  assert.equal(projection('TEST').viaSquare,false);
+  assert.equal(summary()['Paid via Square'],undefined);
+});
+
+test('Member sees a recorded payment, remaining balance and dashboard instead of a duplicate payment request', async t=>{
+  const {window}=new JSDOM(readFileSync('member/onboarding/index.html','utf8'),
+    {url:'https://example.invalid/member/onboarding/',runScripts:'outside-only'});
+  t.after(()=>window.close());
+  const row={program_name:'TEST',program_code:'total-wellness-12',payment_satisfied:true,requirements_complete:true,
+    payment_summary:{currency:'USD',credited_cents:1000000,balance_cents:2000000,square_cents:1000000,
+      schedule:[{due_on:'2027-02-01',amount_cents:2000000}]}};
+  window.RVA_ENV={appOrigin:window.location.origin};
+  window.supabase={createClient:()=>({
+    auth:{onAuthStateChange(){},getUser:async()=>({data:{user:{id:'TEST',email:'local@example.invalid',email_confirmed_at:'now'}}})},
+    rpc:async name=>({data:name==='my_onboarding_context'?{enrollments:[row],agreements:[],full_access:true}:[]})
+  })};
+  window.eval(readFileSync('member/onboarding/onboarding.js','utf8'));
+  await tick();
+  const card=window.document.querySelector('#enrollments article');
+  assert.ok(card,window.document.getElementById('status').textContent);
+  assert.match(card.textContent,/Paid via Square.*10,000.*20,000.*remaining/);
+  assert.match(card.textContent,/2027-02-01.*20,000/);
+  assert.doesNotMatch(card.textContent,/Awaiting Payment|Payment Required/);
+  assert.equal(card.querySelector('a').pathname,'/member/app/');
+});

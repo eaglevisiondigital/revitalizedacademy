@@ -228,7 +228,9 @@
       (state.plan_code||state.enrollment_plan?.plan_code)&&allowed('finance.manage');
   }
   function nextStep(){
-    if(state.staff_finance_review)return 'Open Enrollment adjustments to review payments, scheduled amounts and the current balance.';
+    if(state.staff_finance_review)return state.agreement_status==='not_sent'
+      ?'Prepare the agreement or record a prior signature in Enrollment adjustments.'
+      :'Open Enrollment adjustments to review payments, scheduled amounts and the current balance.';
     if(signingInvoiceAvailable())return state.currency==='USD'
       ?'Create the signing invoice, or record a payment already collected at the terminal under Invoices.'
       :'Create the signing invoice under Invoices.';
@@ -703,7 +705,17 @@
       state.agreement_publication_status!=='held' && !['inactive','suspended'].includes(state.member_access) &&
       allowed('finance.manage') && allowed('finance.view');
   }
+  // The Action Center and legacy override drawer read a frozen activation.
+  // Share only the current, server-derived status for the same enrollment.
+  portal.enrollmentPaymentStatus=activationId=>{
+    if(!activationId||activationId!==state?.activation_id||!state.payment_summary||
+       !contact||contactUser!==portal.currentUserId()||!allowed('finance.manage'))return null;
+    const square=state.payment_summary.square_cents;
+    return {status:state.payment_status,viaSquare:Number.isSafeInteger(square)&&square>0};
+  };
   function showSigningBalance(values){
+    const square=state.payment_summary?.square_cents;
+    if(Number.isSafeInteger(square)&&square>0)values['Paid via Square']=money(square,state.currency);
     if(state.staff_finance_review){
       values.Payment=money(state.credited_cents,state.currency)+' credited · '+
         (state.balance_cents<0?money(-state.balance_cents,state.currency)+' surplus credit':money(state.balance_cents,state.currency)+' still owed');
@@ -803,6 +815,9 @@
     contact=record;
     enrollmentStatus=progress;
     if(allowed('finance.manage'))load();
+  });
+  document.addEventListener('ra:lifecycle-enrollment-saved',event=>{
+    if(event.detail?.activationId&&contact?.id===event.detail.contactId&&allowed('finance.manage'))load();
   });
   document.addEventListener('ra:client-foundation-loaded',event=>{
     if(!contact || event.detail.contactId!==contact.id)return;
