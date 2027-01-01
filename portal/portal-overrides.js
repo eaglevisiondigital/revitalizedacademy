@@ -4,6 +4,28 @@
   const portal = window.RA_PORTAL;
   if (!portal) return;
 
+  // The enrollment adjustment editor reuses its confirmation, access
+  // checks, revision control and audit history for this optional action.
+  const actions = portal.enrollmentAdjustmentExtensions ??= {};
+  actions.access = {
+    label: "Early member access",
+    available: (entry, currencyChoice) => entry.can_adjust_access === true && !currencyChoice,
+    note: entry => entry.early_access
+      ? "The usual payment and signature requirements will apply immediately."
+      : "A verified adult can use the app before signing or paying. Access ends on completion or revocation.",
+    fields(grid, entry, {node}) {
+      const grant = !entry.early_access;
+      const decision = grant ? "Grant early member access" : "Revoke early member access";
+      grid.append(node("strong",decision));
+      return () => ({payload:{grant},lines:[decision,"The payment and agreement records stay unchanged."]});
+    },
+    history(row, event, entry, node) {
+      row.append(node("p",event.details?.grant ? "Early access granted" : "Early access revoked"));
+    },
+  };
+  portal.canCollectEarlyInstallment = state => state?.early_access === true &&
+    state.activation_status === "active" && state.membership_status === "active" && state.member_access === "active";
+
   const client = portal.authClient;
   const el = (id) => document.getElementById(id);
 
@@ -598,6 +620,19 @@
       return;
     }
 
+    // Updating the journey label alone does not establish member access.
+    if (el("override-access-status").value === "active") {
+      const contact = getContact();
+      if (!contact?.id || !portal.hasPermission?.("finance.manage") || !el("adjustment-open")) {
+        status("override-access-message", "Ask a finance owner or administrator to review early member access in Enrollment adjustments.", "error");
+        return;
+      }
+      closeModal();
+      document.dispatchEvent(new CustomEvent("ra:enrollment-adjustments-requested", {
+        detail: {contactId: contact.id, activationId: activation.id, action: "access"}
+      }));
+      return;
+    }
     status("override-access-message", "Saving access status...");
 
     try {

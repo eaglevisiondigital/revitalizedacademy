@@ -166,6 +166,9 @@ function invitationHandlers(source, locked) {
 }
 
 function onboarding(source, locked) {
+  const grant = '    if(enrollment.early_access===true';
+  const programCopy = '    showProgramCopy(card,packages.get(enrollment.program_code));';
+  if (!locked.includes(grant)) locked = replace(locked, programCopy, section(source, grant, programCopy) + programCopy);
   locked = invitationHandlers(source, locked);
   const remind = require('./profile-reminder.cjs');
   const retry = section(source, "else if(event==='SIGNED_IN'", 'else if(session?.user?.id&&identity');
