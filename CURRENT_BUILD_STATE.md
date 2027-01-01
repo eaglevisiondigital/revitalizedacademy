@@ -1,3 +1,9 @@
+## Team Calendar booking for a staff member who is also a client | January 1, 2027 | Draft
+
+In New appointment, select Coaching Session, another eligible coach and your own existing contact. A staff member with assigned contact access can preview capacity and save if the same account, profile, CRM contact and active member access agree. CRM view and coaching management permissions still apply. The normal contact rules remain in force for other clients and edits. This does not assign a coach or change CRM access.
+
+The [calendar migration](supabase/migrations/20270101195930_calendar_own_member_booking.sql) changes the booking and capacity checks together. No portal asset change is required. Run `npm test` and `npm run test:backend` with a disposable local database. The dialog and database walk is in `tests/backend/calendar-own-booking.test.cjs`.
+
 ## Detox and member bottom navigation | January 1, 2027 | Draft
 
 The My Program and Dashboard bottom bars share the Biometrics link to health history. Menu → My Program still opens adherence Progress. My Program → More → Progress also opens that page. No database migration is needed.
