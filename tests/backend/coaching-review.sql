@@ -26,6 +26,32 @@ FROM public.client_access WHERE user_id::text LIKE '%0003' ON CONFLICT DO NOTHIN
 
 SELECT set_config('review.member_id',contact_id::text,true) FROM public.client_access WHERE user_id::text LIKE '%0003';
 SELECT set_config('review.unassigned',contact_id::text,true) FROM public.client_access WHERE user_id::text LIKE '%0004';
+-- Reproduce stale ownership after a primary coach change. Neither a
+-- membership snapshot nor CRM ownership wins over the active assignment.
+SAVEPOINT coach_drift;
+UPDATE public.client_memberships SET assigned_coach_id='68141214-0000-4000-8000-000000000001'
+ WHERE primary_contact_id=current_setting('review.member_id')::uuid;
+UPDATE public.client_coach_assignments SET status='inactive',ended_at=now()
+ WHERE contact_id=current_setting('review.member_id')::uuid AND role='primary' AND status='active';
+UPDATE public.client_coach_assignments SET status='active',ended_at=null
+ WHERE contact_id=current_setting('review.member_id')::uuid AND role='primary'
+ AND coach_user_id='68141214-0000-4000-8000-000000000002';
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','68141214-0000-4000-8000-000000000001',true);
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.admin_client_coaching_summary s
+    JOIN public.client_memberships m ON m.id=s.membership_id
+    JOIN public.contacts c ON c.id=s.contact_id
+    WHERE s.contact_id=current_setting('review.member_id')::uuid
+      AND m.assigned_coach_id=auth.uid() AND c.assigned_to=auth.uid()
+      AND s.coach_user_id='68141214-0000-4000-8000-000000000002'
+      AND s.coach_name='Review Coach'
+  ) THEN RAISE EXCEPTION 'Active primary coach must win over routing and membership'; END IF;
+END $$;
+ROLLBACK TO coach_drift;
+
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','68141214-0000-4000-8000-000000000002',true),
        set_config('request.jwt.claim.role','authenticated',true);
