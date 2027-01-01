@@ -8,6 +8,7 @@ const enrollmentCheckoutFiles=new Set([
  'pay/payment.js',
 ]);
 function build(env=process.env,output=path.join(root,'dist')){
+ if([env.HEAD,env.BRANCH].includes('codex/personal-wins-coaching')) return require('./staging/weekly-checkin/build.cjs').buildReview(env,output);
  if(env.CONTEXT==='deploy-preview' && env.REVIEW_ID==='476') return require('./staging/agreement-sign-preview.cjs')(env,path.join(output,'agreement-preview'));
  if(env.CONTEXT==='deploy-preview' && [env.HEAD,env.BRANCH].includes('codex/rva-nutrition-priorities-20261230')) return require('./staging/nutrition-priorities/build.cjs').preview(env,output);
  if(env.CONTEXT==='deploy-preview' && env.REVIEW_ID==='462') return require('./staging/mission-editor/build.cjs').preview(env,output);

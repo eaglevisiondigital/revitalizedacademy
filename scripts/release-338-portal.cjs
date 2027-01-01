@@ -74,6 +74,11 @@ function shell(source, locked) {
     if (src?.length !== 1) throw Error('Missing or duplicate pricing script: ' + file);
     result = replace(result, src[0], src[0].slice(0, -1) + (file === 'agreements' ? '-view-1"' : '-pricing"'));
   }
+  // The pinned shell predates personal wins. A successful merge must retain
+  // both the coaching panel and the assets needed to render it.
+  for (const marker of ['id="coaching-wins"', 'src="/js/personal-wins.js?', 'href="/css/personal-wins.css?']) {
+    if (result.split(marker).length !== 2) throw Error('Check coaching wins asset: ' + marker);
+  }
   return result;
 }
 
@@ -112,7 +117,7 @@ function coaching(source, locked) {
     ['document.addEventListener("keydown",', '})();'],
   ]);
   text = replace(text, 'contact.id !== loadedContactId)', 'contact.id !== loadedContactId || !portal.hasPermission("coaching.view"))');
-  text = replace(text, '    if (scrollToSessions)', '    loadHabitCheckins();\n    if (scrollToSessions)');
+  text = replace(text, '    if (scrollToSessions)', '    loadHabitCheckins();\n    loadClientWins();\n    if (scrollToSessions)');
   text = replace(text, section(text, '    const actor = portal.currentUserId();', '    const accessResult = await client'),
     `    const session = portal.captureStaffSession();
     return () => contactVersion === version && portal.isStaffSessionCurrent(session);

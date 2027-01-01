@@ -27,6 +27,8 @@
   let coachingLoad = 0;
   let habitCheckinLoad = 0;
   let permissionsRefreshing = false;
+  let winsVersion = 0;
+  let disposeWins;
 
   function setStatus(id, message, type = "") {
     const target = el(id);
@@ -67,7 +69,35 @@
     setStatus("coaching-habit-checkin-status", "");
   }
 
+  function clearClientWins() {
+    winsVersion++;
+    disposeWins?.();
+    disposeWins = null;
+    const root = el("coaching-wins");
+    if (root) {
+      root.hidden = true;
+      root.replaceChildren();
+    }
+  }
+
+  // The same dialog can reopen on the same contact before an earlier page arrives.
+  // An active coach assignment is checked again by the history RPC on every page.
+  function loadClientWins() {
+    clearClientWins();
+    const root = el("coaching-wins");
+    const session = portal.captureStaffSession?.();
+    const contactId = contact?.id;
+    if (!root || !contactId || !session || !window.RVAPersonalWins) return;
+    const version = winsVersion;
+    const isCurrent = () => version === winsVersion && portal.isStaffSessionCurrent(session) &&
+      contact?.id === contactId && access?.contact_id === contactId && membership?.id === access.membership_id &&
+      !permissionsRefreshing && portal.hasPermission("coaching.view") && portal.hasPermission("health.private.view") &&
+      !el("coaching-modal").classList.contains("hidden");
+    if (isCurrent()) disposeWins = window.RVAPersonalWins.mount(root, { client, contactId, isCurrent });
+  }
+
   function closeModal() {
+    clearClientWins();
     clearHabitCheckins();
     clearWeeklyCheckins();
     if (habitEdit) resetHabitForm();
@@ -81,6 +111,7 @@
     el("coaching-modal").classList.remove("hidden");
     el("coaching-modal").setAttribute("aria-hidden", "false");
     loadHabitCheckins();
+    loadClientWins();
     if (scrollToSessions) {
       window.setTimeout(() => {
         el("coaching-sessions-block").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -203,6 +234,7 @@
 
     if (failed?.error) throw failed.error;
 
+    const coachChanged = membership && membership.assigned_coach_id !== membershipResult.data?.assigned_coach_id;
     access = nextAccess;
     membership = membershipResult.data || null;
     summary = summaryResult.data || null;
@@ -217,6 +249,7 @@
 
     if (!membership) closeModal();
     renderSummary();
+    if (coachChanged) loadClientWins();
     return true;
   }
 
@@ -1206,11 +1239,13 @@
   document.addEventListener("ra:contact-closed", resetContact);
   function pauseCheckinReview() {
     permissionsRefreshing = true;
+    clearClientWins();
     clearHabitCheckins();
     clearWeeklyCheckins();
     el("coaching-habit-checkin-section").classList.add("hidden");
   }
   document.addEventListener("ra:staff-access-refreshing", pauseCheckinReview);
+  document.addEventListener("ra:staff-access-unavailable", clearClientWins);
   document.addEventListener("ra:permissions-refresh", pauseCheckinReview);
   document.addEventListener("ra:staff-access-reset", resetContact);
   document.addEventListener("ra:permissions-loaded", () => {
@@ -1224,6 +1259,7 @@
     if (!portal.hasPermission("coaching.manage")) resetHabitForm();
     renderHabits();
     loadHabitCheckins();
+    loadClientWins();
     if (!canReadCheckins() || !portal.hasPermission("coaching.manage") ||
         !el("coaching-review-checkin-id").value) loadWeeklyCheckins();
   });

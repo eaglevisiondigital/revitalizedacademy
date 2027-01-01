@@ -1,0 +1,80 @@
+.personal-wins {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: .8rem 1rem;
+  border: 1px solid var(--rva-divider, #e7e1d2);
+  border-radius: 1.1rem;
+  color: var(--rva-ink, #16281d);
+  background: var(--rva-paper, #fcfbf5);
+  box-shadow: var(--rva-shadow, none);
+  font-size: 1rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.personal-wins [hidden], .personal-wins :is(.wins-list, .wins-status):empty { display: none; }
+.personal-wins .wins-heading, .personal-wins .wins-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .3rem .65rem;
+}
+.personal-wins .wins-heading :is(h2, h3) {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 730;
+  color: var(--rva-title, #123b26);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.personal-wins .wins-list { list-style: none; margin: 0; padding: 0; }
+.personal-wins .wins-list > li { padding: .8rem 0 .25rem; }
+.personal-wins .wins-list > li + li {
+  margin-top: .65rem;
+  border-top: 1px solid var(--rva-divider, #e7e1d2);
+}
+.personal-wins .wins-meta, .personal-wins .wins-group { font-size: .82rem; color: #586758; }
+.personal-wins .wins-group { margin-top: .25rem; }
+.personal-wins .wins-kind {
+  background: #e2f0e6;
+  color: #145339;
+  font-weight: 680;
+  padding: .15rem .5rem;
+  border-radius: .45rem;
+}
+.personal-wins .wins-title { display: block; margin-top: .5rem; color: #123b26; }
+.personal-wins .wins-copy, .personal-wins .wins-status {
+  margin: .35rem 0 0;
+  white-space: pre-line;
+  font-size: .96rem;
+  color: inherit;
+}
+.personal-wins .wins-link, .personal-wins button.wins-toggle, .personal-wins button.wins-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  font-weight: 680;
+  font-size: .89rem;
+  background: transparent;
+  color: var(--rva-action, #0b5a37);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  cursor: pointer;
+}
+.personal-wins button.wins-more { margin-top: .4rem; width: 100%; border: 1px solid currentColor; border-radius: .65rem; }
+.personal-wins :focus-visible { outline: 2px solid #0b5a37; outline-offset: 2px; }
+.personal-wins .wins-list > li, #wins { scroll-margin: 1rem 0 6rem; }
+.personal-wins.wins-preview { margin-top: 1rem; padding-block: .35rem .7rem; }
+.personal-wins.wins-preview .wins-list > li { padding: .3rem 0 0; }
+.personal-wins.wins-preview :is(.wins-copy, .wins-title) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+#wins:focus-visible { border-radius: 1.1rem; outline-offset: .12rem; }
+#coaching-wins .personal-wins { margin-top: .75rem; border-radius: .75rem; box-shadow: none; }

@@ -9,6 +9,8 @@ const {chromium} = require('playwright');
 const origin = 'https://rva-founder-f3.test';
 const base = '48d0a0d3059b3a5a099b7fbee091875a9bbc12aa';
 const out = process.env.RVA_F3_PROOF;
+const winsOut = process.env.RVA_WINS_PROOF;
+if (winsOut) mkdirSync(winsOut, {recursive:true});
 // Set RVA_COMMUNITY_ROOT=production-dist to check the assembled assets.
 const root = process.env.RVA_COMMUNITY_ROOT || '.';
 if (out) mkdirSync(out,{recursive:true});
@@ -47,7 +49,7 @@ function install({before}) {
     };
     let result=sets[table]||[],single=false;
     const chain={
-      select(){return chain;}, order(){return chain;},
+      select(){return chain;}, order(){return chain;}, or(){return chain;},
       eq(k,v){result=result.filter(row=>row[k]===v);return chain;},
       neq(k,v){result=result.filter(row=>row[k]!==v);return chain;},
       in(k,v){result=result.filter(row=>v.includes(row[k]));return chain;},
@@ -66,9 +68,20 @@ function install({before}) {
   const client={from,
     auth:{
       getSession:async()=>({data:{session:{user,access_token:'fixture'}}}),
-      getUser:async()=>({data:{user}}),onAuthStateChange:fn=>{authListener=fn;}
+      getUser:async()=>({data:{user}}),onAuthStateChange:fn=>{
+        authListener=fn;
+        if (location.pathname==='/member/coaching/') fn('INITIAL_SESSION',{user});
+      }
     },
     rpc:async(name,args)=>{
+      if (name==='get_my_win_history') {
+        if ('p_contact_id' in args) throw Error('Unexpected member identity');
+        return {data:rows.filter(row=>row.status==='published' && win(row) && row.author_user_id===user.id)
+          .slice(0,args.p_limit)};
+      }
+      if (name==='get_my_client_dashboard') return {data:{first_name:'Casey',health_score:82}};
+      if (name==='get_my_habit_progress') return {data:{date:args.p_date,habits:[],streak:4}};
+      if (name==='get_my_member_primary_coach') return {data:{coach_user_id:id(24),display_name:'Coach Riley'}};
       if (name==='get_my_staff_access') return {data:owner};
       if (name==='moderate_community_win') {
         const target=rows.find(row=>row.post_id===args.p_post_id && win(row));
@@ -82,7 +95,7 @@ function install({before}) {
   window.logout=()=>authListener('SIGNED_OUT');
 }
 
-test('community wins and staff moderation are independent of the discussion feed',async t=>{
+test('a member’s Wins posts follow them to the dashboard and coaching while the feed and moderation stay separate',async t=>{
   const browser=await chromium.launch({executablePath:process.env.RVA_CHROMIUM_EXECUTABLE});
   t.after(()=>browser.close());
   const errors=[];
@@ -99,6 +112,11 @@ test('community wins and staff moderation are independent of the discussion feed
     await page.route('**/*',route=>{
       const url = new URL(route.request().url());
       if(url.origin!==origin) return route.abort();
+      if(['/member/app/','/member/coaching/'].includes(url.pathname)) {
+        const html=read(url.pathname.slice(1)+'index.html').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,
+          tag=>/member-dock|personal-wins|dashboard-view|client-shell|coaching\.js|messages\/links/.test(tag)?tag:'');
+        return route.fulfill({contentType:'text/html',body:html});
+      }
       if(url.pathname==='/portal/' || url.pathname==='/member/community/'){
         const portal = url.pathname==='/portal/';
         const scripts=portal ? /portal(?:-shell|-community|-permissions)?\.js/ : /member-dock\.js|page\.mjs/;
@@ -107,7 +125,7 @@ test('community wins and staff moderation are independent of the discussion feed
         return route.fulfill({contentType:'text/html',body:html});
       }
       const file=url.pathname.slice(1);
-      if(!/^(portal|member|assets|css)\/[\w./-]+\.(mjs|js|css|png|webp|svg|woff2)$/.test(file) || !existsSync(join(root,file)))return route.abort();
+      if(!/^(portal|member|assets|css|js)\/[\w./-]+\.(mjs|js|css|png|webp|svg|woff2)$/.test(file) || !existsSync(join(root,file)))return route.abort();
       if(/^(member\/community\/.*\.(css|mjs)|portal\/portal(?:-shell|-community|-permissions)?\.(js|css))$/.test(file)) {
         return route.fulfill({contentType:file.endsWith('css')?'text/css':'application/javascript',body:read(file)});
       }
@@ -155,6 +173,37 @@ test('community wins and staff moderation are independent of the discussion feed
       assert.equal(await page.getByText(newWin).count(),0);
       await wins.click();
       await page.getByText(body).waitFor();
+      // Both pages read the two posts just submitted through the existing
+      // composer. Another member's win remains visible only on the feed.
+      await page.goto(origin+'/member/app/');
+      const summary=page.locator('#dashboard-wins');
+      await summary.getByText(newWin).waitFor();
+      assert.equal(await summary.locator('li').count(),1);
+      assert.doesNotMatch(await summary.innerText(),/first five-mile walk|walk together/);
+      const capture=async name=>{
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+        if(winsOut) await page.screenshot({path:join(winsOut,name+'-'+width+'.png'),animations:'disabled'});
+      };
+      await capture('dashboard');
+      await summary.getByRole('link',{name:'View history'}).click();
+      const history=page.locator('#wins');
+      await history.getByText(body).waitFor();
+      assert.equal(page.url(),origin+'/member/coaching/#wins');
+      assert.deepEqual(await history.locator('.wins-copy').allTextContents(),[newWin,body]);
+      assert.deepEqual(await history.locator('.wins-kind').allTextContents(),['Client win','Testimonial']);
+      assert.doesNotMatch(await history.innerText(),/first five-mile walk|walk together/);
+      assert.ok(await history.evaluate(el=>document.activeElement===el &&
+        el.getBoundingClientRect().top < innerHeight * 0.7));
+      await capture('my-coach');
+      await page.getByRole('link',{name:'Appointments',exact:true}).click();
+      await history.waitFor({state:'detached'});
+      await page.getByRole('link',{name:'My Coach',exact:true}).click();
+      await history.getByText(body).waitFor();
+      await history.getByRole('link',{name:'Wins feed'}).click();
+      await page.getByText(newWin).waitFor();
+      assert.equal(page.url(),member+'?tab=wins');
+      await walk.waitFor();
+      await capture('feed');
       await page.evaluate(()=>window.logout());
       assert.equal(await page.locator('[data-walk-body]').innerText(),'');
     }

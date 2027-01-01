@@ -118,6 +118,7 @@ function reviewedPaths() {
     throw Error('Incomplete or unexpected weekly check-in assets');
   }
   paths.push(...weekly);
+  addReviewedFiles(release.personal_wins, ['js/personal-wins.js', 'css/personal-wins.css']);
   addReviewedFiles(release.biometrics, ['member/progress/biometrics.css']);
   addReviewedFiles(release.justyn_round, [
     'portal/portal-contact-details.js', 'portal/affiliate-office/live-operations.mjs',

@@ -65,7 +65,7 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js', 'member/password-reset.html']);
   assert.deepEqual(release.homepage_hero, ['index.html', 'css/hero54.css', 'css/header-glass.css', 'js/app.js']);
   for (const file of release.homepage_hero) assert.ok(paths.includes(file), file);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 2 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 5 + 2 + 1 + 4 + 1 + 1);
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 2 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 5 + 2 + 1 + 4 + 1 + 1 + release.personal_wins.length);
   for (const file of release.foundations_pricing) {
     assert.ok(require('../config/public-files.json').includes(file), file);
     assert.ok(paths.includes(file), file);
@@ -162,6 +162,18 @@ test('Biometrics, My Program progress and weekly coach review ship together', ()
   }
 });
 
+test('personal win assets ship once with each host and the original community feed', () => {
+  const paths = reviewedPaths();
+  const staging = require('../config/public-files.json');
+  assert.deepEqual(release.personal_wins, ['js/personal-wins.js', 'css/personal-wins.css']);
+  for (const file of release.personal_wins) assert.equal(staging.filter(asset => asset === file).length, 1);
+  for (const file of [...release.personal_wins,
+    'member/app/index.html', 'member/app/client-shell.js', 'member/app/dashboard-view.js',
+    'member/coaching/index.html', 'member/coaching/coaching.js', 'member/community/index.html',
+    'member/community/page.mjs', 'portal/index.html', 'portal/portal-coaching.js',
+  ]) assert.equal(paths.filter(asset => asset === file).length, 1, file);
+});
+
 test('a stale directory or a symlink cannot be used in place of the pinned deploy', t => {
   const parent = temporary(t);
   const source = path.join(parent, 'stale');
@@ -241,7 +253,8 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       .replace('REFERRALS &amp; AMBASSADORS', 'REFERRALS &amp; ADVOCATES')
       .replace('portal-payment-requests.js?v=nmi-20261214', 'portal-payment-requests.js?v=locked')
       .replace('portal-coaching.css?v=weekly-20261217', 'portal-coaching.css?v=115')
-      .replace('portal-coaching.js?v=weekly-20261228', 'portal-coaching.js?v=locked')
+      .replace('portal-coaching.js?v=weekly-20261228-wins-1', 'portal-coaching.js?v=locked')
+      .replace(/^.*(?:id="coaching-wins"|personal-wins\.(?:js|css)).*$/gm, '')
       .replace('src="portal-health-mission.js?v=mission-dates-462', 'src="/portal/portal-health-mission.js?v=1')
       .replace('portal.js?v=69bbafd9e1dcd7fb', 'portal.js?v=locked'),
     'portal/portal-programs.js': read('portal/portal-programs.js').replace('let courseBuilderModal=null;', 'let courseBuilderModal=null; function saveCourseLesson(){}'),
@@ -254,6 +267,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   }
   function closeImport(){}`,
     'portal/portal-coaching.js': read('portal/portal-coaching.js')
+      .replace('    loadHabitCheckins();\n    loadClientWins();\n    if (scrollToSessions)', '    if (scrollToSessions)')
       .replace('let access = null;', 'let loadedContactId = null; let loadRevision = 0; let access = null;')
       .replace('!portal.hasPermission("coaching.view")) return;', 'contact.id !== loadedContactId) return;'),
     'portal/portal-documents.js': '/* previous */',
@@ -364,7 +378,20 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   }
   assert.match(output('member/app/index.html'), /href="\/member\/progress\/">Biometrics<\/a>/);
   assert.match(output('portal/index.html'), /href="portal-coaching\.css\?v=weekly-20261217"/);
-  assert.match(output('portal/index.html'), /src="portal-coaching\.js\?v=weekly-20261228"/);
+  assert.match(output('portal/index.html'), /src="portal-coaching\.js\?v=weekly-20261228-wins-1"/);
+  for (const asset of [...release.personal_wins, 'member/app/client-shell.js', 'member/app/dashboard-view.js',
+    'member/coaching/coaching.js']) assert.equal(output(asset), read(asset), asset);
+  for (const [page, consumer] of [['member/app/index.html', 'client-shell.js?v=today-wins-1'],
+    ['member/coaching/index.html', 'coaching.js?v=5'], ['portal/index.html', 'portal-coaching.js?v=weekly-20261228-wins-1']]) {
+    const html = output(page);
+    for (const asset of release.personal_wins) assert.equal(html.split('/' + asset + '?v=1"').length, 2, page + ' ' + asset);
+    assert.ok(html.indexOf('/js/personal-wins.js') < html.indexOf(consumer + '"'), page);
+  }
+  assert.equal(output('portal/index.html').split('id="coaching-wins"').length, 2);
+  const openModal = output('portal/portal-coaching.js').match(/function openModal\([\s\S]+?(?=function populateCoachSelect\()/)[0];
+  assert.match(openModal, /contact\.id !== loadedContactId \|\| !portal\.hasPermission\("coaching.view"\)/);
+  assert.equal(openModal.split('loadClientWins();').length, 2);
+  assert.match(output('portal/portal-coaching.js'), /function closeModal\(\) \{\s+clearClientWins\(\);/);
   assert.match(output('portal/index.html'), /src="portal-executive\.js\?v=167-weekly-20261228"/);
   assert.match(output('portal/portal-coaching.js'), /async function loadWeeklyCheckins/);
   assert.match(output('portal/portal-coaching.js'), /clearWeeklyCheckins\(\);/);

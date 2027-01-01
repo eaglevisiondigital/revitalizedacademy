@@ -40,6 +40,7 @@ function previewConfig(env) {
 
 function memberFiles(inventory) {
   const files = new Set([
+    'js/personal-wins.js', 'css/personal-wins.css',
     'js/environment.js', 'js/exercise-picker.js', 'js/foundations-pricing.js', 'js/roadmap-copy.js', 'css/dashboard-splash.css', 'css/review-standard.css',
     'assets/images/revitalized-icon-approved.png', 'assets/images/revitalized-logo-dark-approved-v69.png',
     'assets/images/revitalized-logo-light-approved.png', 'assets/images/approved-hero-justyn-elle.png',
