@@ -46,6 +46,7 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
   const recurring=context.product==='program_plan'&&context.plan==='monthly';
   if(context.product==='program_plan'){
    requireEnrollmentNmi(env,context.currency);
+   if(recurring&&context.amount_cents===8900)throw new PaymentError('plan_not_available',409);
    if(recurring&&!checkoutInput.recurring_consent)throw new PaymentError('consent_required');
   }
   const liveCadInvoice=mode==='live'&&context.product==='custom'&&context.plan==='one_time'&&context.currency==='CAD';
@@ -85,6 +86,7 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
     attempt.amount_cents!==context.amount_cents||country!==context.country||payer_email!==context.payer_email)){
    throw new PaymentError('payment_processing',409);
   }
+  if(recurring&&attempt.amount_cents===8900)throw new PaymentError('plan_not_available',409);
   if(quotedOption&&(claimedOption!==quotedOption||attempt.currency!==context.currency||attempt.amount_cents!==context.amount_cents)){
    throw new PaymentError('enrollment_payment_option_unavailable',409);
   }
@@ -182,7 +184,8 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
       route:country==='CA'?'CA_NMI':'US_NMI',
      });
      const provider_mode=requireEnrollmentNmi(env,currency);
-     if(provider_mode==='live'){foundationsMode(env,currency);checkCadIssue(plan);}
+     if(provider_mode==='live')foundationsMode(env,currency);
+     if(provider_mode==='live'||plan.mode==='monthly')checkCadIssue(plan);
      const token=newToken();
      await rpc('staff_create_enrollment_payment_request',{
       p_contact:body.contact_id,p_token_hash:hash(token),p_nonce:body.nonce,

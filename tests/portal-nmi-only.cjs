@@ -219,3 +219,30 @@ test('manual receipts keep cash and waiver support without offering or sending a
   assert.equal(body.reference_number, '');
   assert.ok(!Object.keys(body).some(key => /provider|gateway/.test(key)));
 });
+
+test('a retired Foundations request cannot quote a rate, recover or issue a link',async t=>{
+  const {window,el,open}=fixture(t,'portal-payment-requests.js',{});
+  window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+  const calls=[];
+  const row={product:'program_plan',plan_code:'holistic_foundations_3_month',plan:'monthly',
+    description:'Old Foundations $89/month',currency:'CAD',contract_total_cents:null,
+    monthly_amount_cents:8900,paid_cents:0,status:'pending'};
+  window.fetch=async url=>{
+    calls.push(url);
+    return {ok:true,json:async()=>[row]};
+  };
+  window.RA_PORTAL.authClient.rpc=async()=>({data:{plan_code:row.plan_code,billing_cadence:'monthly',
+    amount_cents:row.monthly_amount_cents,currency:row.currency}});
+  await open('ra:contact-opened',contact);
+  const list=el('payment-requests-list');
+  assert.equal(list.querySelector('button'),null);
+  assert.match(list.textContent,/Retired offer/);
+  assert.doesNotMatch(list.textContent,/89/);
+  el('payment-request-create').click();
+  await settle();
+  const form=window.document.querySelector('.payment-request-dialog form');
+  assert.equal(form.querySelector('[type=submit]').disabled,true);
+  assert.equal(form.elements.total.value,'');
+  assert.match(form.querySelector('[data-status]').textContent,/offer is retired/);
+  assert.deepEqual(calls,['/api/payments/staff-list']);
+});

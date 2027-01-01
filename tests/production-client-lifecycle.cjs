@@ -36,6 +36,8 @@ test('member refresh renders enrollment and dashboard access from the server gat
   const document=f.w.document,enrollments=document.getElementById('enrollments');
   const refresh=async()=>{document.getElementById('refresh').click();await tick();};
   assert.match(enrollments.textContent,/Awaiting Payment/);
+  assert.match(enrollments.textContent,/offer is retired/);
+  assert.doesNotMatch(enrollments.textContent,/89\.00/);
   assert.equal(enrollments.querySelector('a'),null);
   enrollment.payment_satisfied=true;
   await refresh();
@@ -66,7 +68,7 @@ test('staff enrollment payment opens the exact signed activation in secure link 
  const activation={activation_id:'enrollment-a',plan_code:'holistic_foundations_3_month',enrollment_created:true,
   agreement_publication_status:'released',agreement_mapping_ready:true,agreement_status:'sent',
   payment_satisfied:false,member_access:'onboarding',market_code:'CA',currency:'CAD',
-  merchant_route:'CA_AUTHORIZE_NET',billing_cadence:'monthly',amount_cents:8900};
+  merchant_route:'CA_AUTHORIZE_NET',billing_cadence:'monthly',amount_cents:26700};
  let nextRead;
  const db={
   auth:{getSession:async()=>({data:{session:{access_token:'local-fixture'}}}),onAuthStateChange:()=>{}},
@@ -113,7 +115,7 @@ test('staff enrollment payment opens the exact signed activation in secure link 
   assert.equal(writes.length,1);
   assert.equal(writes[0].contact_id,'contact-a');
   assert.equal(writes[0].activation_id,'enrollment-a');
-  assert.equal(writes[0].total_cents,8900);
+  assert.equal(writes[0].total_cents,26700);
   for(const name of ['provider','gateway','merchant_route','route'])assert(!Object.hasOwn(writes[0],name));
   assert.match(dialog.querySelector('a').getAttribute('href'),/^\/pay\//);
  }finally{dom.window.close();}
