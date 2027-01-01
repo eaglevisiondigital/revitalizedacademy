@@ -234,6 +234,7 @@
   if(dialog!==paymentDialog)return;
   if(!portal.hasPermission?.('finance.manage')||contact?.id!==id)return closeDialog();
   if(expectedActivationId&&expectedActivationId!==selected?.activation_id)throw Error('The enrollment changed. Refresh its status before creating a link.');
+  if(selected?.staff_finance_review)throw Error('Review the current balance and record further payments in Enrollment adjustments.');
   if(selected?.supersession&&!selected.external_payment)throw Error('Unable to verify the corrected payment schedule. Refresh the enrollment.');
   if(selected?.external_payment||selected?.payment_status==='waived')return showExternalPaymentLink(selected,user);
   if(!selected?.plan_code)throw Error('Save an approved enrollment plan first.');

@@ -613,6 +613,18 @@ test('Corrections and current signing blockers appear on the right record, even 
   assert.equal(el('next').textContent, '');
 });
 
+test('Adjusted coaching balance replaces the old deposit progress, schedule and receipt controls', async t=>{
+  const {record,open,el,summary}=intensive(t);
+  Object.assign(record,{external_payment:paidPlan(),terms_locked:true,staff_finance_review:true,
+    total_cents:900000,credited_cents:900000,balance_cents:0});
+  await open();
+  assert.equal(el('receipt-form').hidden,true);
+  assert.equal(summary()['Deposit threshold'],undefined);
+  assert.equal(summary()['External payment schedule'],undefined);
+  assert.doesNotMatch(summary().Payment,/3,000.*received/);
+  assert.equal(el('record-external').hidden,true);
+});
+
 test('Fixed total and deposit yield a read-only schedule and no enrollment checkout', async t => {
   const f = intensive(t), {el, open, record, replies, calls, select, summary, payments} = f;
   replies[previewDeposit] = () => ({data: paidPlan()});

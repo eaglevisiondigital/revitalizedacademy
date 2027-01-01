@@ -103,6 +103,15 @@ test('staff enrollment payment opens the exact signed activation in secure link 
   dialog.querySelector('[data-close]').click();
   assert.equal(writes.length,0);
 
+  nextRead={...activation,staff_finance_review:true};
+  button.click();
+  await tick();
+  dialog=document.querySelector('dialog.payment-request-dialog');
+  assert.equal(dialog.querySelector('[type=submit]').disabled,true);
+  assert.match(dialog.querySelector('[data-status]').textContent,/Enrollment adjustments/);
+  dialog.querySelector('[data-close]').click();
+  assert.equal(writes.length,0);
+
   button.click();
   await tick();
   dialog=document.querySelector('dialog.payment-request-dialog');
