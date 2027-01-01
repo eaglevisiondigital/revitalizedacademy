@@ -1,10 +1,12 @@
--- Manual one-time migration. Verify the project independently and deploy the
+-- Manual installation or upgrade from the reviewed prior version. Verify the project independently and deploy the
 -- matching worker first. One service-only receipt RPC. No backfill or payment changes.
 -- The hosted webhook handler authenticates the raw signature. The restricted
 -- nmi_payment_command('webhook', ...) applies the outcome, projects the ledger
 -- and installment, then links the verified inbox row to the locked attempt.
 -- Only that last transition can enqueue a notice. Do not import raw events.
 DO $migration$
+DECLARE
+  upgrading boolean := to_regclass('private.nmi_receipt_claims') IS NOT NULL;
 BEGIN
   PERFORM set_config('lock_timeout','2s',true);
   IF current_user <> 'postgres' OR NOT EXISTS (
@@ -27,6 +29,15 @@ BEGIN
      )
   THEN RAISE EXCEPTION 'Review outstanding receipts or payment access before applying'; END IF;
 
+  IF upgrading THEN
+    -- Refuse a partial deployment, a second upgrade or an unreviewed definition.
+    IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('private.register_nmi_receipt_claim()'))
+        IS DISTINCT FROM 'd00f62001a00fea48032cb8b38f982f6'
+      OR (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('private.nmi_receipt_context(uuid,text)'))
+        IS DISTINCT FROM 'b7162baf1b56a1d70b367eebae4bc711'
+      OR to_regprocedure('public.nmi_receipt_command(text,jsonb)') IS NULL
+    THEN RAISE EXCEPTION 'Review the installed receipt functions before upgrading'; END IF;
+  ELSE
   -- The registry starts empty. A delayed, duplicated or newly matched webhook
   -- cannot enroll an earlier attempt. No copy of the payer address is stored.
   CREATE TABLE private.nmi_receipt_claims (
@@ -119,16 +130,25 @@ BEGIN
     private.receipt_installment_terms(public.journey_enrollment_activations,jsonb,bigint,bigint,int),
     private.receipt_installment_due(private.payment_requests) FROM PUBLIC,anon,authenticated,service_role;
 
-  CREATE FUNCTION private.register_nmi_receipt_claim() RETURNS trigger
+  END IF;
+
+  -- Only invoices already issued when a new sale is claimed are eligible.
+  -- Existing rows intentionally remain unbound, even for a delayed webhook.
+  ALTER TABLE private.nmi_receipt_claims ADD COLUMN enrollment_invoice_id uuid;
+
+  CREATE OR REPLACE FUNCTION private.register_nmi_receipt_claim() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $register$
   BEGIN
-    INSERT INTO private.nmi_receipt_claims(attempt_id,request_id,contact_id,installment_id,currency,amount_cents,recipient_sha256)
-    SELECT NEW.id,r.id,r.contact_id,i.id,r.currency,NEW.amount_cents,encode(sha256(convert_to(r.payer_email,'UTF8')),'hex')
+    INSERT INTO private.nmi_receipt_claims(attempt_id,request_id,contact_id,installment_id,currency,amount_cents,recipient_sha256,enrollment_invoice_id)
+    SELECT NEW.id,r.id,r.contact_id,i.id,r.currency,NEW.amount_cents,encode(sha256(convert_to(r.payer_email,'UTF8')),'hex'),v.id
     FROM private.payment_requests r
+    LEFT JOIN private.payment_invoices v ON r.product='program_plan' AND v.payment_request_id=r.id
     JOIN private.payment_installments i ON i.request_id=r.id AND i.id=NEW.installment_id
     JOIN private.payment_configuration cfg ON cfg.singleton AND cfg.enabled AND cfg.provider_mode=r.provider_mode
     WHERE r.id=NEW.payment_request_id AND r.provider_mode='live' AND r.contact_id=NEW.contact_id
       AND r.currency=NEW.currency AND r.merchant_route=CASE r.currency WHEN 'CAD' THEN 'CA_NMI' WHEN 'USD' THEN 'US_NMI' END
+      AND (v.id IS NULL OR (v.sent_at<=now() AND v.contact_id=r.contact_id AND v.created_by=r.created_by
+        AND v.currency=r.currency AND v.total_cents=r.total_cents AND v.country=r.country))
       AND (r.product IN ('program_plan','custom','webinar','coaching')
         OR (r.product='enrollment_installment' AND i.number=1 AND i.due_at<=now() AND
           (NEW.original_attempt_id IS NOT NULL OR private.receipt_installment_due(r))))
@@ -145,6 +165,7 @@ BEGIN
             AND orig.provider_mode='live' AND orig.reference NOT LIKE 'gift-%'
             AND c.request_id=r.id AND c.contact_id=r.contact_id AND c.installment_id=i.id
             AND c.currency=r.currency AND c.amount_cents=i.amount_cents
+            AND c.enrollment_invoice_id IS NOT DISTINCT FROM v.id
             AND c.recipient_sha256=encode(sha256(convert_to(r.payer_email,'UTF8')),'hex')
             AND (NEW.amount_cents=i.amount_cents OR (NEW.purpose='refund' AND NEW.amount_cents<i.amount_cents))
         )))
@@ -155,14 +176,14 @@ BEGIN
 
   -- Re-evaluate the same private evidence both when enqueuing and immediately
   -- before dispatch. A later recipient edit or reversal must stop stale mail.
-  CREATE FUNCTION private.nmi_receipt_context(p_attempt uuid,p_event text)
+  CREATE OR REPLACE FUNCTION private.nmi_receipt_context(p_attempt uuid,p_event text)
     RETURNS TABLE (id uuid,purpose text,provider_transaction_id text,request_id uuid,
       contact_id uuid,payer_email text,currency text,amount_cents int,kind text)
     LANGUAGE sql SECURITY DEFINER SET search_path='' AS $context$
       SELECT a.id,a.purpose,a.provider_transaction_id,r.id AS request_id,r.contact_id,
         r.payer_email,r.currency,a.amount_cents,
         CASE WHEN a.purpose IN ('void','refund') THEN a.purpose
-             WHEN v.id IS NOT NULL THEN 'invoice_paid'
+             WHEN v.id IS NOT NULL AND i.number=1 THEN 'invoice_paid'
              WHEN r.product='coaching' AND r.internal_reference ~ '^managed-cad:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}:[1-9][0-9]*$'
                THEN CASE WHEN split_part(r.internal_reference,':',3)='1' THEN 'membership' ELSE 'renewal' END
              WHEN r.product='program_plan' AND i.number>1 AND r.plan='monthly' THEN 'renewal'
@@ -192,10 +213,23 @@ BEGIN
         AND a.provider_transaction_id=w.provider_transaction_id AND a.provider_transaction_id !~ '^0+$'
         AND a.purpose=w.operation AND a.amount_cents=w.amount_cents AND a.currency=w.currency
         AND a.reference NOT LIKE 'gift-%'
-        AND (v.id IS NULL OR (r.product='custom' AND v.contact_id=r.contact_id AND v.currency=r.currency
-          AND v.total_cents=r.total_cents AND v.total_cents=i.amount_cents AND v.sent_at IS NOT NULL
+        AND ((v.id IS NULL AND c.enrollment_invoice_id IS NULL) OR (
+          v.contact_id=r.contact_id AND v.currency=r.currency AND v.total_cents=r.total_cents
+          AND v.total_cents=i.amount_cents AND v.sent_at IS NOT NULL
+          AND ((r.product='custom' AND i.number=1) OR (
+            r.product='program_plan' AND r.plan='monthly' AND r.currency='CAD' AND r.market_code='CA'
+            AND v.id=c.enrollment_invoice_id AND v.created_by=r.created_by AND v.country=r.country
+            AND EXISTS (SELECT FROM public.journey_enrollment_activations enrolled
+              WHERE enrolled.id=r.activation_id AND enrolled.contact_id=r.contact_id
+                AND enrolled.program_code='holistic-foundations' AND enrolled.currency=r.currency
+                AND enrolled.plan_code=r.plan_code AND enrolled.plan_price_id=r.plan_price_id
+                AND enrolled.amount_cents=r.total_cents AND enrolled.agreement_status IN ('signed','waived'))
+          ))
+          -- The invoice ledger covers the first installment. Every renewal
+          -- must separately match its own attempt, ledger and webhook above.
           AND (a.purpose<>'sale' OR EXISTS (
-            SELECT FROM private.payment_invoice_ledger(r) iv WHERE iv.net_cents=v.total_cents AND iv.attempt_id=a.id
+            SELECT FROM private.payment_invoice_ledger(r) iv WHERE iv.net_cents=v.total_cents
+              AND iv.attempt_id IS NOT NULL AND (i.number>1 OR iv.attempt_id=a.id)
           ))))
         AND (a.purpose<>'sale' OR NOT EXISTS (
           SELECT FROM private.nmi_payment_attempts reversal WHERE reversal.original_attempt_id=a.id AND reversal.status<>'failed'
@@ -209,6 +243,9 @@ BEGIN
 
   $context$;
   REVOKE ALL ON FUNCTION private.nmi_receipt_context(uuid,text) FROM PUBLIC,anon,authenticated,service_role;
+
+  -- The original trigger and worker RPC continue to use the same function IDs.
+  IF upgrading THEN RETURN; END IF;
 
   CREATE FUNCTION private.enqueue_nmi_receipt() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $enqueue$
