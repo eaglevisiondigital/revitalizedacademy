@@ -22,31 +22,26 @@ async function pageRead(page, route, name) {
   return {data:await response.json(),request};
 }
 
-// Run the panel beside Nutrition with a member already provisioned for TEST
-// intake. Compare the rendered values to that session's actual response.
-async function intake(page,folder,receipt) {
-  const {data,request}=await pageRead(page,'/member/detox/','member_health_questions');
-  const panel=field(page,'intake');
-  await panel.locator('dl').waitFor();
-  const checks=[];
-  for (const [key,label] of [['health71','Daily water intake'],['health92','Bowel consistency'],
-        ['health93','Bowel movements per day'],['health98','Urinations per day']]) {
-    const answer=data.answers?.[key] ?? data.carried?.[key];
-    if (answer==null || answer==='') continue;
-    const value=await panel.getByText(label,{exact:true}).locator('+ dd').textContent();
-    assert.equal(value,String(answer));
-    checks.push(label);
+// A member with an existing intake can use Detox without fetching any of it.
+async function checkIntakeAbsent(page, receipt) {
+  const profileReads = [];
+  function collect(request) {
+    const { origin, pathname } = new URL(request.url());
+    if (origin === backend && /^\/rest\/v1\/rpc\/(member_health_questions|review_member_profile|member_intake_state)$/.test(pathname)) {
+      profileReads.push(pathname);
+    }
   }
-  for (const [key,label] of [['bristol_stool_types','Common stool types'],['bowel_movement_frequency','Bowel frequency']]) {
-    const answer=data.roadmap?.[key];
-    if (!Array.isArray(answer) || !answer.length) continue;
-    const value=await panel.getByText('Roadmap · '+label,{exact:true}).locator('+ dd').textContent();
-    assert.equal(value,answer.join(', '));
-    checks.push(label);
+  page.on('request', collect);
+  try {
+    const { request } = await pageRead(page, '/member/detox/', 'get_my_detox_markers');
+    await field(page, 'start').waitFor();
+    await field(page, 'bowel').waitFor();
+    assert.equal(await page.locator('#my-intake,[data-marker="intake"],a[href*="intake"]').count(), 0);
+    assert.deepEqual(profileReads, []);
+    receipt.detoxWithoutIntake = { url:page.url(), request, profileReads:profileReads.length };
+  } finally {
+    page.off('request', collect);
   }
-  assert(checks.length>=2);
-  await shot(panel,folder,'intake');
-  receipt.intake={url:page.url(),request,matched:checks,displayed:await panel.locator('dd').count()};
 }
 
 async function track(a,b,folder,receipt,date) {
@@ -193,4 +188,4 @@ async function track(a,b,folder,receipt,date) {
   receipt.nutrition.removedAfterReload=true;
 }
 module.exports=track;
-module.exports.intake=intake;
+module.exports.checkIntakeAbsent=checkIntakeAbsent;

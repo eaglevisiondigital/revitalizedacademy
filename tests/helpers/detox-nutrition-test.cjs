@@ -59,8 +59,8 @@ async function run({browser, origin, commit, folder, receipt, users, loopback=fa
         receipt.stage = 'expanded USDA catalog';
         await walk.food(a,folder,receipt,users[0].email);
       }
-      receipt.stage = 'intake';
-      await track.intake(intake,folder,receipt);
+      receipt.stage = 'Detox without intake';
+      await track.checkIntakeAbsent(intake, receipt);
       receipt.stage = 'nutrition';
       receipt.nutrition = await require('./food-search-walk.cjs')(a,folder,date);
       receipt.stage = 'markers and isolation';

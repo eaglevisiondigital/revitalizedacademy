@@ -95,36 +95,6 @@
     return ['bowel','urine'].every(kind => (selected?.[kind] || 0) === response.items.filter(row => row.kind === kind).length);
   }
 
-  const intakeFields = {
-    health67:'Current supplements and herbs', health70:'Reactions to supplements',
-    health71:'Daily water intake', health92:'Bowel consistency', health93:'Bowel movements per day', health94:'Time per movement',
-    health95:'Pain or discomfort', health96:'Urgency or diarrhea', health97:'Bloating or heaviness',
-    health98:'Urinations per day', health99:'Time before needing to urinate', health100:'Urine color, odor or bubbles',
-    health101:'Body odor', health102:'Sensitivity to heat or activity', health103:'Clarity on waking',
-    health104:'Menstrual cycle', health105:'Morning erections', health106:'Comfort breathing deeply',
-    health107:'Past detox experience', health108:'What helped', health109:'What to avoid next time',
-  };
-  const roadmapFields = {
-    water_intake_consistency:'Water intake', hydration_symptoms:'Hydration symptoms',
-    bowel_movement_frequency:'Bowel frequency', bristol_stool_types:'Common stool types', colon_symptoms:'Colon symptoms',
-    colon_follow_up:'Other bowel concerns', urinary_symptoms:'Urinary symptoms', pale_yellow_urine:'Pale yellow urine',
-    liver_bile_symptoms:'Liver and bile', lymphatic_symptoms:'Lymphatic system', overnight_recovery_symptoms:'Overnight recovery',
-    reproductive_female_symptoms:'Reproductive symptoms', reproductive_male_symptoms:'Reproductive symptoms', lungs_symptoms:'Lung symptoms',
-  };
-  function showIntake(box, data) {
-    if (!data || (!data.answers && !data.carried && !data.roadmap)) throw Error();
-    const list = node('dl');
-    for (const [code, label] of Object.entries(intakeFields)) {
-      const value = data.answers?.[code] ?? data.carried?.[code];
-      if (value != null && value !== '') list.append(node('dt',label),node('dd',value));
-    }
-    for (const [code, label] of Object.entries(roadmapFields)) {
-      const value = data.roadmap?.[code];
-      if (Array.isArray(value) && value.length) list.append(node('dt','Roadmap · ' + label),node('dd',value.join(', ')));
-    }
-    box.replaceChildren(list.children.length ? list : node('p','No related intake answers yet.'));
-  }
-
   function mount({ root, client, initialDate, isCurrent }) {
     const page = node('section');
     page.className = 'rvan-diary markers';
@@ -144,7 +114,6 @@
           <nav class="marker-links" aria-label="Detox tools">
             <a href="#check-in">Drainage Markers Assessment</a>
             <a href="#frequency">History and score</a>
-            <a href="#my-intake">Intake</a>
             <a href="/member/courses/?view=detox">Assigned guides</a>
           </nav>
         </div>
@@ -202,11 +171,6 @@
         <p>This self-check is for coaching. It cannot diagnose a condition or confirm that a detox is safe.</p>
         <button type="button" class="primary" data-marker="start">Start assessment</button>
         <form data-marker="checkin" autocomplete="off" hidden></form>
-      </section>
-      <section class="rvan-panel" id="my-intake" tabindex="-1">
-        <h2>My intake questionnaire</h2>
-        <div data-marker="intake" role="status">Loading your answers…</div>
-        <a href="/member/intake/">Review intake</a>
       </section>`;
     root.replaceChildren(page);
     const el = name => page.querySelector('[data-marker="' + name + '"]');
@@ -241,19 +205,6 @@
       return data;
     }
 
-    async function loadIntake() {
-      try {
-        let profile;
-        try { profile = await rpc('member_health_questions',{ op:'read' }); }
-        catch (error) {
-          if (error.code !== 'PGRST202') throw error;
-          profile = await rpc('review_member_profile',{ op:'read' });
-        }
-        if (current(run)) showIntake(el('intake'),profile);
-      } catch {
-        if (current(run)) el('intake').textContent = 'Your intake answers could not be loaded.';
-      }
-    }
     let graphRun = 0, selectedDiary;
     const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
     const nutrients = [
@@ -467,7 +418,7 @@
         renderGraph();
         report(message || '');
         if (message === 'Assessment saved.') el('result').focus();
-        else if (token === 1 && ['check-in','frequency','my-intake'].includes(initialSection)) {
+        else if (token === 1 && ['check-in','frequency'].includes(initialSection)) {
           page.querySelector('#' + initialSection).focus();
         }
       } catch {
@@ -578,7 +529,6 @@
     }
     window.addEventListener('rva:local-day',rollover);
     void refresh();
-    void loadIntake();
     return () => {
       disposed = true;
       data = null;

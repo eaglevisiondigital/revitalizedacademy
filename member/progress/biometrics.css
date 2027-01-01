@@ -1,0 +1,89 @@
+/* Biometrics and My Program share the member page shell. */
+.progress-page .rva-adherence .rva-progress-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rva-biometrics .bio-content { display: grid; gap: .65rem; }
+.rva-biometrics .bio-content, .rva-biometrics .rva-progress-panel { grid-template-columns: minmax(0, 1fr); }
+.rva-biometrics .rva-progress-grid:empty { display: none; }
+.progress-page .rva-biometrics .rva-bio-score {
+  padding: clamp(1rem, 4vw, 1.4rem);
+  color: #fffdf6;
+  background: linear-gradient(115deg, #093c2e, #145342);
+  border: 0;
+}
+.bio-score-row { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.rva-bio-score .bio-score-row :is(h2, h3, p), .bio-trends :is(h2, h3) {
+  color: inherit;
+  margin: 0;
+  font-size: 1rem;
+}
+.rva-bio-score .bio-score-row p, .rva-bio-score .rva-progress-note, .bio-baseline span {
+  color: #e0eee4;
+  font-size: .84rem;
+  line-height: 1.45;
+}
+.bio-score-number { display: block; font-size: 2.65rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.bio-score-number small { font-size: 1rem; font-weight: 500; color: #d2e5d7; }
+.bio-baseline { display: grid; flex-shrink: 0; border-left: 1px solid #65937d; padding-left: clamp(.75rem, 5vw, 2rem); }
+.bio-baseline strong { color: #ffe6a1; font-size: 1.6rem; }
+.rva-bio-score .bio-link, .rva-bio-score .rva-progress-details > summary {
+  color: #ffeaad;
+  font-size: .9rem;
+  font-weight: 650;
+  min-height: 44px;
+  line-height: 1.4;
+  padding-block: .75rem;
+}
+.rva-bio-score .rva-progress-details { border-color: #598572; margin-top: .75rem; }
+.rva-bio-score .bio-link { display: inline-block; padding-bottom: .25rem; text-underline-offset: .2rem; }
+.rva-bio-score .bio-series { background: #fffdf6; color: #163d32; padding: .7rem; border-radius: .65rem; }
+.rva-bio-score .bio-series .rva-progress-note { color: #46584d; }
+.rva-biometrics .rva-progress-measurement:not(.rva-progress-weekly) > details > summary { color: #115a41; }
+.bio-trends select, .rva-biometrics .bio-action {
+  margin-top: .65rem;
+  font: inherit;
+  font-weight: 600;
+  min-height: 44px;
+  width: 100%;
+  padding: .5rem;
+  color: #113e2e;
+  background: #fff;
+  border: 1px solid #718c7f;
+  border-radius: .45rem;
+}
+.bio-trends .bio-series { margin-top: 1rem; }
+.bio-series .rva-progress-table { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rva-biometrics .rva-progress-metric { align-items: flex-start; min-width: 0; overflow-wrap: anywhere; }
+.rva-biometrics .rva-progress-metric svg { margin-top: .1rem; }
+.rva-biometrics .rva-progress-metric .rva-progress-note { margin: .1rem 0; font-size: .78rem; }
+.rva-biometrics .bio-log {
+  min-height: 44px;
+  padding: 0 .5rem;
+  margin: 0 0 -.45rem -.5rem;
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+  color: #145a42;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.rva-biometrics :is(.bio-action, .bio-log):hover { background: #edf2e7; }
+@media (max-width: 28rem) {
+  .rva-biometrics .rva-progress-metric svg { display: none; }
+  .rva-biometrics .rva-progress-measurement form { grid-template-columns: minmax(0,1fr); }
+  .rva-biometrics .rva-progress-card-heading { flex-wrap: wrap; }
+}
+.bio-intake { margin-block: .5rem; }
+.bio-intake > :is(h2,h3) { grid-column: 1 / -1; margin: 0; font-size: 1.1rem; color: var(--rva-text); }
+.bio-reading > span, .bio-reading > strong { display: block; }
+.bio-reading > span { font-size: .9rem; }
+.bio-reading > strong { font-size: 1.1rem; }
+.bio-reading summary { min-height: 44px; padding-block: .65rem; cursor: pointer; color: #145a42; font-size: .9rem; font-weight: 650; }
+.bio-reading label { display: block; font-size: .85rem; margin-block: .25rem; }
+.bio-reading input { display: block; padding: .4rem; border-radius: .4rem; border: 1px solid #718c7f; width: 100%; min-height: 44px; font: inherit; }
+.bio-reading .bio-action { font-size: .85rem; }
+.bio-reading [role=status]:empty { display: none; }
+@media (max-width: 32rem) {
+  .bio-reading:has(details[open]) { grid-column: 1 / -1; }
+}

@@ -85,6 +85,29 @@
     return [label, input];
   }
 
+  function validate(item, payload) {
+    if (item.key === 'blood_pressure' && payload.p_systolic <= payload.p_diastolic) {
+      return 'Systolic pressure must be greater than diastolic pressure.';
+    }
+    if (item.key === 'wearable' && payload.p_ownership === 'yes' && !payload.p_device_name) return 'Enter the device name.';
+    if (item.key === 'goals' && !payload.p_title) return 'Enter a goal before saving.';
+    return '';
+  }
+
+  // Reuse the profile's units, validation and exact member RPC payloads
+  // for an intentional update from Biometrics, even after intake is complete.
+  function measurementEditor(key) {
+    const item = items.find(entry => entry.key === key);
+    if (!item?.fields?.every(input => input.type === 'number')) return null;
+    const form = document.createElement('form');
+    for (const input of item.fields) form.append(field(input)[0]);
+    const [operation, values] = item.save;
+    return { form, operation, read() {
+      const payload = values(new FormData(form));
+      return { payload, problem: validate(item, payload) };
+    } };
+  }
+
   function wearableFields(fields) {
     const [ownershipLabel, ownership] = field({ name: 'ownership', label: 'Do you own a smartwatch or another Bluetooth wearable?',
       required: true, wide: true, options: [['yes', 'Yes'], ['no', 'No']] });
@@ -255,15 +278,6 @@
       }
     }
 
-    function validate(item, payload) {
-      if (item.key === 'blood_pressure' && payload.p_systolic <= payload.p_diastolic) {
-        return 'Systolic pressure must be greater than diastolic pressure.';
-      }
-      if (item.key === 'wearable' && payload.p_ownership === 'yes' && !payload.p_device_name) return 'Enter the device name.';
-      if (item.key === 'goals' && !payload.p_title) return 'Enter a goal before saving.';
-      return '';
-    }
-
     function submissionId(current, key, payload) {
       const signature = JSON.stringify(payload);
       const previous = current.requests.get(key);
@@ -353,7 +367,7 @@
       title.tabIndex = -1;
       step.append(title);
       if (item.description) step.append(el('p', item.description));
-      if (item.photo) step.append(el('p', 'Add this photo in Progress.'));
+      if (item.photo) step.append(el('p', 'Add this photo in Biometrics.'));
       const actions = el('div', '', 'intake-actions');
       if (item.photo) {
         const link = el('a', 'Add ' + item.photo + ' photo', 'intake-link intake-primary');
@@ -449,5 +463,5 @@
     return { load, reset, select, dismissed: () => Boolean(scope?.dismissed), summary: () => scope?.summary?.intakeOnly ? null : scope?.summary };
   }
 
-  window.RVAMemberIntake = Object.freeze({ connect });
+  window.RVAMemberIntake = Object.freeze({ connect, measurementEditor });
 })();

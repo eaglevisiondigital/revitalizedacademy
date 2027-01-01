@@ -43,10 +43,12 @@ test('a shared receipt renders in the member log and alongside other Progress ba
   await fitness.mountRanks(root);
   check();
   window.eval(read('member/progress/progress.js'));
-  window.RVAClientProgress.render(root, {}, { fitness });
-  await new Promise(resolve => setImmediate(resolve));
-  check();
-  assert.ok(root.querySelector('[role=tabpanel] .fitness-awards'));
+  for (const program of [false, true]) {
+    window.RVAClientProgress.render(root, {}, { fitness, program });
+    await new Promise(resolve => setImmediate(resolve));
+    check();
+    assert.equal(root.querySelectorAll('[role=tabpanel] .fitness-awards').length, 1);
+  }
 });
 
 test('denied and stale reads cannot display badges, and stale accounts cannot save', async t => {

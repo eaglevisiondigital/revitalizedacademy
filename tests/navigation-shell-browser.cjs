@@ -18,7 +18,7 @@ const sections = {
   Dashboard: [
     ['Today', 'app/', '.greeting p:text-is("Info for Today")'],
     ['Coaching', 'coaching/', '#workspace :text-is("Next Appointment")'],
-    ['Progress', 'progress/', '#progress-workspace .rva-progress-habits'],
+    ['Biometrics', 'progress/', '#progress-workspace .rva-progress-weight'],
     ['My Files', 'files/', '#rva-files-list-title'],
     ['Messaging', 'messages/', '#messages-inbox-title'],
   ],
@@ -190,7 +190,7 @@ test('member navigation and access boundaries', async t => {
     ['Water', '[data-nutrition="water-amount"]:focus'],
     ['Meal', '[data-nutrition="source"]:focus'],
     ['Workout', 'button:text-is("Mark complete")'],
-    ['Bowel movement', '[role=tab][aria-selected=true]:focus:text-is("Bowel log")'],
+    ['Bowel movement', '[data-marker="bowel"]'],
   ]) {
     await open('My Program');
     await page.locator('.rva-quick-track').getByRole('link', { name, exact: true }).click();
@@ -198,8 +198,8 @@ test('member navigation and access boundaries', async t => {
     await field.waitFor();
     if (name === 'Water') assert.equal(await field.inputValue(), '');
     if (name === 'Bowel movement') {
-      await page.locator('[data-bowel=now]').waitFor();
-      assert.match(await page.locator('[data-bowel=counts]').innerText(), /0 entries · 0 in 7 days · 0 in 30 days/);
+      assert.equal(page.url(), origin + '/member/detox/');
+      assert.equal(await page.locator('[data-marker="entry"]').isVisible(), false);
     }
     assert.equal(await bar.getAttribute('aria-label'), 'My Program shortcuts');
     t.diagnostic(name + ' · pass');

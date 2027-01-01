@@ -49,6 +49,7 @@ test('weekly preview includes the real member and coach application code with an
   assert.throws(() => runtime(out, draft), /preview origin/);
   assert.throws(() => build(config, out), /fresh output directory/);
   for (const file of ['member/app/client-shell.js', 'member/progress/page.js', 'member/progress/progress.js',
+    'member/progress/biometrics.css', 'member/navigation/member-dock.js',
     'member/progress/weekly-checkin.css', 'portal/portal-coaching.js', 'portal/portal.js']) {
     assert.equal(read(out, file), read(path.resolve(__dirname, '..'), file));
   }
@@ -67,11 +68,28 @@ test('weekly preview includes the real member and coach application code with an
     window.close();
   }
   assert.match(read(out, 'portal/index.html'), /portal-coaching\.js/);
+  assert.match(read(out, 'member/app/index.html'), /href="\/member\/progress\/">Biometrics<\/a>/);
+  assert.match(read(out, 'member/progress/index.html'), /biometrics\.css\?v=biometrics-20270101/);
   assert.match(read(out, 'member/progress/index.html'), /weekly-checkin\.css/);
   assert.match(read(out, '_headers'), /X-Robots-Tag: noindex/);
   for (const name of ['member/member110.js', 'netlify', '.netlify', 'supabase', 'scripts', 'tests', 'config', 'production-dist']) {
     assert.equal(fs.existsSync(path.join(out, name)), false, name);
   }
+});
+
+test('the Biometrics draft refuses to fall back to generic staging without the TEST key', async t => {
+  const { build: site } = require('../scripts/build-site.cjs');
+  const env = {
+    NETLIFY: 'true', CONTEXT: 'deploy-preview', REVIEW_ID: '99901',
+    SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06', COMMIT_REF: config.commit,
+    DEPLOY_PRIME_URL: 'https://deploy-preview-99901--revitalizedacademy.netlify.app',
+    DEPLOY_URL: draft, DEPLOY_ID: 'a'.repeat(24),
+  };
+  const out = output(t);
+  for (const ref of ['HEAD', 'BRANCH']) {
+    await assert.rejects(site({ ...env, [ref]: 'codex/biometrics-progress-split' }, out), /TEST publishable key/);
+  }
+  assert.equal(fs.existsSync(out), false);
 });
 
 test('only TEST is bound on an immutable draft, with synthetic payments', t => {

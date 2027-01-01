@@ -1,3 +1,9 @@
+## Dashboard Biometrics and My Program Progress | January 1, 2027 | Draft
+
+Dashboard opens Biometrics for Health Score history, measurement trends and updates. My Program keeps Progress for plan adherence. Both Bowel movement shortcuts open Detox. Saved log links still work. Detox no longer requests or displays intake answers.
+
+The draft includes `supabase/environment-migrations/member-profile/20270101134004_member_biometrics_vitals.sql` for current blood pressure and resting pulse. Verify it on TEST before release. Local checks use synthetic members in Chromium and PGlite with `node --test tests/biometrics-browser.cjs tests/biometrics-vitals-db.cjs`.
+
 ## Exercise library and fitness log | December 31, 2026 | Draft
 
 Members and coaches can search 3,311 generated exercise names, save their picks and add missing movements. Members can record workouts, walks and sports. Workouts and Progress show exercise and workout ranks with ReVitalized medals. Assigned coaches can review client logs.

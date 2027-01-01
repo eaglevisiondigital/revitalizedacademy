@@ -165,7 +165,7 @@ async function signed(review) {
     console.log('The same paid TEST member completed Progress and diary search and signed out.');
     return;
   }
-  console.log('Signed-in walks passed. Diary members were isolated, intake matched and all sessions closed.');
+  console.log('Signed-in walks passed. Diary members were isolated, Detox skipped intake and all sessions closed.');
 }
 
 (async()=>{

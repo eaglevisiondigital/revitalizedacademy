@@ -560,6 +560,19 @@ test('Skip unknown profile measurements without saving answers or granting score
   }
 });
 
+test('The dashboard photo prompt links directly to Photos in Biometrics', async t => {
+  const w = dom('member/app/index.html');
+  t.after(() => w.close());
+  run(w, 'member/app/member-intake.js');
+  const intake = w.RVAMemberIntake.connect({ async rpc() {
+    return { data: { standalone: true, items: { progress_before: 'pending' } } };
+  }});
+  await intake.load('member');
+  const prompt = w.document.getElementById('member-intake-step');
+  assert.match(prompt.textContent, /Add this photo in Biometrics\./);
+  assert.equal(prompt.querySelector('a').getAttribute('href'), '/member/progress/?view=photos#progress-photo-intake');
+});
+
 test('Client profile shows the nine dashboard items, reads protected photos on request and clears on permission refresh', async t => {
   const w = dom('portal/index.html');
   t.after(() => w.close());

@@ -227,7 +227,8 @@ test('the player follows the selected exercise, keeps prescriptions intact and c
   click('Mark complete');
   await tick();
   assert.equal(calls.at(-1)[0], 'complete_my_client_workout');
-  assert.equal(find('a.client-workouts-link').getAttribute('href'), '/member/progress/');
+  assert.equal(find('a.client-workouts-link').textContent, 'View Progress');
+  assert.equal(find('a.client-workouts-link').getAttribute('href'), '/member/progress/?section=program');
 });
 
 test('exact fallback names, rejected URLs, and account changes never display a different exercise’s media', async t => {

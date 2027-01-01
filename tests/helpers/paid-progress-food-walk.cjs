@@ -61,7 +61,7 @@ function weekly(response) {
 
 async function progress(page,folder,receipt,session) {
   const {report,rpc,check,capture} = await start(page,folder,receipt,'progress');
-  const startUrl = preview + '/member/progress/?section=program';
+  const startUrl = preview + '/member/progress/';
   const paid = await rpc('member_paid_access_allowed',()=>page.goto(startUrl));
   await check();
   assert.equal(paid.data,true);
@@ -128,9 +128,7 @@ async function compareHistory(page,report,rpc,capture,check) {
   assert.deepEqual(report.card,totals.map(String));
   const target = report.link = '/member/detox/?date='+day+'#frequency';
   assert.equal(await link.getAttribute('href'),target);
-  const grid = card.locator('..');
-  await grid.locator('.rva-progress-nutrition').waitFor();
-  await capture(grid,'metrics');
+  await capture(card,'metrics');
   const [detail] = await Promise.all([rpc('get_my_detox_markers',()=>link.click()),page.waitForURL(preview+target)]);
   await check();
   assert.deepEqual(weekly(detail),week);
