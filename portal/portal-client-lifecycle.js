@@ -263,6 +263,10 @@
     if(state.payment_satisfied===true)return 'The payment requirement is satisfied. Review the required agreements.';
     return 'Review the agreement and payment statuses.';
   }
+  // The Action Center and override dialog read the same enrollment.
+  document.addEventListener('ra:lifecycle-enrollment-saved',event=>{
+    if(event.detail?.activationId&&contact?.id===event.detail.contactId&&allowed('finance.manage'))load();
+  });
   function render(){
     if(!state||!contact)return;
     el('client-lifecycle-section').hidden=false;
@@ -275,6 +279,16 @@
     const billing=terms?.label||(saved?.catalog_only?catalogPrice(saved):state.amount_cents!=null?approvedPrice(state,true):'Not selected');
     const payment=saved?.catalog_only?'Not configured':state.payment_satisfied===true?(state.payment_status==='waived'?'Waived':'Confirmed'):state.enrollment_created?'Awaiting payment':'Not prepared';
     const values={Recipient:state.email||'Email required',Account:state.account_claimed?'Verified account linked':'Setup not complete',Enrollment:state.enrollment_created?'Saved':'Not started',Program:state.program_name||'Not selected',Plan:planName,Market:state.market_code?`${state.market_code} / ${state.currency}`:options.market_code||'Set client country',Billing:billing,Agreement:agreementState,Invitation:state.invitation?(state.invitation.provider_accepted?'Provider accepted (receipt not verified)':state.invitation.status):'Not sent',Payment:payment,Membership:state.membership_status||'Not prepared',Access:state.member_access||'Not prepared'};
+    const owner=portal.currentUserId();
+    portal.enrollmentPaymentStatus=activationId=>{
+      if(!activationId||activationId!==state?.activation_id||!state.payment_summary||
+         !contact||!owner||owner!==portal.currentUserId()||!allowed('finance.manage'))return null;
+      const square=state.payment_summary.square_cents;
+      return {status:state.payment_status,viaSquare:Number.isSafeInteger(square)&&square>0};
+    };
+    const summary=state.payment_summary;
+    if(summary&&Number.isSafeInteger(summary.square_cents)&&summary.square_cents>0)
+      values['Paid via Square']=money(summary.square_cents,summary.currency||state.currency);
     const external=state.external_payment;
     if(external){
       const format=cents=>money(cents,external.currency);
