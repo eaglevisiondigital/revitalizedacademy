@@ -52,10 +52,30 @@ test('Holistic Foundations shows enrollment options while the editor retains sav
   const form = open(0);
   assert.match(form.parentElement.querySelector('.program-content-intro').textContent, /saved catalog values/);
   assert.equal(form.elements.weekly_cents.value, '25.00');
-  assert.equal(form.elements.monthly_cents.value, '89.00');
+  assert.equal(form.elements.monthly_cents.value, '');
+  assert.match(form.elements.monthly_cents.placeholder, /Legacy price retained/);
   assert.equal(form.elements.commitment_months.value, '6');
   form.querySelector('[data-catalog-close]').click();
   assert.equal(writes().length, 0);
+});
+
+test('a description edit preserves legacy pricing, but a retired rate cannot be entered again', async t => {
+  const { open, writes } = await fixture(t);
+  const form = open(0);
+  form.elements.description.value = 'TEST updated copy';
+  form.requestSubmit();
+  await tick();
+  assert.equal(writes()[0].args.p_monthly_cents, 8900);
+  const reopened = open(0);
+  reopened.elements.monthly_cents.value = '89.00';
+  reopened.requestSubmit();
+  await tick();
+  assert.match(reopened.querySelector('[role=status]').textContent, /retired/);
+  assert.equal(writes().length, 1);
+  reopened.elements.monthly_cents.value = '99.00';
+  reopened.requestSubmit();
+  await tick();
+  assert.equal(writes()[1].args.p_monthly_cents, 9900);
 });
 
 test('all five TEST catalog entries retain their existing fields when opened and cancelled', async t => {
@@ -93,7 +113,8 @@ test('all five TEST catalog entries retain their existing fields when opened and
     assert.equal(f.currency.disabled, f.billing.value !== 'one_time');
     assert.equal(f.currency.value, '');
     for (const key of ['weekly_cents', 'monthly_cents', 'one_time_cents']) {
-      assert.equal(f[key].value, key in row.pricing ? (row.pricing[key] / 100).toFixed(2) : '');
+      const hiddenLegacy = row.program_code === 'holistic-foundations' && key === 'monthly_cents';
+      assert.equal(f[key].value, !hiddenLegacy && key in row.pricing ? (row.pricing[key] / 100).toFixed(2) : '');
       if (key in row.pricing) assert.equal(f[key].disabled, false);
     }
     form.querySelector('[data-catalog-close]').click();

@@ -249,6 +249,8 @@
     const save=form.querySelector("[type=submit]");
     const prices=["weekly_cents","monthly_cents","one_time_cents"];
     const pricing=row.pricing||{};
+    const foundations=row.program_code==="holistic-foundations";
+    const retiredMonthly=foundations&&pricing.monthly_cents===8900;
     const currency=String(pricing.currency??"").trim();
     if(currency)fields.one_time_cents.closest("label").querySelector("span").textContent="One-time price ("+currency+")";
     const defaults=editorDefaults.get(row.program_code);
@@ -261,7 +263,15 @@
     fields.active.value=String(row.active);
     fields.commitment_months.value=row.default_commitment_months??"";
     fields.duration_days.value=row.metadata?.duration_days??"";
-    for(const key of prices)fields[key].value=pricing[key]==null?"":(pricing[key]/100).toFixed(2);
+    for(const key of prices){
+      if(retiredMonthly&&key==="monthly_cents")continue;
+      fields[key].value=pricing[key]==null?"":(pricing[key]/100).toFixed(2);
+    }
+    if(retiredMonthly){
+      // A catalog copy edit must neither advertise nor silently reprice a legacy record.
+      fields.monthly_cents.placeholder="Legacy price retained";
+      modal.querySelector(".program-content-intro").append(" Leave the retired monthly price blank to preserve it or enter a replacement. New enrollments use the separate plan prices.");
+    }
     fields.billing.value=pricing.one_time_cents!=null?"one_time":
       (pricing.weekly_cents!=null||pricing.monthly_cents!=null?"recurring":"coach");
     function syncPrices(){
@@ -304,7 +314,13 @@
         return portal.showStatus(status,"Enter the duration in months or days. Leave both blank for a flexible duration.","error");
       }
       const cents=input=>input.disabled||input.value===""?null:Math.round(input.valueAsNumber*100);
-      const weekly=cents(fields.weekly_cents),monthly=cents(fields.monthly_cents);
+      const weekly=cents(fields.weekly_cents);
+      const enteredMonthly=cents(fields.monthly_cents);
+      if(foundations&&enteredMonthly===8900){
+        return portal.showStatus(status,"That monthly rate has retired. Use the current Foundations price.","error");
+      }
+      const monthly=retiredMonthly&&fields.billing.value==="recurring"&&enteredMonthly===null
+        ?pricing.monthly_cents:enteredMonthly;
       if(fields.billing.value==="recurring"&&weekly===null&&monthly===null){
         return portal.showStatus(status,"Enter a weekly or monthly price.","error");
       }
