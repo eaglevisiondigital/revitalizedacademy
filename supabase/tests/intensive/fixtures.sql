@@ -40,6 +40,12 @@ BEGIN
   PERFORM pg_temp.as_test_user(staff,staff_mail);
   IF p_plan_code='catalog:total-wellness-12:one_time' THEN
     state:=pg_temp.create_legacy(client,p_country,staff);
+  ELSIF p_plan_code='catalog:test-coaching:one_time' AND current_database() ~ '^rva_gate_[0-9]+_[0-9]+$' THEN
+    state:=public.enroll_with_external_schedule(client,p_plan_code,jsonb_build_object(
+      'currency',CASE WHEN p_country='CA' THEN 'CAD' ELSE 'USD' END,
+      'p_expected_total_cents',120000,'p_deposit_cents',0,'p_threshold_cents',40000,
+      'p_deposit_frequency','weekly','p_deposit_installment_count',2,'p_deposit_first_due_date',current_date+7,
+      'p_frequency','monthly','p_installment_count',4,'p_first_due_date',current_date+35),false);
   ELSE
     state:=public.save_production_client_plan_intent(client,p_plan_code);
   END IF;

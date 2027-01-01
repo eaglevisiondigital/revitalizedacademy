@@ -309,8 +309,9 @@
       s.market_code === 'US' && s.billing_choice === 'one_time' && s.amount_cents === 3_000_000 &&
       s.commitment_months === 12 && s.agreement_mapping_ready === true && s.agreement_status === 'signed' &&
       !s.external_payment && !s.supersession && !s.payment_satisfied && s.payment_status === 'pending' &&
-      s.signing_credit_cents === 0 && !s.terminal_receipt && s.activation_status === 'pending' &&
-      s.membership_status === 'pending' && ['onboarding', 'invited'].includes(s.member_access) &&
+      s.signing_credit_cents === 0 && !s.terminal_receipt &&
+      ((s.activation_status === 'pending' && s.membership_status === 'pending' && ['onboarding', 'invited'].includes(s.member_access)) ||
+        (s.early_access === true && s.activation_status === 'active' && s.membership_status === 'active' && s.member_access === 'active')) &&
       ((!s.plan_code && !s.plan_price_id && s.enrollment_plan?.catalog_only === true) ||
         (s.plan_code === 'total_wellness_12_annual' && s.plan_price_id && s.billing_cadence === 'annual'));
   }

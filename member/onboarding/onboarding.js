@@ -140,6 +140,11 @@
     return price+' / month';
   }
   function showRecordedBalance(card,enrollment,fullAccess){
+    if(enrollment.early_access===true&&fullAccess===true){
+      const dashboard=node('a','Open Member Dashboard');
+      dashboard.href='/member/app/';
+      card.append(node('p','Early access is active. Complete any outstanding agreement and payment steps below.'),dashboard);
+    }
     const payment=enrollment.payment_summary;
     if(!payment)return false;
     const {currency,credited_cents:credited,balance_cents:balance,square_cents:square}=payment;

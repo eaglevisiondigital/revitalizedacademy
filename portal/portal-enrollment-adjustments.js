@@ -15,6 +15,7 @@
     plan: 'Set payment schedule',
     terms: 'Revise program, price or schedule',
     signature: 'Record signature evidence',
+    access: 'Early member access',
   };
   let contact = null;
   let generation = 0;
@@ -256,6 +257,7 @@
       [balance < 0 ? 'Surplus credit' : 'Balance due',money(Math.abs(balance),ccy)],
       ['Agreement',entry.agreement_status], ['Access',entry.access_status],
     ];
+    if (entry.early_access) pairs.push(['Early access','Granted until enrollment is complete or staff revoke it']);
     for (const [key, value] of pairs) {
       const row = node('div');
       row.append(node('dt',key),node('dd',value || 'Not recorded'));
@@ -276,7 +278,9 @@
         node('p', [event.actor_name,event.actor].filter(Boolean).join(' · ') + ' · ' + new Date(event.created_at).toLocaleString()), node('p',event.reason));
       const detail = event.details || {};
       if (event.amount_cents) row.append(node('p','Credit change ' + money(event.amount_cents,ccy)));
-      if (event.action === 'receipt' && currencies.includes(detail.currency)) {
+      if (event.action === 'access') {
+        row.append(node('p', detail.grant ? 'Early access granted' : 'Early access revoked'));
+      } else if (event.action === 'receipt' && currencies.includes(detail.currency)) {
         row.append(node('p',[detail.collected_on, detail.method, detail.provider, detail.reference,
           money(detail.amount_cents,detail.currency)].join(' · ')));
       } else if (event.action === 'signature') {
@@ -296,7 +300,9 @@
     const form = node('form',undefined,'lifecycle-plan-detail');
     const fields = node('fieldset');
     Object.assign(fields.style,{border:'0',margin:'0',padding:'0',minWidth:'0'});
-    const type = select(fields,'Manual override','action',Object.entries(actions));
+    const choices = Object.entries(actions).filter(([key]) => key !== 'access' ||
+      (entry.can_adjust_access === true && !currencyChoice));
+    const type = select(fields,'Manual override','action',choices);
     const changes = node('div');
     const review = node('div');
     fields.append(changes);
@@ -309,7 +315,12 @@
       pending = null;
       if (!type.value) return;
       const grid = node('div',undefined,'lifecycle-grid');
-      if (type.value === 'receipt') prepare = receiptFields(grid,entry);
+      if (type.value === 'access') {
+        const grant = !entry.early_access;
+        const decision = grant ? 'Grant early member access' : 'Revoke early member access';
+        grid.append(node('strong',decision));
+        prepare = () => ({payload:{grant},lines:[decision,'The payment and agreement records stay unchanged.']});
+      } else if (type.value === 'receipt') prepare = receiptFields(grid,entry);
       else if (type.value === 'credit') prepare = creditFields(grid,entry);
       else if (type.value === 'signature') prepare = signatureFields(grid,entry);
       else prepare = planFields(grid,entry,programs,type.value === 'terms');
@@ -320,7 +331,10 @@
       reason.parentElement.className = 'lifecycle-wide';
       const submit = button('Review adjustment',null,true);
       submit.type = 'submit';
-      const note = type.value === 'signature' ? 'Record a signature already obtained. Keep the original evidence on file.' :
+      const note = type.value === 'access' ? (entry.early_access
+        ? 'The usual payment and signature requirements will apply immediately.'
+        : 'A verified adult can use the app before signing or paying. Early access ends when enrollment is complete or staff revoke it.') :
+        type.value === 'signature' ? 'Record a signature already obtained. Keep the original evidence on file.' :
         type.value === 'receipt' ? 'Record funds already received outside this portal. No charge will be made.' :
         type.value === 'credit' ? 'An adjustment changes the enrollment balance. It does not issue a refund.' :
         'The dates and amounts below will replace the current schedule. Include only the outstanding balance.';
@@ -465,7 +479,7 @@
     selector.onchange();
   }
 
-  async function load(selected) {
+  async function load(selected,action) {
     if (!allowed()) return;
     const run = ++generation;
     body.hidden = false;
@@ -480,6 +494,14 @@
       if (!current(run)) return;
       if (error) throw error;
       render(data,selected);
+      if (action === 'access') {
+        const selector=body.querySelector('select[name="action"]');
+        if (selector?.querySelector('option[value="access"]')) {
+          selector.value='access';
+          selector.onchange();
+          body.querySelector('[name="reason"]')?.focus();
+        } else status.textContent='Early access requires membership override permission and a saved enrollment currency.';
+      }
     } catch {
       if (!current(run)) return;
       close();
@@ -518,7 +540,7 @@
   document.addEventListener('ra:enrollment-adjustments-requested',({detail})=>{
     if (!allowed() || detail?.contactId !== contact.id || !detail.activationId || open.disabled) return;
     section.hidden = false;
-    load(detail.activationId);
+    load(detail.activationId,detail.action);
     section.scrollIntoView?.({block:'start'});
   });
   document.addEventListener('ra:permissions-loaded',permissions);

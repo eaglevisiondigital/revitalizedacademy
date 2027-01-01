@@ -19,6 +19,7 @@ const defaultTests = [
   'tests/backend/payments-v1.test.cjs',
   'tests/backend/enrollment-creation-guard.test.cjs',
   'tests/backend/enrollment-finance.test.cjs',
+  'tests/backend/enrollment-order.test.cjs',
   'tests/backend/enrollment-adjustments-ui.test.cjs',
   'tests/backend/intensive-signing.test.cjs',
   'tests/backend/coaching-membership.test.cjs',

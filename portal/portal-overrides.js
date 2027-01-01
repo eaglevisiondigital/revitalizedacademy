@@ -600,6 +600,19 @@
       return;
     }
 
+    // Updating the journey label alone does not establish member access.
+    if (el("override-access-status").value === "active") {
+      const contact = getContact();
+      if (!contact?.id || !portal.hasPermission?.("finance.manage") || !el("adjustment-open")) {
+        status("override-access-message", "Ask a finance owner or administrator to review early member access in Enrollment adjustments.", "error");
+        return;
+      }
+      closeModal();
+      document.dispatchEvent(new CustomEvent("ra:enrollment-adjustments-requested", {
+        detail: {contactId: contact.id, activationId: activation.id, action: "access"}
+      }));
+      return;
+    }
     status("override-access-message", "Saving access status...");
 
     try {
