@@ -75,7 +75,9 @@ async function open(browser, db, width) {
   page.setDefaultTimeout(12000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  const writes = [];
   await page.exposeFunction('fixtureRpc', async (name, args) => {
+    if (/^(log|save)_/.test(name)) writes.push(name);
     try { return await rpc(db, name, args); }
     catch (error) { errors.push(error.message); throw error; }
   });
@@ -107,7 +109,7 @@ async function open(browser, db, width) {
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.abort();
   });
   await page.goto(origin + '/member/nutrition/?date=2026-12-15');
-  return { page, errors };
+  return { page, errors, writes };
 }
 
 async function walkthrough(browser, db, width) {
@@ -306,6 +308,7 @@ test('full-page search finds USDA names and brands, filters and repeats a privat
       assert.equal(await search.locator('[data-food=slot]').inputValue(),'lunch');
       assert.equal(await search.locator('[data-food=categories] button').count(),18);
       await results.locator('article button:last-child').first().click();
+      await search.locator('[data-food=commit]').click();
       await diary('quick-items').getByText(/Apples, fuji/i).waitFor();
       assert.equal((await day(db, '2026-12-15')).items.length, 0);
       await page.reload();
@@ -404,4 +407,77 @@ test('cream of tartar stays relevant with organic, with and without an explicit 
   assert.deepEqual(await run('organic cream of tartar'),['904']);
   assert.doesNotMatch(await dialog.locator('[role=status]').innerText(),/not confirmed/i);
   assert.deepEqual(errors,[]);
+});
+test('review multiple foods, log once, save for later and reuse the same meal', async t => {
+  const db = await nutritionDb({ fullCatalog: true });
+  t.after(() => db.close());
+  await db.exec(read('supabase/environment-migrations/client-nutrition/20261216001540_member_personal_foods.sql'));
+  await db.exec(read('supabase/migrations/20261216001235_usda_reference_foods.sql'));
+  await db.exec(read('supabase/migrations/20261228004839_member_food_browse.sql'));
+  await db.query('select public.import_usda_foods($1::jsonb)', [JSON.stringify(foods.map(normalize))]);
+  await db.exec('alter table public.nutrition_diary_items add column updated_at timestamptz');
+  await db.exec(read('supabase/environment-migrations/client-nutrition/20261231233000_diary_edit_history.sql'));
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' });
+  t.after(() => browser.close());
+  for (const width of [320, 1440]) {
+    await db.exec('truncate nutrition_diary_items, private.member_saved_meals');
+    const { page, errors, writes } = await open(browser, db, width);
+    const field = key => page.locator('[data-nutrition=' + key + ']');
+    const get = key => page.locator('[data-food=' + key + ']');
+    const readDay = () => day(db, '2026-12-15');
+    const add = async (query, id) => {
+      const term = page.locator('.rvan-food-browser input[type=search]');
+      await term.fill(query);
+      await term.press('Enter');
+      await get('results').locator('[data-fdc-id="' + id + '"] button:last-child').click();
+      assert.ok(await get('review').isVisible());
+    };
+    try {
+      for (const save of [false, true]) {
+        if (save) {
+          await field('quick-slots').locator('[value=lunch]').click();
+          await field('save-slot').click();
+        } else {
+          await page.locator('[data-meal-add=lunch]').click();
+          await field('build-meal').click();
+        }
+        assert.equal(await get('slot').inputValue(),'lunch');
+        await add('Fuji',1750340);
+        await add('Gala',1750341);
+        await get('lines').getByRole('button',{name:/Remove.*gala/i}).click();
+        await add('Bananas',173944);
+        const portions = get('lines').locator('input');
+        assert.equal(await portions.count(),2);
+        await portions.first().fill('0');
+        assert.ok(await get('commit').isDisabled());
+        await portions.first().fill('1.5');
+        await get('name').fill('Fruit bowl');
+        assert.match(await get('total').innerText(),/176.3 kcal.*1.31 g protein/);
+        assert.equal(await get('review').evaluate(n=>n.scrollWidth<=n.clientWidth),true);
+        assert.equal(writes.length,save ? 1 : 0);
+        if (evidence) await get('review').screenshot({path:path.join(evidence,'meal-'+width+'.png')});
+        await get('commit').evaluate(btn=>{btn.click();btn.click();});
+        await field(save ? 'quick-items':'diary-list').getByText(/Fruit bowl/).waitFor();
+        assert.equal((await readDay()).items.length,1);
+        await page.reload();
+        await field('diary-list').getByText(/Fruit bowl/).waitFor();
+      }
+      await field('quick-slots').locator('[value=lunch]').click();
+      await field('quick-items').getByText(/Fruit bowl/).click();
+      await field('diary-list').getByText(/Fruit bowl/).nth(1).waitFor();
+      const {items,totals} = await readDay();
+      assert.deepEqual(writes,['log_my_client_nutrition_snapshot','save_my_meal_template','log_my_meal_template']);
+      assert.equal(items.length,2);
+      for (const item of items) {
+        assert.equal(item.meal_slot,'lunch');
+        assert.equal(item.quantity,1);
+        assert.match(item.note,/150 g Apples.*100 g Bananas/i);
+        assert.equal(item.nutrients.energy_kcal,176.30459);
+        assert.equal(item.nutrients.protein_g,1.312656);
+      }
+      assert.deepEqual(items[0].nutrients,items[1].nutrients);
+      assert.equal(totals.energy_kcal,352.60918);
+      assert.deepEqual(errors,[]);
+    } finally { await page.close(); }
+  }
 });
