@@ -10,6 +10,7 @@ DECLARE
   a public.journey_enrollment_activations;
   r private.payment_requests;
   m_id uuid;
+  approved_early_access boolean:=false;
   current_template uuid;
   months smallint;
   created_request_id uuid;
@@ -30,7 +31,7 @@ BEGIN
       AND agreement_status='signed' AND agreement_signed_at IS NOT NULL
       AND payment_status='pending' AND paid_at IS NULL AND payment_waived_at IS NULL
       AND provider_payment_id IS NULL AND provider_subscription_id IS NULL
-      AND access_status='pending' AND payment_url IS NULL
+      AND access_status IN ('pending','active') AND payment_url IS NULL
       AND (metadata#>>'{enrollment_plan,catalog_only}') IS DISTINCT FROM 'true'
     FOR UPDATE;
   IF NOT FOUND OR EXISTS (SELECT FROM public.journey_enrollment_activations newer
@@ -41,11 +42,25 @@ BEGIN
     OR private.enrollment_initial_net_paid(a) IS DISTINCT FROM 0
   THEN RAISE EXCEPTION 'plan_not_available'; END IF;
 
+  -- The staff-access release is independent of checkout. Never infer a
+  -- grant from a status alone or reissue the original amount after a change.
+  IF a.access_status='active' AND
+      to_regprocedure('private.has_early_access(public.journey_enrollment_activations)') IS NOT NULL THEN
+    approved_early_access:=private.has_early_access(a);
+  END IF;
+  IF to_regclass('private.enrollment_finance_actions') IS NOT NULL THEN
+    IF EXISTS (SELECT FROM private.enrollment_finance_actions f WHERE f.activation_id=a.id
+         AND f.action IN ('terms','plan','credit','receipt'))
+    THEN RAISE EXCEPTION 'plan_not_available'; END IF;
+  END IF;
+
   SELECT m.id INTO m_id FROM public.client_memberships m
     JOIN public.client_access ca ON ca.membership_id=m.id AND ca.contact_id=m.primary_contact_id
     JOIN public.contacts c ON c.id=ca.contact_id
     JOIN auth.users u ON u.id=ca.user_id AND lower(u.email)=lower(c.email)
-    WHERE m.activation_id=a.id AND m.primary_contact_id=a.contact_id AND m.status='pending'
+    WHERE m.activation_id=a.id AND m.primary_contact_id=a.contact_id
+      AND ((a.access_status='pending' AND m.status='pending')
+        OR (approved_early_access AND m.status='active' AND ca.status='active'))
       AND m.program_code=a.program_code AND m.plan_code=a.plan_code AND m.plan_price_id=a.plan_price_id
       AND m.amount_cents=a.amount_cents AND m.currency=a.currency AND m.market_code=a.market_code
       AND m.billing_choice=a.billing_choice AND m.commitment_months=a.commitment_months
