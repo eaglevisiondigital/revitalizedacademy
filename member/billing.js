@@ -96,10 +96,29 @@
     return section;
   }
 
-  function historyCard(payments) {
+  function enrollmentCard(balance) {
+    if (!balance) return null;
+    const { credited_cents: credited, balance_cents: due, square_cents: square, currency } = balance;
+    if (![credited, due, square].every(Number.isSafeInteger) || !['CAD', 'USD', 'GBP'].includes(currency)) return null;
+    const section = card('Enrollment balance');
+    section.append(node('p', money(credited, currency) + ' credited'));
+    if (square > 0) section.append(node('p', 'Paid via Square · ' + money(square, currency)));
+    section.append(node('strong', money(Math.abs(due), currency) + (due < 0 ? ' surplus credit' : ' remaining')));
+    if (balance.schedule?.length) {
+      const list = node('ul');
+      for (const row of balance.schedule) list.append(node('li', row.due_on + ' · ' + money(row.amount_cents, currency)));
+      section.append(node('h3', 'Scheduled payments'), list);
+    }
+    if (balance.staff_managed) {
+      section.append(node('p', 'Contact ReVitalized Academy before paying an older invoice for this enrollment.'));
+    }
+    return section;
+  }
+
+  function historyCard(payments, enrollment) {
     const section = card('Payment history');
     if (payments.length === 0) {
-      section.append(node('p', 'No payments have been recorded.'));
+      section.append(node('p', enrollment ? 'No other payment history is available.' : 'No payments have been recorded.'));
       return section;
     }
 
@@ -130,11 +149,24 @@
     async function load() {
       const request = ++generation;
       showStatus('Loading billing…');
+      let enrollment;
       try {
-        const { data, error } = await client.rpc('get_my_member_billing');
+        const [history, balance] = await Promise.allSettled([
+          client.rpc('get_my_member_billing'), client.rpc('my_enrollment_balance')
+        ]);
         if (request !== generation) return;
-        if (error) throw error;
+        const balanceFailed = balance.status !== 'fulfilled' || !balance.value || balance.value.error;
+        if (!balanceFailed) enrollment = enrollmentCard(balance.value.data);
+        const balanceNotice = balanceFailed
+          ? node('p', 'Enrollment balance unavailable. Confirm any earlier payments with ReVitalized Academy.')
+          : enrollment;
+        if (history.status !== 'fulfilled' || history.value.error) throw Error('Billing history unavailable');
+        const { data } = history.value;
         if (!data) {
+          if (enrollment) {
+            container.replaceChildren(enrollment, node('p', 'Other billing details are unavailable.'));
+            return;
+          }
           showStatus('Billing details are unavailable for this account.');
           return;
         }
@@ -145,13 +177,15 @@
         }
         container.replaceChildren(
           planCard(data.plan),
+          ...(balanceNotice ? [balanceNotice] : []),
           paymentMethodCard(data.payment_method_present),
           invoicesCard(data.invoices || []),
-          historyCard(data.payments)
+          historyCard(data.payments || [], balanceNotice)
         );
       } catch {
         if (request !== generation) return;
-        showStatus('Billing could not be loaded.');
+        showStatus(enrollment ? 'Other billing details could not be loaded.' : 'Billing could not be loaded.');
+        if (enrollment) container.prepend(enrollment);
         const retry = node('button', 'Try again', 'member-billing-retry');
         retry.type = 'button';
         retry.addEventListener('click', () => {
