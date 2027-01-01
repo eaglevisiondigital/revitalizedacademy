@@ -1,0 +1,126 @@
+-- Only for RVA TEST ferlxtisjxdvkjkgkqiy and disposable loopback tests.
+-- Send this entire generated batch in one execute_sql call. The inner exception
+-- undoes the DML even if the client automatically commits a successful statement.
+do $proof$
+declare
+  reviewed jsonb;
+  before_state jsonb;
+  staged jsonb;
+  restored jsonb;
+  appointments uuid[];
+  sessions uuid[];
+  prior_notices uuid[];
+  a_count integer;
+  s_count integer;
+  verified integer;
+  remainder integer;
+  reached_end boolean := false;
+  -- Compare exact booking and delivery state without returning contact or meeting data.
+  snapshot_sql constant text := $snapshot$
+    with notices as (
+      select * from public.member_notifications
+      where id=any($3) or (source_type='appointment' and source_id=any($1))
+         or (source_type='coaching_session' and source_id=any($2))
+    ), originals as (
+      select j.* from public.notification_delivery_jobs j join notices n on n.id=j.notification_id
+    ), deliveries as (
+      select * from originals
+      union all
+      select j.* from public.notification_delivery_jobs j
+        join originals o on to_jsonb(j)->>'appointment_copy_of'=o.id::text
+    ), pushes as (
+      select j.* from public.push_delivery_jobs j join notices n on n.id=j.notification_id
+    ), state as (
+      select 'a' src, a.id, to_jsonb(a) val from public.journey_appointments a where a.id=any($1)
+      union all select 's', s.id, to_jsonb(s) from public.coaching_sessions s where s.id=any($2)
+      union all select 'n', n.id, to_jsonb(n) from notices n
+      union all select 'd', d.id, to_jsonb(d) from deliveries d
+      union all select 'p', p.id, to_jsonb(p) from pushes p
+    )
+    select jsonb_build_object(
+      'notices', (select count(*) from notices),
+      'jobs', (select count(*) from deliveries),
+      'pushes', (select count(*) from pushes),
+      'state', encode(sha256(convert_to(coalesce(string_agg(src||val::text, E'\n' order by src,id),''),'UTF8')),'hex')
+    ) from state
+  $snapshot$;
+begin
+  if not (current_database() ~ '^rva_gate_[0-9]+_[0-9]+$'
+          and inet_server_addr() is not distinct from inet '127.0.0.1') then
+    if not exists (select from supabase_migrations.schema_migrations
+                   where version='20261229133157' and name='test_calendar_changes_compat')
+       or not exists (select from supabase_migrations.schema_migrations
+                      where name='coach_zoom_booking_defaults')
+       or to_regprocedure('private.default_booking_zoom_url()') is null then
+      raise exception 'Expected RVA TEST calendar compatibility and Zoom defaults';
+    end if;
+  end if;
+  perform set_config('lock_timeout','2s',true);
+  begin
+    create temporary view zoom_rehearsal_candidates as
+      @CANDIDATES@;
+    create temporary table zoom_rehearsal_plan on commit drop as
+      select * from pg_temp.zoom_rehearsal_candidates;
+    with plan as (select * from pg_temp.zoom_rehearsal_plan)
+    select (@SUMMARY@) into reviewed;
+    if reviewed->>'plan' is distinct from '@PLAN@' then
+      raise exception 'Plan changed. Repeat the read-only dry run.';
+    end if;
+    select array_agg(id) filter (where kind='appointment'),
+           array_agg(id) filter (where kind<>'appointment')
+    into appointments,sessions from pg_temp.zoom_rehearsal_plan where disposition='eligible';
+    -- An edit detaches each prior notice from its source. Retain those IDs to
+    -- distinguish replacements from a net change in the current notice count.
+    select array_agg(id) into prior_notices from public.member_notifications
+      where (source_type='appointment' and source_id=any(appointments))
+         or (source_type='coaching_session' and source_id=any(sessions));
+    execute snapshot_sql into before_state using appointments, sessions, prior_notices;
+
+    -- Pin the selected rooms and reject concurrent edits instead of overwriting them.
+    perform 1 from public.staff_zoom_links z join pg_temp.zoom_rehearsal_plan p
+      on p.coach=z.user_id and z.scope='coach' and p.room=z.location_url
+      where p.disposition='eligible' order by z.user_id for share of z;
+    update public.journey_appointments a set location_url=p.room, updated_at=clock_timestamp()
+      from pg_temp.zoom_rehearsal_plan p
+      where p.disposition='eligible' and p.kind='appointment' and a.id=p.id
+        and a.assigned_to=p.coach and a.contact_id=p.contact_id and a.status='scheduled'
+        and a.location_url is not distinct from p.prior_url and a.updated_at=p.updated_at;
+    get diagnostics a_count = row_count;
+    update public.coaching_sessions s set location_url=p.room, updated_at=clock_timestamp()
+      from pg_temp.zoom_rehearsal_plan p
+      where p.disposition='eligible' and p.kind<>'appointment' and s.id=p.id
+        and s.appointment_id is not distinct from p.parent_id
+        and s.coach_user_id=p.coach and s.contact_id=p.contact_id and s.status='scheduled'
+        and s.location_url is not distinct from p.prior_url and s.updated_at=p.updated_at;
+    get diagnostics s_count = row_count;
+
+    select count(*) into verified from pg_temp.zoom_rehearsal_plan p
+      join public.staff_zoom_links z on z.scope='coach' and z.user_id=p.coach and z.location_url=p.room
+      left join public.journey_appointments a on p.kind='appointment' and a.id=p.id
+      left join public.coaching_sessions s on p.kind<>'appointment' and s.id=p.id
+      where p.disposition='eligible' and coalesce(a.location_url,s.location_url)=z.location_url;
+    select count(*) into remainder from pg_temp.zoom_rehearsal_candidates where disposition='eligible';
+    if a_count<>(reviewed->>'appointments')::integer or a_count+s_count<>(reviewed->>'eligible')::integer
+       or verified<>a_count+s_count or remainder<>0 then
+      raise exception 'Rehearsal changed scope or failed exact-match or repeat-run checks';
+    end if;
+    execute snapshot_sql into staged using appointments, sessions, prior_notices;
+    reached_end := true;
+    raise exception using errcode='ZB001', message='Roll back Zoom rehearsal';
+  exception when sqlstate 'ZB001' then
+    if not reached_end then raise; end if;
+  end;
+  execute snapshot_sql into restored using appointments, sessions, prior_notices;
+  if restored is distinct from before_state then
+    raise exception 'Booking or notification state differs after rollback';
+  end if;
+  perform set_config('rva.zoom_rehearsal', (reviewed || jsonb_build_object(
+    'updated_appointments',a_count, 'updated_sessions',s_count, 'matched_saved_room',verified,
+    'repeat_candidates',remainder, 'rolled_back',true, 'booking_and_queue_state_restored',true,
+    'notice_delta',(staged->>'notices')::int-(before_state->>'notices')::int,
+    'delivery_job_delta',(staged->>'jobs')::int-(before_state->>'jobs')::int,
+    'push_job_delta',(staged->>'pushes')::int-(before_state->>'pushes')::int
+  ))::text,true);
+end;
+$proof$;
+select current_setting('rva.zoom_rehearsal')::jsonb as result;
