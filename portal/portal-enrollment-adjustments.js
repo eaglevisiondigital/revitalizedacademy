@@ -15,6 +15,7 @@
     plan: 'Set payment schedule',
     terms: 'Revise program, price or schedule',
     signature: 'Record signature evidence',
+    withdraw_signature: 'Withdraw staff signature evidence',
     access: 'Early member access',
   };
   let contact = null;
@@ -283,7 +284,10 @@
       } else if (event.action === 'receipt' && currencies.includes(detail.currency)) {
         row.append(node('p',[detail.collected_on, detail.method, detail.provider, detail.reference,
           money(detail.amount_cents,detail.currency)].join(' · ')));
+      } else if (event.action === 'withdraw_signature') {
+        row.append(node('p','Withdrawn evidence ' + detail.evidence_id));
       } else if (event.action === 'signature') {
+        if (event.evidence_id) row.append(node('p','Evidence ' + event.evidence_id));
         row.append(node('p',[detail.signer_name, detail.method, detail.signed_at, detail.reference,
           detail.agreement_id || 'Paper only'].join(' · ')));
       } else if (event.action === 'terms' && detail.total_cents) {
@@ -300,8 +304,14 @@
     const form = node('form',undefined,'lifecycle-plan-detail');
     const fields = node('fieldset');
     Object.assign(fields.style,{border:'0',margin:'0',padding:'0',minWidth:'0'});
-    const choices = Object.entries(actions).filter(([key]) => key !== 'access' ||
-      (entry.can_adjust_access === true && !currencyChoice));
+    const withdrawn = new Set(entry.history.filter(e=>e.action==='withdraw_signature').map(e=>e.details?.evidence_id));
+    const evidence = entry.history.filter(e=>e.action==='signature' && e.evidence_id && !withdrawn.has(e.evidence_id))
+      .map(e=>[e.evidence_id,[e.details?.signer_name,e.details?.reference,e.details?.signed_at,e.evidence_id].join(' · ')]);
+    const choices = Object.entries(actions).filter(([key]) => {
+      if (key==='access') return entry.can_adjust_access === true && !currencyChoice;
+      if (key==='withdraw_signature') return evidence.length && !currencyChoice;
+      return true;
+    });
     const type = select(fields,'Manual override','action',choices);
     const changes = node('div');
     const review = node('div');
@@ -320,6 +330,11 @@
         const decision = grant ? 'Grant early member access' : 'Revoke early member access';
         grid.append(node('strong',decision));
         prepare = () => ({payload:{grant},lines:[decision,'The payment and agreement records stay unchanged.']});
+      } else if (type.value === 'withdraw_signature') {
+        const prior = select(grid,'Evidence to withdraw','evidence_id',evidence);
+        prepare = () => ({payload:{evidence_id:required(prior)},lines:[
+          prior.selectedOptions[0].text,'Access may stop if this was the only valid evidence of signing.',
+        ]});
       } else if (type.value === 'receipt') prepare = receiptFields(grid,entry);
       else if (type.value === 'credit') prepare = creditFields(grid,entry);
       else if (type.value === 'signature') prepare = signatureFields(grid,entry);
@@ -334,6 +349,7 @@
       const note = type.value === 'access' ? (entry.early_access
         ? 'The usual payment and signature requirements will apply immediately.'
         : 'A verified adult can use the app before signing or paying. Early access ends when enrollment is complete or staff revoke it.') :
+        type.value === 'withdraw_signature' ? 'The original stays in history. Any signature made in the portal still applies.' :
         type.value === 'signature' ? 'Record a signature already obtained. Keep the original evidence on file.' :
         type.value === 'receipt' ? 'Record funds already received outside this portal. No charge will be made.' :
         type.value === 'credit' ? 'An adjustment changes the enrollment balance. It does not issue a refund.' :
@@ -400,7 +416,7 @@
             status.textContent = 'Adjustment saved. ' + balanceLabel(updated.balance_cents,updated.currency) + '.';
             const detail = {contactId:contact.id,activationId:entry.activation_id};
             document.dispatchEvent(new CustomEvent('ra:lifecycle-enrollment-saved',{detail}));
-            if (pending.p_action === 'signature' || pending.p_action === 'terms') {
+            if (['signature','withdraw_signature','terms'].includes(pending.p_action)) {
               document.dispatchEvent(new CustomEvent('ra:lifecycle-agreement-updated',{detail}));
             }
           } catch {
