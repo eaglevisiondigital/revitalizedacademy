@@ -9,11 +9,11 @@ const origin='https://beta.revitalizedacademy.com';
 const project='https://bvooallokgfktssadsrv.supabase.co';
 const read=file=>readFileSync(file,'utf8');
 
-async function browser({q,actor,service,code,country,currency,cents,months}){
+async function browser({q,actor,service,code,country,currency,cents,months,expectUnavailable=false}){
   const {paymentApp}=await import('../../netlify/functions/_shared/payments.mjs');
   const payer=randomUUID(),email=payer+'@example.invalid',region=country==='CA'?'ON':'NY';
   const approved={id:payer,email,email_confirmed_at:new Date().toISOString()};
-  let user,confirmed,activation,acceptance,link,outcome,failure,card;
+  let user,confirmed,activation,acceptance,link,outcome,failure,card,refusal;
   const pages=[];
   const close=()=>pages.forEach(page=>page.close());
   async function waitFor(condition,label){
@@ -83,7 +83,11 @@ async function browser({q,actor,service,code,country,currency,cents,months}){
         acceptance=await actor(payer,'SELECT public.sign_client_agreement_atomic($1,$2,$3,$4)',[
           args.p_client_agreement_id,JSON.stringify(args.p_signatures),args.p_expected_content_hash,args.p_user_agent]);
         return {data:acceptance};
-      }catch(error){failure=error;return {error};}
+      }catch(error){
+        if(expectUnavailable&&name==='start_my_foundations'&&error.code==='55000')refusal=error;
+        else failure=error;
+        return {error};
+      }
     }
   };
   function page(file,path){
@@ -138,6 +142,16 @@ async function browser({q,actor,service,code,country,currency,cents,months}){
     el('foundations-region').value=region;
     el('foundations-adult').click();
     find('#foundations-signup button').click();
+    if(expectUnavailable){
+      await waitFor(()=>find('#foundations-signup [role=alert]')?.textContent.includes('Unable to start'),'signup unavailable');
+      assert.equal(refusal?.message,'Foundations enrollment is not available yet.');
+      assert.equal(activation,undefined);
+      assert.equal(find('#agreements .agreement-copy'),null);
+      assert.equal(find('a.pay-now'),null);
+      assert.equal(link,undefined);
+      assert.equal(card,undefined);
+      return {payer,email,close};
+    }
     await waitFor(()=>find('#agreements .agreement-copy'),'agreement presented');
     const copy=find('.agreement-copy').textContent;
     assert.ok(copy.includes(currency+' '+(cents/100).toFixed(2)));

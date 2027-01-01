@@ -2,14 +2,26 @@ const {Client}=require('pg');
 const {test}=require('node:test');
 const {randomUUID}=require('node:crypto');
 const assert=require('node:assert/strict');
-const {plans,setup,hash}=require('./foundations-fixture.cjs');
-const {approvedSignup}=require('./foundations-approval-fixture.cjs');
+const {existsSync}=require('node:fs');
+const {resolve}=require('node:path');
 const {browser}=require('./foundations-browser.cjs');
 
-test('Verified primary Foundations self-service from a new account through active access',async t=>{
+// Select the expected behavior by the release sources, never by whether
+// a test helper loads. A missing or broken helper must fail a complete build.
+const missing=[
+  'scripts/billing/foundations-markets.sql',
+  'scripts/billing/foundations-renewals.sql',
+  'supabase/migrations/20270101144104_enrollment_agreement_financial_terms.sql',
+].filter(file=>!existsSync(resolve(__dirname,'../..',file)));
+const title=missing.length?'Verified Foundations signup stays closed without '+missing.join(', '):
+  'Verified primary Foundations self-service from a new account through active access';
+test(title,async t=>{
   const db=new Client();
   await db.connect();
   try{
+    if(missing.length)return await require('./foundations-signup-held.cjs')(t,db,browser);
+    const {plans,setup,hash}=require('./foundations-fixture.cjs');
+    const {approvedSignup}=require('./foundations-approval-fixture.cjs');
     const {q,value,actor,service,issuer}=await setup(db);
     await approvedSignup(q,issuer);
     const start=(payer,code,country,region,adult=true,role='authenticated')=>actor(payer,
@@ -88,6 +100,34 @@ test('Verified primary Foundations self-service from a new account through activ
         assert.equal(await value("SELECT count(*)::int FROM public.client_memberships WHERE status='active'"),1);
       });
     const code='holistic_foundations_monthly_99';
+    await isolated('a partial checkout, market, renewal or agreement deployment cannot start signup',async()=>{
+      const {payer}=await user();
+      // Recreate prior behavior without copying any checkout or billing implementation.
+      const oldRoutine=async(signature,part,original)=>{
+        const installed=await value('SELECT pg_get_functiondef(to_regprocedure($1))',[signature]);
+        assert.ok(installed.includes(part),signature);
+        return installed.replace(part,original);
+      };
+      for(const [dependency,change] of [
+        ['checkout','ALTER FUNCTION public.foundations_checkout(uuid,uuid,text,text,text[]) RENAME TO unavailable_for_signup'],
+        ['market',await oldRoutine('private.nmi_checkout_link_command(text,jsonb)',
+          "request.currency IN ('CAD','USD')","request.currency='CAD'")],
+        ['scheduler',await oldRoutine('private.nmi_enrollment_recurring_outcome()',
+          '(installment.number-anchor_number)*request.billing_interval_months','installment.number-anchor_number')],
+        ['renderer','ALTER FUNCTION private.enrollment_contract_values(public.journey_enrollment_activations,jsonb) RENAME TO unavailable_for_signup'],
+      ]){
+        await q('SAVEPOINT incomplete');
+        try{
+          await q(change);
+          await assert.rejects(start(payer,code,'US','NY'),{
+            code:'55000',message:'Foundations enrollment is not available yet.',
+          },dependency);
+          assert.equal(await value('SELECT count(*)::int FROM public.journey_enrollment_activations'),0);
+          assert.equal(await value('SELECT count(*)::int FROM public.client_agreements'),0);
+          assert.equal(await value('SELECT count(*)::int FROM private.payment_requests'),0);
+        }finally{await q('ROLLBACK TO incomplete');}
+      }
+    });
     for(const [label,change] of Object.entries({
       'unverified':"UPDATE auth.users SET email_confirmed_at=NULL",
       'staff account':"INSERT INTO public.staff_access(user_id) SELECT id FROM auth.users ON CONFLICT DO NOTHING",

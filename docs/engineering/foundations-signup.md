@@ -12,13 +12,17 @@ The old first step could send a verified customer without a staff invitation to 
 - Signup uses ordinary verified email confirmation. Verify that hosted email signup is enabled and the return to the approved onboarding origin works. The locked release builder retains invitation handling and includes the dedicated Foundations account button only on the explicit, token-free entry route. Verify against the actual locked deployment before release.
 - A verified account cannot reclaim an existing staff assignment through this function. The function uses the locked authenticated contact, refuses competing contacts, prior memberships and agreements, household or recorded proxy/minor enrollment, inactive accounts, unresolved markets and held regions. The only cleared claim belongs to the enrollment created for that account in the same transaction. A repeated request for the pending offer returns its existing activation.
 
+Until the checkout, market checks, agreement renderer and interval-aware renewal trigger are installed together, signup refuses to create an enrollment. The market and scheduler upgrades retain the existing SQL routine names. Signup checks for the reviewed dual-currency predicate and both renewal calculations, ignoring case and whitespace. Review these checks when rewriting those expressions.
+
 ## Local evidence
+
+On the standalone branch the test executes the actual signup SQL in an isolated transaction. It checks approval permissions and all eight browser paths through account confirmation and refusal, with no enrollment, agreement, access, charge or welcome. All 10 checks passed. Missing production scripts are named in the test output. Once all three releases are present, a missing test fixture fails the run. The complete run adds a rollback check that separately removes checkout and the renderer and restores the earlier market and renewal behavior.
 
 The database integration check below includes the agreement migration, dual-market checkout and renewal test fixture described above. It runs against isolated PostgreSQL 17 and rolls back. The local fixture supplies the interval catalog and a synthetic agreement mapping helper absent from the historical restore. The example agreements and standing approvals contain test data only.
 
 ```text
 node scripts/test-payment-database.cjs tests/backend/foundations-signup.test.cjs
-tests 23   pass 23   fail 0   skipped 0
+tests 24   pass 24   fail 0   skipped 0
 
 node --test tests/release-338-assets.cjs tests/foundations-handoff.test.mjs tests/agreement-sign-flow.cjs tests/production-client-lifecycle.cjs tests/member-password-recovery.cjs tests/enrollment82.cjs
 tests 91    pass 91   fail 0   skipped 0

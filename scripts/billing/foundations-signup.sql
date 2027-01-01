@@ -59,6 +59,35 @@ BEGIN
     OR client_name ~ '[[:cntrl:]{}<>]' OR p_plan_code IS NULL
   THEN RAISE EXCEPTION 'Check your enrollment details.' USING ERRCODE='22023'; END IF;
 
+  -- A partial rollout must not leave an agreement the payer cannot pay,
+  -- or start a quarterly/annual charge on the old monthly-only scheduler.
+  -- Both updates retain existing routine names. Verify the dual-market
+  -- payer check and interval calculations, ignoring whitespace and case.
+  IF to_regprocedure('public.foundations_checkout(uuid,uuid,text,text,text[])') IS NULL
+    OR to_regprocedure('private.insert_payment_request_for_gateway(uuid,jsonb,text,uuid,uuid,text,text)') IS NULL
+    OR to_regprocedure('private.nmi_tier_price_allowed(public.program_product_plans,public.program_plan_prices)') IS NULL
+    OR to_regprocedure('private.agreement_requirement_matches_price(public.program_agreement_requirements,uuid)') IS NULL
+    OR to_regprocedure('private.enrollment_scheduled_contract_values(public.journey_enrollment_activations,jsonb)') IS NULL
+    OR to_regprocedure('private.enrollment_contract_values(public.journey_enrollment_activations,jsonb)') IS NULL
+    OR NOT EXISTS (SELECT FROM pg_catalog.pg_trigger t
+      WHERE t.tgrelid=to_regclass('private.nmi_payment_attempts') AND t.tgenabled IN ('O','A')
+        AND t.tgfoid=to_regprocedure('private.nmi_enrollment_recurring_outcome()'))
+    OR EXISTS (
+      SELECT FROM (VALUES
+        ('private.nmi_checkout_link_command(text,jsonb)',
+          'request.currency IN (''CAD'',''USD'')'),
+        ('private.nmi_enrollment_recurring_outcome()',
+          '(installment.number-anchor_number)*request.billing_interval_months'),
+        ('private.nmi_enrollment_recurring_outcome()',
+          'WHEN anchor_number=1 AND request.initial_billing_months>1 THEN request.initial_billing_months ELSE request.billing_interval_months END'),
+        ('private.nmi_enrollment_recurring_outcome()',
+          'WHEN installment.number=1 AND request.initial_billing_months>1 THEN request.initial_billing_months ELSE request.billing_interval_months END')
+      ) required(routine,expression)
+      LEFT JOIN pg_catalog.pg_proc p ON p.oid=to_regprocedure(required.routine)
+      WHERE p.oid IS NULL OR strpos(regexp_replace(lower(p.prosrc),'[[:space:]]','','g'),
+        regexp_replace(lower(required.expression),'[[:space:]]','','g'))=0)
+  THEN RAISE EXCEPTION 'Foundations enrollment is not available yet.' USING ERRCODE='55000'; END IF;
+
   -- Never infer a binding from the submitted email or attach a pre-existing
   -- staff enrollment. Serializing with the staff writer also covers retries.
   SELECT crm.* INTO c FROM auth.users u
