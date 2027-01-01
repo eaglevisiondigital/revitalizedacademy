@@ -37,7 +37,7 @@ async function directory(t){
     window.document.dispatchEvent(new window.Event("ra:dashboard-loaded"));
     return requests.at(-1);
   }
-  return {el,query,requests};
+  return {el,query,requests,portal:window.RA_PORTAL};
 }
 
 test("People sends AND of per-token name matches to the directory before counting and paging",async t=>{
@@ -70,22 +70,34 @@ test("People keeps contact searches intact and quotes special characters in filt
   assert.equal(query("  ").filter,undefined);
 });
 
-test("People names route by immutable contact id, even for identical names",async t=>{
-  const {el,query}=await directory(t);
+test("People names and rows open the same drawer once by id, even for identical names",async t=>{
+  const {el,query,portal}=await directory(t);
+  const opened=[];
+  portal.openContact=id=>opened.push(id);
   const ids=["1587cc29-1366-495e-9842-b138eb190df1","4ef0a555-b992-401d-9c65-d53a50bb4cde"];
   const current=query("Cameron");
   current.resolve({count:2,data:ids.map(id=>({id,first_name:"Cameron",last_name:"Calendar"}))});
   await tick();
   const rows=[...el("contacts-body").querySelectorAll("tr")];
-  const links=rows.map(row=>row.querySelector(".people-directory-name a"));
-  assert.deepEqual(links.map(link=>link.getAttribute("href")),ids.map(id=>"/portal/?record="+id+"#people"));
-  for(const link of links){
-    let bubbled=false;
-    link.closest("tr").addEventListener("click",()=>{bubbled=true;});
-    link.addEventListener("click",event=>event.preventDefault());
-    link.click();
-    assert.equal(bubbled,false);
+  assert.equal(rows.length,2);
+  for(const [index,row] of rows.entries()){
+    const name=row.querySelector(".people-directory-name");
+    assert.equal(name.querySelector("a"),null);
+    const button=name.querySelector("button[type=button]");
+    assert.equal(button.textContent,"Cameron Calendar");
+    row.querySelector(".people-row-select").click();
+    assert.deepEqual(opened,[]);
+    button.click();
+    assert.deepEqual(opened,[ids[index]]);
+    row.cells[2].click();
+    assert.deepEqual(opened.splice(0),[ids[index],ids[index]]);
   }
+  rows[0].remove();
+  rows[0].querySelector("button").click();
+  portal.hasPermission=()=>false;
+  rows[1].querySelector("button").click();
+  rows[1].click();
+  assert.deepEqual(opened,[]);
 });
 
 test("direct record visits wait for staff permissions and open a single page, never a modal",async t=>{
