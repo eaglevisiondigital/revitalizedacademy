@@ -84,7 +84,7 @@
  // Old statements remain readable. Only offer card entry for an exact
  // production election, including the saved term and current installment.
  function validLiveElection(r,due){
-  if(!monthlyEnrollment(r)||r.currency!=='CAD'||
+  if(!monthlyEnrollment(r)||
      (window.RVA_PUBLIC_CONFIG?.environment!=='production'&&r.provider_mode!=='live'))return true;
   const choice=new Map([
    ['holistic_foundations_monthly_99',[9900,1,3,29700]],
@@ -92,7 +92,7 @@
    ['holistic_foundations_6_month',[47400,6,6,47400]],
    ['holistic_foundations_annual',[82800,12,12,82800]],
   ]).get(r.plan_code);
-  return Boolean(choice&&r.provider_mode==='live'&&r.market_code==='CA'&&
+  return Boolean(choice&&r.provider_mode==='live'&&r.market_code===(r.currency==='CAD'?'CA':'US')&&
     r.monthly_amount_cents===choice[0]&&r.billing_interval_months===choice[1]&&
     r.minimum_commitment_months===choice[2]&&r.minimum_contract_amount_cents===choice[3]&&
     (!due||due.amount_cents===choice[0]));
@@ -229,11 +229,11 @@
   closeCard();
   const option=consent.enrollment_payment_option;
   const quotedAmount=enrollmentOptions(current)?.[option]?.initial_amount_cents;
-  // A private link can display a quote. Live Canadian enrollment requires
+  // A private link can display a quote. Live enrollment requires
   // a verified payer session for both authorization and submission.
-  const liveCad=(current.provider_mode==='live'||window.RVA_PUBLIC_CONFIG?.environment==='production')&&current.currency==='CAD';
+  const liveEnrollment=current.provider_mode==='live'||window.RVA_PUBLIC_CONFIG?.environment==='production';
   const firstFailed=current.schedule.some(item=>item.number===1&&item.status==='failed');
-  const linkOnly=useLinkOnly||(!liveCad&&monthlyEnrollment(current)&&(current.recurring_state==='not_started'||
+  const linkOnly=useLinkOnly||(!liveEnrollment&&monthlyEnrollment(current)&&(current.recurring_state==='not_started'||
    (current.recurring_state==='payment_method_required'&&firstFailed)));
   const form=await api('begin',consent,linkOnly);
   paymentConsent();
