@@ -21,9 +21,12 @@ const assets = [
 const migration = 'supabase/environment-migrations/member-profile/20261215170248_enrolled_profile_order.sql';
 const basics = ['1988-06-08','Taylor Example','12 Example Street','Alex Example'];
 
+// The historical page predates the preferences module.
+const assetsFor = before => before ? assets : [...assets, ...release.acceptance_corrections.added];
+
 function build(before) {
   const dist = fs.mkdtempSync(path.join(os.tmpdir(),'rva-b2-dist-'));
-  for (const file of assets) {
+  for (const file of assetsFor(before)) {
     const target = path.join(dist,file);
     let bytes = before ? execFileSync('git',['show',baseline+':'+file]) : fs.readFileSync(file);
     // The normal build-site.cjs prepends the environment loader to Journey.
@@ -78,7 +81,7 @@ async function check(browser,{db,actor,call,health,id},mode,width,dist) {
         return route.fulfill({json:profile});
       }
       const file = url.pathname.slice(1).replace(/\/$/,'/index.html');
-      assert.ok(assets.includes(file) || file==='runtime-config.js',file);
+      assert.ok(assetsFor(before).includes(file) || file==='runtime-config.js',file);
       return route.fulfill({path:path.join(dist,file)});
     } catch(error) { errors.push(error.message); return route.abort(); }
   });
