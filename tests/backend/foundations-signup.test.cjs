@@ -2,7 +2,7 @@ const {Client}=require('pg');
 const {test}=require('node:test');
 const {randomUUID}=require('node:crypto');
 const assert=require('node:assert/strict');
-const {plans,setup,script,hash}=require('./foundations-fixture.cjs');
+const {plans,setup,approvedSignup,hash}=require('./foundations-fixture.cjs');
 const {browser}=require('./foundations-browser.cjs');
 
 test('Verified primary Foundations self-service from a new account through active access',async t=>{
@@ -10,14 +10,7 @@ test('Verified primary Foundations self-service from a new account through activ
   await db.connect();
   try{
     const {q,value,actor,service,issuer}=await setup(db);
-    await q(script('signup'));
-    await q(`INSERT INTO private.foundations_offer_approvals(price_id,template_id,template_version,template_hash,
-        plan_code,currency,amount_cents,interval_months,minimum_cents,approved_by,authorization_reference)
-      SELECT price.id,t.id,t.version,t.content_hash,price.plan_code,price.currency,price.amount_cents,
-        req.billing_interval_months,plan.minimum_contract_amount_cents,$1,'Local fixture only'
-      FROM public.program_plan_prices price JOIN public.program_product_plans plan ON plan.plan_code=price.plan_code
-        JOIN public.program_agreement_requirements req ON private.agreement_requirement_matches_price(req,price.id)
-        JOIN public.agreement_templates t ON t.id=req.agreement_template_id`,[issuer]);
+    await approvedSignup(q,issuer);
     const start=(payer,code,country,region,adult=true,role='authenticated')=>actor(payer,
       'SELECT public.start_my_foundations($1,$2,$3,$4,$5)',[code,country,region,'Local Payer',adult],role);
     const isolated=async(label,run)=>t.test(label,async()=>{
