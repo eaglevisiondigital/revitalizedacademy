@@ -33,6 +33,7 @@ test('a shared receipt renders in the member log and alongside other Progress ba
   };
   function check() {
     assert.deepEqual([...root.querySelectorAll('.fitness-tier')].map(el => el.textContent), ['Bronze','Silver','Gold']);
+    assert.match(root.textContent, /Provisional ranks for testing only/);
     assert.match(root.textContent, /First workout/);
     assert.match(root.textContent, /Habit streak/);
     assert.match(root.textContent, /Leg day1 session/);

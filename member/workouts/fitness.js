@@ -30,8 +30,10 @@
     }
     section.append(achievements.length ? badges : element('p', 'Log a workout or activity to earn your first medal.'));
 
+    // PROVISIONAL. Engineering chose these thresholds for testing.
+    // Do not release them until the founders confirm or replace them.
     section.append(element('h3', 'Fitness ranks'),
-      element('p', 'Bronze starts at 1 session, Silver at 5 and Gold at 10. Each exercise counts once per workout. Use the same workout name to build its rank.'));
+      element('p', 'Provisional ranks for testing only. Bronze starts at 1 session, Silver at 5 and Gold at 10. Each exercise counts once per workout. Use the same workout name to build its rank.'));
     for (const [kind, heading] of [['workout', 'Workouts'], ['exercise', 'Exercises']]) {
       const entries = ranks.filter(row => row.kind === kind);
       if (!entries.length) continue;

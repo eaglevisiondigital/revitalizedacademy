@@ -202,6 +202,8 @@ begin
     select jsonb_build_object(
       'ranks', coalesce((select jsonb_agg(jsonb_build_object(
         'kind',kind,'name',name,'sessions',sessions,
+        -- PROVISIONAL. Engineering chose Bronze at 1 session, Silver at 5 and Gold at 10.
+        -- Do not release these thresholds until the founders confirm or replace them.
         'tier',case when sessions >= 10 then 'Gold' when sessions >= 5 then 'Silver' else 'Bronze' end
       ) order by recent desc, name, identity_key) from counts),'[]'::jsonb),
       'achievements',coalesce((select jsonb_agg(jsonb_build_object(
@@ -211,6 +213,8 @@ begin
   );
 end $$;
 
+-- PROVISIONAL. These medal thresholds are for draft testing only.
+-- The founders must confirm or replace them before release.
 insert into public.achievement_catalog(achievement_key,title,description,category,icon_key,threshold_value)
 values
   ('fitness_first_workout','First workout','You logged your first personal workout.','fitness','medal',1),
@@ -295,8 +299,7 @@ begin
     raise invalid_parameter_value;
   end if;
 
-  -- Serialize concurrent saves for this member so the fifth and tenth
-  -- workouts cannot miss their milestones.
+  -- Serialize concurrent saves so this member cannot miss a milestone.
   perform 1 from public.client_access where contact_id = subject.contact_id and user_id = actor for update;
   if not found then raise insufficient_privilege; end if;
   insert into public.fitness_log(created_by,id,contact_id,membership_id,log_date,kind,title,duration_minutes,exercises)

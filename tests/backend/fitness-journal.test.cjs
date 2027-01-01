@@ -193,7 +193,7 @@ test('a manual exercise belongs to one user. A historical log keeps its movement
   assert.deepEqual((await review()).items[0].exercises, exercises);
 });
 
-test('a repeated movement earns one credit per workout, with Bronze, Silver and Gold medals at 1, 5 and 10', async () => {
+test('a repeated movement earns one credit per workout under the provisional rank and medal thresholds', async () => {
   const [pushup] = await as(member, "select id from exercise_catalog where name='Push-Up'");
   assert.deepEqual(await ranks(), { ranks: [], achievements: [] });
   const receipt = new Map();
