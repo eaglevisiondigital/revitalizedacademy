@@ -146,7 +146,7 @@ test('no sandbox, failure, review or gift dispatch through the live worker', asy
   assert.deepEqual(await jobs(),[]);
 });
 
-test('local signed event through deployed receiver code, PG ledger, branded worker and duplicate suppression',async () => {
+function localTransport(a) {
   // Only this local disposable PostgreSQL connection and a fake HTTP transport.
   const {nmiWebhook}=require('../../netlify/functions/_shared/nmi-webhook.mjs');
   const entry=require('../../netlify/functions/payment-worker.mts');
@@ -172,8 +172,6 @@ test('local signed event through deployed receiver code, PG ledger, branded work
     try { return Response.json(await handler(body.p_action,body.p_data)); }
     finally { await q('reset role'); }
   }
-  await install();
-  const a=await sale();
   const webhook=nmiWebhook(env,{fetcher});
   const worker=async()=>{
     const originalFetch=globalThis.fetch,originalEnv=globalThis.Netlify;
@@ -190,11 +188,18 @@ test('local signed event through deployed receiver code, PG ledger, branded work
     }
   };
   const body=JSON.stringify({event_type:'transaction.sale.success',event_id:randomUUID(),
-    event_body:{transaction_id:'1234',order_id:a.reference,transaction_type:'cc',currency:'CAD',
-      features:{is_test_mode:false},action:{amount:'99.00',action_type:'sale',response_code:'100'}}});
+    event_body:{transaction_id:'1234',order_id:a.reference,transaction_type:'cc',currency:a.currency,
+      features:{is_test_mode:false},action:{amount:(a.amount_cents/100).toFixed(2),action_type:'sale',response_code:'100'}}});
   const signature=createHmac('sha256',fixture.RVA_NMI_LIVE_WEBHOOK_SIGNING_KEY).update('nonce.'+body).digest('hex');
   const notify=s=>webhook(new Request(origin+'/api/payments/nmi-webhook',{method:'POST',body,
     headers:{'webhook-signature':'t=nonce,s='+s}}));
+  return {worker,notify,letters,signature};
+}
+
+test('local signed event through deployed receiver code, PG ledger, branded worker and duplicate suppression',async () => {
+  await install();
+  const a=await sale();
+  const {worker,notify,letters,signature}=localTransport(a);
   assert.equal((await notify('0'.repeat(64))).status,401);
   assert.equal((await jobs()).length,0);
   assert.equal((await notify(signature)).status,200);
@@ -387,4 +392,191 @@ test('external installment only passes current signed terms and matching due sna
   for(const t of [{threshold_met:false},{due_today_cents:8900},{balance_cents:200},{paid_cents:0}])
     assert.equal(await allow({},t),false);
   for(const amount of [0,8900,9901])assert.equal(await allow({},{},amount),false);
+});
+
+// The schema-only restore omits the current recurring offers. Supply those
+// exact rows, an isolated route check and a synthetic request with or without
+// a staff invoice. Keep signing, activation, ledger, webhook and dispatch intact.
+async function enrollmentFixture(code,cents,months,{market='CA',invoiced=true}={}){
+  const currency=market==='CA'?'CAD':'USD';
+  const staff=randomUUID(), member=randomUUID(), address=member+'@example.invalid';
+  const minimum=months===1?29700:cents;
+  await q(`INSERT INTO journey_definitions(journey_key,name,audience)
+      VALUES ('direct_membership','TEST membership','client') ON CONFLICT DO NOTHING;
+    INSERT INTO journey_step_definitions(journey_key,step_key,step_order,name,step_type,required)
+      VALUES ('direct_membership','application_capture',1,'Contact','form',true),
+        ('direct_membership','payment_agreement',2,'Agreement','form',true) ON CONFLICT DO NOTHING;
+    INSERT INTO staff_permission_catalog(permission_key,label,category)
+      SELECT k,k,'Finance' FROM unnest(ARRAY['finance.manage','finance.view','crm.view']) k ON CONFLICT DO NOTHING;
+    INSERT INTO staff_role_permission_defaults(role,permission_key,allowed)
+      SELECT 'owner',k,true FROM unnest(ARRAY['finance.manage','finance.view','crm.view']) k
+      ON CONFLICT(role,permission_key) DO UPDATE SET allowed=true;
+    UPDATE app_runtime_config SET config_value='{"status":"released"}' WHERE config_key='production_client_agreement_publication';
+    ALTER TABLE private.payment_requests DROP CONSTRAINT payment_requests_market_route;
+    ALTER TABLE private.payment_requests ADD CONSTRAINT receipt_fixture_check CHECK(
+      activation_id IS NOT NULL AND plan_price_id IS NOT NULL
+      AND (market_code,country,currency) IN (('CA','CA','CAD'),('US','US','USD'))
+      AND product='program_plan' AND plan='monthly' AND (plan_code,total_cents) IN
+      (('holistic_foundations_monthly_99',9900),('holistic_foundations_3_month',26700),
+       ('holistic_foundations_6_month',47400),('holistic_foundations_annual',82800)));
+  `);
+  await q('insert into auth.users(id,email,email_confirmed_at) values ($1,$2,now()),($3,$4,now())',
+    [staff,staff+'@example.invalid',member,address]);
+  await q(`insert into staff_access(user_id,role,status,onboarding_status,contact_scope)
+    values ($1,'owner','active','complete','all')`,[staff]);
+  await q("update staff_access set onboarding_status='complete' where user_id=$1",[staff]);
+  const {id:contact}=await first(`update contacts set first_name='Fixture',last_name='Adult',
+    country=$2,state=$3,record_kind='crm' where email=$1 returning id`,[address,market,market==='CA'?'ON':'NY']);
+  await q(`insert into public.program_product_plans(plan_code,program_code,display_name,billing_cadence,
+    minimum_commitment_months,minimum_contract_amount_cents,post_commitment_behavior,active)
+    values ($1,'holistic-foundations',$1,'monthly',$2,$3,'continues_month_to_month',true)
+    on conflict(plan_code) do nothing`,[code,Math.max(3,months),minimum]);
+  const {id:price}=await first(`insert into program_plan_prices(plan_code,market_code,country_code,currency,
+      amount_cents,merchant_route,checkout_state,metadata)
+    select $1,market_code,country_code,currency,$2,route_key,'live_ready',$3
+      from payment_merchant_routes where market_code=$4
+    on conflict (plan_code,market_code,currency) do update set amount_cents=excluded.amount_cents,
+      checkout_state=excluded.checkout_state,metadata=excluded.metadata returning id`,
+    [code,cents,{nmi_billing_interval_months:months},market]);
+  const {id:template}=await first(`insert into agreement_templates
+    (agreement_key,name,version,content_text,content_hash,audience,document_type,status,merge_schema,published_at)
+    values($1,'TEST agreement','local','TEST ONLY {{client_name}}','computed','client','client_contract',
+      'published','{"required":["client_name","billing_interval_months"]}',now()) returning id`,[randomUUID()]);
+  await q(`insert into program_agreement_requirements(program_code,plan_code,billing_choice,currency,
+      agreement_template_id,required,active) values('holistic-foundations',$1,'monthly',$3,$2,true,true)`,[code,template,currency]);
+  const actor=uid=>q("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claim.role',$2,true)",
+    [uid||'',uid?'authenticated':'']);
+  await actor(staff);
+  const {state}=await first('select public.save_production_client_plan_intent($1,$2) state',[contact,code]);
+  await q('update client_access set user_id=$1,needs_onboarding_claim=false where contact_id=$2',[member,contact]);
+  const {id:agreement}=await first('select public.prepare_client_contract($1,$2,$3,true) id',
+    [contact,template,{client_name:'Fixture Adult',billing_interval_months:months}]);
+  await actor(member);
+  await q(`select public.sign_client_agreement_atomic(id,$2,rendered_content_hash) from client_agreements where id=$1`,
+    [agreement,JSON.stringify([{signer_role:'primary_client',signer_name:'Fixture Adult'}])]);
+  assert.equal((await first('select public.member_paid_access_allowed() as enabled')).enabled,false);
+  await actor(null);
+  const {id:request}=await first(`insert into private.payment_requests
+    (contact_id,activation_id,created_by,token_hash,nonce,product,plan_code,plan_price_id,market_code,description,payer_name,
+      payer_email,country,currency,merchant_route,provider_mode,plan,total_cents,consent_at,consent_version,
+      minimum_commitment_months,minimum_contract_amount_cents,post_commitment_behavior,internal_reference)
+    select $1,$2,$3,$4,gen_random_uuid(),'program_plan',$5,id,market_code,'TEST ONLY','Fixture Adult',$6,
+      country_code,currency,market_code||'_NMI','live','monthly',amount_cents,now(),'payments-v1',$7,$8,'continues_month_to_month',$10
+      from program_plan_prices where id=$9 returning id`,
+    [contact,state.activation_id,invoiced?staff:member,hash(randomUUID()),code,address,Math.max(3,months),minimum,price,
+      invoiced?null:'foundations-self-service-v1']);
+  if(invoiced) await q(`insert into private.payment_invoices(contact_id,created_by,nonce,description,total_cents,country,currency,payment_request_id,sent_at)
+    values($1,$2,gen_random_uuid(),'TEST ONLY',$3,'CA','CAD',$4,now())`,[contact,staff,cents,request]);
+  const attempt=async number=>{
+    const {id}=await first(`insert into private.payment_installments(request_id,number,amount_cents,due_at)
+      values ($1,$2,$3,now()) returning id`,[request,number,cents]);
+    return first(`select * from private.nmi_claim_attempt($1,$2,$3,null,'sale','live',$5,$4)`,
+      [contact,request,id,cents,currency]);
+  };
+  return {attempt,member,address,actor,request};
+}
+
+const offers=[
+  ['holistic_foundations_monthly_99',9900,1],['holistic_foundations_3_month',26700,3],
+  ['holistic_foundations_6_month',47400,6],['holistic_foundations_annual',82800,12]
+];
+
+for (const [code,cents,months] of offers) test('signed '+code+' staff invoice queues one paid receipt and a separate renewal',async()=>{
+  await install();
+  const {attempt,member,address,actor}=await enrollmentFixture(code,cents,months);
+  const a=await attempt(1);
+  const e=event(a);
+  await command('outcome',e);
+  assert.equal((await jobs()).length,0);
+  await actor(member);
+  assert.equal((await first('select public.member_paid_access_allowed() as enabled')).enabled,true);
+  await actor(null);
+  assert.equal((await first(`select count(*)::int as welcome from notification_delivery_jobs d
+    join member_notifications n on n.id=d.notification_id where d.user_id=$1 and n.notification_type='account_active'
+    and d.channel='email' and d.status='queued' and d.recipient=$2 and d.sent_at is null`,[member,address])).welcome,1);
+  const {worker,notify,letters,signature}=localTransport(a);
+  assert.equal((await notify(signature)).status,200);
+  assert.equal((await notify(signature)).status,200);
+  assert.equal((await jobs()).length,1);
+  for(const drift of ['update private.payment_invoices set sent_at=null','update private.payment_invoices set total_cents=1']){
+    await q('savepoint drift');
+    await q(drift);
+    assert.equal(await dispatch(),null);
+    await q('rollback to drift');
+  }
+  const [job]=await jobs();
+  assert.equal(job.kind,'invoice_paid');
+  assert.equal(job.amount_cents,cents);
+  assert.equal(job.sent_at,null);
+  assert.equal((await worker()).processed,1);
+  assert.equal((await worker()).processed,0);
+  assert.equal(letters.length,1);
+  assert.deepEqual(letters[0].body.to,[address]);
+  assert.ok(letters[0].body.html.includes('CA$'+(cents/100).toFixed(2)));
+  assert.ok((await jobs())[0].sent_at);
+  const renewal=await attempt(2);
+  await command('webhook',event(renewal,'sale','8922'));
+  assert.equal((await dispatch()).kind,'renewal');
+  assert.equal((await jobs()).length,2);
+});
+
+for (const market of ['CA','US']) for (const [code,cents,months] of offers) {
+  test('unlinked self-service '+market+' '+code+' matches a signed event once across replays',async()=>{
+    await install();
+    const {attempt,member,address,actor,request}=await enrollmentFixture(code,cents,months,{market,invoiced:false});
+    const a=await attempt(1);
+    assert.equal(a.currency,market==='CA'?'CAD':'USD');
+    assert.equal(a.amount_cents,cents);
+    assert.equal((await first(`select count(*)::int n from private.payment_invoices where payment_request_id=$1`,
+      [request])).n,0);
+    await command('outcome',event(a));
+    const {worker,notify,letters,signature}=localTransport(a);
+    assert.equal((await jobs()).length,0);
+    assert.equal((await worker()).processed,0);
+    assert.equal((await notify(signature)).status,200);
+    const queued=await jobs();
+    assert.equal(queued.length,1);
+    const [job]=queued;
+    assert.equal(job.kind,'enrollment');
+    assert.equal(job.request_id,request);
+    assert.equal(job.nmi_attempt_id,a.id);
+    assert.equal(job.amount_cents,cents);
+    assert.equal(job.sent_at,null);
+    assert.equal((await notify(signature)).status,200);
+    assert.equal((await worker()).processed,1);
+    assert.equal((await notify(signature)).status,200);
+    assert.equal((await worker()).processed,0);
+    const matched=await q(`select event_id,currency,amount_cents,failure_code from private.nmi_webhook_inbox
+      where attempt_id=$1`,[a.id]);
+    assert.deepEqual(matched.rows,[{event_id:job.nmi_event_id,currency:a.currency,amount_cents:cents,failure_code:null}]);
+    assert.equal(letters.length,1);
+    assert.equal(letters[0].key,'rva-payment-receipt-'+job.id);
+    assert.deepEqual(letters[0].body.to,[address]);
+    assert.match(letters[0].body.subject,/Enrollment payment receipt/);
+    assert.ok(letters[0].body.html.includes(market+'$'+(cents/100).toFixed(2)));
+    const sent=await jobs();
+    assert.equal(sent.length,1);
+    assert.ok(sent[0].sent_at);
+    await actor(member);
+    assert.equal((await first('select public.member_paid_access_allowed() as enabled')).enabled,true);
+    await actor(null);
+    assert.equal((await first(`select count(*)::int as welcome from notification_delivery_jobs d
+      join member_notifications n on n.id=d.notification_id where d.user_id=$1 and n.notification_type='account_active'
+      and d.channel='email' and d.status='queued' and d.recipient=$2 and d.sent_at is null`,[member,address])).welcome,1);
+  });
+}
+
+test('issuing an invoice after claim cannot make the earlier collection receipt-eligible',async()=>{
+  await install();
+  const {attempt}=await enrollmentFixture('holistic_foundations_monthly_99',9900,1);
+  await q('update private.payment_invoices set sent_at=null');
+  const a=await attempt(1);
+  await q('update private.payment_invoices set sent_at=now()');
+  await command('webhook',event(a));
+  assert.equal((await jobs()).length,0);
+});
+
+test('a repeat installation fails closed before changing any receipt jobs',async()=>{
+  await install();
+  await assert.rejects(install(),/Review the installed receipt functions/);
 });

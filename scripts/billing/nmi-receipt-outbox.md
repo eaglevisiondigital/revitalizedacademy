@@ -5,7 +5,7 @@ The existing Netlify function `payment-worker.mts` runs once a minute. In produc
 | Confirmed event | Message |
 | --- | --- |
 | Issued invoice with one matching full payment and ledger balance | Invoice payment receipt |
-| First Canadian enrollment payment at the approved plan price | Enrollment payment receipt |
+| First Canadian enrollment payment through a direct link at the approved plan price | Enrollment payment receipt |
 | Approved one-time installment on a signed Canadian external-deposit agreement | Enrollment payment receipt for the amount received |
 | Later monthly enrollment installment | Membership renewal receipt |
 | Managed CAD request with reserved cycle reference | Membership payment receipt for cycle one and renewal receipt afterward |
@@ -24,9 +24,13 @@ At claim time the worker checks the evidence again. It holds the job on a change
 
 1. Verify the target project and its active production origin. Check the installed ledger, request, invoice and signed webhook definitions against the migrations. Confirm that no outstanding legacy receipt jobs exist and that the generic receipt worker has retired. The sandbox path remains separate.
 2. Deploy the matching code through review. Check the production site, billing configuration, signing key and email sender. The live worker returns unavailable until the database RPC is installed. It cannot fall back to a generic sender.
-3. Apply `scripts/billing/nmi-receipt-outbox.sql` once in the authorized release. It grants only the restricted receipt command to the service role. It leaves billing terms, schedules, permissions for people, payment records and membership access unchanged. The registry starts empty. Neither delayed historical webhooks nor reversals of pre-installation sales are eligible.
+3. Apply `scripts/billing/nmi-receipt-outbox.sql` once in the authorized release. It grants only the restricted receipt command to the service role. It leaves billing terms, schedules, permissions for people, payment records and membership access unchanged. A new registry starts empty. Neither delayed historical webhooks nor reversals of pre-installation sales are eligible.
 4. On an authorized payment verify one linked event, one ledger posting and one receipt job. A successful sender response must include an acceptance ID. The private outbox records that ID and the acceptance time. Confirm delivery separately with the corresponding inbox message. Verify reversal receipts against the matching negative posting. Never repeat a sale or reversal to recover an email.
 5. On a failure, preserve the job and inspect the evidence. A lease expires after five minutes. All five permitted attempts use the same mail idempotency key and stop 23 hours after enqueue. Do not replace a job ID, clear a lease or resubmit an ambiguous send. Pause dispatch and reconcile outstanding jobs before any worker rollback.
+
+For staff-issued Canadian Foundations invoices, the first payment generates an invoice receipt. Later installments generate renewal receipts. Each requires a matching signed or waived enrollment, an invoice already issued when the sale was claimed, and a verified payment for the approved amount. A changed invoice or mismatched first-installment ledger blocks dispatch.
+
+The same SQL supports a fresh installation and a single upgrade from the previously reviewed receipt functions. Drain outstanding jobs before upgrading. The upgrade checks the installed definitions, preserves the existing ledger and queue, and leaves historical claims without an invoice binding. Previously missed receipts require separate reconciliation. Do not replay historical events to send them.
 
 The following read-only count is suitable for a private release check after installation. It reveals no recipient or transaction identifier.
 
