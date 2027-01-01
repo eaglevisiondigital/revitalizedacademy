@@ -1104,7 +1104,9 @@
 
 
   let activeConversationId = null;
-
+  let messageGeneration=0;
+  let pendingMessageRequestId=null, pendingMessageBody=null, pendingMessageSender=null;
+  let pendingMessageAttachmentRequestId=null, pendingMessageFile=null, pendingMessageSaved=false;
 
 
   function renderChallenges(rows){
@@ -1362,30 +1364,14 @@
     showStatus(status,"Notification preferences saved.","success");
   }
 
-  function safeFilename(name){
-    return String(name||"attachment").replace(/[^A-Za-z0-9._-]+/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,"")||"attachment";
-  }
-
-  async function uploadMessageAttachment(conversationId,messageId,file){
-    if(!file)return null;
-    if(file.size>10485760)throw new Error("Attachment must be 10 MB or smaller.");
-    const path=conversationId+"/"+messageId+"/"+safeFilename(file.name);
-    const {error:uploadError}=await client.storage.from("member-message-attachments").upload(path,file,{
-      contentType:file.type||"application/octet-stream",
-      upsert:false,
-      cacheControl:"3600"
-    });
-    if(uploadError)throw uploadError;
-
-    const {data,error}=await client.from("member_message_attachments").insert({
-      message_id:messageId,
-      storage_path:path,
-      original_filename:file.name,
-      content_type:file.type||null,
-      size_bytes:file.size
-    }).select("*").single();
-    if(error)throw error;
-    return data;
+  async function uploadMessageAttachment(conversationId,messageId,file,requestId){
+    const payload=new FormData();
+    payload.append("request_id",requestId);
+    payload.append("conversation_id",conversationId);
+    payload.append("message_id",messageId);
+    payload.append("file",file);
+    const {data,error}=await client.functions.invoke("member-message-attachment-upload",{body:payload});
+    if(error||data?.ok!==true||data.attachment_id!==requestId)throw new Error("Attachment could not be confirmed.");
   }
 
   async function signedAttachmentUrl(path){
@@ -1498,6 +1484,8 @@
   }
 
   async function openConversation(row){
+    if(activeConversationId&&activeConversationId!==row.conversation_id)closeConversation();
+    const generation=messageGeneration;
     activeConversationId=row.conversation_id;
     el("rm-message-title").textContent=row.title||"ReVitalized Conversation";
     el("rm-message-thread").innerHTML='<div class="rm112-empty">Loading messages...</div>';
@@ -1505,12 +1493,14 @@
     el("rm-message-modal").setAttribute("aria-hidden","false");
 
     const {data:{user}}=await client.auth.getUser();
+    if(generation!==messageGeneration)return;
     const {data,error}=await client.from("member_messages")
       .select("id,sender_user_id,body,message_type,created_at")
       .eq("conversation_id",row.conversation_id)
       .is("deleted_at",null)
       .order("created_at");
 
+    if(generation!==messageGeneration)return;
     if(error){
       el("rm-message-thread").innerHTML='<div class="rm112-empty">Messages could not be loaded.</div>';
       return;
@@ -1523,6 +1513,7 @@
     const attachmentMap=new Map();
     if(messageIds.length){
       const {data:attachments}=await client.from("my_message_attachments").select("*").in("message_id",messageIds);
+      if(generation!==messageGeneration)return;
       for(const attachment of attachments||[]){
         if(!attachmentMap.has(attachment.message_id))attachmentMap.set(attachment.message_id,[]);
         attachmentMap.get(attachment.message_id).push(attachment);
@@ -1544,6 +1535,7 @@
         files.className="rm120-attachments";
         for(const attachment of attachments){
           const href=await signedAttachmentUrl(attachment.storage_path);
+          if(generation!==messageGeneration)return;
           if(!href)continue;
           const link=document.createElement("a");
           link.className="rm120-attachment";
@@ -1568,11 +1560,26 @@
 
   function closeConversation(){
     activeConversationId=null;
+    messageGeneration++;
     el("rm-message-modal").classList.add("hidden");
     el("rm-message-modal").setAttribute("aria-hidden","true");
-    el("rm-message-body").value="";
+    el("rm-message-thread").replaceChildren();
+    el("rm-message-form").querySelector('[type="submit"], button:not([type])').disabled=false;
+    el("rm-message-body").disabled=el("rm-message-file").disabled=false;
+    clearMessageDraft();
+    showStatus(el("rm-message-status"),"");
   }
 
+  function clearMessageDraft(){
+    pendingMessageRequestId=null;
+    pendingMessageAttachmentRequestId=null;
+    pendingMessageBody=null;
+    pendingMessageSender=null;
+    pendingMessageFile=null;
+    pendingMessageSaved=false;
+    el("rm-message-body").value="";
+    el("rm-message-file").value="";
+  }
 
   let currentCourses = [];
   let currentCourseLessons = [];
@@ -3263,45 +3270,84 @@
   el("rm-notification-form").addEventListener("submit",saveNotificationPreferences);
   el("rm-notifications-mark-all").addEventListener("click",markAllNotificationsRead);
 
+  async function createMemberMessageIdempotent(requestId,conversationId,user,contactId,body){
+    const {error}=await client.from("member_messages").insert({
+      id:requestId,conversation_id:conversationId,sender_user_id:user.id,
+      sender_contact_id:contactId,body,message_type:"text"
+    });
+    if(!error)return;
+    if(error?.code!=="23505")throw error;
+
+    // A previous write may have committed before the response was lost.
+    const {data:existing,error:readError}=await client.from("member_messages")
+      .select("id,conversation_id,sender_user_id,sender_contact_id,body")
+      .eq("id",requestId).eq("conversation_id",conversationId)
+      .eq("sender_user_id",user.id).is("deleted_at",null).maybeSingle();
+    if(!readError&&existing?.id===requestId&&existing.conversation_id===conversationId&&
+      existing.sender_user_id===user.id&&existing.sender_contact_id===contactId&&existing.body===body)return;
+    throw new Error("Message retry identity conflict");
+  }
+
   el("rm-message-form").addEventListener("submit",async(event)=>{
     event.preventDefault();
-    if(!activeConversationId||!currentMember)return;
+    const submit=event.currentTarget.querySelector('[type="submit"], button:not([type])');
+    const conversationId=activeConversationId,member=currentMember,generation=messageGeneration;
     const body=el("rm-message-body").value.trim();
-    if(!body)return;
-
+    if(!conversationId||!member||!body||submit.disabled)return;
+    const current=()=>generation===messageGeneration&&currentMember?.user_id===member.user_id&&
+      currentMember?.contact_id===member.contact_id;
+    const file=el("rm-message-file").files?.[0]||null;
     const status=el("rm-message-status");
-    showStatus(status,"Sending...");
-    const {data:{user}}=await client.auth.getUser();
-    const {data:message,error}=await client.from("member_messages").insert({
-      conversation_id:activeConversationId,
-      sender_user_id:user.id,
-      sender_contact_id:currentMember.contact_id,
-      body,
-      message_type:"text"
-    }).select("id").single();
-
-    if(error){
-      showStatus(status,error.message,"error");
+    if(file&&file.size>10485760){
+      showStatus(status,"Attachment must be 10 MB or smaller.","error");
       return;
     }
 
-    const file=el("rm-message-file").files?.[0]||null;
-    if(file){
-      try{
+    submit.disabled=true;
+    el("rm-message-body").disabled=el("rm-message-file").disabled=true;
+    showStatus(status,"Sending...");
+    try{
+      const {data:{user}}=await client.auth.getUser();
+      if(!current())return;
+      if(!user||user.id!==member.user_id)throw new Error("Member account changed.");
+      if(pendingMessageBody!==body||pendingMessageSender!==user.id){
+        pendingMessageRequestId=null;
+        pendingMessageAttachmentRequestId=null;
+        pendingMessageSaved=false;
+        pendingMessageBody=body;
+        pendingMessageSender=user.id;
+      }
+      if(!pendingMessageRequestId)pendingMessageRequestId=crypto.randomUUID();
+      if(file!==pendingMessageFile){
+        pendingMessageFile=file;
+        pendingMessageAttachmentRequestId=null;
+      }
+      if(file&&!pendingMessageAttachmentRequestId)pendingMessageAttachmentRequestId=crypto.randomUUID();
+      if(!pendingMessageSaved){
+        await createMemberMessageIdempotent(pendingMessageRequestId,conversationId,user,member.contact_id,body);
+        if(!current())return;
+        pendingMessageSaved=true;
+      }
+      if(file){
         showStatus(status,"Uploading attachment...");
-        await uploadMessageAttachment(activeConversationId,message.id,file);
-      }catch(uploadError){
-        showStatus(status,"Message sent, but attachment failed: "+uploadError.message,"error");
-        return;
+        await uploadMessageAttachment(conversationId,pendingMessageRequestId,file,pendingMessageAttachmentRequestId);
+        if(!current())return;
+      }
+      clearMessageDraft();
+      showStatus(status,"Sent.","success");
+    }catch{
+      if(current())showStatus(status,pendingMessageSaved
+        ?"Message sent. Retry the attachment."
+        :"The message could not be confirmed. Try sending it again.","error");
+      return;
+    }finally{
+      if(generation===messageGeneration){
+        submit.disabled=false;
+        el("rm-message-body").disabled=el("rm-message-file").disabled=false;
       }
     }
-
-    el("rm-message-body").value="";
-    el("rm-message-file").value="";
-    showStatus(status,"Sent.","success");
-    const conversation={conversation_id:activeConversationId,title:el("rm-message-title").textContent};
-    await openConversation(conversation);
-    await loadDashboard();
+    await openConversation({conversation_id:conversationId,title:el("rm-message-title").textContent});
+    if(current())await loadDashboard();
   });
 
   document.querySelectorAll("[data-message-close]").forEach((node)=>node.addEventListener("click",closeConversation));
@@ -3494,6 +3540,7 @@
   });
 
   client.auth.onAuthStateChange((_event, session) => {
+    if (activeConversationId && session?.user?.id!==currentMember?.user_id) closeConversation();
     if (!session) showOnly("rm-auth");
   });
 
