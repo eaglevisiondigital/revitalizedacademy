@@ -179,6 +179,58 @@ test('A stale or denied weekly review never completes a task for another contact
   assert.deepEqual(writes.map(row=>row.table),['client_checkins','client_checkins']);
 });
 
+test('Client record renders authorized messages when video or template reads fail, retries and discards late reads',async t=>{
+  let fail=false,late;
+  const {$,open,emit}=harness(t,'messaging',({table,filters})=>{
+    if(table==='message_templates')throw Error('unavailable');
+    if(table==='personal_video_messages')return {error:{code:'503'}};
+    if(table==='contact_messages'){
+      if(filters.contact_id==='other')return new Promise(resolve=>{late=resolve;});
+      assert.equal(filters.contact_id,contact);
+      if(fail)return {error:{code:'500'}};
+      return {data:[{channel:'email',body:'Client history <b>only</b>',status:'sent',created_at:'2027-01-01'}]};
+    }
+    return {data:null};
+  });
+  const list=$('#contact-messages-list');
+  open();await settle();
+  assert.equal(list.querySelector('article p').textContent,'Client history <b>only</b>');
+  assert.equal(list.querySelector('b'),null);
+  assert.match(list.textContent,/templates.*videos/);
+  fail=true;open();await settle();
+  assert.match(list.textContent,/Could not load .*messages/);
+  assert.doesNotMatch(list.textContent,/No messages/);
+  fail=false;list.querySelector('button').click();await settle();
+  assert.match(list.textContent,/Client history/);
+  emit('ra:contact-opened',{contactId:'other',contact:{id:'other'}});await settle();
+  assert.doesNotMatch(list.textContent,/Client history/);
+  open();await settle();late({data:[{body:'Other client'}]});await settle();
+  assert.doesNotMatch(list.textContent,/Other client/);
+  emit('ra:contact-closed');
+  assert.equal(list.textContent,'');
+});
+
+test('Private client thread retries a failed read in place and ignores a closed record',async t=>{
+  let attempts=0;
+  const {$,open,emit}=harness(t,'member-messaging',({table,filters})=>{
+    if(table==='member_conversations'){
+      assert.deepEqual(filters,{contact_id:contact,conversation_type:'coach_client',status:'active'});
+      return {data:{conversation_id:'thread',contact_id:contact}};
+    }
+    if(table==='member_messages'){
+      if(++attempts===1)throw Error('temporarily offline');
+      return {data:[{id:'a',sender_contact_id:contact,body:'Ready for my check-in'}]};
+    }
+    return {data:[]};
+  });
+  open();await settle();
+  const preview=$('#client-message-preview');
+  preview.querySelector('button').click();await settle();
+  assert.equal(preview.querySelector('p').textContent,'Ready for my check-in');
+  emit('ra:staff-access-reset');
+  assert.equal(preview.textContent,'');
+});
+
 test('Coach sees the paginated transcript, not a preview placeholder. Send refreshes both views.',async t=>{
   const messages=Array.from({length:105},(_,i)=>({id:'msg-'+i,sender_user_id:'member',sender_contact_id:contact,body:'Message '+i,created_at:'2026-12-14'}));
   const row={contact_id:contact,conversation_id:'thread',title:'Conversation',last_message_preview:'Placeholder'};
@@ -842,56 +894,4 @@ test('Province edits send state and distinguish a missing editor RPC from invali
   assert.match($('#contact-details-status').textContent,/Contact editing is unavailable/);
   assert.equal(form.elements.state.disabled,false);
   assert.equal(form.elements.state.value,' Ontario ');
-});
-
-test('Client record renders authorized messages when video or template reads fail, retries and discards late reads',async t=>{
-  let fail=false,late;
-  const {$,open,emit}=harness(t,'messaging',({table,filters})=>{
-    if(table==='message_templates')throw Error('unavailable');
-    if(table==='personal_video_messages')return {error:{code:'503'}};
-    if(table==='contact_messages'){
-      if(filters.contact_id==='other')return new Promise(resolve=>{late=resolve;});
-      assert.equal(filters.contact_id,contact);
-      if(fail)return {error:{code:'500'}};
-      return {data:[{channel:'email',body:'Client history <b>only</b>',status:'sent',created_at:'2027-01-01'}]};
-    }
-    return {data:null};
-  });
-  const list=$('#contact-messages-list');
-  open();await settle();
-  assert.equal(list.querySelector('article p').textContent,'Client history <b>only</b>');
-  assert.equal(list.querySelector('b'),null);
-  assert.match(list.textContent,/templates.*videos/);
-  fail=true;open();await settle();
-  assert.match(list.textContent,/Could not load .*messages/);
-  assert.doesNotMatch(list.textContent,/No messages/);
-  fail=false;list.querySelector('button').click();await settle();
-  assert.match(list.textContent,/Client history/);
-  emit('ra:contact-opened',{contactId:'other',contact:{id:'other'}});await settle();
-  assert.doesNotMatch(list.textContent,/Client history/);
-  open();await settle();late({data:[{body:'Other client'}]});await settle();
-  assert.doesNotMatch(list.textContent,/Other client/);
-  emit('ra:contact-closed');
-  assert.equal(list.textContent,'');
-});
-
-test('Private client thread retries a failed read in place and ignores a closed record',async t=>{
-  let attempts=0;
-  const {$,open,emit}=harness(t,'member-messaging',({table,filters})=>{
-    if(table==='member_conversations'){
-      assert.deepEqual(filters,{contact_id:contact,conversation_type:'coach_client',status:'active'});
-      return {data:{conversation_id:'thread',contact_id:contact}};
-    }
-    if(table==='member_messages'){
-      if(++attempts===1)throw Error('temporarily offline');
-      return {data:[{id:'a',sender_contact_id:contact,body:'Ready for my check-in'}]};
-    }
-    return {data:[]};
-  });
-  open();await settle();
-  const preview=$('#client-message-preview');
-  preview.querySelector('button').click();await settle();
-  assert.equal(preview.querySelector('p').textContent,'Ready for my check-in');
-  emit('ra:staff-access-reset');
-  assert.equal(preview.textContent,'');
 });
