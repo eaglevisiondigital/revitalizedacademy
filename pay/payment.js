@@ -6,7 +6,7 @@
   (r?.merchant_route==='US_NMI'&&r.currency==='USD');
  const billingInterval=r=>{
   // Older enrollment summaries omitted the interval. Keep the three verified
-  // multi-month charges distinct from the legacy 89/month commitment.
+  // multi-month charges distinct from the retired monthly commitment.
   if(r.product==='program_plan'&&r.plan==='monthly'&&['CAD','USD'].includes(r.currency)&&
      (r.billing_interval_months==null||r.billing_interval_months===1)){
    return ({26700:3,47400:6,82800:12})[r.monthly_amount_cents]??1;
@@ -29,7 +29,6 @@
   const tier=enrollmentTier(r);
   if(tier)return tier.label;
   const price=r.currency+' '+(cents/100).toFixed(2);
-  if(r.plan==='monthly'&&cents===8900)return price+' under your existing agreement';
   if(r.plan==='monthly')return price+(billingInterval(r)===1?'/month':' per '+billingInterval(r)+' months');
   if(r.plan==='one_time'&&Number.isSafeInteger(r.coverage_months)&&r.coverage_months>0){
    return price+' for '+r.coverage_months+(r.coverage_months===1?' month':' months');
@@ -137,13 +136,16 @@
   closeCard();
   current=r;
   const enrollmentMonthly=monthlyEnrollment(r);
-  const options=enrollmentOptions(r);
+  // Never turn a historical transaction into a current offer. Keep settled
+  // payment history and stop-recurring controls accessible on a saved link.
+  const retired=enrollmentMonthly&&r.monthly_amount_cents===8900;
+  const options=retired?undefined:enrollmentOptions(r);
   selectedOption=options?(r.enrollment_payment_option_locked?r.enrollment_payment_option:choice??r.enrollment_payment_option) : undefined;
   if(options&&!Object.hasOwn(options,selectedOption))selectedOption='monthly';
   const prepaid=selectedOption==='prepaid';
   $('consent').checked=false;
   $('recurring-consent').checked=false;
-  const description=enrollmentTier(r)?'Holistic Foundations':r.description;
+  const description=retired||enrollmentTier(r)?'Holistic Foundations':r.description;
   $('payment-details').hidden=false;$('payment-description').textContent=description;$('payment-date').textContent=r.event_date_label||'';$('payment-name').textContent=r.payer_name;
   const price=n=>money(n,r.currency);
   const paid=Number(r.paid_cents),remaining=r.contract_total_cents===null?null:Math.max(0,r.contract_total_cents-paid);
@@ -155,21 +157,32 @@
   const scheduledCents=Number(r.scheduled_cents)+(canChoose?previewAmount-first.amount_cents:0);
   const due=schedule.find(i=>paymentDue(i)&&new Date(i.due_at)<=new Date());
   checkoutOption=due?.number===1?selectedOption:undefined;
-  const values=[['Payment Plan',prepaid?'First three months prepaid, then monthly':r.plan==='monthly'?(billingInterval(r)===1?'Monthly recurring':'Recurring every '+billingInterval(r)+' months'):r.plan==='installments'?r.schedule.length+' installments':'One payment'],
+  const values=retired?[['Paid',price(paid)]]:[['Payment Plan',prepaid?'First three months prepaid, then monthly':r.plan==='monthly'?(billingInterval(r)===1?'Monthly recurring':'Recurring every '+billingInterval(r)+' months'):r.plan==='installments'?r.schedule.length+' installments':'One payment'],
    [r.plan==='monthly'?(billingInterval(r)===1?'Monthly Payment':'Payment per Billing Period'):'Total Investment',planPrice(r)],['Paid',price(paid)],['Scheduled',price(scheduledCents)],['Due Now',price(due?.amount_cents||0)],
    ['Remaining Balance',remaining===null?'Recurring schedule':price(remaining)],['Next Payment',r.next_due_at?new Date(r.next_due_at).toLocaleDateString():'None scheduled']];
   $('payment-totals').replaceChildren();for(const[k,v]of values){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;$('payment-totals').append(dt,dd);}
-  $('payment-schedule').replaceChildren();for(const i of schedule){const li=document.createElement('li');li.textContent=price(i.amount_cents)+' — '+new Date(i.due_at).toLocaleDateString()+' — '+i.status.replaceAll('_',' ');$('payment-schedule').append(li);}
+  $('payment-schedule').replaceChildren();
+  for(const i of schedule){
+   if(retired&&!['paid','settled','refunded','voided'].includes(i.status))continue;
+   const li=document.createElement('li');
+   li.textContent=price(i.amount_cents)+' — '+new Date(i.due_at).toLocaleDateString()+' — '+i.status.replaceAll('_',' ');
+   $('payment-schedule').append(li);
+  }
   $('payment-recurring').textContent=enrollmentMonthly?
     (prepaid&&r.recurring_state==='not_started'?'Automatic monthly payments begin after the first three months.':
       (billingInterval(r)>1&&r.recurring_state==='active'?'Automatic payments are active.':recurringStates[r.recurring_state])||'Check your payment status for billing details.'):
     r.plan==='monthly'?(r.product==='program_plan'?'Recurring billing: '+planPrice(r):'Recurring monthly billing: '+price(r.monthly_amount_cents))+'. Status: '+r.recurring_state+'.':'';
-  renderEnrollmentTerms(r,enrollmentMonthly,due,prepaid);
-  $('payment-disclosure').textContent=r.checkout_disclosure||'';
+  renderEnrollmentTerms(r,enrollmentMonthly&&!retired,due,prepaid);
+  if(retired){
+   $('payment-recurring-consent-text').textContent='';
+   $('payment-recurring').textContent='This offer is retired. Contact ReVitalized Academy to review your saved terms.';
+   $('payment-schedule').previousElementSibling.textContent='Payment history';
+  }else $('payment-schedule').previousElementSibling.textContent='Payment schedule';
+  $('payment-disclosure').textContent=retired?'':r.checkout_disclosure||'';
   $('payment-terms').replaceChildren();for(const[label,url]of [['Terms / Cancellation',r.terms_url],['Refund Policy',r.refund_url]])if(url&&/^https:\/\//.test(url)){const a=document.createElement('a');a.textContent=label;a.href=url;a.target='_blank';a.rel='noopener noreferrer';$('payment-terms').append(a,document.createTextNode(' '));}
   const complete=r.schedule.every(i=>['paid','settled','refunded','voided'].includes(i.status));
   const outstanding=r.schedule.find(i=>!['paid','settled','refunded','voided'].includes(i.status));
-  const invalidElection=!complete&&!validLiveElection(r,due);
+  const invalidElection=retired||(!complete&&!validLiveElection(r,due));
   $('payment-begin').hidden=invalidElection||complete||(enrollmentMonthly&&!due)||
     (r.plan==='monthly'&&['active','subscription_processing','attention','cancelled'].includes(r.recurring_state))||
     (outstanding&&!['pending','failed','past_due'].includes(outstanding.status));

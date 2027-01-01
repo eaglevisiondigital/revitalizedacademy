@@ -11,7 +11,13 @@
  async function api(action,data){const session=(await portal.authClient.auth.getSession()).data.session;if(!session)throw Error('Sign in again to continue.');const res=await fetch('/api/payments/'+action,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify(data),cache:'no-store'});const j=await res.json();if(!res.ok)throw Error(requestErrors[j.error]||'Payment request unavailable. Check contact scope, catalog configuration and the balanced schedule.');return j;}
  async function enrollment(contactId){const r=await portal.authClient.rpc('production_client_enrollment_state',{p_contact_id:contactId});if(r.error)throw r.error;return r.data;}
  function clear(){generation++;contact=null;list.replaceChildren();status.textContent='';section.classList.add('hidden');dialog?.remove();dialog=null;}
+ function retired(row){
+  return (row.product==='program_plan'||row.plan_code?.startsWith('holistic_foundations_'))&&
+    (row.plan==='monthly'||row.billing_cadence==='monthly'||row.contract_total_cents===null)&&
+    (row.monthly_amount_cents??row.amount_cents)===8900;
+ }
  function requestLabel(r,tier){
+  if(retired(r))return 'Retired offer · review saved terms';
   if(tier)return tier.label;
   if(r.product==='program_plan'&&r.contract_total_cents===null)return money(r.monthly_amount_cents,r.currency)+' per billing period';
   return r.contract_total_cents===null?money(r.monthly_amount_cents,r.currency)+'/month':money(r.contract_total_cents,r.currency);
@@ -31,11 +37,11 @@
     card.className='payment-request-summary';
     const title=document.createElement('strong');
     const tier=r.product==='program_plan'&&window.RVAFoundationsPricing?.tier(r);
-    title.textContent=(r.provider_mode==='sandbox'?'Sandbox — ':'')+(tier?'Holistic Foundations · '+tier.name:r.description);
+    title.textContent=(r.provider_mode==='sandbox'?'Sandbox — ':'')+(retired(r)?'Holistic Foundations':tier?'Holistic Foundations · '+tier.name:r.description);
     const p=document.createElement('p');
     p.textContent='Plan: '+(r.plan_code||r.product)+' · Total: '+requestLabel(r,tier)+' · Paid: '+money(r.paid_cents,r.currency)+' · '+r.status;
     card.append(title,p);
-    if(r.product==='program_plan'&&['pending','failed'].includes(r.status)&&portal.hasPermission('finance.manage'))card.append(linkRecovery(r.id));
+    if(!retired(r)&&r.product==='program_plan'&&['pending','failed'].includes(r.status)&&portal.hasPermission('finance.manage'))card.append(linkRecovery(r.id));
     list.append(card);
    }
    status.textContent=rows.length?'':'No payment requests yet.';
@@ -237,6 +243,7 @@
   if(selected?.supersession&&!selected.external_payment)throw Error('Unable to verify the corrected payment schedule. Refresh the enrollment.');
   if(selected?.external_payment||selected?.payment_status==='waived')return showExternalPaymentLink(selected,user);
   if(!selected?.plan_code)throw Error('Save an approved enrollment plan first.');
+  if(retired(selected))throw Error('This Foundations offer is retired. Review the saved agreement before creating a new payment request.');
   current=selected;
   fields.description.value=current.plan_code;
   fields.market.value=current.market_code;

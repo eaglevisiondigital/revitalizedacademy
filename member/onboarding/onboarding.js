@@ -125,6 +125,7 @@
     const price=currency+' '+(amount_cents/100).toFixed(2);
     const tier=window.RVAFoundationsPricing?.tier(enrollment);
     if(tier)return tier.label;
+    if(retiredFoundations(enrollment))return 'Review your saved billing terms.';
     if(billing_choice==='one_time'){
       const established=window.RVAFoundationsPricing?.isFoundations(enrollment)&&amount_cents===94800&&['CAD','USD'].includes(currency);
       if(established)return price+' for 12 months. One payment, no automatic renewal.';
@@ -144,6 +145,10 @@
     const period=tier?.months>1?'every '+tier.name:tier?'monthly':'';
     return 'Your checkout link shows the first payment and billing terms'+(period?' ('+period+')':'')+'.';
   }
+  function retiredFoundations(row){
+    return row.billing_choice==='monthly'&&row.amount_cents===8900&&
+      (row.program_code==='holistic-foundations'||window.RVAFoundationsPricing?.isFoundations(row));
+  }
   // The signed-in server context selects the activation. Never construct a
   // checkout URL from a plan, an invitation, the query string or a price.
   function foundationsPayment(card,row){
@@ -153,7 +158,11 @@
        row.catalog_only||row.complimentary_access||row.full_member_trial||
        row.payment_url||row.checkout_url||row.supersession||
        ['suspended','inactive'].includes(row.access_status)||
-       ![9900,26700,47400,82800].includes(row.amount_cents))return false;
+       ![9900,26700,47400,82800].includes(row.amount_cents)){
+      if(!retiredFoundations(row))return false;
+      card.append(node('p','Awaiting Payment. This offer is retired. Contact the Academy to review your saved terms before paying.'));
+      return true;
+    }
     const user=identity,version=epoch,serial=loadRun;
     const message=node('p','Checking your signed agreement and payment options…');
     message.setAttribute('role','status');

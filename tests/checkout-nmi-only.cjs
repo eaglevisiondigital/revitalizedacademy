@@ -112,7 +112,7 @@ test('NMI enrollment preserves the deployed billing period labels, consent, and 
   }
 });
 
-test('checkout distinguishes the advertised minimum from a saved term and keeps legacy amounts intact', async t => {
+test('checkout distinguishes the advertised minimum and refuses a retired offer', async t => {
   for (const amount of [9900, 8900]) {
     const {element,calls} = await checkout(t,{summary:{
       ...summary, product:'program_plan', plan:'monthly', monthly_amount_cents:amount,
@@ -123,11 +123,24 @@ test('checkout distinguishes the advertised minimum from a saved term and keeps 
     const totals = element('payment-totals').textContent;
     if(amount===9900)assert.match(totals,/99\.00\/month · 3-month minimum advertised.*saved minimum is 1 month/);
     else {
-      assert.match(totals,/89\.00 under your existing agreement/);
-      assert.doesNotMatch(totals,/99\.00|89\.00\/month/);
+      assert.doesNotMatch(element('payment-details').textContent,/89\.00|99\.00/);
+      assert.equal(element('payment-begin').hidden,true);
+      assert.match(element('payment-recurring').textContent,/offer is retired/);
     }
     assert.deepEqual(calls,['/api/payments/summary']);
   }
+});
+
+test('retired enrollment preserves settled transactions and access to cancellation',async t=>{
+  const {element}=await checkout(t,{summary:{...summary,product:'program_plan',plan:'monthly',monthly_amount_cents:8900,
+    plan_code:'holistic_foundations_3_month',paid_cents:8900,recurring_state:'active',contract_total_cents:null,
+    schedule:[{...summary.schedule[0],status:'paid'},{...summary.schedule[0],number:2}]}});
+  assert.match(element('payment-totals').textContent,/Paid.*89\.00/);
+  assert.equal(element('payment-schedule').children.length,1);
+  assert.equal(element('payment-begin').hidden,true);
+  assert.equal(element('payment-cancel-recurring').hidden,false);
+  assert.equal(element('payment-enrollment-return').hidden,false);
+  assert.doesNotMatch(element('payment-details').textContent,/89\.00.*per month/);
 });
 
 test('the live Canadian link shows one exact election and suppresses legacy or altered terms', async t => {
