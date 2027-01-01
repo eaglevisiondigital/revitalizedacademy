@@ -23,7 +23,7 @@ const apples = [{ ...apple, id: 'usda:1750340', serving_unit: 'g', serving_size:
 // Mirror the deployed day read shape over the actual persisted rows.
 async function day(db, date) {
   const { rows: items } = await db.query(`
-    select id, custom_label as label, meal_slot, quantity::float, serving_quantity::float,
+    select id, source='member' as can_remove, custom_label as label, meal_slot, quantity::float, serving_quantity::float,
            serving_unit, nutrient_snapshot as nutrients, note
     from public.nutrition_diary_items where contact_id = auth.uid() and log_date = $1
     order by meal_slot`, [date]);
@@ -49,6 +49,7 @@ async function rpc(db, name, args = {}) {
     case 'search_my_usda_foods': return /apple/i.test(args.p_query) ? apples : [];
   }
   const params = {
+    edit_my_diary_entry: ['p_id','p_date','p_previous_quantity','p_previous_slot','p_previous_note','p_quantity','p_slot','p_note'],
     get_my_nutrition_library: [], get_my_meal_templates: [],
     browse_my_usda_foods: ['p_query','p_terms','p_offset'],
     save_my_personal_food: ['p_request_id', 'p_food'],
@@ -114,7 +115,13 @@ async function walkthrough(browser, db, width) {
   const field = name => page.locator(`[data-personal="${name}"]`);
   const diary = name => page.locator(`[data-nutrition="${name}"]`);
   const submit = form => form.locator('[type=submit]').click();
+  async function tools() {
+    const panel=diary('more-tools');
+    await panel.waitFor();
+    if(!await panel.evaluate(el=>el.open)) await panel.locator(':scope > summary').click();
+  }
   async function show(group) {
+    await tools();
     await field('library').locator(':scope > summary').click();
     await field('lists').getByText(group).click();
   }
@@ -126,6 +133,7 @@ async function walkthrough(browser, db, width) {
     }
   }
   try {
+    await tools();
     await field('new-food').waitFor();
     await diary('barcode').fill('036000291452');
     await submit(diary('barcode-form'));
@@ -255,6 +263,8 @@ test('the diary saves, retrieves and copies personal foods on mobile and desktop
   t.after(() => db.close());
   await db.exec(read('supabase/environment-migrations/client-nutrition/20261216001540_member_personal_foods.sql'));
   await db.exec(read('supabase/environment-migrations/client-nutrition/20261216002220_member_nutrition_taurine.sql'));
+  await db.exec('alter table public.nutrition_diary_items add column updated_at timestamptz');
+  await db.exec(read('supabase/environment-migrations/client-nutrition/20261231233000_diary_edit_history.sql'));
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' });
   t.after(() => browser.close());
   for (const width of [390, 1440]) {
@@ -270,6 +280,8 @@ test('full-page search finds USDA names and brands, filters and repeats a privat
   await db.exec(read('supabase/migrations/20261216001235_usda_reference_foods.sql'));
   await db.exec(read('supabase/migrations/20261228004839_member_food_browse.sql'));
   await db.query('select public.import_usda_foods($1::jsonb)', [JSON.stringify(foods.map(normalize))]);
+  await db.exec('alter table public.nutrition_diary_items add column updated_at timestamptz');
+  await db.exec(read('supabase/environment-migrations/client-nutrition/20261231233000_diary_edit_history.sql'));
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' });
   t.after(() => browser.close());
   for (const width of [320, 390, 1440]) {
@@ -280,7 +292,7 @@ test('full-page search finds USDA names and brands, filters and repeats a privat
     const results = search.locator('[data-food=results]');
     const diary = key => page.locator('[data-nutrition="' + key + '"]');
     const meal = diary('quick-slots').locator('[value=lunch]');
-    const filter = name => search.locator('[data-food=categories]').getByRole('button',{name,exact:true}).click();
+    const filter = name => search.locator('[data-food=filter]').selectOption(name);
     const proof = async name => {
       if (evidence) await page.screenshot({ path: path.join(evidence, name + '-' + width + '.png') });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
@@ -292,7 +304,7 @@ test('full-page search finds USDA names and brands, filters and repeats a privat
       await term.press('Enter');
       await results.getByText(/Apples, fuji/i).waitFor();
       assert.equal(await search.locator('[data-food=slot]').inputValue(),'lunch');
-      assert.equal(await search.locator('[data-food=categories] button').count(),13);
+      assert.equal(await search.locator('[data-food=categories] button').count(),18);
       await results.locator('article button:last-child').first().click();
       await diary('quick-items').getByText(/Apples, fuji/i).waitFor();
       assert.equal((await day(db, '2026-12-15')).items.length, 0);
@@ -306,6 +318,7 @@ test('full-page search finds USDA names and brands, filters and repeats a privat
       await page.goBack();
       await search.waitFor({ state: 'hidden' });
       await page.locator('#nutrition-open-search').click();
+      await results.getByText(/Apples, fuji/i).waitFor();
       await filter('Processed');
       await results.getByText(/Bread, white/).waitFor();
       await filter('Vegetables & Fruits');
@@ -324,6 +337,7 @@ test('full-page search finds USDA names and brands, filters and repeats a privat
       const entries = (await day(db, '2026-12-15')).items;
       assert.deepEqual(entries.map(row => [row.meal_slot, row.serving_quantity, row.quantity]), [['lunch',100,1],['lunch',100,1]]);
       assert.deepEqual(entries.map(row => row.note).sort(), ['USDA FDC #1750340','USDA FDC #454004']);
+      await diary('more-tools').locator(':scope > summary').click();
       await page.locator('[data-personal=library] > summary').click();
       await page.locator('[data-personal=lists]').getByText(/^Recent \(/).click();
       await page.locator('[data-personal=lists] article:visible').getByText('Favorite',{exact:true}).first().click();
@@ -331,10 +345,63 @@ test('full-page search finds USDA names and brands, filters and repeats a privat
       await diary('browse').click();
       await filter('Favorites');
       assert.equal(await results.locator('article').count(),1);
+      await search.locator('[data-food=close]').click();
+      const entry=diary('diary-list').locator('[data-entry-id]').filter({hasText:/TREECRISP 2 GO/});
+      await entry.locator('summary').first().click();
+      await entry.locator('.rvan-nutrient-list').waitFor();
+      await entry.locator('input[type=number]').fill('1.5');
+      await entry.getByText('Save changes').click();
+      await diary('diary-status').getByText('Entry updated.').waitFor();
+      await page.reload();
+      await entry.getByText(/1.5 ×/).waitFor();
+      await proof('updated-serving');
       assert.deepEqual(errors, []);
     } catch (error) {
       console.error(width, errors, await search.innerText().then(text => text.slice(0, 900)));
       throw error;
     } finally { await page.close(); }
   }
+});
+
+test('cream of tartar stays relevant with organic, with and without an explicit match', async t=>{
+  const db=await nutritionDb({fullCatalog:true});
+  t.after(()=>db.close());
+  for(const file of [
+    'supabase/environment-migrations/client-nutrition/20261216001540_member_personal_foods.sql',
+    'supabase/migrations/20261216001235_usda_reference_foods.sql',
+    'supabase/migrations/20261228004839_member_food_browse.sql',
+  ]) await db.exec(read(file));
+  // Synthetic names and measurements exercise the real PostgreSQL search.
+  const add=async(fdcId,description)=>{
+    const food=normalize({fdcId,description,dataType:'Branded',
+      foodNutrients:[{nutrient:{id:1092,unitName:'mg'},amount:1}]});
+    await db.query('select public.import_usda_foods($1::jsonb)',[JSON.stringify([food])]);
+  };
+  await add(901,'Cream of tartar');
+  await add(902,'Baking ingredients, cream of tartar');
+  await add(903,'Organic sour cream with tartar sauce');
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium'});
+  t.after(()=>browser.close());
+  const {page,errors}=await open(browser,db,390);
+  await page.locator('[data-hot=food]').click();
+  const dialog=page.locator('.rvan-food-browser');
+  const term=dialog.locator('input[type=search]');
+  async function run(query){
+    await term.fill(query);
+    await term.press('Enter');
+    const hits=dialog.locator('[data-food=results] article');
+    await hits.first().waitFor();
+    return hits.evaluateAll(rows=>rows.map(row=>row.dataset.fdcId));
+  }
+  const base=await run('cream of tartar');
+  const described=await run('organic cream of tartar');
+  console.log('Synthetic USDA matches', {base,described});
+  assert.deepEqual(base,['901','902']);
+  assert.deepEqual(described,base);
+  assert.match(await dialog.locator('[role=status]').innerText(),/organic status not confirmed/i);
+  await add(904,'Organic cream of tartar');
+  assert.deepEqual(await run('cream of tartar'),['901','904','902']);
+  assert.deepEqual(await run('organic cream of tartar'),['904']);
+  assert.doesNotMatch(await dialog.locator('[role=status]').innerText(),/not confirmed/i);
+  assert.deepEqual(errors,[]);
 });

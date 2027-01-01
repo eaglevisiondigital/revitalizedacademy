@@ -7,6 +7,7 @@
 
   const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const fluidOunce = 29.5735295625;
+  const waterUnits = new Map([["ml", 1], ["oz", fluidOunce], ["l", 1000], ["cup", 8 * fluidOunce]]);
   const coreFields = new Set(["energy_kcal", "protein_g", "carbohydrate_g", "fat_g"]);
 
   // Targets contain the active catalog, including nutrients with no goal or known intake.
@@ -19,6 +20,7 @@
       if (number(value) !== null && !catalog.has(key)) catalog.set(key, { nutrient_key: key, name: key });
     }
     const disclosure = node("details", undefined, "rvan-nutrients");
+    disclosure.open = !portion;
     const heading = node("summary", `All nutrients (${catalog.size})`);
     const search = node("input");
     search.type = "search";
@@ -91,6 +93,7 @@
                   inputmode="decimal" required></label>
                 <label>Unit<select data-nutrition="water-unit">
                   <option value="ml">mL</option><option value="oz">US fl oz</option>
+                  <option value="l">Liters (L)</option><option value="cup">US cups (8 fl oz)</option>
                 </select></label>
                 <button type="submit">Done</button>
               </form>
@@ -143,28 +146,14 @@
           <button type="button" data-nutrition="retry" hidden>Refresh diary</button>
         </div>
 
-        <section class="rvan-panel rvan-daily-summary" aria-labelledby="rvan-summary-title">
-          <div class="rvan-heading">
-            <h2 id="rvan-summary-title" tabindex="-1" data-nutrition="summary-title">Daily Nutrition</h2>
-            <div class="rvan-date-nav">
-              <button type="button" data-nutrition="prev" aria-label="Previous day">‹</button>
-              <input type="date" data-nutrition="date" aria-label="Diary date">
-              <button type="button" data-nutrition="next" aria-label="Next day">›</button>
-              <button type="button" data-nutrition="today">Today</button>
-            </div>
-          </div>
-          <div class="rvan-summary" data-nutrition="summary"></div>
-          <div data-nutrition="full-profile"></div>
-        </section>
-
         <div class="rvan-diary-layout">
           <section class="rvan-panel">
             <h3>Food Diary</h3>
             <div class="rvan-diary-list" data-nutrition="diary-list"></div>
           </section>
 
-          <section class="rvan-panel rvan-add">
-            <h3>Add Food or Recipe</h3>
+          <details class="rvan-panel rvan-add" data-nutrition="more-tools">
+            <summary>Add Food or Recipe · More options</summary>
             <section data-nutrition="meal-capture" aria-label="Photo and voice logging"></section>
             <form class="rvan-find-form" data-nutrition="search-form" role="search" aria-label="Food database">
               <label>Search foods
@@ -235,8 +224,21 @@
               <p class="rvan-wide rvan-source-state" data-nutrition="repeat-hint" hidden>Save once, then choose when to log it. Saving a meal leaves your diary unchanged.</p>
               <button type="submit" disabled>Add to Diary</button>
             </form>
-          </section>
+          </details>
         </div>
+        <section class="rvan-panel rvan-daily-summary" aria-labelledby="rvan-summary-title">
+          <div class="rvan-heading">
+            <h2 id="rvan-summary-title" tabindex="-1" data-nutrition="summary-title">Daily Nutrition</h2>
+            <div class="rvan-date-nav">
+              <button type="button" data-nutrition="prev" aria-label="Previous day">‹</button>
+              <input type="date" data-nutrition="date" aria-label="Diary date">
+              <button type="button" data-nutrition="next" aria-label="Next day">›</button>
+              <button type="button" data-nutrition="today">Today</button>
+            </div>
+          </div>
+          <div class="rvan-summary" data-nutrition="summary"></div>
+          <div data-nutrition="full-profile"></div>
+        </section>
 
         <section class="rvan-panel">
           <h3>Daily Nutrient Targets</h3>
@@ -289,6 +291,11 @@
       catalog: () => [...sources.entries()].map(([key, {type, row}]) =>
         type === "recipe" ? { ...row, id: key, name: row.name || row.title, recipe: true } : row),
       lookup: browseFoods,
+      moreTools() {
+        el("more-tools").open = true;
+        el("search").focus();
+        el("more-tools").scrollIntoView({block:"start"});
+      },
       saved: () => savedMeals?.filter(canLogSaved),
       logSaved,
       choose(row, slot, quick, mode) {
@@ -297,13 +304,17 @@
         el("mode").value = mode;
         if (quick) el("note").value = "";
         updateMode();
+        if (!quick) el("more-tools").open = true;
         chooseLookupResult(row);
         if (row.fdc_id && row.brand) el("manual-label").value = displayName(row).slice(0, 120);
         renderQuick();
         if (quick && !submitButton.disabled) {
           el("log-form").requestSubmit();
           el("diary-status").scrollIntoView({block:"center"});
-        } else el("log-form").scrollIntoView({block:"center"});
+        } else {
+          el("more-tools").open = true;
+          el("log-form").scrollIntoView({block:"center"});
+        }
       },
     });
     function renderQuick() {
@@ -603,6 +614,43 @@
       bar.append(fill);
       container.append(bar);
     }
+    function entryDetails(row, item, targets, revision) {
+      const remove = row.querySelector("button");
+      const editor = node("form", undefined, "rvan-entry-edit");
+      const field = (name, input) => {
+        const label = node("label", name);
+        label.append(input);
+        editor.append(label);
+        return input;
+      };
+      const quantity = field("Servings", node("input"));
+      Object.assign(quantity, {type:"number", min:"0.01", max:"100", step:"any", required:true, value:item.quantity});
+      const slot = field("Meal", node("select"));
+      for (const [key,label] of meals) if (key !== "water") slot.add(new Option(label,key));
+      slot.value = item.meal_slot;
+      const note = field("Note", node("textarea"));
+      note.maxLength = 240;
+      note.value = item.note || "";
+      const save = node("button","Save changes");
+      save.type = "submit";
+      editor.append(save);
+      editor.onsubmit = event => {
+        event.preventDefault();
+        if (!row.isConnected || !row.open || revision !== request || !canAdd() || !editor.checkValidity()) return;
+        void mutate("edit_my_diary_entry", {
+          p_id:item.id, p_date:selectedDate, p_previous_quantity:item.quantity,
+          p_previous_slot:item.meal_slot, p_previous_note:item.note || null,
+          p_quantity:quantity.valueAsNumber, p_slot:slot.value, p_note:note.value || null,
+        }, "Entry updated.");
+      };
+      if (item.can_remove === true && item.id && item.meal_slot !== "water") row.append(editor);
+      else if (item.note) row.append(node("small",item.note));
+      if (remove) row.append(remove);
+      const profile = node("div");
+      renderNutrients(profile, {targets, totals:item.nutrients || {}}, true);
+      profile.firstElementChild.open = true;
+      row.append(profile);
+    }
     function renderDay(day) {
       const totals = day.totals || {}, targets = activeTargets(day);
       dayTargets = targets;
@@ -615,6 +663,17 @@
       const water = number(totals.water_g);
       el("water-total").textContent = water === null ? "No water logged" :
         `${format(water)} mL · ${format(water / fluidOunce)} US fl oz`;
+      const goal = number(catalog.get("water_g")?.target);
+      if (goal !== null && goal > 0) {
+        const meter = node("progress");
+        meter.max = goal;
+        meter.value = Math.min(goal, water ?? 0);
+        meter.setAttribute("aria-label", "Daily hydration");
+        const percent = format((water ?? 0) / goal * 100);
+        const label = `Goal ${format(goal)} mL · ${percent}%`;
+        meter.setAttribute("aria-valuetext", label);
+        el("water-total").append(node("span",label), meter);
+      } else el("water-total").append(node("span","No daily water target set"));
       el("summary").replaceChildren(...core.map(([key, label, unit]) => {
         const t = catalog.get(key), value = number(totals[key]);
         const card = node("div", undefined, "rvan-summary-card");
@@ -635,20 +694,19 @@
         const group = node("section", undefined, "rvan-meal-group");
         group.append(node("h4", label));
         for (const item of matching) {
-          const row = node("article", undefined, "rvan-diary-item"), description = node("div");
-          description.append(node("strong", item.label || "Nutrition item"));
-          description.append(node("span", `${format(item.quantity)} × ${format(item.serving_quantity)} ${item.serving_unit || "serving"}`));
-          const known = core.filter(([key]) => number(item.nutrients?.[key]) !== null);
-          if (known.length) {
-            const nutrients = node("div", undefined, "rvan-diary-nutrients");
-            for (const [key, name, unit] of known) {
-              nutrients.append(node("span", `${format(item.nutrients[key])} ${unit} ${key === "energy_kcal" ? "" : name}`.trim()));
-            }
-            description.append(nutrients);
-          }
-          const detail = note ? item.note.slice(note.length).trim() : item.note;
-          if (detail) description.append(node("small", detail));
-          row.append(description);
+          const row = node("details", undefined, "rvan-diary-item");
+          const summary = node("summary");
+          const kcal = number(item.nutrients?.energy_kcal);
+          const portion = `${format(item.quantity)} × ${format(item.serving_quantity)} ${item.serving_unit || "serving"}`;
+          summary.append(node("strong",item.label || "Nutrition item"),
+            node("span",portion + (kcal === null ? "" : ` · ${format(kcal)} kcal`)));
+          row.append(summary);
+          row.addEventListener("toggle", () => {
+            if (!row.open || revision !== request || !active() || row.dataset.loaded) return;
+            row.dataset.loaded = "true";
+            entryDetails(row,item,targets,revision);
+            lockControls();
+          });
           if (item.can_remove === true) {
             row.dataset.entryId = item.id;
             const remove = node("button", "Remove");
@@ -813,7 +871,7 @@
       return `${row.brand ? `${row.brand} · ` : ""}${row.name || row.title}`;
     }
     function foodBasis(row) {
-      if (row.recipe) return "One recipe serving";
+      if (row.recipe || row.kind === "recipe" || row.is_recipe) return "One recipe serving";
       const weight = number(row.grams_per_serving);
       const size = number(row.serving_size) ?? 1;
       const unit = row.serving_unit || "serving";
@@ -1398,18 +1456,24 @@
     function shift(days) {
       const d = new Date(`${selectedDate}T12:00:00`); d.setDate(d.getDate() + days); navigate(dateKey(d));
     }
+    el("more-tools").addEventListener("toggle", () => {
+      if (!el("more-tools").open) { stopCamera(); stopVoice(); }
+    });
     el("add-water").addEventListener("click", () => toggleWater(el("water-form").hidden));
     el("water-unit").addEventListener("change", () => {
-      el("water-amount").max = el("water-unit").value === "ml" ? "10000" : String(10000 / fluidOunce);
+      const factor = waterUnits.get(el("water-unit").value);
+      el("water-amount").min = String(0.01 / factor);
+      el("water-amount").max = String(10000 / factor);
     });
     el("water-form").addEventListener("submit", event => {
       event.preventDefault();
       const amount = el("water-amount").valueAsNumber;
-      const ml = Math.round(amount * (el("water-unit").value === "ml" ? 1 : fluidOunce) * 1e6) / 1e6;
+      const ml = Math.round(amount * waterUnits.get(el("water-unit").value) * 1e6) / 1e6;
       if (Number.isFinite(ml) && ml >= 0.01 && ml <= 10000) void addWater(ml);
     });
     el("create-meal").addEventListener("click", () => {
       if (browser) return browser.open(quickSlot, "fixed");
+      el("more-tools").open = true;
       el("mode").value = "fixed";
       updateMode();
       el("search").focus();

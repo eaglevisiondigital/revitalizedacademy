@@ -161,3 +161,105 @@ test('Changing date or leaving the account invalidates any open recipe choice',a
   current.click();
   assert.equal(writes().length,0);
 });
+
+test('More options opens the collapsed photo, barcode and manual panel from search',async t=>{
+  const {n,find}=await fixture(t);
+  const tools=n('more-tools');
+  assert.equal(tools.open,false);
+  for(const key of ['meal-capture','barcode','manual','log-form'])assert(tools.contains(n(key)));
+  find('[data-hot=food]').click();
+  find('[data-food=options]').click();
+  assert.equal(find('.rvan-food-browser').open,false);
+  assert.equal(tools.open,true);
+});
+
+test('Daily profile follows the diary, starts open and water shows the assigned goal', async t=>{
+  const {n,w}=await fixture(t,{intercept:(name,args)=>{
+    if(name==='get_my_client_nutrition')return {data:{
+      day:{date:args.p_log_date,items:[],targets:[{nutrient_key:'water_g',name:'Water',target:2000,source:'coach'}],
+        totals:{water_g:2500}},sources:{foods:[],recipes:[]},trends:[]}};
+  }});
+  assert(n('diary-list').compareDocumentPosition(n('full-profile')) & w.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert(n('diary-list').compareDocumentPosition(n('summary')) & w.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert(n('full-profile').querySelector('details').open);
+  assert.match(n('water-total').textContent,/125%/);
+  const meter=n('water-total').querySelector('progress');
+  assert.equal(meter.max,2000);
+  assert.equal(meter.value,2000);
+});
+
+test('A reference value never becomes a water goal',async t=>{
+  const {n}=await fixture(t,{intercept:(name,args)=>{
+    if(name==='get_my_client_nutrition')return {data:{
+      day:{date:args.p_log_date,items:[],targets:[{nutrient_key:'water_g',name:'Water',target:2500,source:'program_reference'}],
+        totals:{water_g:0}},sources:{foods:[],recipes:[]},trends:[]}};
+  }});
+  assert.equal(n('water-total').querySelector('progress'),null);
+  assert.match(n('water-total').textContent,/No daily water target/);
+});
+
+test('Entries expand on demand, show zero and missing nutrients, and save scoped edits',async t=>{
+  const item={id:'abc',meal_slot:'breakfast',note:'first',can_remove:true,label:'Toast',quantity:1,
+    serving_quantity:1,serving_unit:'slice',nutrients:{energy_kcal:90,protein_g:0}};
+  const {find,calls}=await fixture(t,{items:[item,{...item,id:'readonly',can_remove:false}],
+    intercept:name=>name==='edit_my_diary_entry'?{data:true}:undefined});
+  const rows=find('[data-nutrition=diary-list]').querySelectorAll('.rvan-diary-item');
+  for (const row of rows) {
+    assert.equal(row.open,false);
+    const toggled=new Promise(resolve=>row.addEventListener('toggle',resolve,{once:true}));
+    row.querySelector('summary').click();
+    await toggled;
+    assert.match(row.querySelector('.rvan-nutrient-list').textContent,/protein_g0/);
+    assert.match(row.querySelector('.rvan-nutrient-list').textContent,/No data/);
+  }
+  assert.equal(rows[1].querySelector('form'),null);
+  const form=rows[0].querySelector('form');
+  form.querySelector('input').value='1.5';
+  form.querySelector('select').value='lunch';
+  form.querySelector('textarea').value='second';
+  form.requestSubmit();
+  await tick();
+  assert.deepEqual(calls.find(c=>c.name==='edit_my_diary_entry').args,{
+    p_id:'abc',p_date:day,p_previous_quantity:1,p_previous_slot:'breakfast',p_previous_note:'first',
+    p_quantity:1.5,p_slot:'lunch',p_note:'second'});
+});
+
+test('Search defaults to history, switches to recipes and filters foods or supplement brands',async t=>{
+  const {find,w}=await fixture(t,{intercept:name=>{
+    if(name==='get_my_nutrition_library')return {data:{foods:[bowl],recent:[
+      {id:'fruit',name:'Pear',nutrition:{energy_kcal:80}},
+      {id:'soup',name:'Pea soup',is_recipe:true,nutrition:{energy_kcal:160}}]}};
+    if(name==='browse_my_usda_foods')return {data:[]};
+    if(name==='get_my_client_nutrition')return {data:{day:{date:day,items:[],targets:[],totals:{}},
+      sources:{recipes:[{id:recipeId,title:'Garden salad'}],foods:[
+        {id:'1',name:'Apple',category:'Whole foods'},{id:'2',name:'Iced tea'},
+        {id:'5',name:'Pickled onion'},{id:'6',name:'Cereal',barcode:'12345678'},
+        {id:'3',name:'Capsules',brand:'Brand X'},{id:'4',name:'Capsules',brand:'Brand Y'}]},trends:[]}};
+  }});
+  find('[data-hot=food]').click();
+  const results=find('[data-food=results]');
+  assert.match(results.textContent,/Pear.*Pea soup/);
+  assert.doesNotMatch(results.textContent,/Garden salad/);
+  async function change(key,value){
+    const control=find('[data-food='+key+']');
+    control.value=value;control.dispatchEvent(new w.Event('change'));await tick();
+  }
+  await change('group','Recipes');
+  assert.match(results.textContent,/Garden salad/);
+  assert.match(results.textContent,/Berry bowl/);
+  assert.doesNotMatch(results.textContent,/Apple/);
+  await change('group','Foods');
+  assert.doesNotMatch(results.textContent,/Garden salad|Capsules/);
+  for(const [group,food] of [['Whole foods','Apple'],['Processed foods','Pickled onion'],['Packaged foods','Cereal']]){
+    await change('filter',group);
+    assert.match(results.textContent,new RegExp(food));
+    assert.doesNotMatch(results.textContent,/Garden salad|Capsules/);
+  }
+  await change('filter','Drinks');
+  assert.match(results.textContent,/Iced tea/);
+  assert.doesNotMatch(results.textContent,/Apple/);
+  await change('group','Supplements');
+  await change('brand','Brand Y');
+  assert.match(results.textContent,/Brand Y/);
+  assert.doesNotMatch(results.textContent,/Brand X/);
+});

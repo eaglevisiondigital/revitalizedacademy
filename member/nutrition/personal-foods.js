@@ -404,7 +404,7 @@
     field("new-food").addEventListener("click", () => customFood());
     field("new-recipe").addEventListener("click", recipe);
     field("copy").addEventListener("click", copy);
-    return { clear, refresh, find, byBarcode, loaded: () => !library.hidden,
+    return { clear, refresh, find, byBarcode, history: () => recent.map(personal), loaded: () => !library.hidden,
       missing: () => missingLibrary, unknownBarcode: customFood };
   }
 

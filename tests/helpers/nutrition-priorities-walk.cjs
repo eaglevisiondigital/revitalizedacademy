@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const api='https://ferlxtisjxdvkjkgkqiy.supabase.co/rest/v1/';
 const cid='ef8637f6-8b80-4195-a55d-8e17b670924b';
-const expected=['energy_kcal','protein_g','fat_g','carbohydrate_g','potassium_mg','calcium_mg','vitamin_c_mg'];
+const expected=['energy_kcal','protein_g','fat_g','carbohydrate_g','potassium_mg','calcium_mg','vitamin_c_mg','vitamin_b12_ug'];
 const uuid=/^[a-f0-9-]{36}$/;
 const day='2026-12-30';
 const recipe='21566f0e-fac1-462f-a69c-496e589ffefa';
@@ -114,7 +114,10 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
     const item=(await read()).day.items.find(i=>i.id===id);
     assert(item && item.meal_slot===slot);
     Object.assign(record,{label:item.label,note:item.note,kcal:item.nutrients?.energy_kcal,water:item.nutrients?.water_g});
-    if (name==='water')assert.equal(item.nutrients.water_g,250);
+    if (slot==='water') {
+      const expectedMl={water:250,liters:1500,cups:236.588237};
+      assert.equal(item.nutrients.water_g,expectedMl[name]);
+    }
     if (name==='added')assert.equal(item.note,'Meal · Lunch 2');
     if (route==='log_my_client_nutrition_item')assert.equal(args.p_source_id,recipe);
     if (['water','meal','food','supplement','added'].includes(name)) await capture(row,'saved-'+name);
@@ -139,7 +142,7 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
     if(supplement){
       assert.equal(slot,'supplement');
       assert.match(await hit.innerText(),/whey protein powder isolate/i);
-      assert.equal(await dialog.getByRole('button',{name:'Supplements',exact:true}).getAttribute('aria-pressed'),'true');
+      assert.equal(await dialog.locator('[data-food=group]').inputValue(),'Supplements');
     }else assert.notEqual(slot,'supplement');
     await capture(dialog,name+'-results');
     await saveEntry(name,'log_my_client_nutrition_snapshot',slot,()=>hit.locator('button:last-child').click());
@@ -161,6 +164,52 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
       assert(await member.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&
         Array.from(document.querySelectorAll('[data-hot]')).every(b=>b.getBoundingClientRect().bottom<=innerHeight)));
       await capture(member,'diary-default');
+    });
+    await step('foodSearchMatching',async()=>{
+      await visit();
+      await hot('food').click();
+      const dialog=member.locator('.rvan-food-browser');
+      const input=dialog.locator('input[type=search]');
+      const entries=dialog.locator('[data-food=results] article');
+      const report=receipt.foodSearch=[];
+      try {
+        for (const query of ['cream of tartar','organic cream of tartar']) {
+          await input.fill(query);
+          const response=await action(member,'rpc/browse_my_usda_foods',()=>input.press('Enter'));
+          assert.equal(response.args.p_query,query);
+          await dialog.locator('[role=status]').filter({hasText:/result|no matches|unavailable/i}).waitFor();
+          const message=await dialog.locator('[role=status]').innerText();
+          const labels=await entries.evaluateAll(rows=>rows.map(row=>({
+            name:row.querySelector('button').firstChild.textContent,
+            fdcId:row.dataset.fdcId || null,
+          })));
+          report.push({query,message,labels});
+          await capture(dialog,query.replaceAll(' ','-'));
+        }
+        for (const result of report) {
+          assert.doesNotMatch(result.message,/unavailable/i);
+          assert(result.labels.length>0);
+          for(const {name} of result.labels)assert.match(name,/\bcream[\s-]+of[\s-]+tartar\b/i);
+        }
+        const [base,organic]=report;
+        if (/organic status not confirmed/i.test(organic.message)) {
+          assert.deepEqual(organic.labels,base.labels);
+        } else {
+          for(const {name} of organic.labels)assert.match(name.split(' · ').at(-1),/\borganic\b/i);
+        }
+      } finally {
+        if(await dialog.isVisible()) await dialog.locator('[data-food=close]').click();
+      }
+    });
+    await step('searchToolsAndDailyPanel',async()=>{
+      assert.equal(await field('more-tools').evaluate(el=>el.open),false);
+      assert(await field('full-profile').evaluate(el=>el.querySelector('details').open &&
+        (document.querySelector('[data-nutrition=diary-list]').compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)!==0));
+      await hot('food').click();
+      await member.locator('[data-food=options]').click();
+      await field('barcode').waitFor();
+      await capture(field('more-tools'),'more-options');
+      await visit();
     });
     await step('coach',async()=>{await openCoach();assert(await input.isEnabled());await capture(protein,'target-initial');});
     await step('calories',async()=>{
@@ -222,7 +271,7 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
       await editor.locator('[data-highlight-key="fat_g"] [data-highlight-remove]').click();
       await editor.locator('[data-highlight-add]').selectOption('fiber_g');
       const keys=await list();
-      assert.deepEqual(keys,['protein_g','energy_kcal','carbohydrate_g','potassium_mg','calcium_mg','vitamin_c_mg','fiber_g']);
+      assert.deepEqual(keys,['protein_g','energy_kcal','carbohydrate_g','potassium_mg','calcium_mg','vitamin_c_mg','vitamin_b12_ug','fiber_g']);
       await editor.locator('[data-highlight-save]').click();
       highlightChanged=true;
       await status.filter({hasText:'Diary highlights saved.'}).waitFor();
@@ -294,11 +343,51 @@ module.exports=async function priorities({pages:[member,coach],sessions,origin,f
       await capture(field('diary-list'),'single-food-breakfast');
     });
     await step('water',async()=>{
-      await fresh();await hot('water').click();await field('water-amount').fill('250');
-      await saveEntry('water','log_my_client_nutrition_snapshot','water',()=>field('water-form').getByText('Done',{exact:true}).click());
+      for (const [name,unit,value] of [['water','ml','250'],['liters','l','1.5'],['cups','cup','1']]) {
+        await visit();
+        await hot('water').click();
+        await field('water-unit').selectOption(unit);
+        await field('water-amount').fill(value);
+        await saveEntry(name,'log_my_client_nutrition_snapshot','water',
+          ()=>field('water-form').getByText('Done',{exact:true}).click());
+      }
+    });
+    await step('hydrationGoal',async()=>{
+      await visit();
+      const {day:logged}=await read();
+      const water=logged.targets.find(t=>t.nutrient_key==='water_g');
+      const meter=field('water-total').locator('progress');
+      if(water?.target>0 && water.source!=='program_reference'){
+        assert.equal(await meter.evaluate(el=>el.max),water.target);
+        assert.equal(await meter.evaluate(el=>el.value),Math.min(water.target,logged.totals.water_g));
+      }else{
+        assert.equal(await meter.count(),0);
+        assert.match(await field('water-total').innerText(),/No daily water target/);
+      }
+      await capture(field('water-total'),'hydration');
     });
     await step('meal',async()=>{await visit();await logRecipe('meal','breakfast',hot('meal'));});
     await step('food',async()=>{await visit();await fromSearch(false);});
+    await step('entryEditAndHistory',async()=>{
+      const id=writes.find(row=>row.name==='food').id;
+      const row=member.locator('[data-entry-id="'+id+'"]');
+      await row.locator('summary').first().click();
+      await row.locator('.rvan-nutrient-list').waitFor();
+      await row.locator('input[type=number]').fill('1.5');
+      const changed=await action(member,'rpc/edit_my_diary_entry',()=>row.getByText('Save changes',{exact:true}).click());
+      assert.equal(changed.data,true);
+      await visit();
+      assert.equal((await read()).day.items.find(item=>item.id===id).quantity,1.5);
+      await hot('food').click();
+      const list=member.locator('[data-food=results]');
+      await list.getByText(/Fuji/i).first().waitFor();
+      await capture(list,'recent-foods');
+      await member.locator('[data-food=group]').selectOption('Recipes');
+      await list.locator('article').first().waitFor();
+      await member.locator('[data-food=group]').selectOption('Supplements');
+      await member.locator('[data-food=brand]').waitFor();
+      await member.locator('[data-food=close]').click();
+    });
     await step('supplement',async()=>{await visit();await fromSearch(true);});
     for (const slot of ['breakfast','lunch','dinner','snack']) {
       await step(slot,async()=>{
