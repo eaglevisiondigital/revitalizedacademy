@@ -86,6 +86,19 @@ test('service-only Foundations checkout',async t => {
   const {enrollments} = await seed(db,plans,'0'.repeat(64));
   await db.exec(fixture);
   await db.exec(sql('../../billing/foundations-cad-agreement.sql'));
+  // Exercise the exact previous signed-payer check and a narrow fixture
+  // of the route constraint. Isolation proves the added monthly tuple.
+  const prior = sql('../../billing/ca-enrollment-terms.sql');
+  await db.exec(`
+    CREATE TABLE public.profiles(user_id uuid,contact_id uuid);
+    ALTER TABLE private.payment_requests ADD CONSTRAINT payment_requests_market_route CHECK(
+      merchant_route IN ('CA_NMI','US_NMI') AND (
+        (plan_code='holistic_foundations_monthly_99' AND billing_interval_months=1 AND minimum_commitment_months=1)
+        OR (plan_code IN ('holistic_foundations_3_month','holistic_foundations_6_month','holistic_foundations_annual')
+          AND billing_interval_months=minimum_commitment_months)));
+    ${prior.slice(prior.indexOf('CREATE OR REPLACE FUNCTION private.nmi_checkout_link_command'),prior.indexOf('END\n$release$;'))}
+  `);
+  await db.exec(sql('../../billing/foundations-markets.sql'));
   await db.exec(sql('../../billing/foundations-checkout.sql'));
   const query = async (s,p=[]) => (await db.query(s,p)).rows;
   const actors = await Promise.all(enrollments.map(async e =>
@@ -96,10 +109,10 @@ test('service-only Foundations checkout',async t => {
       try { await fn(); } finally { await db.exec('ROLLBACK'); }
     });
   }
-  async function issue(i=0,digest='1'.repeat(64),actor=actors[i],mode='sandbox') {
+  async function issue(i=0,digest='1'.repeat(64),actor=actors[i],mode='sandbox',currencies=['CAD','USD']) {
     await db.exec('SET LOCAL ROLE service_role');
-    const [result] = await query('SELECT public.foundations_checkout($1,$2,$3,$4) AS summary',
-      [actor,enrollments[i].activation_id,digest,mode]);
+    const [result] = await query('SELECT public.foundations_checkout($1,$2,$3,$4,$5) AS summary',
+      [actor,enrollments[i].activation_id,digest,mode,currencies]);
     await db.exec('RESET ROLE');
     return result.summary;
   }
@@ -109,10 +122,22 @@ test('service-only Foundations checkout',async t => {
       await assert.rejects(query('SELECT public.foundations_checkout(null,null,null,null)'),/permission denied/);
     });
   }
-  for (const [i,p] of plans.entries()) {
-    await isolated(p.code+' creates and resumes exactly one request',async () => {
+  const toUS = `
+    UPDATE public.contacts SET country='US',state='NY';
+    UPDATE public.program_plan_prices SET currency='USD',market_code='US',country_code='US';
+    UPDATE public.program_agreement_requirements SET currency='USD';
+    UPDATE public.journey_enrollment_activations SET currency='USD',market_code='US';
+    UPDATE public.client_memberships SET currency='USD',market_code='US';
+    UPDATE public.agreement_templates SET version='MK7-MONTHLY-99' WHERE version='MK7-MONTHLY-99-CAD';
+    UPDATE public.client_agreements g SET template_version=t.version FROM public.agreement_templates t
+      WHERE t.id=g.agreement_template_id;
+  `;
+  const reject = /plan_not_available|payments_unavailable|enrollment_payment_request_exists/;
+  for (const currency of ['CAD','USD']) for (const [i,p] of plans.entries()) {
+    await isolated(currency+' '+p.code+' creates and resumes exactly one request',async () => {
+      if(currency==='USD')await db.exec(toUS);
       const expected={activation_id:enrollments[i].activation_id,plan_code:p.code,
-        amount_cents:p.cents,merchant_route:'CA_NMI',currency:'CAD',provider_mode:'sandbox'};
+        amount_cents:p.cents,merchant_route:currency==='CAD'?'CA_NMI':'US_NMI',currency,provider_mode:'sandbox'};
       assert.deepEqual(await issue(i),expected);
       const [{id}] = await query('SELECT id FROM private.payment_requests');
       assert.deepEqual(await issue(i,'2'.repeat(64)),expected);
@@ -121,7 +146,42 @@ test('service-only Foundations checkout',async t => {
         [{id,created_by:actors[i],token_hash:'2'.repeat(64),amount_cents:p.cents,status:'pending',billing_interval_months:p.months}]);
     });
   }
-  const reject = /plan_not_available|payments_unavailable|enrollment_payment_request_exists/;
+  await isolated('USD unavailable, no cross-market fallback',async()=>{
+    await db.exec(toUS);
+    await assert.rejects(issue(0,undefined,undefined,'sandbox',['CAD']),reject);
+  });
+  await isolated('USD rechecks verified payer and exact signed contract at payment time',async()=>{
+    await db.exec(toUS+`
+      UPDATE public.program_plan_prices SET checkout_state='live_ready';
+      UPDATE private.payment_configuration SET provider_mode='live';
+    `);
+    await issue(0,undefined,undefined,'live');
+    const input={token_hash:'1'.repeat(64),provider_mode:'live',actor_id:actors[0],actor_email:'monthly@invoice455.invalid'};
+    const open=async data=>query("SELECT private.nmi_checkout_link_command('context',$1) context",[data]);
+    const [{context}]=await open(input);
+    assert.equal(context.amount_cents,9900);
+    assert.equal(context.currency,'USD');
+    await db.exec('SAVEPOINT signed');
+    await assert.rejects(open({...input,actor_id:null}),/verified_sign_in_required/);
+    await db.exec('ROLLBACK TO signed; UPDATE private.gates SET signatures=false');
+    await assert.rejects(open(input),reject);
+  });
+  await isolated('USD rejects outdated price',async()=>{
+    await db.exec(toUS+`
+      UPDATE public.program_plan_prices SET amount_cents=8900;
+      UPDATE public.journey_enrollment_activations SET amount_cents=8900;
+      UPDATE public.client_memberships SET amount_cents=8900;
+    `);
+    await assert.rejects(issue(),reject);
+  });
+  await isolated('USD rejects CAD-only agreement',async()=>{
+    await db.exec(toUS+"UPDATE public.program_agreement_requirements SET currency='CAD'");
+    await assert.rejects(issue(),reject);
+  });
+  await isolated('CAD verification hold persists',async()=>{
+    await db.exec("UPDATE public.program_plan_prices SET checkout_state='live_ready'; UPDATE private.payment_configuration SET provider_mode='live'");
+    await assert.rejects(issue(0,undefined,undefined,'live'),reject);
+  });
   await isolated('wrong payer',()=>assert.rejects(issue(0,undefined,actors[1]),reject));
   await isolated('bad digest',()=>assert.rejects(issue(0,'oops'),reject));
   await isolated('live mode on sandbox',()=>assert.rejects(issue(0,undefined,undefined,'live'),reject));

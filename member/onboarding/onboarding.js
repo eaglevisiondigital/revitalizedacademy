@@ -147,7 +147,7 @@
   // The signed-in server context selects the activation. Never construct a
   // checkout URL from a plan, an invitation, the query string or a price.
   function foundationsPayment(card,row){
-    if(location.hash.startsWith('#payment/')||row.program_code!=='holistic-foundations'||row.currency!=='CAD'||
+    if(location.hash.startsWith('#payment/')||row.program_code!=='holistic-foundations'||!['CAD','USD'].includes(row.currency)||
        !row.activation_id||row.billing_choice!=='monthly'||row.external_payment||
        row.payment_status!=='pending'||row.payment_satisfied!==false||
        row.catalog_only||row.complimentary_access||row.full_member_trial||
@@ -171,7 +171,7 @@
       if(!response.ok)throw Error();
       const result=await response.json();
       if(!current())return;
-      if(result?.activation_id!==row.activation_id||result.currency!=='CAD'||
+      if(result?.activation_id!==row.activation_id||result.currency!==row.currency||
          result.amount_cents!==row.amount_cents||(row.plan_code&&result.plan_code!==row.plan_code)||
          typeof result.path!=='string'||!/^\/pay\/[A-Za-z0-9_-]{43}$/.test(result.path))throw Error();
       const pay=node('a','Continue to secure payment');

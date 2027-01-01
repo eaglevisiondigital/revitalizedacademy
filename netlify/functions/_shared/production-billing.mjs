@@ -3,11 +3,11 @@ import {requireEnrollmentNmi} from './payment-gateway.mjs';
 
 import {liveCadSaleRoute} from './nmi.mjs';
 
-// Only the four Canadian enrollment tiers use this check. No gateway I/O.
-export function foundationsMode(env) {
+// Validate each market independently before issuing a link. No gateway I/O.
+export function foundationsMode(env, currency = 'CAD') {
   if (env.get('RVA_PAYMENT_GATEWAY') !== 'nmi') throw new PaymentError('provider_not_configured', 503);
-  const mode = requireEnrollmentNmi(env, 'CAD');
-  if (mode === 'live') liveCadSaleRoute(env);
+  const mode = requireEnrollmentNmi(env, currency);
+  if (mode === 'live' && currency === 'CAD') liveCadSaleRoute(env);
   return mode;
 }
 
@@ -62,14 +62,19 @@ export function checkCadInvoiceTerms(state) {
 }
 
 export function checkCadEnrollment(summary, context) {
+  checkFoundationsEnrollment(summary, context, 'CAD');
+}
+
+export function checkFoundationsEnrollment(summary, context, currency) {
+  const market = currency === 'CAD' ? 'CA' : currency === 'USD' ? 'US' : null;
   const price = terms.get(summary?.plan_code);
-  if (!price || summary.product !== 'program_plan' || summary.plan !== 'monthly' ||
-      summary.currency !== 'CAD' || summary.merchant_route !== 'CA_NMI' ||
-      summary.provider_mode !== 'live' || summary.market_code !== 'CA' ||
+  if (!market || !price || summary.product !== 'program_plan' || summary.plan !== 'monthly' ||
+      summary.currency !== currency || summary.merchant_route !== market + '_NMI' ||
+      summary.provider_mode !== 'live' || summary.market_code !== market ||
       summary.monthly_amount_cents !== price[0] || summary.billing_interval_months !== price[1] ||
       summary.minimum_commitment_months !== price[2] ||
       summary.minimum_contract_amount_cents !== price[0] * price[2] / price[1] ||
-      context.amount_cents !== price[0] || context.country !== 'CA' || context.currency !== 'CAD' ||
+      context.amount_cents !== price[0] || context.country !== market || context.currency !== currency ||
       context.product !== 'program_plan' || context.plan !== 'monthly') {
     throw new PaymentError('plan_not_available', 409);
   }

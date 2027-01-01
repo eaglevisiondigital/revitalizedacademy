@@ -1,10 +1,14 @@
--- Draft only. Requires foundations-cad-agreement.sql and the established
+-- Draft only. Requires foundations-cad-agreement.sql, foundations-markets.sql and the established
 -- enrollment checks. Only the server supplies the confirmed Auth user and
 -- the digest of a new random checkout link. No user-supplied price or route.
 BEGIN;
 
-CREATE FUNCTION public.foundations_checkout(
-  p_actor uuid, p_activation uuid, p_token_hash text, p_mode text
+-- Retire only the earlier, service-only CAD signature if present. Calls
+-- from the prior release continue with the CAD-only default until updated.
+DROP FUNCTION IF EXISTS public.foundations_checkout(uuid,uuid,text,text);
+CREATE OR REPLACE FUNCTION public.foundations_checkout(
+  p_actor uuid, p_activation uuid, p_token_hash text, p_mode text,
+  p_currencies text[] DEFAULT ARRAY['CAD']
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE
   a public.journey_enrollment_activations;
@@ -12,21 +16,27 @@ DECLARE
   m_id uuid;
   current_template uuid;
   months smallint;
+  cad_verified boolean;
   created_request_id uuid;
   self_label constant text := 'foundations-self-service-v1';
 BEGIN
   IF p_actor IS NULL OR p_activation IS NULL OR p_token_hash IS NULL
     OR p_token_hash !~ '^[0-9a-f]{64}$' OR p_mode IS NULL OR p_mode NOT IN ('live','sandbox')
-    OR NOT EXISTS (SELECT FROM private.payment_configuration cfg
-      WHERE cfg.singleton AND cfg.enabled AND cfg.provider_mode=p_mode
-        AND (p_mode='sandbox' OR cfg.canadian_currency_verified) FOR SHARE)
+    OR p_currencies IS NULL OR NOT p_currencies <@ ARRAY['CAD','USD']
     OR private.production_client_agreement_publication_released() IS NOT TRUE
   THEN RAISE EXCEPTION 'payments_unavailable'; END IF;
+
+  SELECT cfg.canadian_currency_verified INTO cad_verified FROM private.payment_configuration cfg
+    WHERE cfg.singleton AND cfg.enabled AND cfg.provider_mode=p_mode FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'payments_unavailable'; END IF;
 
   -- Serialize with the existing issuer, signature and external-deposit writers.
   SELECT * INTO a FROM public.journey_enrollment_activations
     WHERE id=p_activation AND program_code='holistic-foundations'
-      AND market_code='CA' AND currency='CAD' AND billing_choice='monthly' AND billing_cadence='monthly'
+      AND currency=ANY(p_currencies)
+      AND ((market_code='CA' AND currency='CAD' AND (p_mode='sandbox' OR cad_verified))
+        OR (market_code='US' AND currency='USD'))
+      AND billing_choice='monthly' AND billing_cadence='monthly'
       AND agreement_status='signed' AND agreement_signed_at IS NOT NULL
       AND payment_status='pending' AND paid_at IS NULL AND payment_waived_at IS NULL
       AND provider_payment_id IS NULL AND provider_subscription_id IS NULL
@@ -54,7 +64,8 @@ BEGIN
       AND u.id=p_actor AND u.email_confirmed_at IS NOT NULL AND u.is_anonymous IS FALSE
       AND u.deleted_at IS NULL AND (u.banned_until IS NULL OR u.banned_until<=now())
       AND NOT EXISTS (SELECT FROM public.staff_access s WHERE s.user_id=u.id)
-      AND private.normalized_contact_market(c.country)='CA' AND private.coaching_province(c.state)<>'QC'
+      AND private.normalized_contact_market(c.country)=a.market_code
+      AND (a.market_code='US' OR private.coaching_province(c.state)<>'QC')
     FOR SHARE OF m,ca,c;
   IF NOT FOUND THEN RAISE EXCEPTION 'plan_not_available'; END IF;
 
@@ -111,7 +122,7 @@ BEGIN
   IF r.id IS NULL THEN
     created_request_id:=private.insert_payment_request_for_gateway(a.contact_id,jsonb_build_object(
       'product','program_plan','plan','monthly','activation_id',a.id,'plan_code',a.plan_code,
-      'currency','CAD','internal_reference',self_label,'expires_at',now()+interval '30 minutes',
+      'currency',a.currency,'internal_reference',self_label,'expires_at',now()+interval '30 minutes',
       'schedule',jsonb_build_array(jsonb_build_object('amount_cents',a.amount_cents,'due_at',now()))
     ),p_token_hash,gen_random_uuid(),p_actor,'nmi',p_mode);
     SELECT * INTO STRICT r FROM private.payment_requests WHERE id=created_request_id FOR UPDATE;
@@ -120,8 +131,8 @@ BEGIN
       r.product,r.plan,r.country,r.currency,r.plan_code,r.plan_price_id,r.total_cents,r.billing_interval_months,
       r.minimum_commitment_months,r.minimum_contract_amount_cents,r.status,r.recurring_state)
     IS DISTINCT FROM
-     (a.id,a.contact_id,p_actor,self_label,p_mode,'CA_NMI'::text,'program_plan'::text,'monthly'::text,
-      'CA'::text,a.currency,a.plan_code,a.plan_price_id,a.amount_cents,months,
+     (a.id,a.contact_id,p_actor,self_label,p_mode,a.market_code||'_NMI','program_plan'::text,'monthly'::text,
+      a.market_code,a.currency,a.plan_code,a.plan_price_id,a.amount_cents,months,
       a.commitment_months,a.minimum_contract_amount_cents,'pending'::text,'not_started'::text)
     OR r.consent_at IS NOT NULL OR r.consent_version IS NOT NULL OR r.expires_at IS NULL
     OR private.nmi_enrollment_payer(r,p_actor) IS NOT TRUE
@@ -140,6 +151,6 @@ BEGIN
     'merchant_route',r.merchant_route,'currency',r.currency,'provider_mode',r.provider_mode);
 END;
 $$;
-REVOKE ALL ON FUNCTION public.foundations_checkout(uuid,uuid,text,text) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.foundations_checkout(uuid,uuid,text,text) TO service_role;
+REVOKE ALL ON FUNCTION public.foundations_checkout(uuid,uuid,text,text,text[]) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.foundations_checkout(uuid,uuid,text,text,text[]) TO service_role;
 COMMIT;
