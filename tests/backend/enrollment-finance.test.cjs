@@ -129,6 +129,9 @@ async function readBalances(f) {
   assert.equal(member.payment_status,staff.payment_status);
   assert.equal(member.payment_satisfied,staff.payment_satisfied);
   assert.deepEqual(member.payment_summary,staff.payment_summary);
+  const billing=await asUser(f.member_id,'SELECT public.my_enrollment_balance() result');
+  assert.deepEqual(billing,member.payment_summary);
+  assert.equal(await asUser(f.staff_id,'SELECT public.my_enrollment_balance() result'),null);
   assert.doesNotMatch(JSON.stringify(member), /Example source|private receipt|reference|provider|nonce|example\.invalid|actor_id/);
   return {member,staff,context};
 }

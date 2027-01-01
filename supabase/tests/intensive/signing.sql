@@ -1,7 +1,7 @@
 -- Run only inside the TEST rollback harness. All provider outcomes below are synthetic.
 CREATE OR REPLACE FUNCTION pg_temp.assert_signing_access(f jsonb,expected boolean)
 RETURNS void LANGUAGE plpgsql AS $$
-DECLARE st jsonb;
+DECLARE st jsonb; current_balance jsonb; currency_code text;
 BEGIN
   PERFORM pg_temp.as_test_user((f->>'member_id')::uuid,f->>'email');
   IF public.member_paid_access_allowed() IS DISTINCT FROM expected OR private.full_member_access() IS DISTINCT FROM expected
@@ -9,6 +9,20 @@ BEGIN
         WHERE m.activation_id=(f->>'activation_id')::uuid AND
           ((m.status='active')<>expected OR (c.status='active')<>expected))
     THEN RAISE EXCEPTION 'access state should be %',expected; END IF;
+  -- The historical upgrade harness also calls this function before the
+  -- balance migration. Exercise the Account tab after that migration.
+  IF to_regprocedure('public.my_enrollment_balance()') IS NOT NULL THEN
+    SELECT currency INTO STRICT currency_code FROM public.journey_enrollment_activations
+      WHERE id=(f->>'activation_id')::uuid;
+    SET LOCAL ROLE authenticated;
+    SELECT public.my_enrollment_balance() INTO current_balance;
+    RESET ROLE;
+    IF (expected AND (current_balance->>'currency' IS DISTINCT FROM currency_code
+         OR current_balance->>'credited_cents' IS DISTINCT FROM '1000000'
+         OR current_balance->>'balance_cents' IS DISTINCT FROM '2000000'))
+       OR (NOT expected AND coalesce((current_balance->>'credited_cents')::bigint,0)<>0)
+      THEN RAISE EXCEPTION 'Member billing and the signing ledger disagree'; END IF;
+  END IF;
   PERFORM pg_temp.as_test_user((f->>'staff_id')::uuid,(SELECT email FROM auth.users WHERE id=(f->>'staff_id')::uuid));
   st:=public.production_client_enrollment_state((f->>'contact_id')::uuid);
   IF st->>'activation_id' IS DISTINCT FROM f->>'activation_id' OR (st->>'payment_satisfied')::boolean IS DISTINCT FROM expected

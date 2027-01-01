@@ -81,6 +81,7 @@ test('Account current plan uses the full Foundations charge and leaves other pro
   const root = window.document.getElementById('billing');
   const plan = {name:'Holistic Foundations · $89/month',amount_cents:26700,currency:'CAD',billing_interval:'monthly',interval_count:1};
   const account = window.RvaMemberBilling.mount(root,{rpc:async name=>{
+    if(name==='my_enrollment_balance')return {data:null};
     assert.equal(name,'get_my_member_billing');
     return {data:{plan,payments:[],invoices:[]}};
   }});
@@ -94,4 +95,51 @@ test('Account current plan uses the full Foundations charge and leaves other pro
   await account.load();
   assert.match(root.textContent,/267\.00 per month/);
   assert.doesNotMatch(root.textContent,/Holistic Foundations/);
+});
+
+test('Account uses the enrollment ledger for Square and signing payments even when legacy history is unavailable',async t=>{
+  const {window}=new JSDOM('<div id="billing"></div>',{runScripts:'outside-only'});
+  t.after(()=>window.close());
+  window.eval(read('member/billing.js'));
+  const root=window.document.getElementById('billing');
+  let history={data:{payments:[],invoices:[]}};
+  let error=null;
+  let data={currency:'USD',credited_cents:1000000,balance_cents:2000000,square_cents:1000000,staff_managed:true,
+    schedule:[{due_on:'2027-03-15',amount_cents:2000000}]};
+  const account=window.RvaMemberBilling.mount(root,{rpc:async name=>name==='get_my_member_billing'?history:{data,error}});
+  await account.load();
+  assert.match(root.textContent,/Paid via Square · USD\s*10,000\.00/);
+  assert.match(root.textContent,/USD\s*20,000\.00 remaining/);
+  assert.match(root.textContent,/2027-03-15/);
+  assert.doesNotMatch(root.textContent,/No payments have been recorded/);
+  history={error:{message:'TEST billing history unavailable'}};
+  data={...data,square_cents:0,staff_managed:false};
+  await account.load();
+  assert.doesNotMatch(root.textContent,/Square|older invoice/);
+  assert.match(root.textContent,/USD\s*10,000\.00 credited/);
+  assert.match(root.textContent,/Try again/);
+  history={data:{payments:[],invoices:[]}};
+  data=null;
+  await account.load();
+  assert.doesNotMatch(root.textContent,/credited|Square|remaining/);
+  assert.match(root.textContent,/No payments have been recorded/);
+  error={message:'TEST unavailable'};
+  await account.load();
+  assert.match(root.textContent,/Enrollment balance unavailable/);
+  assert.doesNotMatch(root.textContent,/No payments have been recorded/);
+});
+
+test('Account reset discards a late balance response',async t=>{
+  const {window}=new JSDOM('<div id="billing"></div>',{runScripts:'outside-only'});
+  t.after(()=>window.close());
+  window.eval(read('member/billing.js'));
+  const root=window.document.getElementById('billing');
+  let resolve;
+  const account=window.RvaMemberBilling.mount(root,{rpc:async name=>name==='get_my_member_billing'?
+    {data:{payments:[]}}:new Promise(done=>{resolve=done;})});
+  const loading=account.load();
+  account.reset();
+  resolve({data:{currency:'USD',credited_cents:1000000,balance_cents:2000000,square_cents:1000000}});
+  await loading;
+  assert.equal(root.textContent,'');
 });

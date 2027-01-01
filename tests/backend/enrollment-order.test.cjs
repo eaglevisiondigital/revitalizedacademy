@@ -264,6 +264,7 @@ for(const [country,currency] of [['US','USD'],['CA','CAD']])for(const offer of o
     await access(f,true);
     const context=await asUser(f.member_id,'SELECT public.my_onboarding_context()');
     assert.equal(context.enrollments[0].payment_summary.balance_cents,0);
+    assert.deepEqual(await asUser(f.member_id,'SELECT public.my_enrollment_balance()'),context.enrollments[0].payment_summary);
     assert.equal(context.enrollments[0].payment_summary.square_cents,due);
     assert.equal(await first('SELECT count(*)::int FROM public.agreement_acceptances WHERE client_agreement_id=$1',[f.agreement_id]),0);
     assert.equal(await first('SELECT rendered_content_hash FROM public.client_agreements WHERE id=$1',[f.agreement_id]),original);
@@ -288,4 +289,21 @@ test('A withdrawal cannot cross enrollments, alter a portal signature or bypass 
   await access(one,true);
   await denied(one,3,'22023');
   assert.equal(await first('SELECT count(*)::int FROM public.agreement_acceptances WHERE client_agreement_id=$1',[one.agreement_id]),1);
+}));
+
+test('Billing shows no other enrollment, unclaimed account, unverified account or internal finance fields',()=>scenario(async()=>{
+  const f=await fixture(intensive,'US',false),other=await fixture(intensive,'US',false);
+  await action(f,'credit',{amount_cents:1000000});
+  const balance=async user=>asUser(user,'SELECT public.my_enrollment_balance()');
+  const own=await balance(f.member_id);
+  assert.equal(own.credited_cents,1000000);
+  assert.deepEqual(Object.keys(own).sort(),['balance_cents','credited_cents','currency','schedule','square_cents','staff_managed','total_cents']);
+  assert.equal(await balance(other.member_id),null);
+  assert.equal(await balance(f.staff_id),null);
+  assert.equal(await first("SELECT has_function_privilege('anon','public.my_enrollment_balance()','EXECUTE')"),false);
+  await db.query('UPDATE auth.users SET email_confirmed_at=null WHERE id=$1',[f.member_id]);
+  assert.equal(await balance(f.member_id),null);
+  await db.query('UPDATE auth.users SET email_confirmed_at=now() WHERE id=$1',[f.member_id]);
+  await db.query('UPDATE public.client_access SET needs_onboarding_claim=true WHERE user_id=$1',[f.member_id]);
+  assert.equal(await balance(f.member_id),null);
 }));
