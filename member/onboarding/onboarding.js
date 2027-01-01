@@ -187,6 +187,11 @@
   function renderEnrollment(enrollment, fullAccess, packages){
     const card=node('article');
     card.append(node('h2',enrollment.program_name));
+    if(enrollment.early_access===true&&fullAccess===true){
+      const dashboard=node('a','Open Member Dashboard');
+      dashboard.href='/member/app/';
+      card.append(node('p','Early access is active. Complete any outstanding agreement and payment steps below.'),dashboard);
+    }
     showProgramCopy(card,packages.get(enrollment.program_code));
     if(enrollment.external_payment){
       showExternalPayment(card,enrollment);
