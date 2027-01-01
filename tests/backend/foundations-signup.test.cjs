@@ -24,17 +24,34 @@ test('Verified primary Foundations self-service from a new account through activ
       return {payer,email};
     };
     for(const currency of ['CAD','USD'])for(const [suffix,cents,months] of plans)
-      await isolated(currency+' '+suffix+' verified signup → agreement → signed checkout → one payment → active',async()=>{
+      await isolated(currency+' '+suffix+' verified signup → agreement → signed checkout → one payment → active → one queued welcome',async()=>{
         const country=currency==='CAD'?'CA':'US';
         const code='holistic_foundations_'+suffix;
-        const {payer,id,sign:signInPage,pay,close}=await browser({q,actor,service,code,country,currency,cents,months});
+        const {payer,email,id,sign:signInPage,pay,close}=await browser({q,actor,service,code,country,currency,cents,months});
         t.after(close);
         assert.equal(await start(payer,code,country,country==='CA'?'ON':'NY'),id);
         await q('SET CONSTRAINTS ALL IMMEDIATE');
         assert.equal(await value('SELECT count(*)::int FROM public.journey_enrollment_activations'),1);
         const status=()=>actor(payer,'SELECT public.my_onboarding_context()');
+        // One payer per savepoint. Keep misaddressed and duplicate welcomes in
+        // the result so a bad recipient cannot hide behind a query filter.
+        const welcomes=async()=> (await q(`SELECT n.id AS notice,d.id AS job,
+            d.user_id=$1 AND n.user_id=$1 AND d.recipient=$2 AND EXISTS (
+              SELECT FROM auth.users u WHERE u.id=$1 AND u.email=d.recipient AND u.email_confirmed_at IS NOT NULL
+            ) AS verified_payer,
+            n.source_type='membership' AND EXISTS (
+              SELECT FROM public.client_access a JOIN public.client_memberships m ON m.id=a.membership_id
+              WHERE a.user_id=$1 AND a.contact_id=n.contact_id AND d.contact_id=a.contact_id
+                AND m.id=n.source_id AND m.activation_id=$3 AND a.status='active' AND m.status='active'
+            ) AS active_membership,
+            d.status='queued' AND d.scheduled_for<=now() AND d.block_reason IS NULL
+              AND d.attempt_count=0 AND d.sent_at IS NULL AND d.provider_message_id IS NULL AS queued
+          FROM public.member_notifications n LEFT JOIN public.notification_delivery_jobs d
+            ON d.notification_id=n.id AND d.channel='email'
+          WHERE n.notification_type='account_active'`,[payer,email,id])).rows;
         const before=await status();
         assert.equal(before.full_access,false);
+        assert.deepEqual(await welcomes(),[],'no welcome before signature');
         assert.equal(before.agreements.length,1);
         assert.equal(before.enrollments.length,1);
         const copy=before.agreements[0];
@@ -53,7 +70,13 @@ test('Verified primary Foundations self-service from a new account through activ
         assert.equal(await sign(),signature);
         assert.equal((await status()).agreements[0].status,'signed');
         assert.equal((await status()).full_access,false);
-        await pay();
+        assert.deepEqual(await welcomes(),[],'no welcome before payment');
+        const first=await pay(welcomes);
+        assert.equal(first.length,1);
+        assert.equal(first[0].verified_payer,true);
+        assert.equal(first[0].active_membership,true);
+        assert.equal(first[0].queued,true);
+        assert.deepEqual(await welcomes(),first,'payment replay retains the same welcome and email job');
         const after=await status();
         assert.equal(after.full_access,true);
         assert.equal(after.enrollments[0].requirements_complete,true);

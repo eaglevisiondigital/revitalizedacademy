@@ -156,7 +156,7 @@ async function browser({q,actor,service,code,country,currency,cents,months}){
       assert.equal(link.currency,currency);
       return acceptance;
     }
-    async function pay(){
+    async function pay(snapshotBeforeReplay){
       const path=find('a.pay-now').getAttribute('href');
       assert.match(path,/^\/pay\/[A-Za-z0-9_-]{43}$/);
       const pay=page('pay/index.html',path),get=id=>pay.document.getElementById(id);
@@ -177,7 +177,9 @@ async function browser({q,actor,service,code,country,currency,cents,months}){
       assert.equal(card.saveCard,true);
       assert.equal(get('payment-enrollment-return').hidden,false);
       assert.equal(get('payment-enrollment-return').getAttribute('href'),'/member/onboarding/');
+      const snapshot=await snapshotBeforeReplay?.();
       await service("SELECT public.nmi_payment_command('outcome',$1)",[outcome]);
+      return snapshot;
     }
     return {payer,email,id:activation,sign,pay,close};
   }catch(error){close();throw error;}
