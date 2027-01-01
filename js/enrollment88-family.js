@@ -165,7 +165,7 @@
       price: 'Personalized investment · discussed with coach',
       best: 'Clients who want the highest level of private support and an ongoing coaching relationship with Justyn & Elle.',
       premium: true,
-      bullets: ['Private coaching with Justyn & Elle','Monthly 60–90 minute private meeting','2–3 direct weekly check-ins','Custom 12-Driver Longevity Lifestyle plan','Custom plan updated monthly','Live group coaching + Holistic Clarity Course']
+      bullets: ['Full ReVitalized Academy app access','Private coaching with Justyn & Elle','Monthly 60–90 minute private meeting','2–3 direct weekly check-ins','Custom 12-Driver Longevity Lifestyle plan','Custom plan updated monthly','Live group coaching + Holistic Clarity Course']
     }
   ];
 

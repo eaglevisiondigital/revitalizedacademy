@@ -86,6 +86,11 @@ for (const page of ['plans.html', 'enroll.html']) {
     checkPricing(doc, foundations);
     assert.match(foundations.textContent, /Families who want the most budget-friendly way/);
     assert.match(foundations.textContent, /ReVitalized Academy platform access/);
+    for (const program of ['vitality-accelerator', 'total-wellness-6', 'total-wellness-12']) {
+      const offer = card(doc, program);
+      assert.match(offer.textContent, /Full ReVitalized Academy app access/);
+      assert.doesNotMatch(offer.textContent, /\$(?:30|20|10),000/);
+    }
   });
 }
 
