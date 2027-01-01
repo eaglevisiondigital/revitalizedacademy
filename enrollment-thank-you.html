@@ -102,7 +102,7 @@
         if(data?.user&&foundations){
           const {data:state,error}=await client.rpc('my_onboarding_context');
           if(!error&&state?.enrollments?.some(row=>row.program_code==='holistic-foundations'&&
-             row.currency==='CAD'&&row.payment_satisfied===false&&row.payment_status==='pending')){
+             ['CAD','USD'].includes(row.currency)&&row.payment_satisfied===false&&row.payment_status==='pending')){
             location.replace('/member/onboarding/#payment');
             return;
           }
@@ -112,7 +112,7 @@
 
       if (context?.selected_plan_code === 'holistic-foundations') {
         title.textContent='Next: Activate Holistic Foundations';
-        copy.textContent='Sign in with your verified email to review your agreement. When your Canadian enrollment is linked and signed, your secure checkout link appears there. You will review the amount and payment terms before paying.';
+        copy.textContent='Sign in with your verified email to review your agreement. When your enrollment is linked and signed, your secure checkout link appears there. You will review the amount and payment terms before paying.';
         button('plans.html','Review Holistic Foundations','secondary');
         if (!vitalityComplete) button('consult.html','Preview the Vitality Assessment','secondary');
       } else if (vitalityComplete) {

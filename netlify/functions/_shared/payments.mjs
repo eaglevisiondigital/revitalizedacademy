@@ -1,4 +1,4 @@
-import {checkCadIssue, checkCadEnrollment, foundationsMode} from './production-billing.mjs';
+import {checkCadIssue, checkFoundationsEnrollment, foundationsMode} from './production-billing.mjs';
 import {sendBillingEmail} from './billing-mail.mjs';
 import {deliverPaymentReceipt} from './payment-receipts.mjs';
 import {gateway, gatewayName, rejectGatewayOverrides, requireEnrollmentNmi} from './payment-gateway.mjs';
@@ -53,13 +53,16 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
    if(context.country!=='CA')throw new PaymentError('country_route_unavailable',409);
    liveCadInvoiceRoute(env); // Reject a missing or conflicting binding before claiming the installment.
   }
+  // Only the Canadian market uses the dedicated live enrollment route.
+  // Both currencies require the same signed payer and exact current quote.
   const liveEnrollment=mode==='live'&&context.product==='program_plan'&&context.currency==='CAD';
-  if(liveEnrollment){
-   foundationsMode(env);
+  const liveUsdEnrollment=mode==='live'&&context.product==='program_plan'&&context.currency==='USD';
+  if(liveEnrollment||liveUsdEnrollment){
+   foundationsMode(env,context.currency);
    if(!input.actor_id||!context.payer_email||input.actor_email?.toLowerCase()!==context.payer_email.toLowerCase()){
     throw new PaymentError('verified_sign_in_required',403);
    }
-   checkCadEnrollment(await nmiSummary(input),context);
+   checkFoundationsEnrollment(await nmiSummary(input),context,context.currency);
   }
   const quotedOption=context.enrollment_payment_option;
   if((quotedOption==='prepaid'&&paymentOption!=='prepaid')||
@@ -75,7 +78,8 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
 
   const {attempt,description,payer_email,country,region,product:claimedProduct,plan:claimedPlan,enrollment_payment_option:claimedOption}=await nmiCheckout('claim',checkoutInput);
   const claimedCadInvoice=mode==='live'&&claimedProduct==='custom'&&claimedPlan==='one_time'&&attempt.currency==='CAD';
-  if((liveCadInvoice||claimedCadInvoice)&&(claimedProduct!==context.product||claimedPlan!==context.plan||
+  if((liveCadInvoice||claimedCadInvoice||liveUsdEnrollment)&&(claimedProduct!==context.product||claimedPlan!==context.plan||
+    (liveUsdEnrollment&&region!==context.region)||
     country!==context.country||attempt.provider_mode!==mode||attempt.currency!==context.currency||
     attempt.amount_cents!==context.amount_cents||payer_email!==context.payer_email)){
    throw new PaymentError('payment_processing',409);
@@ -131,13 +135,18 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
         !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(body.activation_id)){
       throw new PaymentError('invalid_request');
      }
-     const mode=foundationsMode(env);
+     const mode=paymentMode(env);
+     const currencies=['CAD','USD'].filter(currency=>{
+      try{return foundationsMode(env,currency)===mode;}catch{return false;}
+     });
+     if(!currencies.length)throw new PaymentError('payments_unavailable',503);
      sandboxRecipient(identity.actor_email);
      const token=newToken();
      const row=await rpc('foundations_checkout',{
-      p_actor:identity.actor_id,p_activation:body.activation_id,p_mode:mode,p_token_hash:hash(token)
+      p_actor:identity.actor_id,p_activation:body.activation_id,p_mode:mode,p_currencies:currencies,p_token_hash:hash(token)
      });
-     if(row?.activation_id!==body.activation_id||row.currency!=='CAD'||row.merchant_route!=='CA_NMI'||
+     if(row?.activation_id!==body.activation_id||!currencies.includes(row.currency)||
+        row.merchant_route!==(row.currency==='CAD'?'CA_NMI':'US_NMI')||
         row.provider_mode!==mode)throw new PaymentError('plan_not_available',409);
      checkCadIssue({plan_code:row.plan_code,mode:'monthly',total_cents:row.amount_cents});
      return response({activation_id:row.activation_id,plan_code:row.plan_code,
@@ -177,7 +186,7 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
       route:country==='CA'?'CA_NMI':'US_NMI',
      });
      const provider_mode=requireEnrollmentNmi(env,currency);
-     if(provider_mode==='live'&&currency==='CAD'){foundationsMode(env);checkCadIssue(plan);}
+     if(provider_mode==='live'){foundationsMode(env,currency);checkCadIssue(plan);}
      const token=newToken();
      await rpc('staff_create_enrollment_payment_request',{
       p_contact:body.contact_id,p_token_hash:hash(token),p_nonce:body.nonce,

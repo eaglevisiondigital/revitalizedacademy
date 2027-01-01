@@ -90,11 +90,12 @@ test('a link, a different member, missing consent or drift never reaches a sale'
   }
 });
 
-for(const row of terms)test('verified CAD agreement through first sale and saved method outcome '+row[0],async()=>{
+for(const currency of ['CAD','USD']) for(const row of terms)test('verified '+currency+' agreement through first sale and saved method outcome '+row[0],async()=>{
   const session='Bearer signed-fixture';
   const submitted=[], recorded=[], calls=[];
-  const context={product,plan:'monthly',payer_email:payer,country:'CA',region:'ON',currency:'CAD',amount_cents:row[1]};
-  const app=paymentApp(env(),{fetcher:async(url,opts)=>{
+  const country=currency==='CAD'?'CA':'US';
+  const context={product,plan:'monthly',payer_email:payer,country,region:country==='US'?'NY':'ON',currency,amount_cents:row[1]};
+  const app=paymentApp(env({RVA_NMI_LIVE_USD_PROCESSOR_ID:'fixture-us'}),{fetcher:async(url,opts)=>{
     if(url.endsWith('/auth/v1/user')){
       assert.equal(opts.headers.Authorization,session);
       return Response.json({email:payer,email_confirmed_at:'2026-11-01',id:'fixture-member'});
@@ -105,7 +106,7 @@ for(const row of terms)test('verified CAD agreement through first sale and saved
     }
     const {p_action:action,p_data:data}=JSON.parse(opts.body);
     calls.push(action);
-    if(action==='summary')return Response.json(quote(row));
+    if(action==='summary')return Response.json({...quote(row),currency,market_code:country,merchant_route:country+'_NMI'});
     if(action==='context'||action==='claim'){
       assert.equal(data.actor_id,'fixture-member');
       assert.equal(data.actor_email,payer);
@@ -131,8 +132,8 @@ for(const row of terms)test('verified CAD agreement through first sale and saved
   }
   assert.equal(submitted.length,1);
   assert.equal(submitted[0].amount,(row[1]/100).toFixed(2));
-  assert.equal(submitted[0].currency,'CAD');
-  assert.equal(submitted[0].processor_id,'elavonemv');
+  assert.equal(submitted[0].currency,currency);
+  assert.equal(submitted[0].processor_id,currency==='USD'?'fixture-us':'elavonemv');
   assert.equal(submitted[0].customer_vault,'add_customer');
   assert.equal(submitted[0].billing_method,'initial_recurring');
   assert.equal(recorded.length,1);
