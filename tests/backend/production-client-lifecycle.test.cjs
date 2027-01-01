@@ -286,8 +286,10 @@ test('Pending reassignment updates the linked membership and entitlements withou
       'currency', 'market_code', 'billing_choice', 'billing_cadence', 'commitment_months', 'minimum_contract_amount_cents']) {
       assert.equal(rows[0][field], state[field], field);
     }
-    assert.equal(await value("SELECT count(*)::int FROM membership_entitlements WHERE membership_id=$1 AND status='active'", [membership]),
-      code === 'holistic_foundations_3_month' ? 6 : 0);
+    const active = await q(`SELECT entitlement_key FROM membership_entitlements
+      WHERE membership_id=$1 AND status='active' ORDER BY entitlement_key`, [membership]);
+    assert.deepEqual(active.rows.map(row => row.entitlement_key),
+      ['biometrics', 'fitness_plans', 'habit_builder', 'nutrition_plans', 'platform_access', 'tracking'], code);
   }
   assert.equal(await value('SELECT count(*)::int FROM journey_enrollment_activations WHERE contact_id=$1', [contact]), 1);
 });
