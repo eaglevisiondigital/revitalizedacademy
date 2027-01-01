@@ -235,7 +235,7 @@
     const payment=saved?.catalog_only?'Not configured':state.payment_satisfied===true?(state.payment_status==='waived'?'Waived':'Confirmed'):state.enrollment_created?'Awaiting payment':'Not prepared';
     const values={Recipient:state.email||'Email required',Account:state.account_claimed?'Verified account linked':'Setup not complete',Enrollment:state.enrollment_created?'Saved':'Not started',Program:state.program_name||'Not selected',Plan:planName,Market:state.market_code?`${state.market_code} / ${state.currency}`:options.market_code||'Set client country',Billing:billing,Agreement:agreementState,Invitation:state.invitation?(state.invitation.provider_accepted?'Provider accepted (receipt not verified)':state.invitation.status):'Not sent',Payment:payment,Membership:state.membership_status||'Not prepared',Access:state.member_access||'Not prepared'};
     const external=state.external_payment;
-    if(external){
+    if(external&&!state.staff_finance_review){
       const format=cents=>money(cents,external.currency);
       values.Billing=external.threshold_met?'Phase 2 · Remaining balance':'Phase 1 · Deposit';
       if(external.paid_cents===external.total_cents)values.Billing='Paid in full externally';
@@ -247,7 +247,7 @@
     }
     if(state.terms_locked)values.Terms='Locked';
     const list=el('lifecycle-state');list.replaceChildren();for(const [key,value]of Object.entries(values)){const d=node('div');d.append(node('dt',key),node('dd',value));list.append(d);}
-    if(external?.installment_count||external?.deposit_installment_count){
+    if(!state.staff_finance_review&&(external?.installment_count||external?.deposit_installment_count)){
       const row=node('div'),value=node('dd'),details=node('details'),schedule=node('ol');
       row.className='lifecycle-wide';
       renderSchedule(schedule,external);
@@ -257,7 +257,7 @@
       list.append(row);
     }
     const receiptForm=el('lifecycle-receipt-form');
-    receiptForm.hidden=!external||external.paid_cents>=external.total_cents;
+    receiptForm.hidden=state.staff_finance_review===true||!external||external.paid_cents>=external.total_cents;
     if(!receiptForm.hidden){
       el('lifecycle-receipt-amount').max=((external.total_cents-external.paid_cents)/100).toFixed(2);
       status('lifecycle-receipt-note',depositProgress(external)+' Record only new payments received in '+external.currency+'.');
@@ -597,7 +597,7 @@
     event.preventDefault();
     const field=el('lifecycle-receipt-amount'),button=el('lifecycle-save-receipt');
     const external=state?.external_payment;
-    if(!contact||!external||event.target.hidden||button.disabled||!allowed('finance.manage')||!event.target.reportValidity())return;
+    if(!contact||!external||state.staff_finance_review||event.target.hidden||button.disabled||!allowed('finance.manage')||!event.target.reportValidity())return;
     const amount=cents('receipt-amount');
     if(!amount||amount>external.total_cents-external.paid_cents){
       status('lifecycle-status','Enter a positive amount up to the outstanding balance.');

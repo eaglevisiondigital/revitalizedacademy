@@ -186,7 +186,17 @@ function overlayAsset(file, source, before) {
   if (!before || sha(locked) !== release.preserve[file] || sha(locked, 'sha1') !== before.hash) {
     throw Error('Review changed locked module: ' + file);
   }
-  const text = reconcile.get(file)(bytes.toString('utf8'), locked.toString('utf8'));
+  let text = reconcile.get(file)(bytes.toString('utf8'), locked.toString('utf8'));
+  if (file === 'portal/portal-client-lifecycle.js') {
+    // Keep the locked schedule rendering, but never offer the legacy receipt
+    // form once the finance journal owns the remaining balance.
+    const current = '    const external=state.staff_finance_review?null:state.external_payment;';
+    const legacy = '    const external=state.external_payment;';
+    if (!text.includes(current)) {
+      if (text.split(legacy).length !== 2) throw Error('Review the locked enrollment receipt controls');
+      text = text.replace(legacy, current);
+    }
+  }
   if (file.endsWith('.js')) new Script(text, { filename: file });
   return Buffer.from(text);
 }

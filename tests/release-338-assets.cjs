@@ -480,6 +480,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       window.close();
     }
   });
+  assert.ok(output('portal/portal-client-lifecycle.js').includes('const external=state.staff_finance_review?null:state.external_payment;'));
   assert.match(output('portal/index.html'), /id="client-starting-score"/);
   for (const module of ['portal-billing', 'portal-overrides', 'portal-client-billing', 'portal-payment-requests']) {
     const version = module === 'portal-overrides' ? 'nmi-20261214'
