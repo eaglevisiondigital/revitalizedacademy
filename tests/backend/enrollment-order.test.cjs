@@ -83,7 +83,16 @@ async function action(f,action,payload,nonce=randomUUID()){
     [f.contact_id,f.activation_id,action,'TEST '+action,payload,nonce]);
   return result.enrollments.find(row=>row.activation_id===f.activation_id);
 }
-const access=(f,expected)=>db.query('SELECT pg_temp.finance_access($1,$2)',[f,expected]);
+async function access(f,expected) {
+  await db.query('SELECT pg_temp.finance_access($1,$2)',[f,expected]);
+  const app=await asUser(f.member_id,'SELECT (SELECT to_jsonb(m) FROM public.my_app_access m)');
+  if(!expected){assert.equal(app,null);return;}
+  assert.ok(app);
+  assert.equal(app.nutrition_enabled,true,app.program_code+' missing nutrition');
+  assert.equal(app.fitness_enabled,true,app.program_code+' missing workouts');
+  assert.equal(app.biometrics_enabled,true,app.program_code+' missing biometrics');
+  assert.ok(app.entitlement_count>=6);
+}
 async function sign(f) {
   const hash=await first('SELECT rendered_content_hash FROM public.client_agreements WHERE id=$1',[f.agreement_id]);
   const accepted=await asUser(f.member_id,`SELECT public.sign_client_agreement_atomic($1,
@@ -197,4 +206,24 @@ test('Access before any contract is prepared reconciles with later paper evidenc
   await access(f,true);
   await action(f,'credit',{amount_cents:-1000000});
   await access(f,false);
+}));
+
+test('Coaching app defaults preserve authored limits, extra coaching benefits and explicit exclusions',()=>scenario(async()=>{
+  await db.query(`UPDATE public.program_entitlement_templates SET active=false
+    WHERE program_code='total-wellness-12' AND entitlement_key='habit_builder';
+    UPDATE public.program_entitlement_templates SET label='TEST custom nutrition',limit_value=3
+    WHERE program_code='total-wellness-12' AND entitlement_key='nutrition_plans';
+    INSERT INTO public.program_entitlement_templates(program_code,entitlement_key,label)
+      VALUES ('total-wellness-12','private_coaching','TEST personal coaching');
+    SELECT private.seed_coaching_app_benefits('total-wellness-12');`);
+  const f=await fixture(intensive,'US',false);
+  await action(f,'credit',{amount_cents:1000000});
+  await access(f,true);
+  const benefits=await asUser(f.member_id,`SELECT jsonb_object_agg(entitlement_key,
+    jsonb_build_object('label',label,'limit',limit_value))
+    FROM public.membership_entitlements WHERE status='active'`);
+  assert.deepEqual(benefits.nutrition_plans,{label:'TEST custom nutrition',limit:3});
+  assert.equal(benefits.private_coaching.label,'TEST personal coaching');
+  assert.equal(benefits.habit_builder,undefined);
+  assert.equal(await first(`SELECT has_function_privilege('authenticated','private.seed_coaching_app_benefits(text)','EXECUTE')`),false);
 }));
