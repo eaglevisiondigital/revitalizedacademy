@@ -197,7 +197,10 @@ for (const [screen, width, height] of [['mobile', 390, 844], ['desktop', 1366, 9
     assert.equal(page.url(), origin + '/member/detox/');
     assert.equal(await page.evaluate(() => window.calls.some(([name]) =>
       /intake|profile|health_questions|^save_|^record_|^submit_/.test(name))), false);
-    await page.goto(origin + '/member/progress/');
+    const detoxDock = page.locator('#nutrition-dock');
+    assert.equal(await detoxDock.getByRole('link', {name:'Progress', exact:true}).count(), 0);
+    await detoxDock.getByRole('link', {name:'Biometrics', exact:true}).click();
+    assert.equal(page.url(), origin + '/member/progress/');
     await page.locator('.rva-bio-score').waitFor();
 
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
