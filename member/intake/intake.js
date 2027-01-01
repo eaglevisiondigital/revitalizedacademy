@@ -62,9 +62,10 @@
   }
   const missing = (record,q) => !record.carried[q.id] && !record.answers[q.id];
   const measurements = new Set(['height','weight']);
-  let epoch = 0, user, client;
+  let epoch = 0, user, client, visitor = false;
   function clear() {
     epoch++;
+    visitor = false;
     root.replaceChildren();
     status.textContent = 'Return to your account to sign in again.';
   }
@@ -220,7 +221,14 @@
     box.append(details);
     return details;
   }
-  function editor(box,record,editing=false,completeProfile=false) {
+  function startVisitor() {
+    visitor = true;
+    account.textContent = 'Member sign-in';
+    document.querySelector('h1').textContent = 'New client intake';
+    status.textContent = 'You can complete this form without an account. Keep this tab open until you submit.';
+    editor(root,{answers:{},carried:{},mk4_edition:2},false,false,true);
+  }
+  function editor(box,record,editing=false,completeProfile=false,guest=false) {
     if(guided) basicSummary(box,record);
     const matches = guided ? window.RVAHealthGuide.matches(record) : {};
     const form = node('form'), answers = {...record.answers, ...matches};
@@ -238,6 +246,25 @@
     form.autocomplete = 'off';
     form.onsubmit = event=>event.preventDefault();
     const pages = [];
+    const submissionId = guest ? crypto.randomUUID() : null;
+    const contact = {};
+    function contactField(label,key,type,max) {
+      const row = node('label',label), field = node('input');
+      field.type = type;
+      field.name = key;
+      field.required = true;
+      field.maxLength = max;
+      field.value = contact[key] || '';
+      field.oninput = () => {
+        const value = field.value.trim();
+        const valid = type === 'email' ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+          : value.length >= 2 && !/[\x00-\x1f\x7f]/.test(value);
+        field.setCustomValidity(valid ? '' : type==='email' ? 'Enter a valid email address.' : 'Enter your full name.');
+        contact[key] = valid ? value : '';
+      };
+      row.append(field);
+      form.append(row);
+    }
     for (const {title,questions} of sectionsFor(record)) {
       const visible = questions.filter(q=>!record.carried[q.id] && (editing || !answers[q.id]));
       for(let i=0;i<visible.length;i+=6) pages.push({title,items:visible.slice(i,i+6)});
@@ -271,11 +298,16 @@
       bar.value = index+1;
       bar.setAttribute('aria-label','Profile pages');
       form.replaceChildren(node('small','Page '+(index+1)+' of '+pages.length),bar,heading,jump);
-      if (!completeProfile) heading.after(skipProfile());
+      if (!completeProfile && !guest) heading.after(skipProfile());
+      if (guest && index===0) {
+        form.append(node('p','This form includes measurements, health history and coaching goals. Your answers stay in this tab until you submit. Closing or reloading it clears your progress.'));
+        contactField('Full name','full_name','text',120);
+        contactField('Email address','email','email',254);
+      }
       if (items[0].id.startsWith('rating')) {
         for (const line of instructions.split('\n')) form.append(node('p',line));
       }
-      form.append(node('p','Save before leaving. Enter N/A where a written question does not apply.'));
+      form.append(node('p',(guest?'':'Save before leaving. ')+'Enter N/A where a written question does not apply.'));
       for (const {id,label} of items) {
         const row = node('label',label);
         const rating = id.startsWith('rating');
@@ -295,11 +327,27 @@
         row.append(input);
         form.append(row);
       }
+      const last = index===pages.length-1;
+      const consent = guest && last ? node('input') : null;
+      if (consent) {
+        const label = node('label');
+        consent.type='checkbox';
+        consent.name='consent';
+        consent.required=true;
+        label.append(consent,'I agree to share my answers, including health information, with ReVitalized Academy for intake review and follow-up.');
+        form.append(node('p','Your submission will be held for review. It will not change an existing member profile.'),label);
+      }
       const nav = node('nav'), message = node('p');
       message.setAttribute('role','status');
       async function save(next,update=false) {
         if(next && !form.reportValidity()) return;
         const finish = update || (next && index===pages.length-1);
+        if (guest && !finish) return render(index+1);
+        if (guest && (!contact.full_name || !contact.email)) {
+          render(0);
+          form.reportValidity();
+          return;
+        }
         if(finish) {
           const missing = pages.findIndex(page=>page.items.some(q=>!answers[q.id]));
           if(missing>=0) {
@@ -312,12 +360,32 @@
         controls.forEach(c=>c.disabled=true);
         message.textContent = 'Saving…';
         try {
+          if (guest) {
+            if (!visitor || !form.isConnected || !consent?.checked) return;
+            const {data,error}=await client.rpc('submit_guest_intake',{
+              p_submission_id:submissionId, p_name:contact.full_name, p_email:contact.email,
+              p_answers:answers, p_consent:true
+            });
+            if (!form.isConnected) return;
+            if (error || data!==true) throw Error('Submission unconfirmed');
+            visitor=false;
+            const receipt=node('article');
+            receipt.tabIndex=-1;
+            receipt.append(node('h2','Intake received'),node('p','Thank you. Your answers have been sent to ReVitalized Academy for review. You can close this tab.'));
+            status.textContent='Submission complete.';
+            root.replaceChildren(receipt);
+            receipt.focus();
+            return;
+          }
           const updated = await rpc(finish?'finish':'save',null,profilePayload());
           if (!form.isConnected) return;
           Object.assign(record, updated);
           if(finish) await show(root,null);
           else if(next) render(index+1);
           else message.textContent = 'Progress saved.';
+        } catch (error) {
+          if (!guest) throw error;
+          message.textContent = 'We could not confirm your submission. Keep this tab open and try again.';
         } finally {
           controls.forEach(c=>c.disabled=false);
           if(message.textContent==='Saving…') message.textContent='';
@@ -325,7 +393,8 @@
       }
       if (!guided && record.completed && index<pages.length-1) nav.append(button('Save updates',()=>save(true,true)));
       if(index) nav.append(button('Back',()=>render(index-1)));
-      nav.append(button('Save progress',()=>save(false)),button(index===pages.length-1?'Finish profile':'Save and continue',()=>save(true)));
+      if (!guest) nav.append(button('Save progress',()=>save(false)));
+      nav.append(button(guest ? (last?'Submit intake':'Continue') : (last?'Finish profile':'Save and continue'),()=>save(true)));
       form.append(nav,message);
       if (location.hash!=='#coaching-plan') {
         heading.focus({preventScroll:true});
@@ -424,12 +493,16 @@
     const env = window.RVA_ENV;
     client = window.supabase.createClient(env.supabaseUrl,env.supabaseKey);
     client.auth.onAuthStateChange((event,session)=>{
-      if(event==='SIGNED_OUT'||(user && user!==session?.user?.id)) clear();
+      if(event==='SIGNED_OUT'||(user && user!==session?.user?.id)||(visitor && session?.user)) clear();
     });
     const run = epoch;
     const result = await client.auth.getUser();
     if(run!==epoch) return;
-    if(!result.data?.user) return clear();
+    if(!result.data?.user) {
+      if (coach || guided) return clear();
+      if (result.error && result.error.name!=='AuthSessionMissingError') throw result.error;
+      return startVisitor();
+    }
     user = result.data.user.id;
     if(!coach) return show(root,null);
     const clients = await rpc('clients');
