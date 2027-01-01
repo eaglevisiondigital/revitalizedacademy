@@ -155,6 +155,10 @@
        ['suspended','inactive'].includes(row.access_status)||
        ![9900,26700,47400,82800].includes(row.amount_cents))return false;
     const user=identity,version=epoch,serial=loadRun;
+    if(el('agreements').querySelector('form')){
+      card.append(node('p','Sign your agreement to continue to payment.'));
+      return true;
+    }
     const message=node('p','Checking your signed agreement and payment options…');
     message.setAttribute('role','status');
     card.append(message);
@@ -183,6 +187,109 @@
       if(current())message.textContent='Checkout is unavailable. Check your agreement and refresh your status. If you already have a payment link, use that link.';
     });
     return true;
+  }
+  // The locked member page handles private invitations separately. Only an
+  // explicit, token-free Foundations entry opens normal email signup.
+  if(location.pathname==='/member/onboarding/'&&location.hash==='#payment'&&!enrollment&&!invitation){
+    const create=node('button','Create My Foundations Account');
+    create.type='button';
+    create.id='foundations-create';
+    el('create-account').hidden=true;
+    el('sign-in').after(create);
+    create.addEventListener('click',()=>{
+      if(!el('login-form').reportValidity())return;
+      const email=el('email').value.trim().toLowerCase(),password=el('password').value,run=epoch;
+      if(password.length<10){status('Choose a password with at least 10 characters.',true);return;}
+      action(create,async()=>{
+        status('Requesting confirmation…');
+        const settings=window.RVA_ENV;
+        const origin=settings.environment==='staging'&&settings.fallbackOrigins?.includes(location.origin)
+          ? location.origin:settings.appOrigin;
+        try{
+          if(!origin)throw Error();
+          const {data,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:origin+'/member/onboarding/'}});
+          if(run!==epoch)return;
+          el('password').value='';
+          if(error)throw error;
+          if(data.session){await load();return;}
+          el('signup-email').textContent=email;
+          panel('signup-confirmation');
+          status('Check your email to confirm your account.');
+          el('signup-confirmation').focus();
+        }catch{
+          if(run===epoch)status('Unable to request signup. Try signing in, reset your password, or contact the Academy.',true);
+        }
+      });
+    });
+  }
+
+  function offerFoundations(context,user){
+    if(location.pathname!=='/member/onboarding/'||context.access_state!=='signer_only'||
+      context.full_access!==false||!Array.isArray(context.enrollments)||context.enrollments.length||
+      !Array.isArray(context.agreements)||context.agreements.length)return;
+    const card=node('article'),form=node('form'),feedback=node('p');
+    const field=(text,id,tag='input')=>{
+      const label=node('label',text),control=node(tag);
+      control.id='foundations-'+id;control.required=true;
+      label.append(control);form.append(label);
+      return control;
+    };
+    const option=(select,value,text)=>{
+      const row=node('option',text);row.value=value;select.append(row);
+    };
+    const name=field('Your full legal name','name');
+    name.minLength=2;name.maxLength=150;name.autocomplete='name';
+    const country=field('Billing country and currency','country','select');
+    option(country,'','Choose a country');
+    option(country,'CA','Canada · CAD');
+    option(country,'US','United States · USD');
+    const region=field('State or province (two-letter code)','region');
+    region.maxLength=2;region.pattern='[A-Za-z]{2}';region.placeholder='ON or NY';
+    const tier=field('Holistic Foundations billing schedule','plan','select');
+    option(tier,'','Choose your plan');
+    option(tier,'holistic_foundations_monthly_99','$99 monthly · 3-month minimum');
+    option(tier,'holistic_foundations_3_month','$267 every 3 months');
+    option(tier,'holistic_foundations_6_month','$474 every 6 months');
+    option(tier,'holistic_foundations_annual','$828 every 12 months');
+    // This tab can suggest a schedule. The server resolves the accepted
+    // price, legal terms, identity and enrollment from authenticated records.
+    try{
+      const lead=JSON.parse(sessionStorage.getItem('ra_enrollment_context_v2'));
+      if(lead?.selected_plan_code==='holistic-foundations'&&lead.enrollment_for==='self'&&
+        Number(lead.age)>=18&&user.email&&lead.email?.trim().toLowerCase()===user.email.toLowerCase()&&
+        [...tier.options].some(o=>o.value===lead.holistic_billing_tier))tier.value=lead.holistic_billing_tier;
+    }catch{}
+    const adult=field('I am an adult enrolling for myself.','adult');
+    adult.type='checkbox';adult.parentElement.className='acceptance';
+    const submit=node('button','Review my agreement');submit.type='submit';
+    feedback.setAttribute('role','alert');
+    form.id='foundations-signup';
+    form.append(node('p','Prices are the same in CAD and USD. Check your selection before continuing. You will review and sign the agreement before payment.'),submit,feedback);
+    card.append(node('h2','Start Holistic Foundations'),form);
+    el('enrollments').replaceChildren();
+    el('agreements').replaceChildren(card,node('p','If you already received an invitation, open the private link in your email to review that agreement.'));
+    form.addEventListener('submit',event=>{
+      event.preventDefault();
+      if(!form.isConnected||!form.reportValidity())return;
+      if(country.value==='CA'&&region.value.toUpperCase()==='QC'){
+        feedback.textContent='Please contact the Academy to review enrollment in Québec.';return;
+      }
+      const run=epoch,current=()=>form.isConnected&&run===epoch&&identity===user.id;
+      const request={p_plan_code:tier.value,p_country:country.value,p_region:region.value.toUpperCase(),
+        p_client_name:name.value.trim(),p_adult:adult.checked};
+      action(submit,async()=>{
+        feedback.textContent='Checking your enrollment…';
+        try{
+          const {data,error}=await client.auth.getSession();
+          if(!current())return;
+          if(error||data?.session?.user?.id!==user.id)throw Error();
+          await rpc('start_my_foundations',request);
+          if(current())await load();
+        }catch{
+          if(current())feedback.textContent='Unable to start this enrollment. Check your details or refresh your status. If the offer is unavailable, contact the Academy.';
+        }
+      });
+    });
   }
   function renderEnrollment(enrollment, fullAccess, packages){
     const card=node('article');
@@ -257,6 +364,7 @@
       else el('agreements').append(node('p','Unable to check agreements. Choose Refresh Status to try again.'));
       if(!context.enrollments?.length&&!context.agreements?.length){el('enrollments').append(node('h2','Open your enrollment invitation'),node('p','Reopen the original private invitation after verifying your email. If you need a new invitation, contact ReVitalized Academy.'));}
       for(const enrollment of context.enrollments||[])el('enrollments').append(renderEnrollment(enrollment,context.full_access,packages));
+      offerFoundations(context,user);
       if(context.full_access===true){
         const profile=node('article'),link=node('a','Complete your profile');
         link.href='/member/intake/';

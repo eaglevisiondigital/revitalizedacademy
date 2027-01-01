@@ -92,14 +92,16 @@
       };
 
       const foundations=context?.selected_plan_code==='holistic-foundations';
-      if(foundations)button('/member/onboarding/#payment','Continue to agreement and payment');
+      const ownAccount=foundations&&(!context.enrollment_for||context.enrollment_for==='self')&&
+        (!context.age||Number(context.age)>=18);
+      if(ownAccount)button('/member/onboarding/#payment','Continue to agreement and payment');
       else button('/member/onboarding/','Review issued agreements','secondary');
       window.addEventListener('DOMContentLoaded',async()=>{
         const env=window.RVA_ENV;
         if(!env||!window.supabase||(!foundations&&!window.RVAPendingAgreement))return;
         const client=window.supabase.createClient(env.supabaseUrl,env.supabaseKey);
         const {data}=await client.auth.getUser();
-        if(data?.user&&foundations){
+        if(data?.user&&ownAccount){
           const {data:state,error}=await client.rpc('my_onboarding_context');
           if(!error&&state?.enrollments?.some(row=>row.program_code==='holistic-foundations'&&
              row.currency==='CAD'&&row.payment_satisfied===false&&row.payment_status==='pending')){
@@ -110,10 +112,15 @@
         if(data?.user&&window.RVAPendingAgreement)await window.RVAPendingAgreement(client,()=>true).catch(()=>false);
       });
 
-      if (context?.selected_plan_code === 'holistic-foundations') {
+      if (foundations&&!ownAccount) {
+        title.textContent='Next step for a family enrollment';
+        copy.textContent='Each adult signs with their own verified email address. Contact the Academy for help with a family enrollment.';
+        button('mailto:contact@revitalizedacademy.com','Contact the Academy');
+      } else if (ownAccount) {
         title.textContent='Next: Activate Holistic Foundations';
         copy.textContent='Sign in with your verified email to review your agreement. When your Canadian enrollment is linked and signed, your secure checkout link appears there. You will review the amount and payment terms before paying.';
         button('plans.html','Review Holistic Foundations','secondary');
+        copy.prepend('New here? Create your account with your enrollment email and confirm your billing country and schedule. ');
         if (!vitalityComplete) button('consult.html','Preview the Vitality Assessment','secondary');
       } else if (vitalityComplete) {
         title.textContent='Your Vitality Assessment is already complete.';

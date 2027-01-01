@@ -214,6 +214,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       .replace(/<h1 id="hero54-title">.*?<\/h1>/, '<h1 id="hero54-title">Chronic Health<br>Struggles Don’t<br>Have to Define Your<br><span>Family’s Future</span></h1>')
       .replace('js/app.js?v=20261218-1', 'js/app.js?v=matrix-popups-20260909'),
     'member/onboarding/onboarding.js': '// Locked account and agreement logic\n' + lockedRender(read('member/onboarding/onboarding.js'))
+      .replace('      offerFoundations(context,user);\n', '')
       .replace(/  function enrollmentPrice\([\s\S]*?(?=  function renderEnrollment\()/,
         '  // The legacy context calls every tier monthly\n' + lockedAction),
     'portal/portal-client-foundation.js': read('portal/portal-client-foundation.js')
