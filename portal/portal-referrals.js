@@ -37,7 +37,7 @@
     el("referral-admin-metrics").replaceChildren(
       stat("Total Referrals",metrics.total_referrals||0),
       stat("Converted",metrics.converted_referrals||0),
-      stat("Active Ambassadors",metrics.active_ambassadors||0),
+      stat("Active Advocates",metrics.active_ambassadors||0),
       stat("Pending Rewards",metrics.pending_rewards||0),
       stat("Issued Rewards",metrics.issued_rewards||0)
     );
@@ -206,6 +206,240 @@
 
     await load();
   }
+
+
+  function installAdvocateAssignment(){
+    const panel=el("advocate-assignment");
+    if(!panel||!portal.createAuthenticatedTaskGuard)return;
+    const list=el("advocate-assignment-list");
+    const status=el("advocate-assignment-status");
+    const refresh=el("advocate-assignment-refresh");
+    const back=el("advocate-assignment-back");
+    const more=el("advocate-assignment-more");
+    const dialog=el("advocate-assignment-dialog");
+    const question=el("advocate-assignment-question");
+    const tasks=portal.createAuthenticatedTaskGuard();
+    const date=new Intl.DateTimeFormat("en-US",{
+      month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"
+    });
+    let pages=[null],next=null,selection=null,busy=false;
+    let workspace=document.body.dataset.raWorkspace;
+    let waitingForPermissions=false;
+
+    function allowed(){
+      return !waitingForPermissions&&workspace==="people"&&portal.captureStaffSession()&&
+        ["owner","admin"].includes(portal.currentStaffRole?.())&&
+        ["referrals.manage","crm.view","crm.manage"].every(key=>portal.hasPermission?.(key));
+    }
+
+    function node(tag,text,className){
+      const item=document.createElement(tag);
+      if(text)item.textContent=text;
+      if(className)item.className=className;
+      return item;
+    }
+
+    function when(value){
+      const instant=new Date(value);
+      return value&&Number.isFinite(instant.getTime())?date.format(instant):"";
+    }
+
+    function details(row){
+      const box=node("div",null,"advocate-assignment-evidence");
+      const source=[row.referral_source,row.sales_rep_name,row.referral_source_other].filter(Boolean).join(" · ");
+      if(row.first_source)box.append(node("span","How added · "+portal.titleCase(row.first_source)));
+      box.append(node("span","Source on file · "+(source||"Not recorded")));
+      if(!row.evidence.length)box.append(node("strong","Referral · Not recorded"));
+      for(const entry of row.evidence){
+        const label=entry.kind==="touch"?"Link visit":"Referral";
+        const surface=entry.surface==="vitality-roadmap"?"Vitality Roadmap":
+          entry.surface==="health-hope-live"?"Health & Hope Live":entry.surface;
+        box.append(node("strong",label+" · "+(entry.advocate_name||"Advocate not recorded")));
+        const info=[surface,when(entry.occurred_at)].filter(Boolean).join(" · ");
+        if(info)box.append(node("span",info));
+        if(entry.touch_id)box.append(node("span","Touch ID "+entry.touch_id));
+        if(entry.kind==="referral"&&entry.referral_status){
+          box.append(node("span","Referral status · "+portal.titleCase(entry.referral_status)));
+        }
+        if(entry.referral_code)box.append(node("span","Recorded referral code "+entry.referral_code));
+      }
+      return box;
+    }
+
+    function dismiss(){
+      selection=null;
+      if(dialog.open)dialog.close();
+      question.textContent="";
+    }
+
+    function setBusy(value){
+      busy=value;
+      list.inert=value;
+      list.setAttribute("aria-busy",String(value));
+      refresh.disabled=more.disabled=back.disabled=value;
+    }
+
+    function reset(){
+      tasks.cancel();
+      dismiss();
+      setBusy(false);
+      panel.hidden=true;
+      list.replaceChildren();
+      status.textContent="";
+      pages=[null];
+      next=null;
+      back.hidden=more.hidden=true;
+    }
+
+    function renderLead(row,advocates,task){
+      const item=node("li");
+      item.dataset.contactId=row.contact_id;
+      const name=[row.first_name,row.last_name].filter(Boolean).join(" ")||row.email||"Unnamed lead";
+      const person=node("div",null,"advocate-assignment-person");
+      person.append(node("strong",name));
+      if(row.email&&row.email!==name)person.append(node("span",row.email));
+      const context=[row.lifecycle_stage&&portal.titleCase(row.lifecycle_stage),when(row.created_at)].filter(Boolean);
+      person.append(node("span",context.join(" · ")));
+      item.append(person,details(row));
+
+      if(row.blocked_reason||!advocates.length){
+        item.append(node("p",row.blocked_reason||"No active advocates are available."));
+        return item;
+      }
+      const controls=node("div",null,"advocate-assignment-choice");
+      const select=node("select");
+      select.dataset.advocateSelect="";
+      select.setAttribute("aria-label","Choose an advocate for "+name);
+      select.add(new Option("Choose an advocate",""));
+      for(const advocate of advocates){
+        const label=[advocate.display_name,advocate.referral_code].filter(Boolean).join(" · ");
+        select.add(new Option(label||advocate.user_id,advocate.user_id));
+      }
+      const review=node("button","Assign advocate","secondary-button compact");
+      review.type="button";
+      review.dataset.advocateReview="";
+      review.disabled=true;
+      select.addEventListener("change",()=>{review.disabled=!select.value;});
+      review.addEventListener("click",()=>{
+        if(busy||selection||!list.contains(item)||!allowed())return;
+        if(!tasks.current(task))return reset();
+        const advocate=advocates.find(a=>a.user_id===select.value);
+        if(!advocate)return;
+        const lead=row.email&&row.email!==name?name+" ("+row.email+")":name;
+        question.textContent="Assign "+lead+" to "+select.selectedOptions[0].text+"?";
+        selection={row,advocate,lead,item,task};
+        dialog.showModal();
+      });
+      controls.append(select,review);
+      item.append(controls);
+      return item;
+    }
+
+    async function load(message=""){
+      if(!allowed())return reset();
+      const task=tasks.begin();
+      if(!task)return reset();
+      dismiss();
+      panel.hidden=false;
+      setBusy(true);
+      status.textContent=message||"Loading leads…";
+      list.replaceChildren();
+      back.hidden=more.hidden=true;
+      const cursor=pages.at(-1);
+      try{
+        const {data,error}=await client.rpc("staff_list_unassigned_affiliate_leads",{p_after:cursor,p_limit:25});
+        if(!tasks.current(task)||!allowed())return;
+        if(error)throw error;
+        if(!data.items.length&&pages.length>1){
+          pages.pop();
+          return load(message);
+        }
+        list.replaceChildren(...data.items.map(row=>renderLead(row,data.advocates,task)));
+        next=data.next_cursor;
+        more.hidden=!next;
+        back.hidden=pages.length<=1;
+        status.textContent=message;
+        if(!data.items.length)list.append(node("li","No leads are waiting for an advocate."));
+      }catch(error){
+        if(!tasks.current(task)||!allowed())return;
+        const reason=error?.code==="42501"?"You do not have permission to assign advocates.":
+          "Could not load leads. Refresh the list to try again.";
+        status.textContent=[message,reason].filter(Boolean).join(" ");
+      }finally{
+        if(tasks.current(task))setBusy(false);
+      }
+    }
+
+    async function confirm(){
+      if(!allowed())return reset();
+      if(busy||!selection||!dialog.open||!list.contains(selection.item))return;
+      if(!tasks.current(selection.task))return reset();
+      const task=tasks.begin();
+      if(!task)return reset();
+      const {row,advocate,lead}=selection;
+      dismiss();
+      setBusy(true);
+      status.textContent="Saving assignment…";
+      status.focus();
+      try{
+        const {data,error}=await client.rpc("staff_assign_existing_affiliate_contact",{
+          p_contact_id:row.contact_id,p_affiliate_user_id:advocate.user_id
+        });
+        if(!tasks.current(task)||!allowed())return;
+        if(error)throw error;
+        if(data.contact_id!==row.contact_id||data.affiliate_user_id!==advocate.user_id||
+          !data.assigned_by||!when(data.assigned_at))throw Error("Incomplete assignment receipt");
+        const actor=data.assigned_by_name||data.assigned_by;
+        const name=data.advocate_name||advocate.display_name||advocate.user_id;
+        await load(actor+" assigned "+lead+" to "+name+" on "+when(data.assigned_at)+".");
+      }catch(error){
+        if(!tasks.current(task)||!allowed())return;
+        const messages={
+          "42501":"You do not have permission to assign advocates.",
+          "P0002":"This lead is no longer available.",
+          "40001":"This assignment has changed or needs review.",
+          "22023":"This advocate is no longer eligible."
+        };
+        list.replaceChildren();
+        back.hidden=more.hidden=true;
+        const message=messages[error?.code];
+        if(message&&error.code!=="42501")return load(message);
+        status.textContent=message||"Could not confirm the assignment. Refresh the list before trying again.";
+      }finally{
+        if(tasks.current(task))setBusy(false);
+      }
+    }
+
+    function sync(){
+      if(!allowed())reset();
+      else if(panel.hidden)void load();
+    }
+    dialog.querySelector("[data-advocate-cancel]").addEventListener("click",dismiss);
+    dialog.addEventListener("cancel",dismiss);
+    dialog.querySelector("[data-advocate-confirm]").addEventListener("click",confirm);
+    refresh.addEventListener("click",()=>{if(!busy){pages=[null];void load();}});
+    more.addEventListener("click",()=>{
+      if(!busy&&next){pages.push(next);void load();status.focus();}
+    });
+    back.addEventListener("click",()=>{
+      if(!busy&&pages.length>1){pages.pop();void load();status.focus();}
+    });
+    for(const event of ["ra:staff-access-reset","ra:staff-access-refreshing","ra:staff-access-unavailable"]){
+      document.addEventListener(event,reset);
+    }
+    // Token renewal dispatches permissions-refresh immediately after access-refreshed.
+    // Wait for fresh permissions before rendering and avoid issuing two reads.
+    document.addEventListener("ra:staff-access-refreshed",()=>queueMicrotask(sync));
+    document.addEventListener("ra:permissions-refresh",()=>{waitingForPermissions=true;reset();});
+    document.addEventListener("ra:permissions-loaded",()=>{waitingForPermissions=false;sync();});
+    document.addEventListener("ra:workspace-changed",event=>{
+      workspace=event.detail?.workspace;
+      sync();
+    });
+    sync();
+  }
+
+  installAdvocateAssignment();
 
   el("referral-admin-new-program").addEventListener("click",openProgram);
   el("referral-program-form").addEventListener("submit",publishProgram);

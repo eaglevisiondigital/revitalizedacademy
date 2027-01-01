@@ -233,6 +233,7 @@
     "member/program-library/index.html",
     "member/program-library/route.js"
   ],
+  "advocate_assignment": ["portal/portal-referrals.js", "portal/portal-referrals.css"],
   "coaching_checkout": ["pay/coaching/index.html", "pay/coaching/membership.js"],
   "enrollment_invoice": ["portal/portal-invoices.js"],
   "nmi_only": [

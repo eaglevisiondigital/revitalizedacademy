@@ -38,7 +38,13 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
     assert.ok(require('../config/public-files.json').includes(file), file);
     assert.ok(fs.lstatSync(path.join(root, file)).isFile(), file);
   }
-  const paths = all.slice(0, -1).filter(file => !release.fitness_journal.includes(file) && !nutrition.includes(file) && !release.local_day.includes(file));
+  assert.deepEqual(release.advocate_assignment, ['portal/portal-referrals.js', 'portal/portal-referrals.css']);
+  for (const file of release.advocate_assignment) {
+    assert.ok(all.includes(file));
+    assert.ok(require('../config/public-files.json').includes(file));
+  }
+  const separate = new Set([...release.fitness_journal, ...nutrition, ...release.local_day, ...release.advocate_assignment]);
+  const paths = all.slice(0, -1).filter(file => !separate.has(file));
   const head = '8359afb6a3518ff0c65d0e41e9eb84603cdeb4c4';
   const main = 'dfc919235522376805c90b6cbee633c2b5dfd308';
   // CI checks out full history. An exported tree can use the independent path digest.
@@ -357,6 +363,12 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.notEqual(output(invoice), inputs[invoice]);
   assert.equal(output(invoice), read(invoice));
   const shell = output('portal/index.html');
+  assert.equal(shell.split('id="advocate-assignment"').length, 2);
+  for (const file of release.advocate_assignment) {
+    assert.equal(output(file), read(file));
+    assert.equal(shell.split(path.basename(file) + '?v=20270101-assignment"').length, 2);
+  }
+  assert.match(output('portal/portal-referrals.js'), /Active Advocates/);
   assert.equal(shell.split('src="portal-invoices.js?v=cad-terms-1"').length, 2);
   assert.ok(shell.indexOf('src="/js/foundations-pricing.js') >= 0 &&
     shell.indexOf('src="/js/foundations-pricing.js') < shell.indexOf('src="portal-invoices.js'));

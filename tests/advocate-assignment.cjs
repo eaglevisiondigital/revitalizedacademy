@@ -1,0 +1,241 @@
+"use strict";
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const {readFileSync}=require("node:fs");
+const {JSDOM}=require("jsdom");
+const html=readFileSync("portal/index.html","utf8");
+const script=readFileSync("portal/portal-referrals.js","utf8");
+const source=new JSDOM(html).window.document;
+const markup=["referral-admin-panel","referral-program-modal"].map(id=>source.getElementById(id).outerHTML).join("");
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+const read="staff_list_unassigned_affiliate_leads";
+const write="staff_assign_existing_affiliate_contact";
+const person={contact_id:"lead-a",first_name:"Jordan",last_name:"Lee",email:"jordan@example.invalid",
+  created_at:"2027-01-01T18:30:00Z",lifecycle_stage:"assessment_lead",referral_source:"Sales Rep",sales_rep_name:"Sample Sales",evidence:[]};
+const advocates=[{user_id:"user-x",display_name:"Alex One",referral_code:"RVA-0000000001"},
+  {user_id:"user-y",display_name:"Taylor Two",referral_code:"RVA-0000000002"}];
+const page=(items=[person],next_cursor=null)=>({data:{items,advocates,next_cursor}});
+const receipt={data:{contact_id:"lead-a",affiliate_user_id:"user-y",advocate_name:"Taylor Two",
+  assigned_by:"admin",assigned_by_name:"Pat Manager",assigned_at:"2027-01-01T18:30:00Z"}};
+
+function setup(t,{role="admin",denied="",workspace="people",answer=()=>page()}={}){
+  const {window:w}=new JSDOM(markup,{runScripts:"outside-only"});
+  t.after(()=>w.close());
+  const doc=w.document;
+  doc.body.dataset.raWorkspace=workspace;
+  const get=s=>doc.querySelector(s);
+  const dialog=get("#advocate-assignment-dialog");
+  dialog.showModal=()=>{dialog.setAttribute("open","");dialog.open=true;};
+  dialog.close=()=>{dialog.removeAttribute("open");dialog.open=false;};
+  const calls=[];
+  const state={role,denied,session:"admin"};
+  w.RA_PORTAL={
+    hasPermission:key=>key!==state.denied,
+    currentStaffRole:()=>state.role,
+    captureStaffSession:()=>state.session,
+    createAuthenticatedTaskGuard:()=>{
+      let epoch=0;
+      return {begin:()=>({epoch:++epoch,session:state.session}),cancel:()=>epoch++,
+        current:task=>task.epoch===epoch&&state.session===task.session};
+    },
+    titleCase:value=>value.replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase()),
+    authClient:{
+      from:()=>({select:()=>({order:()=>({data:[]}),maybeSingle:()=>({data:{}})})}),
+      rpc:async(name,args)=>{
+        calls.push({name,args:{...args}});
+        return answer(name,args,calls.length);
+      }
+    }
+  };
+  w.eval(script);
+  function event(type,detail){doc.dispatchEvent(new w.CustomEvent(type,{detail}));}
+  function choose(){
+    const select=get("[data-advocate-select]");
+    select.value="user-y";
+    select.dispatchEvent(new w.Event("change",{bubbles:true}));
+    get("[data-advocate-review]").click();
+  }
+  return {calls,doc,get,state,dialog,event,choose,status:get("#advocate-assignment-status"),
+    panel:get("#advocate-assignment"),list:get("#advocate-assignment-list")};
+}
+
+test("People loads unowned leads only with the staff role, active session and all three permissions",async t=>{
+  const ui=setup(t,{workspace:"dashboard"});
+  assert.equal(ui.calls.length,0);
+  ui.state.role="coach";
+  ui.event("ra:workspace-changed",{workspace:"people",target:"#referral-admin-panel"});
+  assert.equal(ui.panel.hidden,true);
+  ui.state.role="owner";
+  for(const permission of ["crm.view","crm.manage","referrals.manage"]){
+    ui.state.denied=permission;
+    ui.event("ra:permissions-loaded");
+    assert.equal(ui.calls.length,0);
+  }
+  ui.state.denied="";
+  ui.state.session=null;
+  ui.event("ra:permissions-loaded");
+  assert.equal(ui.calls.length,0);
+  ui.state.session="admin";
+  ui.event("ra:permissions-loaded");
+  await tick();
+  assert.deepEqual(ui.calls,[{name:read,args:{p_after:null,p_limit:25}}]);
+  assert.match(ui.get("#referral-admin-metrics").textContent,/Active Advocates/);
+  assert.equal(ui.panel.hidden,false);
+  ui.state.denied="crm.manage";
+  ui.event("ra:permissions-loaded");
+  assert.equal(ui.panel.hidden,true);
+  assert.equal(ui.list.textContent,"");
+});
+
+test("keeps reported source separate from evidence, displays actual touch and referral details safely, never preselects",async t=>{
+  const facts=[{kind:"touch",surface:"vitality-roadmap",touch_id:"touch-123",occurred_at:"2026-12-05T13:10:00Z",
+      advocate_name:"<b>Recorded advocate</b>"},
+    {kind:"referral",surface:"CRM",referral_code:"RVA-001",referral_status:"pending",advocate_name:"Another person"}];
+  const ui=setup(t,{answer:()=>page([person,{...person,contact_id:"lead-b",evidence:facts}])});
+  await tick();
+  const a=ui.get('[data-contact-id="lead-a"]');
+  const b=ui.get('[data-contact-id="lead-b"]');
+  assert.match(a.textContent,/Source on file · Sales Rep · Sample Sales/);
+  assert.match(a.textContent,/Referral · Not recorded/);
+  assert.match(b.textContent,/Link visit · <b>Recorded advocate<\/b>/);
+  assert.match(b.textContent,/Vitality Roadmap.*2026.*Touch ID touch-123/);
+  assert.equal(b.querySelector("b"),null);
+  assert.match(b.textContent,/Referral · Another person.*Referral status · Pending.*Recorded referral code RVA-001/);
+  for(const item of [a,b]){
+    assert.equal(item.querySelector("select").value,"");
+    assert.equal(item.querySelector("select").options.length,3);
+    assert.equal(item.querySelector("[data-advocate-review]").disabled,true);
+  }
+  assert.equal(ui.calls.length,1);
+});
+
+test("review and cancel never write. Confirmation writes once and a server receipt names staff, lead, advocate and date",async t=>{
+  let save;
+  const ui=setup(t,{answer:(name,args,n)=>name===write?new Promise(resolve=>{save=resolve;}):page(n===1?[person]:[])});
+  await tick();
+  ui.choose();
+  assert.equal(ui.dialog.open,true);
+  assert.match(ui.dialog.textContent,/Jordan Lee.*Taylor Two/);
+  assert.match(ui.dialog.textContent,/does not change the recorded referral/);
+  ui.get("[data-advocate-cancel]").click();
+  assert.equal(ui.dialog.open,false);
+  assert.equal(ui.calls.length,1);
+  ui.choose();
+  ui.get("[data-advocate-confirm]").click();
+  ui.get("[data-advocate-confirm]").click();
+  assert.deepEqual(ui.calls.slice(1),[{name:write,args:{p_contact_id:"lead-a",p_affiliate_user_id:"user-y"}}]);
+  save(receipt);
+  await tick();
+  assert.equal(ui.calls.at(-1).name,read);
+  assert.equal(ui.list.querySelector("[data-contact-id]"),null);
+  assert.match(ui.status.textContent,/Pat Manager assigned Jordan Lee .*Taylor Two on .*2027.*\d:\d\d/);
+  assert.match(ui.list.textContent,/No leads/);
+});
+
+test("a previous assignment blocks action. Paging and refresh use only the returned cursor",async t=>{
+  const blocked={...person,blocked_reason:"A previous assignment needs review."};
+  const ui=setup(t,{answer:(_name,args)=>args.p_after?page():page([blocked],"lead-a")});
+  await tick();
+  assert.match(ui.list.textContent,/previous assignment needs review/);
+  assert.equal(ui.get("[data-advocate-select]"),null);
+  for(const action of ["more","back","more","refresh"]){
+    const button=ui.get("#advocate-assignment-"+action);
+    assert.equal(button.hidden,false);
+    button.click();
+    await tick();
+  }
+  assert.deepEqual(ui.calls.map(c=>c.args.p_after),[null,"lead-a",null,"lead-a",null]);
+  assert.ok(ui.calls.every(c=>c.name===read));
+});
+
+test("a closed workspace or expired staff session cannot render late leads or a saved receipt",async t=>{
+  let finish;
+  const ui=setup(t,{answer:(_name,_args,n)=>n===2?page():new Promise(resolve=>{finish=resolve;})});
+  ui.event("ra:workspace-changed",{workspace:"dashboard"});
+  finish(page());
+  await tick();
+  assert.equal(ui.list.textContent,"");
+  ui.event("ra:workspace-changed",{workspace:"people"});
+  await tick();
+  ui.choose();
+  ui.get("[data-advocate-confirm]").click();
+  ui.event("ra:staff-access-reset");
+  ui.state.session="new-user";
+  finish(receipt);
+  await tick();
+  assert.equal(ui.calls.length,3);
+  assert.equal(ui.panel.hidden,true);
+  assert.doesNotMatch(ui.panel.textContent,/Jordan Lee|Taylor Two|Pat Manager/);
+});
+
+test("permission refresh clears an open confirmation and detaches stale controls",async t=>{
+  const ui=setup(t);
+  await tick();
+  ui.choose();
+  const review=ui.get("[data-advocate-review]");
+  ui.event("ra:permissions-refresh");
+  assert.equal(ui.dialog.open,false);
+  ui.event("ra:permissions-loaded");
+  await tick();
+  review.click();
+  ui.get("[data-advocate-confirm]").click();
+  assert.equal(ui.dialog.open,false);
+  assert.ok(ui.calls.every(call=>call.name===read));
+});
+
+for(const [code,message] of [["42501",/permission/],["P0002",/no longer available/],["40001",/needs review/],
+    ["22023",/no longer eligible/],["unknown",/Refresh the list/]]){
+  test("assignment error "+code+" clears stale choices and never repeats the write",async t=>{
+    const ui=setup(t,{answer:(name,args,n)=>name===write?{error:{code,message:"private details"}}:page(n===1?[person]:[])});
+    await tick();
+    ui.choose();
+    ui.get("[data-advocate-confirm]").click();
+    await tick();
+    assert.match(ui.status.textContent,message);
+    assert.doesNotMatch(ui.status.textContent,/private details/);
+    assert.equal(ui.list.querySelector("select"),null);
+    assert.equal(ui.calls.filter(c=>c.name===write).length,1);
+  });
+}
+
+test("token renewal waits for refreshed permissions and reloads once with intact access",async t=>{
+  const ui=setup(t);
+  await tick();
+  ui.choose();
+  ui.event("ra:staff-access-refreshing");
+  assert.equal(ui.dialog.open,false);
+  assert.equal(ui.list.textContent,"");
+  ui.event("ra:staff-access-refreshed");
+  ui.event("ra:permissions-refresh");
+  ui.event("ra:workspace-changed",{workspace:"people"});
+  await tick();
+  assert.equal(ui.calls.length,1);
+  ui.event("ra:permissions-loaded");
+  await tick();
+  assert.equal(ui.calls.length,2);
+  assert.match(ui.list.textContent,/Jordan Lee/);
+  assert.ok(ui.calls.every(call=>call.name===read));
+});
+
+test("a new staff identity cannot confirm a previous staff member's selection",async t=>{
+  const ui=setup(t);
+  await tick();
+  ui.choose();
+  ui.state.session="new-user";
+  ui.get("[data-advocate-confirm]").click();
+  assert.equal(ui.dialog.open,false);
+  assert.equal(ui.panel.hidden,true);
+  assert.ok(ui.calls.every(call=>call.name===read));
+});
+
+test("manual_referral records how the lead was added without implying any verified evidence",async t=>{
+  const manual={...person,first_source:"manual_referral",referral_source:null,sales_rep_name:null};
+  const ui=setup(t,{answer:()=>page([manual])});
+  await tick();
+  const evidence=ui.get(".advocate-assignment-evidence");
+  assert.deepEqual([...evidence.children].map(node=>node.textContent),[
+    "How added · Manual Referral","Source on file · Not recorded","Referral · Not recorded"
+  ]);
+  assert.equal(ui.get("[data-advocate-select]").value,"");
+  assert.equal(ui.calls.length,1);
+});

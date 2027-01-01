@@ -1,0 +1,342 @@
+'use strict';
+const {test,before,after,beforeEach,afterEach}=require('node:test');
+const assert=require('node:assert/strict');
+const {randomBytes,randomUUID}=require('node:crypto');
+const {readFileSync}=require('node:fs');
+const {Client}=require('pg');
+if(!/^rva_gate_\d+_\d+$/.test(process.env.RVA_TEST_DATABASE||'') ||
+    process.env.PGDATABASE!==process.env.RVA_TEST_DATABASE || process.env.PGHOST!=='127.0.0.1')
+  throw Error('Disposable local database required');
+
+const db=new Client();
+const query=(sql,params)=>db.query(sql,params);
+const row=async(sql,params)=>(await query(sql,params)).rows[0];
+const value=async(sql,params)=>Object.values(await row(sql,params))[0];
+const staff={user:randomUUID(),session:randomUUID()};
+const migration=readFileSync('supabase/environment-migrations/advocate-office/20270101211000_staff_advocate_lead_assignment.sql','utf8');
+
+async function makeAdvocate(code) {
+  const user = randomUUID(), session = randomUUID(), email = user+'@example.invalid';
+  const contact = await value("insert into public.contacts(first_name,email,record_kind) values ('Fixture',$1,'staff') returning id",[email]);
+  await query('insert into auth.users(id,email,email_confirmed_at) values ($1,$2,now())',[user,email]);
+  await query('insert into auth.sessions(id,user_id) values ($1,$2)',[session,user]);
+  const profile = await value(`insert into public.referral_profiles(contact_id,user_id,referral_code,status)
+    values ($1,$2,$3,'active') returning id`,[contact,user,code]);
+  const digest = require('node:crypto').createHash('sha256').update('Fixture').digest('hex');
+  const template = await value(`insert into public.agreement_templates(agreement_key,name,version,content_text,
+    content_hash,status,audience,document_type) values ($1,'Fixture','1','Fixture',$2,'published','staff','coach_nda')
+    returning id`,[code,digest]);
+  const nda = await value(`insert into public.staff_agreements(staff_user_id,agreement_template_id,agreement_key,
+    template_version,content_hash,rendered_content_text,rendered_content_hash,status,required,signed_at)
+    values ($1,$2,$3,'1',$4,'Fixture',$4,'signed',true,now()) returning id`,[user,template,code,digest]);
+  const acceptance = await value(`insert into public.staff_agreement_acceptances(staff_agreement_id,staff_user_id,
+    signer_name,accepted_terms,content_hash,signed_at) values ($1,$2,'Fixture',true,$3,now()) returning id`,[nda,user,digest]);
+  await query(`insert into private.affiliate_access_policies(policy_key,revision,status,nda_template_id,nda_template_version,
+    nda_template_hash,training_mode,training_reference,approved_by,approved_at,approval_reference)
+    values ($1,1,'approved',$2,'1',$3,'not_required','fixture',$4,now(),'fixture')`,[code,template,digest,user]);
+  await query(`insert into private.affiliate_memberships(user_id,contact_id,referral_profile_id,status,policy_key,
+    policy_revision,nda_acceptance_id,role_classification_reference,role_classification_actor_reference,
+    release_authorization_reference,release_authorization_actor_reference,access_granted_by,access_granted_at)
+    values ($1,$2,$3,'active',$4,1,$5,'fixture','fixture','fixture','fixture',$1,now())`,
+    [user,contact,profile,code,acceptance]);
+  assert.equal(await value('select private.affiliate_referral_authority($1)',[user]),true);
+  return { user, session, profile, code };
+}
+
+let first,second,lead;
+before(async()=>{
+  await db.connect();
+  // Roll the Office contract, the migration body and synthetic cases back together.
+  await query('begin');
+  await query(readFileSync('tests/backend/vitality-office-fixture.sql','utf8'));
+  await query(`create table auth.mfa_factors(user_id uuid,status text);
+    alter table private.hhl_registrations add contact_id uuid, add privacy_hold boolean default false;
+    alter table private.hhl_requests add registration_id uuid references private.hhl_registrations(id)`);
+  await query(migration.replace(/^begin;$/m,'').replace(/commit;\s*$/,''));
+  // The recovered staff onboarding trigger references a missing field. Keep
+  // that unrelated callback out of synthetic NDA seeding only.
+  await query('alter table public.staff_agreements disable trigger staff_agreements_sync_onboarding');
+  first=await makeAdvocate('RVA-AAAA111111');
+  second=await makeAdvocate('RVA-BBBB222222');
+  await query('alter table public.staff_agreements enable trigger staff_agreements_sync_onboarding');
+  await query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'manager@example.invalid',now())`,[staff.user]);
+  await query('insert into auth.sessions(id,user_id) values ($1,$2)',[staff.session,staff.user]);
+  await query(`insert into public.staff_permission_catalog(permission_key,label,category)
+    select x,x,'synthetic' from unnest(array['crm.view','crm.manage','referrals.manage']) x on conflict do nothing;
+    insert into public.staff_role_permission_defaults(role,permission_key,allowed)
+    select r,k,true from unnest(array['owner','admin','support']) r,
+      unnest(array['crm.view','crm.manage','referrals.manage']) k
+    on conflict(role,permission_key) do update set allowed=true`);
+  await query(`insert into public.staff_access(user_id,role,status,onboarding_status,contact_scope,display_name)
+    values ($1,'owner','active','complete','all','Test Owner')`,[staff.user]);
+  await query("update public.contacts set record_kind='staff' where email like '%@example.invalid'");
+  lead=await value(`insert into public.contacts(first_name,last_name,email,lifecycle_stage,first_source,referral_source,assigned_to)
+    values('Sample','Lead','person@example.invalid','assessment_lead','manual_referral','Friend / Family',$1) returning id`,[staff.user]);
+});
+beforeEach(()=>query('savepoint item'));
+afterEach(()=>query('rollback to item; release item'));
+after(async()=>{await query('rollback');await db.end();});
+
+async function authenticated(actor,sql,args=[],extra={}) {
+  await query('savepoint operation; set local role authenticated');
+  try {
+    await query("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claims',$2,true)",
+      [actor.user,{role:'authenticated',sub:actor.user,session_id:actor.session,aal:'aal1',
+        exp:Math.floor(Date.now()/1000)+3600,...extra}]);
+    const result=await value(sql,args);
+    await query('reset role; release operation');
+    return result;
+  } catch(e) {
+    await query('rollback to operation; release operation');
+    throw e;
+  }
+}
+const list=(after=null,limit=25,claims={})=>authenticated(staff,
+  'select public.staff_list_unassigned_affiliate_leads(p_after=>$1,p_limit=>$2)',[after,limit],claims);
+const assign=(id,user)=>authenticated(staff,
+  'select public.staff_assign_existing_affiliate_contact(p_affiliate_user_id=>$1,p_contact_id=>$2)',[user,id]);
+const office=actor=>authenticated(actor,"select public.affiliate_friday_operation('contacts.list','{}',null)");
+const audit=()=>row("select actor_user_id,staff_user_id,new_value,created_at from public.staff_access_audit where action='affiliate_lead_assigned'");
+async function issuedTouch(actor=first) {
+  return value(`insert into private.affiliate_touches(token_hash,affiliate_user_id,referral_profile_id,destination_key)
+    values ($1,$2,$3,'vitality-roadmap') returning id`,[randomBytes(32).toString('hex'),actor.user,actor.profile]);
+}
+async function pin(touch) {
+  const workflow=await value(`insert into public.workflow_records(contact_id,workflow_type,status,current_step)
+    values ($1,'vitality_assessment','in_progress','lead_capture') returning id`,[lead]);
+  const draft=await value(`insert into private.vitality_assessment_drafts(contact_id,workflow_id,recipient,identity)
+    values($1,$2,'person@example.invalid','{}') returning id`,[lead,workflow]);
+  const id=await value(`insert into private.affiliate_form_pins(source_surface,source_record_id,touch_id,affiliate_user_id)
+    values('vitality-roadmap',$1,$2,$3) returning id`,[draft,touch,touch?first.user:null]);
+  return {draft,id};
+}
+
+test('staff choose an eligible advocate for an unassigned lead with no click, preserving the original evidence',async()=>{
+  await pin(null);
+  const original=await row('select * from public.contacts where id=$1',[lead]);
+  const page=await list();
+  assert.equal(page.items.length,1);
+  assert.equal(page.items[0].contact_id,lead);
+  assert.deepEqual(page.items[0].evidence,[]);
+  assert.equal(page.items[0].first_source,'manual_referral');
+  assert.equal(page.items[0].referral_source,'Friend / Family');
+  assert.deepEqual(page.advocates.map(a=>a.user_id).sort(),[first.user,second.user].sort());
+  const receipt=await assign(lead,first.user);
+  assert.equal(receipt.assigned_by,staff.user);
+  assert.equal(receipt.assigned_by_name,'Test Owner');
+  assert.equal(receipt.affiliate_user_id,first.user);
+  const record=await audit();
+  assert.deepEqual(record.new_value,receipt);
+  assert.equal(Date.parse(receipt.assigned_at),record.created_at.valueOf());
+  assert.equal(record.actor_user_id,staff.user);
+  assert.equal(record.staff_user_id,first.user);
+  assert.equal(await value("select count(*)::int from private.affiliate_lead_owners where source_surface='manual' and first_conversion_id is null"),1);
+  assert.deepEqual((await list()).items,[]);
+  assert.equal((await office(first)).items[0].id,lead);
+  assert.deepEqual((await office(second)).items,[]);
+  assert.deepEqual(await row('select * from public.contacts where id=$1',[lead]),original);
+  assert.deepEqual(await row('select touch_id,state from private.affiliate_form_pins'),{touch_id:null,state:'pending'});
+  assert.equal(await value('select count(*)::int from private.affiliate_touches'),0);
+  assert.equal(await value('select count(*)::int from private.affiliate_conversions'),0);
+});
+
+test('original Roadmap pin displays the issued touch, separate from later clicks and the manual decision',async()=>{
+  const touch=await issuedTouch();
+  await pin(touch);
+  await issuedTouch(second);
+  const view=await list();
+  const evidence=view.items[0].evidence;
+  assert.equal(evidence.length,1);
+  assert.equal(evidence[0].touch_id,touch);
+  assert.equal(evidence[0].surface,'vitality-roadmap');
+  assert.equal(evidence[0].kind,'touch');
+  assert.doesNotMatch(JSON.stringify(view),/token_hash|snapshot|answers|session_hash|recovery_hash/);
+  const before=await row('select * from private.affiliate_form_pins');
+  await assign(lead,first.user);
+  assert.deepEqual(await row('select * from private.affiliate_form_pins'),before);
+  assert.equal(await value('select count(*)::int from private.affiliate_conversions'),0);
+});
+
+test('no invented referral from a later click or a self-reported name',async()=>{
+  await pin(null);
+  await issuedTouch();
+  await query("update public.contacts set referral_source='Sales Rep',sales_rep_name='Typed name' where id=$1",[lead]);
+  const {items:[item]}=await list();
+  assert.equal(item.sales_rep_name,'Typed name');
+  assert.deepEqual(item.evidence,[]);
+});
+
+test('a stored referral code is displayed as a CRM referral, not a verified touch',async()=>{
+  await query("insert into public.referrals(referred_contact_id,source_channel,referral_code) values($1,'website','EXAMPLE')",[lead]);
+  const {items:[item]}=await list();
+  assert.equal(item.evidence[0].referral_code,'EXAMPLE');
+  assert.equal(item.evidence[0].kind,'referral');
+  assert.equal(item.evidence[0].referral_status,'referred');
+  assert.equal(item.evidence[0].touch_id,null);
+});
+
+test('Health and Hope uses the first registration pin and respects a privacy hold',async()=>{
+  const registration=await value('insert into private.hhl_registrations(id,contact_id) values(gen_random_uuid(),$1) returning id',[lead]);
+  const touch=await issuedTouch();
+  for(const n of [0,1]) {
+    const request=await value('insert into private.hhl_requests(request_id,registration_id) values(gen_random_uuid(),$1) returning request_id',[registration]);
+    await query(`insert into private.affiliate_form_pins(source_surface,source_record_id,hhl_request_id,touch_id,affiliate_user_id,created_at)
+      values('health-hope-live',$1,$1,$2,$3,now()+$4::int*interval '1 second')`,[request,n?null:touch,n?null:first.user,n]);
+  }
+  const {items:[item]}=await list();
+  assert.equal(item.evidence.length,1);
+  assert.equal(item.evidence[0].touch_id,touch);
+  assert.equal(item.evidence[0].surface,'health-hope-live');
+  await query('update private.hhl_registrations set privacy_hold=true where id=$1',[registration]);
+  assert.deepEqual((await list()).items,[]);
+  await assert.rejects(assign(lead,first.user),/no longer available/);
+});
+
+test('all lead stages paginate without duplicates and exclude clients, applicants, staff and inactive accounts',async()=>{
+  await query(`insert into public.contacts(first_name,lifecycle_stage)
+    select 'Fixture',stage from unnest(array['lead','webinar_lead','client','applicant','inactive']) stage`);
+  const page1=await list(null,2);
+  assert.equal(page1.items.length,2);
+  assert.ok(page1.next_cursor);
+  const page2=await list(page1.next_cursor,2);
+  assert.equal(page2.items.length,1);
+  assert.equal(page2.next_cursor,null);
+  const records=[...page1.items,...page2.items];
+  assert.equal(new Set(records.map(r=>r.contact_id)).size,3);
+  assert.deepEqual(records.map(r=>r.lifecycle_stage).sort(),['assessment_lead','lead','webinar_lead']);
+  await assert.rejects(list(null,101),/page size/);
+});
+
+test('two staff decisions cannot overwrite an owner or duplicate the audit',async()=>{
+  await list();
+  await assign(lead,first.user);
+  await assert.rejects(assign(lead,second.user),/no longer available/);
+  await assert.rejects(assign(lead,first.user),/no longer available/);
+  assert.equal(await value("select count(*)::int from public.staff_access_audit where action='affiliate_lead_assigned'"),1);
+  assert.equal((await office(first)).items[0].id,lead);
+  assert.deepEqual((await office(second)).items,[]);
+});
+
+test('an orphaned conversion is flagged for review and cannot be assigned',async()=>{
+  const {draft,id}=await pin(await issuedTouch());
+  await query(`insert into private.affiliate_conversions(source_surface,source_record_id,form_pin_id,contact_id,affiliate_user_id,state)
+    values ('vitality-roadmap',$1,$2,$3,$4,'assigned')`,[draft,id,lead,first.user]);
+  assert.match((await list()).items[0].blocked_reason,/review/);
+  await assert.rejects(assign(lead,second.user),/assignment has changed/);
+  assert.equal(await audit(),undefined);
+});
+
+test('a changed lead, suspended advocate and profile ID cannot create ownership',async()=>{
+  const page=await list();
+  assert.equal(page.advocates.length,2);
+  await assert.rejects(assign(lead,first.profile),/eligible advocate/);
+  await query("update private.affiliate_memberships set status='suspended' where user_id=$1",[first.user]);
+  assert.equal((await list()).advocates.length,1);
+  await assert.rejects(assign(lead,first.user),/eligible advocate/);
+  await query("update public.contacts set lifecycle_stage='client' where id=$1",[lead]);
+  await assert.rejects(assign(lead,second.user),/no longer available/);
+  assert.equal(await audit(),undefined);
+});
+
+test('assignment is atomic if recording the audit fails',async()=>{
+  await query(`create function private.synthetic_audit_error() returns trigger language plpgsql
+    as $$begin raise exception 'fixture audit failed'; end;$$;
+    create trigger fixture_failure before insert on public.staff_access_audit
+      for each row execute function private.synthetic_audit_error()`);
+  await assert.rejects(assign(lead,first.user),/fixture audit failed/);
+  assert.equal((await list()).items[0].contact_id,lead);
+  assert.deepEqual((await office(first)).items,[]);
+});
+
+test('assigned-only admin gets no list entry or assignment right for an unrelated lead',async()=>{
+  await query("update public.staff_access set role='admin',contact_scope='assigned' where user_id=$1",[staff.user]);
+  await query("insert into public.contacts(first_name,lifecycle_stage) values('Other','lead')");
+  assert.equal((await list()).items.length,1);
+  await query('update public.contacts set assigned_to=null where id=$1',[lead]);
+  assert.deepEqual((await list()).items,[]);
+  await assert.rejects(assign(lead,first.user),/no longer available/);
+});
+
+for(const denied of ['referrals.manage','crm.view','crm.manage']) test('staff require '+denied+' even when the list is stale',async()=>{
+  await list();
+  await query(`insert into public.staff_permission_overrides(user_id,permission_key,allowed,reason,updated_by)
+    values ($1,$2,false,'fixture',$1)`,[staff.user,denied]);
+  await assert.rejects(list(),/access required/);
+  await assert.rejects(assign(lead,first.user),/access required/);
+});
+
+test('anonymous, non-staff, expired, stale, missing MFA and unprivileged sessions are refused',async()=>{
+  for(const role of ['anon','service_role','authenticated']){
+    for(const routine of ['public.staff_list_unassigned_affiliate_leads(uuid,integer)',
+      'public.staff_assign_existing_affiliate_contact(uuid,uuid)','private.office_lead_evidence(uuid)',
+      'private.staff_unowned_office_lead(uuid)','private.require_office_assignment_staff()']){
+      assert.equal(await value("select has_function_privilege($1,$2,'execute')",[role,routine]),
+        role==='authenticated' && routine.startsWith('public.'));
+    }
+  }
+  await assert.rejects(authenticated(first,'select public.staff_list_unassigned_affiliate_leads()'),/access required/);
+  for(const claims of [{role:'anon'},{exp:1},{session_id:randomUUID()}])
+    await assert.rejects(list(null,25,claims),/access required/);
+  await query("insert into auth.mfa_factors values($1,'verified')",[staff.user]);
+  await assert.rejects(list(),/access required/);
+  assert.equal((await list(null,25,{aal:'aal2'})).items.length,1);
+  await query("update public.staff_access set role='support',onboarding_status='complete' where user_id=$1",[staff.user]);
+  await assert.rejects(list(null,25,{aal:'aal2'}),/access required/);
+});
+
+test('People list, explicit selection, confirmation, audit and Office read use the same lead and advocate',async t=>{
+  const {JSDOM}=require('jsdom');
+  const {window:w}=new JSDOM(readFileSync('portal/index.html','utf8'),{runScripts:'outside-only'});
+  t.after(()=>w.close());
+  const doc=w.document;
+  doc.body.dataset.raWorkspace='people';
+  const get=selector=>doc.querySelector(selector);
+  const dialog=get('#advocate-assignment-dialog');
+  const status=get('#advocate-assignment-status');
+  dialog.showModal=()=>{dialog.open=true;};
+  dialog.close=()=>{dialog.open=false;};
+  const waitFor=async condition=>{
+    for(let i=0;i<200&&!condition();i++) await new Promise(resolve=>setTimeout(resolve,15));
+    assert.ok(condition(),status.textContent);
+  };
+  const touch=await issuedTouch();
+  await pin(touch);
+  const operations=[];
+  w.RA_PORTAL={
+    hasPermission:()=>true,currentStaffRole:()=>'owner',captureStaffSession:()=>staff.user,
+    titleCase:value=>value.replaceAll('_',' '),
+    createAuthenticatedTaskGuard(){
+      let epoch=0;
+      return {begin:()=>++epoch,cancel:()=>++epoch,current:n=>n===epoch};
+    },
+    authClient:{
+      from:()=>({select:()=>({order:()=>({data:[]}),maybeSingle:()=>({data:{}})})}),
+      async rpc(name,args){
+        operations.push(name);
+        if(name==='staff_list_unassigned_affiliate_leads') return {data:await list(args.p_after,args.p_limit)};
+        assert.equal(name,'staff_assign_existing_affiliate_contact');
+        return {data:await assign(args.p_contact_id,args.p_affiliate_user_id)};
+      }
+    }
+  };
+  w.eval(readFileSync('portal/portal-referrals.js','utf8'));
+  doc.dispatchEvent(new w.Event('ra:permissions-loaded'));
+  await waitFor(()=>get('[data-advocate-select]'));
+  const item=get('[data-contact-id="'+lead+'"]');
+  assert.ok(item.textContent.includes(touch));
+  const select=item.querySelector('[data-advocate-select]');
+  assert.equal(select.value,'');
+  select.value=first.user;
+  select.dispatchEvent(new w.Event('change'));
+  item.querySelector('[data-advocate-review]').click();
+  assert.ok(dialog.open);
+  assert.match(dialog.textContent,/Sample Lead/);
+  assert.ok(dialog.textContent.includes(first.code));
+  assert.equal(await audit(),undefined);
+  get('[data-advocate-confirm]').click();
+  await waitFor(()=>get('#advocate-assignment-list').getAttribute('aria-busy')==='false' && !get('[data-advocate-select]') && status.textContent.includes('Test Owner'));
+  assert.equal(operations.filter(n=>n==='staff_assign_existing_affiliate_contact').length,1);
+  assert.equal((await audit()).new_value.contact_id,lead);
+  assert.equal((await office(first)).items[0].id,lead);
+  assert.deepEqual((await office(second)).items,[]);
+});
