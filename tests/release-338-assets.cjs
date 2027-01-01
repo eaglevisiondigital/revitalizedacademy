@@ -389,8 +389,12 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     assert.ok(output('portal/index.html').includes(marker), marker);
   }
   for (const file of release.coaching_links) assert.equal(output(file), read(file));
-  assert.match(output('portal/index.html'), /portal-people-directory\.js\?v=20261228-record"/);
-  assert.match(output('portal/portal-people-directory.js'), /clientRecordUrl/);
+  assert.match(output('portal/index.html'), /portal-people-directory\.js\?v=20270101-drawer"/);
+  const directoryScript = output('portal/portal-people-directory.js');
+  assert.match(directoryScript, /clientRecordUrl/);
+  assert.doesNotMatch(directoryScript, /clientRecordUrl\(row\.id\)/);
+  assert.match(directoryScript, /button\.textContent=portal\.personName\(row\)/);
+  assert.match(directoryScript, /portal\.openContact\(row\.id\)/);
   assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=20261228-appointments"/);
   await t.test('the standalone switcher and both profile pages ship their reviewed scripts together', () => {
     const onboarding = 'member/onboarding/onboarding.js';

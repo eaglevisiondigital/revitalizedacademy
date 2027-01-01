@@ -177,14 +177,11 @@
       const wrap=document.createElement("div");
       wrap.className="people-directory-name";
       const strong=document.createElement("strong");
-      const link=document.createElement("a");
-      link.href=portal.clientRecordUrl(row.id);
-      link.textContent=portal.personName(row);
-      link.addEventListener("click",event=>{
-        event.stopPropagation();
-        if(!link.isConnected||!canRead())event.preventDefault();
-      });
-      strong.append(link);
+      // Clicks and keyboard activation use the same contact drawer as the rest of the row.
+      const button=document.createElement("button");
+      button.type="button";
+      button.textContent=portal.personName(row);
+      strong.append(button);
       const small=document.createElement("span");
       small.textContent=[row.email,row.phone].filter(Boolean).join(" · ");
       wrap.append(strong,small); name.append(wrap);
@@ -200,7 +197,9 @@
       const created=document.createElement("td"); created.textContent=dateText(row.created_at);
 
       tr.append(selectTd,name,stage,assess,enroll,assigned,enrolled,activity,follow,created);
-      tr.addEventListener("click",()=>portal.openContact(row.id));
+      tr.addEventListener("click",()=>{
+        if(tr.isConnected&&canRead())portal.openContact(row.id);
+      });
       body.append(tr);
     });
   }

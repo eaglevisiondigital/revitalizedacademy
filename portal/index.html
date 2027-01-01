@@ -60,7 +60,11 @@
   <link rel="stylesheet" href="/portal/portal-dashboard-switcher.css">
   <link rel="stylesheet" href="/portal/affiliate-office/shell.css">
   <style>
-    .people-directory-name a { color: var(--green-deep); text-underline-offset: 3px; }
+    .people-directory-name button {
+      border: 0; padding: 0; background: none; color: var(--green-deep);
+      font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px;
+    }
+    .people-directory-name button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
     .client-record-page { overflow-wrap: anywhere; }
     .client-record-page > [role="region"] { background: #f8f7f0; border-radius: 20px; padding: clamp(12px, 2vw, 28px); }
     .client-record-page .contact-actions, .client-record-page .contact-drawer-topbar { flex-wrap: wrap; }
@@ -3683,7 +3687,7 @@
   <script defer src="portal-food-database.js?v=101"></script>
   <script defer src="portal-content-sync.js?v=100"></script>
   <script defer src="portal-people.js?v=133"></script>
-  <script defer src="portal-people-directory.js?v=20261228-record"></script>
+  <script defer src="portal-people-directory.js?v=20270101-drawer"></script>
   <script defer src="vitality-question-catalog.js?v=100"></script>
   <script defer src="portal-vitality-assessments.js?v=102"></script>
   <script defer src="portal-staff-access.js?v=183-advocate-onboarding-20261202"></script>
