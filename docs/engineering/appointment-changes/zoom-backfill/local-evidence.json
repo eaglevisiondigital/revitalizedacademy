@@ -1,0 +1,77 @@
+{
+  "environment": "Loopback PostgreSQL replay of #459, #460, #467 compatibility with #487 installed",
+  "hosted": false,
+  "at": "2027-01-01T07:33:43.363Z",
+  "legacyPairFrom487": {
+    "appointment": "3deb7531-0161-448e-a774-132f25776770",
+    "session": "65bd4c65-6260-43f4-aacc-7aa995d9452c",
+    "appointment_empty": true,
+    "session_empty": true,
+    "room_present": true
+  },
+  "dryRun": {
+    "plan": "6fc6e1bf8b0cba2656803b7cdbd6b5e7ad1d8ab2d0a9f8f617ad3d580287ea64",
+    "review": 0,
+    "no_room": 0,
+    "eligible": 2,
+    "appointments": 1,
+    "past_scheduled": 0,
+    "linked_sessions": 1,
+    "standalone_sessions": 0
+  },
+  "rehearsal": {
+    "plan": "6fc6e1bf8b0cba2656803b7cdbd6b5e7ad1d8ab2d0a9f8f617ad3d580287ea64",
+    "review": 0,
+    "no_room": 0,
+    "eligible": 2,
+    "rolled_back": true,
+    "appointments": 1,
+    "notice_delta": 4,
+    "past_scheduled": 0,
+    "push_job_delta": 0,
+    "linked_sessions": 1,
+    "updated_sessions": 1,
+    "repeat_candidates": 0,
+    "delivery_job_delta": 4,
+    "matched_saved_room": 2,
+    "standalone_sessions": 0,
+    "updated_appointments": 1,
+    "booking_and_queue_state_restored": true
+  },
+  "afterRollback": {
+    "plan": "6fc6e1bf8b0cba2656803b7cdbd6b5e7ad1d8ab2d0a9f8f617ad3d580287ea64",
+    "review": 0,
+    "no_room": 0,
+    "eligible": 2,
+    "appointments": 1,
+    "past_scheduled": 0,
+    "linked_sessions": 1,
+    "standalone_sessions": 0
+  },
+  "pairAfterRollback": {
+    "appointment": "3deb7531-0161-448e-a774-132f25776770",
+    "session": "65bd4c65-6260-43f4-aacc-7aa995d9452c",
+    "appointment_empty": true,
+    "session_empty": true,
+    "room_present": true
+  },
+  "independentRegressionOnCompatibilitySchema": {
+    "plan": "010730df799c61d802360f6353ba0032c6e5072b605bf3acda2c68a51c0502e8",
+    "review": 8,
+    "no_room": 2,
+    "eligible": 5,
+    "rolled_back": true,
+    "appointments": 2,
+    "notice_delta": 10,
+    "past_scheduled": 1,
+    "push_job_delta": 0,
+    "linked_sessions": 2,
+    "updated_sessions": 3,
+    "repeat_candidates": 0,
+    "delivery_job_delta": 10,
+    "matched_saved_room": 5,
+    "standalone_sessions": 1,
+    "updated_appointments": 2,
+    "booking_and_queue_state_restored": true
+  }
+}
