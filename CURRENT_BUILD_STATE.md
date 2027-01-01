@@ -1,3 +1,15 @@
+## Personal wins in coaching | January 1, 2027 | Draft
+
+[Justyn’s request](https://app.basecamp.com/6255808/buckets/48467554/chats/10192565480@10650699981) connects the existing Community Wins feed to the dashboard and coaching views.
+
+- The **My wins** card on Today shows the latest post. **View history** opens **Coaching → My Coach → My wins**. Members can read earlier entries and return to **Wins feed**.
+- An assigned coach opens the client's record, then **Manage Coaching → Client wins**. The existing assigned-client, permission and consent checks run on each read. The coach can read the client's entries without joining the group. This grants no access to the group's other posts, replies or member list.
+- Both histories read published wins and testimonials from `community_posts` in groups where the client retains access. They use the author's account and check the contact when present. Unattributed imports stay in the feed. The history never guesses ownership from a name.
+
+**Release dependency.** Apply [the read-only history functions](supabase/environment-migrations/member-app/20270101154347_personal_win_history.sql) on TEST before hosted review. The database must have the Community Wins migration and the assigned-coach check from `20261221183943_bowel_logging.sql`. The new migration adds no table and copies no client data. Apply it to the destination before the UI release. No remote migration has run as part of this draft.
+
+**Local checks.** Run `npm test` and `npm run test:backend` with the disposable PostgreSQL fixture. With Chromium and Playwright available, run `node --test tests/community-wins-browser.cjs tests/client-wins-coach-browser.cjs` using `RVA_CHROMIUM_EXECUTABLE` for a local Chromium installation. The browser walks use a synthetic transport. The SQL tests separately exercise the member and coach permissions, moderation and paging.
+
 ## Dashboard Biometrics and My Program Progress | January 1, 2027 | Draft
 
 Dashboard opens Biometrics for Health Score history, measurement trends and updates. My Program keeps Progress for plan adherence. Both Bowel movement shortcuts open Detox. Saved log links still work. Detox no longer requests or displays intake answers.

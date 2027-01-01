@@ -29,6 +29,7 @@
   let snapshot = null;
   let dashboardLoading = false;
   let activePanel;
+  let clearWins;
 
   const { numeric, localDate } = window.RVAClientDashboardView;
   function renderDashboard(data, loading = false) {
@@ -68,6 +69,8 @@
 
   function lock(message) {
     identity = undefined;
+    clearWins?.();
+    clearWins = undefined;
     if (panel.open) panel.close();
     profilePhoto?.reset();
     memberIntake?.reset();
@@ -116,6 +119,10 @@
       void loadDashboard(run);
       void loadNotificationBadge(run);
       void loadNotifications(run);
+      clearWins?.();
+      clearWins = window.RVAPersonalWins?.mount(el('dashboard-wins'), {
+        client, preview: true, isCurrent: () => run === authorization && identity === userId,
+      });
     } catch {
       if (run === authorization) lock('Member access could not be checked. Reload the page to try again.');
     }

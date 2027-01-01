@@ -19,8 +19,9 @@ const loopback = /^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/;
 const sdk = 'node_modules/@supabase/supabase-js/dist/umd/supabase.js';
 const policy = `default-src 'self'; connect-src 'self' ${supabaseUrl}; img-src 'self' data: blob: ${supabaseUrl}; style-src 'self' 'unsafe-inline'; form-action 'self'; object-src 'none'; base-uri 'self'; worker-src 'none'`;
 
-function runtimeConfig(origin, publishableKey, immutable) {
-  const reviewOrigin = [review, progressReview, founderReview].includes(origin);
+function runtimeConfig(origin, publishableKey, immutable, winsReview) {
+  const reviewOrigin = [review, progressReview, founderReview].includes(origin) ||
+    (winsReview && immutable && /^https:\/\/deploy-preview-[1-9]\d*--revitalizedacademy\.netlify\.app$/.test(origin));
   if (typeof origin !== 'string' || !(reviewOrigin || origin === 'draft' || draftOrigin.test(origin) || loopback.test(origin))) {
     throw Error('Use an immutable RVA draft or a loopback preview');
   }
@@ -57,6 +58,7 @@ function publicFiles(memberOnly) {
     }
   }
   for (const file of [
+    'js/personal-wins.js', 'css/personal-wins.css',
     'js/environment.js', 'js/roadmap-copy.js', 'js/foundations-pricing.js', 'css/dashboard-splash.css', 'css/review-standard.css',
     'assets/images/revitalized-icon-approved.png', 'assets/images/revitalized-logo-dark-approved-v69.png',
     'assets/images/revitalized-logo-light-approved.png', 'assets/fonts/noto-sans/ofl.txt',
@@ -95,11 +97,19 @@ function html(file, source, files) {
   return page.replace('<head>', `<head>\n<meta http-equiv="Content-Security-Policy" content="${policy}">`);
 }
 
-function build({ commit, publishableKey, origin, immutable }, out) {
+function build({ commit, publishableKey, origin, immutable }, out, winsReview = false) {
   if (typeof commit !== 'string' || !/^[a-f0-9]{40}$/.test(commit)) throw Error('Expected a full commit SHA');
-  const runtime = runtimeConfig(origin, publishableKey, immutable);
+  const runtime = runtimeConfig(origin, publishableKey, immutable, winsReview);
   const memberOnly = origin === progressReview;
   const files = publicFiles(memberOnly);
+  if (winsReview) {
+    for (const asset of [
+      'coaching/index.html', 'coaching/coaching.css', 'coaching/coaching.js', 'messages/links.js',
+      'community/index.html', 'community/board.css', 'community/page.mjs', 'community/feed-groups.mjs',
+      'community/actions.mjs', 'community/challenges.css', 'community/challenges.mjs', 'community/sample-challenge.mjs',
+      'walkthrough-display/page.mjs', 'walkthrough-display/page.css', 'walkthrough-display/art/back.png',
+    ]) files.add('member/' + asset);
+  }
   const queue = 'portal/v3-founder-review/';
   if (origin === founderReview) {
     for (const name of ['workspace.css','vitality-roadmap-view.js','v3-numeric-review.js','founder.js']) {
@@ -129,7 +139,7 @@ function build({ commit, publishableKey, origin, immutable }, out) {
   if (memberOnly) write('js/vitality-question-catalog.js', read('portal/vitality-question-catalog.js'));
   write('js/supabase.min.js', read(sdk));
   write('runtime-config.js', runtime);
-  const title = memberOnly ? 'RVA member progress · TEST' : 'RVA weekly check-in · TEST';
+  const title = winsReview ? 'RVA personal wins · TEST' : memberOnly ? 'RVA member progress · TEST' : 'RVA weekly check-in · TEST';
   write('index.html', html('index.html', `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -140,6 +150,7 @@ function build({ commit, publishableKey, origin, immutable }, out) {
 <style>body{margin:4rem auto;padding:0 1rem;max-width:38rem;color:#073d27;font:1rem/1.6 system-ui}a{display:block;padding:.6rem 0;color:inherit}</style>
 </head><body><main><h1>${title}</h1>
 <a href="/member/">Member sign-in</a><a href="/member/app/">Member Home</a>
+${winsReview ? '<a href="/member/coaching/">Your Coaching Journey</a><a href="/member/community/?tab=wins">Wins feed</a>' : ''}
 ${memberOnly ? '<a href="/member/progress/?section=program">My Program progress</a>'
     : '<a href="/member/roadmap/">Vitality Roadmap</a><a href="/member/progress/">Biometrics</a><a href="/member/progress/?section=program">My Program progress</a><a href="/portal/">Coach portal</a>'}
 </main></body></html>\n`, files));
@@ -152,18 +163,23 @@ ${memberOnly ? '<a href="/member/progress/?section=program">My Program progress<
 function buildReview(env, out) {
   const progress = env.REVIEW_ID === '420';
   const founder = env.REVIEW_ID === '470';
-  const origin = founder ? founderReview : progress ? progressReview : review;
-  const refs = founder ? ['codex/rva-founder-items-20261228', 'pull/470/head', 'refs/pull/470/head']
+  const winsBranch = 'codex/personal-wins-coaching';
+  const wins = [env.HEAD, env.BRANCH].includes(winsBranch);
+  const fixed = ['393', '420', '470'].includes(env.REVIEW_ID);
+  const validReview = wins ? !fixed && /^[1-9]\d*$/.test(env.REVIEW_ID) && /^[a-f0-9]{24}$/.test(env.DEPLOY_ID) : fixed;
+  const origin = wins ? 'https://deploy-preview-' + env.REVIEW_ID + '--revitalizedacademy.netlify.app'
+    : founder ? founderReview : progress ? progressReview : review;
+  const refs = wins ? [winsBranch] : founder ? ['codex/rva-founder-items-20261228', 'pull/470/head', 'refs/pull/470/head']
     : progress ? ['codex/rva-bowel-history-20261221', 'pull/420/head', 'refs/pull/420/head']
     : ['codex/rva-weekly-checkin-20261217', 'pull/393/head', 'refs/pull/393/head'];
-  if (env.NETLIFY !== 'true' || env.CONTEXT !== 'deploy-preview' || !['393', '420', '470'].includes(env.REVIEW_ID) ||
+  if (env.NETLIFY !== 'true' || env.CONTEXT !== 'deploy-preview' || !validReview ||
       env.SITE_ID !== 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06' || env.DEPLOY_PRIME_URL !== origin ||
       ![env.HEAD, env.BRANCH].some(ref => refs.includes(ref)) || !draftOrigin.test(env.DEPLOY_URL) ||
       (env.DEPLOY_ID && env.DEPLOY_URL !== 'https://' + env.DEPLOY_ID + '--revitalizedacademy.netlify.app')) {
     throw Error('Requires the isolated RVA Progress deploy preview');
   }
   return build({ commit: env.COMMIT_REF, publishableKey: env.RVA_R12_PREVIEW_PUBLISHABLE_KEY,
-    origin, immutable: env.DEPLOY_URL }, out);
+    origin, immutable: env.DEPLOY_URL }, out, wins);
 }
 
 module.exports = { build, buildReview };

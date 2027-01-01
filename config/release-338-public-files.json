@@ -78,6 +78,7 @@
     "member/workouts/journal.css",
     "portal/portal-content-composition.js"
   ],
+  "personal_wins": ["js/personal-wins.js", "css/personal-wins.css"],
   "biometrics": ["member/progress/biometrics.css"],
   "member_workouts": [
     "member/workouts/index.html",

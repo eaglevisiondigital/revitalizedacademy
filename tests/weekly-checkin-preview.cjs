@@ -217,3 +217,55 @@ test('draft 470 uses the shared TEST project and packages member, coach and held
   assert.match(read(out,'portal/index.html'),/v3-founder-review\/founder\.js/);
   assert.match(read(out,'portal/v3-founder-review/founder.js'), /RVARoadmapCopy\.copy/);
 });
+
+test('personal wins preview serves the dashboard, member coaching, feed and staff view only on its TEST hosts', t => {
+  const { build: site } = require('../scripts/build-site.cjs');
+  const { buildReview } = require('../scripts/staging/weekly-checkin/build.cjs');
+  const origin = 'https://deploy-preview-99902--revitalizedacademy.netlify.app';
+  const env = {
+    NETLIFY: 'true', CONTEXT: 'deploy-preview', REVIEW_ID: '99902', HEAD: 'codex/personal-wins-coaching',
+    SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06', COMMIT_REF: config.commit,
+    DEPLOY_PRIME_URL: origin, DEPLOY_URL: draft, DEPLOY_ID: 'a'.repeat(24),
+    RVA_R12_PREVIEW_PUBLISHABLE_KEY: config.publishableKey,
+  };
+  const out = output(t);
+  for (const patch of [{ NETLIFY: 'false' }, { CONTEXT: 'production' }, { HEAD: 'main' }, { REVIEW_ID: '470' },
+    { REVIEW_ID: '99903' }, { SITE_ID: '' }, { DEPLOY_ID: '' }, { DEPLOY_ID: 'b'.repeat(24) },
+    { DEPLOY_PRIME_URL: invalidHosts[0] }, { DEPLOY_URL: draft + '.invalid' }]) {
+    assert.throws(() => buildReview({ ...env, ...patch }, out), /isolated/);
+  }
+  assert.throws(() => site({ ...env, RVA_R12_PREVIEW_PUBLISHABLE_KEY: '' }, out), /TEST publishable key/);
+  assert.throws(() => site({ ...env, HEAD: '', BRANCH: env.HEAD, DEPLOY_ID: '' }, out), /isolated/);
+  assert(!fs.existsSync(out));
+  site(env, out);
+  assert.deepEqual(JSON.parse(read(out, 'weekly-build.json')), { commit: config.commit, projectRef });
+  for (const host of [origin, draft]) {
+    const rva = runtime(out, host);
+    assert.equal(rva.projectRef, projectRef);
+    assert.equal(rva.paymentMode, 'synthetic');
+    assert.equal(rva.appOrigin, host);
+  }
+  for (const host of [...invalidHosts, origin.replace('99902','99903'), local]) assert.throws(() => runtime(out, host), /preview origin/);
+  for (const page of ['portal/index.html', 'member/app/index.html', 'member/coaching/index.html', 'member/community/index.html']) {
+    const { window } = new JSDOM(read(out, page), { url: origin + '/' + page });
+    const doc = window.document;
+    if (!page.startsWith('member/community/')) {
+      assert.equal(doc.querySelectorAll('script[src="/js/personal-wins.js?v=1"]').length, 1, page);
+      assert.equal(doc.querySelectorAll('link[href="/css/personal-wins.css?v=1"]').length, 1, page);
+    }
+    for (const asset of doc.querySelectorAll('script[src],link[href]')) {
+      const url = new URL(asset.src || asset.href);
+      assert.equal(url.origin, origin);
+      assert.ok(fs.existsSync(path.join(out, url.pathname)), url.pathname);
+    }
+    window.close();
+  }
+  for (const file of ['js/personal-wins.js', 'css/personal-wins.css', 'member/app/client-shell.js',
+    'member/app/dashboard-view.js', 'member/coaching/coaching.js', 'member/community/page.mjs',
+    'member/community/actions.mjs', 'member/community/feed-groups.mjs', 'portal/portal-coaching.js']) {
+    assert.equal(read(out, file), read(path.resolve(__dirname, '..'), file), file);
+  }
+  assert.match(read(out, 'portal/index.html'), /id="coaching-wins"/);
+  assert.match(read(out, 'index.html'), /member\/community\/\?tab=wins/);
+  for (const file of ['scripts', 'supabase', 'netlify', 'config', 'tests']) assert(!fs.existsSync(path.join(out, file)));
+});

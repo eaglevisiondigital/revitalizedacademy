@@ -18,8 +18,22 @@
   let revision = 0;
   let currentUser;
   let coachingData;
+  let wins;
+  let clearWins;
+
+  function closeWins() {
+    clearWins?.();
+    clearWins = wins = undefined;
+  }
+
+  function focusWins() {
+    if (location.hash !== '#wins' || !wins?.isConnected || wins.hidden) return;
+    wins.focus({ preventScroll: true });
+    wins.scrollIntoView?.({ block: 'start' });
+  }
 
   function showGate(message, action) {
+    closeWins();
     workspace.hidden = dock.hidden = true;
     workspace.replaceChildren();
     coachingData = null;
@@ -322,6 +336,7 @@
     tabs.append(overviewTab, appointmentsTab);
 
     if (appointments) {
+      closeWins();
       const panel = card('Upcoming Appointments');
       const matches = sessions.filter(session => [
         appointmentTitle(session), session.coach_name, session.format, session.location,
@@ -399,7 +414,21 @@
         : conversation ? 'You have no coach messages yet.' : 'Your messages will appear when your coaching conversation is ready.'));
     }
     if (conversation || coach) recent.append(link('Open Coach Messages', '/member/messages/', 'coaching-more-messages'));
-    workspace.replaceChildren(tabs, next, recent);
+    // Preserve the open record and its paging position during message searches.
+    const create = !wins;
+    if (create) {
+      wins = node('div');
+      wins.id = 'wins';
+      wins.tabIndex = -1;
+      wins.hidden = true;
+    }
+    workspace.replaceChildren(tabs, next, recent, wins);
+    if (create) {
+      const rev = revision;
+      clearWins = window.RVAPersonalWins?.mount(wins, {
+        client: db, isCurrent: () => rev === revision && Boolean(coachingData),
+      });
+    }
   }
 
   async function verify(rev, uid) {
@@ -425,6 +454,7 @@
       renderCoaching();
       gate.hidden = true;
       workspace.hidden = dock.hidden = false;
+      focusWins();
     } catch {
       if (rev === revision) showGate(name + ' couldn’t be loaded. Try again.', 'retry');
     }
@@ -446,7 +476,10 @@
     if (event === 'SIGNED_OUT' || uid !== currentUser) checkAccess(uid);
   });
   window.addEventListener('hashchange', () => {
-    if (coachingData) renderCoaching();
+    if (coachingData) {
+      renderCoaching();
+      focusWins();
+    }
   });
   searchToggle?.addEventListener('click', () => {
     search.hidden = !search.hidden;
