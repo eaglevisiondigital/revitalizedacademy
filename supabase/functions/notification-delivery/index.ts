@@ -140,14 +140,21 @@ Deno.serve(async(req:Request)=>{
 
     const results:any[]=[];
 
-    for(const job of jobs||[]){
+    for(const candidate of jobs||[]){
       const now=new Date().toISOString();
-      await admin.from("notification_delivery_jobs").update({
+      // Access can change between listing and claiming a job. Only send the
+      // row returned by the conditional write, never a stale candidate.
+      const {data:job,error:claimError}=await admin.from("notification_delivery_jobs").update({
         status:"processing",
-        attempt_count:Number(job.attempt_count||0)+1,
+        attempt_count:Number(candidate.attempt_count||0)+1,
         last_attempt_at:now,
         updated_at:now
-      }).eq("id",job.id);
+      }).eq("id",candidate.id).eq("status","queued").eq("channel",candidate.channel)
+        .eq("attempt_count",candidate.attempt_count)
+        .is("client_agreement_id",null).is("signer_invitation_id",null)
+        .lte("scheduled_for",now).select("*").maybeSingle();
+      if(claimError)throw claimError;
+      if(!job)continue;
 
       let result:any;
       try{
