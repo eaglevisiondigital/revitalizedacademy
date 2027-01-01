@@ -1,3 +1,9 @@
+## Detox and member bottom navigation | January 1, 2027 | Draft
+
+The My Program and Dashboard bottom bars share the Biometrics link to health history. Menu → My Program still opens adherence Progress. My Program → More → Progress also opens that page. No database migration is needed.
+
+Navigation tests in `tests/member-program-library.cjs` cover Dashboard, Detox and the other My Program pages. The local Chromium walk in `tests/biometrics-browser.cjs` opens Biometrics from Detox, then verifies adherence through My Program.
+
 ## Personal wins in coaching | January 1, 2027 | Draft
 
 [Justyn’s request](https://app.basecamp.com/6255808/buckets/48467554/chats/10192565480@10650699981) connects the existing Community Wins feed to the dashboard and coaching views.

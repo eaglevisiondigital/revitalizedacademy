@@ -180,6 +180,8 @@ test('shared member drawer keeps the staff return and chooses the correct sectio
   };
   for (const [route, section, current] of [
     ['app/', 'Dashboard', 'Today'], ['program-library/', 'My Program', null],
+    ['nutrition/', 'My Program', 'Nutrition'], ['workouts/', 'My Program', 'Workouts'],
+    ['habits/', 'My Program', 'Habits'],
     ['courses/?view=detox', 'My Program', 'Detox'], ['detox/', 'My Program', 'Detox'],
     ['progress/', 'Dashboard', 'Biometrics'], ['progress/?section=program', 'My Program', 'Progress'],
     ['progress/?view=photos#progress-photo-intake', 'Dashboard', 'Biometrics'],
@@ -196,6 +198,12 @@ test('shared member drawer keeps the staff return and chooses the correct sectio
     });
     t.after(() => window.close());
     const doc = window.document;
+    // The signed-in Workouts renderer supplies its header after access checks.
+    if (route === 'workouts/') {
+      const header = doc.createElement('header');
+      header.className = 'client-workouts-header';
+      doc.getElementById('client-section-content').append(header);
+    }
     window.eval(dock);
     const nav = doc.querySelector('.shell-dock');
     window.RVAMemberDock.mount(nav);
@@ -213,10 +221,11 @@ test('shared member drawer keeps the staff return and chooses the correct sectio
     }
     if (section === 'My Program') {
       assert.equal(nav.querySelector('a[href="/member/detox/"]').textContent, 'Detox');
-      assert.equal(nav.querySelector('a[href="/member/progress/?section=program"]').textContent, 'Progress');
-      assert.equal(nav.querySelector('a[href="/member/progress/"]'), null);
+      assert.equal(nav.querySelector('a[href="/member/progress/"]').textContent, 'Biometrics', route);
+      assert.equal(nav.querySelector('a[href="/member/progress/?section=program"]'), null, route);
+      assert.equal(doc.querySelector('#shell-more a[href="/member/progress/?section=program"]').textContent, 'Progress', route);
     }
-    assert.equal(doc.querySelectorAll('.shell-toggle').length, 1);
+    assert.equal(doc.querySelectorAll('.shell-toggle').length, 1, route);
     assert.doesNotMatch(nav.textContent, /Sample account/);
     if (route === 'app/') {
       assert.equal(doc.querySelector('#more-links a[href="/member/progress/"]').textContent, 'Biometrics');

@@ -143,8 +143,8 @@ async function memberWalk(browser) {
     assert.equal(Number(await page.innerText('#health-score')),a.score);
   }
   const routes = {
-    Dashboard:['Today','Coaching','Progress','My Files','Messaging'],
-    'My Program':['Progress','Nutrition','Detox','Workouts','Habits','Recipes'],
+    Dashboard:['Today','Coaching','Biometrics','My Files','Messaging'],
+    'My Program':['Biometrics','Nutrition','Detox','Workouts','Habits','Recipes','Progress'],
     Community:['Feed','Family Hub','Events','Challenges','Groups'],
     Learn:['My Courses','Core Content','Library'],
     Advisor:['AI Health Advisor','Conversation History']
@@ -166,9 +166,17 @@ async function memberWalk(browser) {
             const link = source.getByRole('link',{name:label,exact:true});
             const target = await link.getAttribute('href');
             await Promise.all([page.waitForEvent('domcontentloaded'),link.click()]);
-            await dock.waitFor();
+            const fromProgram = section==='My Program' && label==='Biometrics';
+            if (fromProgram) await page.locator('.rva-bio-score').waitFor();
+            else await dock.waitFor();
             await page.locator('.shell-dock a[aria-current], #shell-more a[aria-current]').getByText(label,{exact:true}).waitFor({state:'attached'});
             assert.equal(new URL(page.url()).pathname, new URL(target,after).pathname);
+            if (fromProgram) {
+              assert.equal(page.url(), after+'/member/progress/');
+              await page.click('.shell-toggle');
+              await page.locator('#shell-menu').getByRole('link',{name:section,exact:true}).click();
+              await dock.waitFor();
+            }
             if (label==='Detox') {
               await page.locator('h1:text-is("Detox Markers Tracking")').waitFor();
               await page.locator('[data-marker="bowel"]').waitFor();

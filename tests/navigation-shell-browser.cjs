@@ -23,12 +23,13 @@ const sections = {
     ['Messaging', 'messages/', '#messages-inbox-title'],
   ],
   'My Program': [
-    ['Progress', 'progress/?section=program', '.rva-program-week .rva-progress-habits'],
+    ['Biometrics', 'progress/', '#progress-workspace .rva-progress-weight'],
     ['Nutrition', 'nutrition/', '.rvan-hydration'],
     ['Detox', 'detox/', '[data-marker="start"]:text-is("Start assessment")'],
     ['Workouts', 'workouts/', '.client-workouts-featured button[data-workout-id]'],
     ['Habits', 'habits/', '#habit-list :text("Walk after lunch")'],
     ['Recipes', 'recipes/', '#rm-recipes-list :text("Berry yogurt bowl")'],
+    ['Progress', 'progress/?section=program', '.rva-program-week .rva-progress-habits'],
   ],
   Community: [
     ['Feed', 'community/', '[data-walk-body] :text("walk together")'],
@@ -115,7 +116,7 @@ test('member navigation and access boundaries', async t => {
   const open = async name => {
     await menu.click();
     await drawer.getByRole('link', { name, exact: true }).click();
-    await ready(name, sections[name][0]);
+    await ready(name, name === 'My Program' ? sections[name].at(-1) : sections[name][0]);
   };
   const links = new Set();
   const collect = async () => {
@@ -174,7 +175,10 @@ test('member navigation and access boundaries', async t => {
     for (const [index, action] of actions.entries()) {
       if (index >= 4) await bar.getByRole('button', { name: 'More' }).click();
       await (index >= 4 ? more : bar).getByRole('link', { name: action[0], exact: true }).click();
-      await ready(name, action);
+      if (name === 'My Program' && action[0] === 'Biometrics') {
+        await ready('Dashboard', action);
+        await open('My Program');
+      } else await ready(name, action);
       if (name === 'Dashboard') assert.equal(await page.locator('.rva-quick-track').count(), 0);
       t.diagnostic(name + ' → ' + action[0] + ' · ' + action[1] + ' · pass');
     }

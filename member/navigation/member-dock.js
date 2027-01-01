@@ -36,26 +36,31 @@
 
   // Biometrics and My Program's Progress share a path. Match the program
   // query first so saved photo links still open under Dashboard.
+  const biometrics = ['/member/progress/', 'Biometrics', 'progress'];
+  const programProgress = ['/member/progress/?section=program', 'Progress', 'progress'];
   const sections = {
     dashboard: {
       name: 'Dashboard', icon: 'home',
       actions: [
         ['/member/app/', 'Today', 'home'],
         ['/member/coaching/', 'Coaching', 'coaching'],
-        ['/member/progress/', 'Biometrics', 'progress'],
+        biometrics,
         ['/member/files/', 'My Files', 'file'],
         ['/member/messages/', 'Messaging', 'message'],
       ],
     },
     program: {
-      name: 'My Program', icon: 'check',
+      // Keep adherence as the menu destination and in More. The bottom
+      // shortcut opens the same health history from Detox and Dashboard.
+      name: 'My Program', icon: 'check', landing: programProgress[0],
       actions: [
-        ['/member/progress/?section=program', 'Progress', 'progress'],
+        biometrics,
         ['/member/nutrition/', 'Nutrition', 'food'],
         ['/member/detox/', 'Detox', 'book'],
         ['/member/workouts/', 'Workouts', 'workout'],
         ['/member/habits/', 'Habits', 'check'],
         ['/member/recipes/', 'Recipes', 'food'],
+        programProgress,
       ],
     },
     community: {
@@ -174,7 +179,7 @@
   const main = node('nav');
   main.setAttribute('aria-label', 'Sections');
   for (const [id, item] of Object.entries(sections)) {
-    const a = link([item.actions[0][0], item.name, item.icon]);
+    const a = link([item.landing || item.actions[0][0], item.name, item.icon]);
     if (id === key) a.setAttribute('aria-current', 'true');
     main.append(a);
   }
