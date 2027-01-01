@@ -111,6 +111,7 @@
       referral_source: value('referral_source'),
       program_interest: selectedPlan ? selectedPlan.value : '',
       selected_plan_code: selectedPlan ? (selectedPlan.dataset.plan || '') : '',
+      holistic_billing_tier: selectedPlan?.dataset.plan === 'holistic-foundations' ? value('holistic_billing_tier') : '',
       start_timeline: value('start_timeline'),
       captured_at: new Date().toISOString()
     };

@@ -3,3 +3,5 @@
 #status.error{background:var(--ra-review-paper);color:#812620;border-radius:8px;padding:12px}
 #agreements summary{color:var(--ra-review-ink);text-decoration:underline;text-underline-offset:3px}
 #agreements summary:focus-visible{outline-offset:1px}
+#foundations-signup select{width:100%;min-width:0;min-height:48px;border:1px solid #a8beb0;border-radius:8px;padding:10px;font:inherit;background:var(--ra-review-paper);color:var(--ra-review-ink)}
+#foundations-signup select:focus-visible{outline:3px solid var(--ra-review-ink);outline-offset:3px}
