@@ -1,3 +1,9 @@
+## Exercise library and fitness log | December 31, 2026 | Draft
+
+Members and coaches can search 3,311 generated exercise names, save their picks and add missing movements. Members can record workouts, walks and sports. Workouts and Progress show exercise and workout ranks with ReVitalized medals. Assigned coaches can review client logs.
+
+The [walkthrough and test results](docs/engineering/fitness-journal/README.md) cover local Chromium and PostgreSQL checks with synthetic identities. Hosted TEST returned HTTP 522 and the migration list timed out. Both migrations remain pending. Hosted acceptance is unproven. No merge or publication.
+
 ## Member shortcuts, daily Detox score and assigning habits | December 31, 2026
 
 Member Home links to Nutrition, Detox, Habits and Workout in that order. The Drainage Markers Assessment keeps its existing answers and grading. The separate [daily score](docs/engineering/nutrition/detox-tracking.md#what-the-numbers-mean) counts every entry against the selected day's meal count and water goal.

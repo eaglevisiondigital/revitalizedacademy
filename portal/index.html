@@ -26,7 +26,7 @@
   <link rel="stylesheet" href="portal-client-foundation.css?v=113">
   <link rel="stylesheet" href="portal-coaching.css?v=weekly-20261217">
   <link rel="stylesheet" href="portal-health-mission.css?v=2">
-  <link rel="stylesheet" href="portal-wellness.css?v=121">
+  <link rel="stylesheet" href="portal-wellness.css?v=122">
   <link rel="stylesheet" href="portal-overrides.css?v=118">
   <link rel="stylesheet" href="portal-learning.css?v=119">
   <link rel="stylesheet" href="portal-member-messaging.css?v=review-20261214">
@@ -507,6 +507,26 @@
                 <button id="client-manage-wellness" class="primary-button compact-action" type="button">Manage Nutrition &amp; Fitness</button>
               </div>
               <p id="client-wellness-status" class="form-status" aria-live="polite"></p>
+            </section>
+
+            <section id="client-fitness-log" class="contact-section" aria-labelledby="client-fitness-title" hidden>
+              <div class="contact-section-heading">
+                <div>
+                  <p class="section-kicker">FITNESS</p>
+                  <h3 id="client-fitness-title">Workouts and activities</h3>
+                </div>
+                <button id="client-fitness-toggle" type="button" class="secondary-button compact-action"
+                        aria-expanded="false" aria-controls="client-fitness-panel">View log</button>
+              </div>
+              <div id="client-fitness-panel" hidden>
+                <p class="form-status" role="status"></p>
+                <div class="fitness-pages">
+                  <button type="button" class="secondary-button compact-action" data-newer hidden>Newer entries</button>
+                  <button type="button" class="secondary-button compact-action" data-older hidden>Older entries</button>
+                  <button type="button" class="secondary-button compact-action" data-retry hidden>Try again</button>
+                </div>
+                <ol aria-label="Fitness log"></ol>
+              </div>
             </section>
 
             <section id="client-nutrition-review-section" class="contact-section client-nutrition-review-section hidden">
@@ -3260,7 +3280,47 @@
           <div class="work-create-buttons">
             <button id="work-create" class="primary-button compact" type="button" aria-controls="work-create-form" aria-expanded="false" hidden>Create Task</button>
             <button id="work-check-in" class="secondary-button compact" type="button" aria-controls="work-create-form" hidden>Weekly check-in</button>
+            <button id="coach-exercises-toggle" class="secondary-button compact" type="button" aria-controls="coach-exercise-library" aria-expanded="false" hidden>Exercise library</button>
           </div>
+          <section id="coach-exercise-library" aria-label="Exercise library" hidden>
+            <p>Save exercises you use often. Only you can see your list.</p>
+            <div class="coach-exercise-actions" role="group" aria-label="Exercise library options">
+              <button class="secondary-button compact" type="button" data-source="all">All exercises</button>
+              <button class="secondary-button compact" type="button" data-source="mine">My exercises</button>
+              <button class="secondary-button compact" type="button" data-source="create">Create exercise</button>
+            </div>
+            <form autocomplete="off" hidden>
+              <label>Exercise name<input name="name" required maxlength="80" pattern=".*\S.*"></label>
+              <label>Exercise category
+                <select name="category">
+                  <option value="strength">Strength</option>
+                  <option value="cardio">Cardio</option>
+                  <option value="walking">Walking</option>
+                  <option value="mobility">Mobility</option>
+                  <option value="recovery">Recovery</option>
+                  <option value="other">Other</option>
+                </select>
+              </label>
+              <label>Default tracking
+                <select name="metric">
+                  <option value="weight">Reps and weight</option>
+                  <option value="reps">Reps only</option>
+                  <option value="duration">Time</option>
+                </select>
+              </label>
+              <button class="primary-button compact" type="submit">Save exercise</button>
+            </form>
+            <div class="coach-exercise-actions" data-filters>
+              <label>Find an exercise<input type="search" placeholder="Name or equipment" autocomplete="off"></label>
+              <label>Category<select><option value="">All categories</option></select></label>
+            </div>
+            <p role="status"></p>
+            <p data-count aria-live="polite"></p>
+            <a href="https://repdb.co" target="_blank" rel="noopener noreferrer" hidden>Exercise data by RepDB (repdb.co)</a>
+            <ul></ul>
+            <button type="button" class="secondary-button compact" data-retry hidden>Try again</button>
+            <button type="button" class="secondary-button compact" data-more hidden>Show more exercises</button>
+          </section>
           <form id="work-create-form" class="work-create-form" hidden>
             <label class="work-title">Task
               <input id="work-new-title" type="text" maxlength="240" required placeholder="What needs doing?">
@@ -3605,6 +3665,8 @@
   <script defer src="portal-coaching.js?v=weekly-20261228"></script>
   <script defer src="portal-health-mission.js?v=mission-dates-462"></script>
   <script defer src="portal-wellness.js?v=119"></script>
+  <script defer src="/member/workouts/fitness.js?v=1"></script>
+  <script defer src="portal-coach-fitness.js?v=1"></script>
   <script defer src="portal-starting-score.js?v=2"></script>
   <script defer src="portal-nutrition-review.js?v=104&amp;highlights=20261230"></script>
   <script defer src="portal-overrides.js?v=nmi-20261214"></script>
@@ -3617,7 +3679,7 @@
   <script defer src="portal-community.js?v=wins-2"></script>
   <script defer src="portal-refuel.js?v=167"></script>
   <script defer src="portal-exercise-library.js?v=100"></script>
-  <script defer src="portal-programs.js?v=182-articles-2-habit-quick-1"></script>
+  <script defer src="portal-programs.js?v=182-articles-2-habit-quick-1-fitness"></script>
   <script defer src="portal-food-database.js?v=101"></script>
   <script defer src="portal-content-sync.js?v=100"></script>
   <script defer src="portal-people.js?v=133"></script>
@@ -3644,7 +3706,8 @@
   <script defer src="portal-shell.js?v=round2-20261214"></script>
   <script defer src="portal-recipe-builder.js?v=104"></script>
   <script defer src="portal-recipe-ingestion.js?v=1"></script>
-  <script defer src="portal-content-composition.js?v=102"></script>
+  <script defer src="/js/exercise-picker.js?v=1"></script>
+  <script defer src="portal-content-composition.js?v=103"></script>
   <script defer src="portal-account.js?v=b63104ce20121944"></script>
   <script defer src="/js/vitality-roadmap-view.js?v=founder-v2-gated-20261027"></script>
   <script defer src="/js/vitality-roadmap-b4-source-map.js?v=100"></script>

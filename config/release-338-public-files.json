@@ -69,6 +69,15 @@
   ],
   "local_day": ["member/navigation/local-day.js", "member/challenges/index.html"],
   "member_progress": ["member/progress/progress.js"],
+  "fitness_journal": [
+    "js/exercise-picker.js",
+    "member/workouts/fitness.js",
+    "portal/portal-coach-fitness.js",
+    "member/workouts/fitness.css",
+    "member/workouts/journal.js",
+    "member/workouts/journal.css",
+    "portal/portal-content-composition.js"
+  ],
   "member_workouts": [
     "member/workouts/index.html",
     "member/workouts/route.js",
