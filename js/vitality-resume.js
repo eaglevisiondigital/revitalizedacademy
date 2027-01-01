@@ -9,8 +9,17 @@
  const message=(text,error=false)=>{status.textContent=text;status.classList.toggle('is-error',error);document.querySelector('[data-resume-retry]').hidden=!error||!ready||locked;};
  const store=()=>{try{if(token)sessionStorage.setItem(key,token);else sessionStorage.removeItem(key);}catch{}};
  async function request(action,body={}){
-  const payload=JSON.stringify({action,...body});
-  const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',apikey:window.RVA_ENV.supabaseKey},body:payload,cache:'no-store',referrerPolicy:'no-referrer',keepalive:action==='save'&&payload.length<60000});
+  const payload=JSON.stringify({...body,action});
+  // Only the same-origin start proxy can read the HttpOnly referral cookie.
+  // Never retry a failed start at the direct endpoint: doing so would lose the touch.
+  const flag=window.RVA_PUBLIC_CONFIG?.affiliateReferralsEnabled;
+  const useProxy=action==='start'&&(flag===true||(flag===undefined&&window.RVA_ENV.environment==='production'));
+  const response=await fetch(useProxy?'/api/affiliate-referral/vitality':endpoint,{
+   method:'POST',body:payload,cache:'no-store',referrerPolicy:'no-referrer',
+   headers:{'Content-Type':'application/json',...(useProxy?{}:{apikey:window.RVA_ENV.supabaseKey})},
+   ...(useProxy?{credentials:'same-origin',redirect:'error'}:{}),
+   keepalive:action==='save'&&payload.length<60000
+  });
   const data=await response.json();if(!response.ok)throw Error(data.error||'We couldn’t save your latest changes. Please try again.');return data;
  }
  function capture(){

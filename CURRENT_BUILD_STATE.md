@@ -4,6 +4,12 @@ The My Program and Dashboard bottom bars share the Biometrics link to health his
 
 Navigation tests in `tests/member-program-library.cjs` cover Dashboard, Detox and the other My Program pages. The local Chromium walk in `tests/biometrics-browser.cjs` opens Biometrics from Detox, then verifies adherence through My Program.
 
+## Vitality Roadmap referrals in Advocate Office | January 1, 2027 | Draft
+
+A verified link can now put a new lead in the referring advocate’s My contacts list when the assessment starts. The Office receives only its normal contact fields. The lead's email may still need verification. An existing contact keeps the verified completion requirement. A later visit cannot replace a first pin or transfer an owner. The CRM Sales Rep and Assigned fields remain independent.
+
+Release requires the [Office migration](supabase/environment-migrations/advocate-office/20261231105839_vitality_verified_referral.sql), the updated `vitality-resume` Edge function and the reviewed `js/vitality-resume.js` in the site package. See the [installation checks and local proof](docs/engineering/vitality-office.md). No existing lead is assigned by installation.
+
 ## Personal wins in coaching | January 1, 2027 | Draft
 
 [Justyn’s request](https://app.basecamp.com/6255808/buckets/48467554/chats/10192565480@10650699981) connects the existing Community Wins feed to the dashboard and coaching views.

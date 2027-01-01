@@ -65,7 +65,7 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js', 'member/password-reset.html']);
   assert.deepEqual(release.homepage_hero, ['index.html', 'css/hero54.css', 'css/header-glass.css', 'js/app.js']);
   for (const file of release.homepage_hero) assert.ok(paths.includes(file), file);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 2 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 5 + 2 + 1 + 4 + 1 + 1 + release.personal_wins.length);
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 2 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 5 + 2 + 1 + 4 + 1 + 1 + release.personal_wins.length + release.vitality_referral.length);
   for (const file of release.foundations_pricing) {
     assert.ok(require('../config/public-files.json').includes(file), file);
     assert.ok(paths.includes(file), file);
@@ -294,6 +294,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.equal(receipt.production_ready, false);
   assert.deepEqual(receipt.packaged_files.sort(), [...all].sort());
   assert.equal(receipt.files, all.length + 1);
+  assert.equal(output('js/vitality-resume.js'), read('js/vitality-resume.js'));
   await t.test('the packaged reset page replaces locked HTML and waits for Continue', t => {
     const file = 'member/password-reset.html';
     const bytes = fs.readFileSync(path.join(published, file));

@@ -206,6 +206,7 @@
     "portal/portal-work-desk.css",
     "portal/portal-work-desk.js"
   ],
+  "vitality_referral": ["js/vitality-resume.js"],
   "advisor_nutrition": ["member/ai-coach/ai-coach.js"],
   "nutrition_logging": [
     "member/detox/index.html",
