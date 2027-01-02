@@ -400,6 +400,7 @@
   "portal/affiliate-office/shell.css",
   "portal/portal-client-lifecycle.css",
   "portal/portal-client-lifecycle.js",
+  "portal/portal-enrollment-adjustments.js",
   "portal/portal-content-sync.js",
   "portal/portal-dashboard-switcher.css",
   "portal/portal-dashboard-switcher.js",

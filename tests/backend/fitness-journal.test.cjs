@@ -2,7 +2,7 @@
 
 const { test, before, after, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { randomUUID, createHash } = require('node:crypto');
+const { randomUUID } = require('node:crypto');
 const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 const { Client } = require('pg');
@@ -51,13 +51,13 @@ const walk = () => ({ id: randomUUID(), kind: 'activity', title: 'Walking', dura
 const workout = () => ({ id: randomUUID(), kind: 'workout', title: 'Leg day',
   exercises: [{ exercise_id: movement, sets: 3, reps: 8, weight_lb: 22.5 }] });
 
-// Use the existing enrollment and payment checks with a synthetic program,
-// local receipt and signed fixture. Nothing calls a provider.
+// Use the Intensive price seeded in the local catalog. The agreement,
+// receipt and signature are synthetic. Nothing calls a provider.
 async function enroll(user, entitlement, template) {
   const email = user + '@example.invalid';
   const { id: contact } = await first(`insert into contacts(first_name,last_name,email,country)
     values('Test','Client',$1,'CA') returning id`, [email]);
-  const plan = 'catalog:total-wellness-6:one_time';
+  const plan = 'total_wellness_12_annual';
   const { activation_id: activation } = await rpc(owner, 'save_production_client_plan_intent($1,$2)', [contact, plan]);
   await query('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())', [user, email]);
   const { membership_id: membership } = await first(`update client_access set user_id=$2,needs_onboarding_claim=false
@@ -65,8 +65,14 @@ async function enroll(user, entitlement, template) {
   const agreement = await rpc(owner, 'assign_enrollment_agreement($1,$2,$3,false)', [contact, template, { client_name: 'Test Client' }]);
   assert.equal(await rpc(user, 'member_paid_access_allowed()'), false);
   await assert.rejects(record(walk(), user), denied);
-  await rpc(owner, "record_external_enrollment_deposit($1,$2,$3,300000,'monthly',5,current_date+30,null,null,0,null)",
-    [contact, activation, plan]);
+  const payment = await rpc(owner, `record_enrollment_finance_action($1,$2,'receipt','TEST signing payment',
+    $3::jsonb || jsonb_build_object('collected_on',(clock_timestamp() at time zone 'America/Toronto')::date),$4)`,
+    [contact, activation, { method: 'cash', provider: 'TEST register', reference: randomUUID(),
+      currency: 'CAD', amount_cents: 1000000, fx_rate: 1, expected_revision: 0 }, randomUUID()]);
+  const enrollment = payment.enrollments.find(row => row.activation_id === activation);
+  assert.equal(enrollment.signing_credit_cents, 1000000);
+  assert.equal(enrollment.balance_cents, 2000000);
+  assert.equal(await rpc(user, 'member_paid_access_allowed()'), false);
   const context = await rpc(user, 'my_onboarding_context()');
   await rpc(user, 'sign_client_agreement_atomic($1,$2,$3)', [agreement,
     JSON.stringify([{ signer_role: 'primary_client', signer_name: 'Test Client' }]), context.agreements[0].content_hash]);
@@ -106,19 +112,10 @@ before(async () => {
   await query(`insert into journey_definitions(journey_key,name,audience) values('direct_membership','Test','client');
     insert into journey_step_definitions(journey_key,step_key,step_order,name,step_type,required)
     values('direct_membership','application_capture',1,'Contact','form',true),
-      ('direct_membership','payment_agreement',2,'Agreement','form',true);
-    insert into program_catalog(program_code,name,program_type,default_commitment_months,pricing)
-      values('total-wellness-6','Test Wellness','coaching',6,'{"one_time_cents":900000,"currency":"CAD"}');
-    update app_runtime_config set config_value='{"status":"released","reason":"local_test_only"}'
-      where config_key='production_client_agreement_publication'`);
-  const text = 'Test agreement for {{client_name}} in {{program_name}}. {{appendix_a_plan_structure}}';
-  const { id: template } = await first(`insert into agreement_templates
-    (agreement_key,name,version,content_text,content_hash,status,audience,document_type,merge_schema)
-    values($1,'Test agreement','local',$2,$3,'published','client','client_contract',
-      '{"required":["client_name","program_name","appendix_a_plan_structure"]}') returning id`,
-  [randomUUID(), text, createHash('sha256').update(text).digest('hex')]);
-  await query(`insert into program_agreement_requirements(program_code,agreement_template_id,required,active,currency)
-    values('total-wellness-6',$1,true,true,'CAD')`, [template]);
+      ('direct_membership','payment_agreement',2,'Agreement','form',true);`);
+  const { agreement_template_id: template } = await first(`select agreement_template_id
+    from program_agreement_requirements where program_code='total-wellness-12'
+      and plan_code='total_wellness_12_annual' and currency='CAD' and billing_choice='one_time' and required and active`);
   one = await enroll(member, 'fitness_plans', template);
   two = await enroll(other, 'tracking', template);
   await enroll(concurrentMember, 'tracking', template);

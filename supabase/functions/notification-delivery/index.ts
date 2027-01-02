@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { scheduledDelivery } from "./scheduled.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 
 const allowedOrigins=new Set([
@@ -22,31 +23,6 @@ function json(origin:string|null,data:unknown,status=200){
     status,
     headers:{...cors(origin),"Content-Type":"application/json","Cache-Control":"no-store"}
   });
-}
-
-async function sendResend(job:any){
-  const apiKey=Deno.env.get("RESEND_API_KEY");
-  const from=Deno.env.get("REVITALIZED_EMAIL_FROM")||"ReVitalized Academy <noreply@auth.revitalizedacademy.com>";
-  if(!apiKey)return {ok:false,blocked:true,reason:"resend_not_configured"};
-  if(!job.recipient)return {ok:false,blocked:true,reason:"missing_email_address"};
-
-  const response=await fetch("https://api.resend.com/emails",{
-    method:"POST",
-    headers:{
-      "Authorization":"Bearer "+apiKey,
-      "Content-Type":"application/json",
-      "Idempotency-Key":"revitalized-notification-"+job.id
-    },
-    body:JSON.stringify({
-      from,
-      to:[job.recipient],
-      subject:job.subject||"ReVitalized Academy",
-      text:job.body
-    })
-  });
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok)return {ok:false,reason:data?.message||"resend_send_failed",details:data};
-  return {ok:true,provider_message_id:data?.id||null,details:data};
 }
 
 async function sendTwilio(job:any){
@@ -94,6 +70,25 @@ Deno.serve(async(req:Request)=>{
   if(!supabaseUrl||!secretKey)return json(origin,{error:"Service configuration unavailable"},500);
 
   const admin=createClient(supabaseUrl,secretKey,{auth:{persistSession:false,autoRefreshToken:false}});
+  const requestText = await req.text();
+  if (requestText.length > 1024) return json(origin,{error:"Request too large"},413);
+  let body;
+  try { body = JSON.parse(requestText); } catch { return json(origin,{error:"Invalid request"},400); }
+  if (body?.action === "scheduled") {
+    if (origin) return json(origin,{error:"Schedule unavailable"},403);
+    return scheduledDelivery(body, {
+      async claim(ticket) {
+        const {data,error}=await admin.rpc("claim_notification_batch",{p_ticket:ticket});
+        return error ? null : data;
+      },
+      async finish(id,lease,message) {
+        const {data,error}=await admin.rpc("finish_notification_delivery",{
+          p_job:id,p_lease:lease,p_message:message
+        });
+        return !error && data===true;
+      },
+    });
+  }
   const bearer=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
   const {data:userData,error:userError}=await admin.auth.getUser(bearer);
   if(userError||!userData.user)return json(origin,{error:"Staff authentication required"},401);
@@ -104,8 +99,7 @@ Deno.serve(async(req:Request)=>{
   if(!["owner","admin"].includes(staff.role))return json(origin,{error:"Owner/Admin access required."},403);
 
   try{
-    const body=await req.json();
-    const action=String(body.action||"");
+    const action=String(body?.action||"");
 
     if(action==="provider_status"){
       return json(origin,{
@@ -130,6 +124,8 @@ Deno.serve(async(req:Request)=>{
     const limit=Math.min(100,Math.max(1,Number(body.limit||25)));
     const {data:jobs,error:jobsError}=await admin.from("notification_delivery_jobs")
       .select("*")
+      // Email belongs exclusively to the cutover-protected scheduled worker.
+      .eq("channel","sms")
       .eq("status","queued")
       .is("client_agreement_id",null)
       .is("signer_invitation_id",null)
@@ -151,7 +147,7 @@ Deno.serve(async(req:Request)=>{
 
       let result:any;
       try{
-        result=job.channel==="email"?await sendResend(job):await sendTwilio(job);
+        result=await sendTwilio(job);
       }catch(error){
         result={ok:false,reason:error instanceof Error?error.message:"provider_exception"};
       }

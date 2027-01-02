@@ -49,6 +49,9 @@ function restore(files, env) {
         on conflict do nothing
       `);
     }
+    if (path.basename(file) === '20261231160042_intensive_annual_catalog.sql') {
+      args.push('-f', 'tests/backend/intensive-local-prerequisites.sql', '-f', 'tests/backend/intensive-catalog-seed.sql');
+    }
     args.push('-f', file);
   }
   const result = spawnSync('psql', args, { cwd: root, env, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });

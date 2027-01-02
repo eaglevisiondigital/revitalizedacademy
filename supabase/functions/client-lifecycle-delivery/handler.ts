@@ -1,5 +1,5 @@
 import { configurationError,edgeEnvironment } from '../_shared/environment.ts';
-type Job={id:string;recipient:string;subject:string;body:string};
+type Job={id:string;recipient:string;subject:string;body:string;account_setup?:boolean};
 export type Dependencies={user:(bearer:string)=>Promise<string|null>;claim:(actor:string,id:string)=>Promise<Job|null>;send:(job:Job)=>Promise<string>;finish:(actor:string,job:string,id:string|null)=>Promise<void>};
 export function createHandler(deps:Dependencies){return async(req:Request)=>{
  const bad=configurationError();if(bad)return bad;const env=edgeEnvironment(),origin=req.headers.get('origin');
@@ -14,6 +14,7 @@ export function createHandler(deps:Dependencies){return async(req:Request)=>{
    // This queue is production-only. Never send a beta URL or arbitrary external action URL.
    const links=Array.from(job.body.matchAll(/https?:\/\/[^\s<>"']+/g),match=>new URL(match[0]));
    if(!links.length||links.some(url=>url.origin!==env.appOrigin||url.pathname!=='/member/onboarding/'))throw Error('Invalid invitation URL');
+   if(job.account_setup && (links.length!==1||!/^#enroll=[a-f0-9]{64}$/.test(links[0].hash)||links[0].search))throw Error('Invalid account invitation');
    const messageId=await deps.send(job);await deps.finish(actor,job.id,messageId);return json({ok:true,provider_accepted:true});
   }catch{await deps.finish(actor,job.id,null);return json({error:'Agreement saved; email delivery was not accepted. Review status and retry.'},502);}
  }catch{return json({error:'Agreement delivery not permitted or unavailable'},403);}

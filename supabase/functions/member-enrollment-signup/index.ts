@@ -8,8 +8,8 @@ function admin() {
     { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-// No new tables, grants or privileged claim path. Check the original delivery
-// here. Only the verified account can redeem it via the existing member RPC.
+// Validate the delivered invitation before requesting signup. Redemption still
+// requires a verified account through the existing enrollment claim RPC.
 const cooldown = new Map<string, number>();
 function recentlyRequested(key: string) {
   const now = Date.now();

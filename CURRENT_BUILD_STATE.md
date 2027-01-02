@@ -58,6 +58,10 @@ Clicking a name in Staff → People or pressing Enter or Space on it opens the s
 
 Run `node --test tests/people-directory-search.cjs` for contact identity and access checks. With Playwright and Chromium available, run `node --test tests/people-directory-browser.cjs` for the desktop and touch walks with synthetic staff and contacts. Set `RVA_DIRECTORY_PROOF` to a screenshot directory to capture both views.
 
+## Enrollment collection and staff adjustments | December 31, 2026 | Draft
+
+The [release checklist and proof record](docs/engineering/enrollment-collection.md) cover Intensive signing invoices, external receipts, enrollment creation checks, activation and audited manual adjustments. [Contact enrollment entry](docs/engineering/contact-enrollment-entry.md) covers the two permission timing bugs. The [notification guide](docs/engineering/notification-dispatch.md) covers private account invitations and automatic member email. Hosted TEST became unreachable after an initial rollback proof. The remaining hosted walks and isolated timer cleanup are release blockers. No production release or queue activation is included.
+
 ## Exercise library and fitness log | December 31, 2026 | Draft
 
 Members and coaches can search 3,311 generated exercise names, save their picks and add missing movements. Members can record workouts, walks and sports. Workouts and Progress show exercise and workout ranks with ReVitalized medals. Assigned coaches can review client logs.

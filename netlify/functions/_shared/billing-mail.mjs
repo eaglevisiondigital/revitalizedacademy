@@ -85,9 +85,21 @@ export function billingMail(data) {
     if (typeof data.checkout !== 'string' || !(test ? testCheckout : liveCheckout).test(data.checkout)) {
       throw Error('Invalid invoice link');
     }
+    const quote = data.signingQuote;
+    const details = ['Open your invoice to review the details before you pay.'];
+    if (quote) {
+      if (currency !== 'CAD' || !['CAD','USD'].includes(quote.currency) ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(quote.day) || typeof quote.rate !== 'number' ||
+          (quote.currency === 'CAD' && quote.rate !== 1) || Math.round(quote.rate * 1000000) !== cents) {
+        throw Error('Invalid signing invoice');
+      }
+      details.unshift('12-Month Intensive signing payment of ' + quote.currency + ' 10,000.00.',
+        (quote.currency === 'USD' ? 'Rate of ' + quote.rate + ' CAD per USD. ' : '') +
+        'This link expires at the end of ' + quote.day + ' in Toronto.');
+    }
     return letter('Invoice', {
       total, caption: 'Amount due', checkout: data.checkout,
-      details: ['Open your invoice to review the details before you pay.'],
+      details,
       notice: test ? 'Use a TEST card only.' : 'Keep this payment link private.',
     });
   }
