@@ -239,7 +239,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       .replace(/  function enrollmentPrice\([\s\S]*?(?=  function renderEnrollment\()/,
         '  // The legacy context calls every tier monthly\n' + lockedAction),
     'portal/portal-client-foundation.js': read('portal/portal-client-foundation.js')
-      .replace(/    const billing = window.RVAFoundationsPricing[\s\S]*?(?=    el\("client-assigned-coach"\))/,
+      .replace(/    const billing = window.RVAFoundationsPricing[\s\S]*?(?=    void refreshPrimaryCoach)/,
         '    el("client-billing-summary").textContent = "old summary";\n'),
     'portal/portal-client-lifecycle.js': read('portal/portal-client-lifecycle.js')
       .replace(/  function foundationsTerms\([\s\S]*?(?=  function planText\()/, '')
@@ -263,7 +263,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       .replace('REFERRALS &amp; AMBASSADORS', 'REFERRALS &amp; ADVOCATES')
       .replace('portal-payment-requests.js?v=nmi-20261214', 'portal-payment-requests.js?v=locked')
       .replace('portal-coaching.css?v=weekly-20261217', 'portal-coaching.css?v=115')
-      .replace('portal-coaching.js?v=weekly-20261228-wins-1', 'portal-coaching.js?v=locked')
+      .replace('portal-coaching.js?v=primary-20270101', 'portal-coaching.js?v=locked')
       .replace(/^.*(?:id="coaching-wins"|personal-wins\.(?:js|css)).*$/gm, '')
       .replace('src="portal-health-mission.js?v=mission-edits-20270102', 'src="/portal/portal-health-mission.js?v=1')
       .replace('portal.js?v=69bbafd9e1dcd7fb', 'portal.js?v=locked'),
@@ -404,11 +404,11 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   }
   assert.match(output('member/app/index.html'), /href="\/member\/progress\/">Biometrics<\/a>/);
   assert.match(output('portal/index.html'), /href="portal-coaching\.css\?v=weekly-20261217"/);
-  assert.match(output('portal/index.html'), /src="portal-coaching\.js\?v=weekly-20261228-wins-1"/);
+  assert.match(output('portal/index.html'), /src="portal-coaching\.js\?v=primary-20270101"/);
   for (const asset of [...release.personal_wins, 'member/app/client-shell.js', 'member/app/dashboard-view.js',
     'member/coaching/coaching.js']) assert.equal(output(asset), read(asset), asset);
   for (const [page, consumer] of [['member/app/index.html', 'client-shell.js?v=today-wins-1'],
-    ['member/coaching/index.html', 'coaching.js?v=5'], ['portal/index.html', 'portal-coaching.js?v=weekly-20261228-wins-1']]) {
+    ['member/coaching/index.html', 'coaching.js?v=5'], ['portal/index.html', 'portal-coaching.js?v=primary-20270101']]) {
     const html = output(page);
     for (const asset of release.personal_wins) assert.equal(html.split('/' + asset + '?v=1"').length, 2, page + ' ' + asset);
     assert.ok(html.indexOf('/js/personal-wins.js') < html.indexOf(consumer + '"'), page);
@@ -563,6 +563,8 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     assert.match(output('portal/portal-agreements.js'), /prefillFoundations\(intent,agreementBillingInterval\)/);
     assert.match(output('portal/portal-client-lifecycle.js'), /Plan:planName,Market:/);
     assert.match(output('portal/portal-client-foundation.js'), /summary\(membership\)/);
+    assert.match(output('portal/portal-client-foundation.js'), /void refreshPrimaryCoach/);
+    assert.doesNotMatch(output('portal/portal-client-foundation.js'), /staffName\(membership.assigned_coach_id/);
     assert.match(output('enroll.html'), /holistic_foundations_3_month">\$267 for 3 months paid up front/);
     assert.doesNotMatch(output('enroll.html'), /\$89|\$79|\$69/);
   });

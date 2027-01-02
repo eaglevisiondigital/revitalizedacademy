@@ -160,7 +160,7 @@
 
     section.classList.remove("hidden");
     el("client-coaching-chip").textContent = title(membership.status || access.status || "active");
-    el("client-coach-name").textContent = summary?.coach_name || staffName(membership.assigned_coach_id);
+    el("client-coach-name").textContent = summary ? (summary.coach_name || staffName(summary.coach_user_id)) : "Unavailable";
     el("client-goal-count").textContent = String(goals.filter((row) => row.status === "active").length);
     el("client-habit-count").textContent = String(habits.filter((row) => row.status === "active").length);
     el("client-assignment-count").textContent = String(assignments.filter((row) => ["assigned","in_progress"].includes(row.status)).length);
@@ -761,8 +761,14 @@
     if (!membership) return;
 
     el("coaching-habit-form").classList.toggle("hidden", !portal.hasPermission("coaching.manage"));
-    populateCoachSelect(el("coaching-primary-coach"), membership.assigned_coach_id || "");
-    populateCoachSelect(el("coaching-session-coach"), membership.assigned_coach_id || portal.currentUserId() || "");
+    const primary = el("coaching-primary-coach");
+    populateCoachSelect(primary, summary?.coach_user_id || "");
+    if (summary?.coach_user_id && primary.value !== summary.coach_user_id) {
+      primary.add(new Option(summary.coach_name || "Assigned coach", summary.coach_user_id, true, true));
+    }
+    primary.disabled = !summary;
+    el("coaching-save-coach").disabled = !summary || !portal.hasPermission("coaching.manage");
+    populateCoachSelect(el("coaching-session-coach"), summary?.coach_user_id || portal.currentUserId() || "");
     el("coaching-session-form").classList.toggle("hidden", !portal.hasPermission("coaching.manage"));
     if (portal.hasPermission("coaching.manage")) portal.scheduling?.prepare("coaching",contact.id);
     renderGoals();
@@ -782,15 +788,18 @@
   }
 
   async function saveCoach() {
-    if (!membership) return;
+    if (!membership || !summary || !portal.hasPermission("coaching.manage")) return;
+    const current = captureContact();
     const coachId = el("coaching-primary-coach").value || null;
     setStatus("coaching-coach-status", "Saving coach...");
 
     const { error } = await client
       .from("client_memberships")
       .update({ assigned_coach_id: coachId, updated_at: new Date().toISOString() })
-      .eq("id", membership.id);
+      .eq("id", membership.id)
+      .select("id").single();
 
+    if (!current()) return;
     if (error) {
       setStatus("coaching-coach-status", error.message, "error");
       return;
@@ -804,6 +813,8 @@
       { membership_id: membership.id, coach_user_id: coachId }
     );
 
+    if (!current()) return;
+    document.dispatchEvent(new CustomEvent("ra:primary-coach-saved", {detail: {contactId: contact.id}}));
     setStatus("coaching-coach-status", "Primary coach saved.", "success");
     await refreshAll();
   }
@@ -1138,7 +1149,7 @@
       pendingSession = null;
       sessions = [data, ...sessions.filter(row => row.id !== id)].slice(0, 15);
       form.reset();
-      populateCoachSelect(el("coaching-session-coach"), membership.assigned_coach_id || portal.currentUserId() || "");
+      populateCoachSelect(el("coaching-session-coach"), summary?.coach_user_id || portal.currentUserId() || "");
       portal.scheduling.prepare("coaching", contact.id);
       renderSessions();
       setStatus("coaching-session-status", "Coaching session scheduled. View it on the Team Calendar.", "success");

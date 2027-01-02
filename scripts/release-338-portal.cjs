@@ -226,7 +226,8 @@ module.exports = new Map([
     return onboarding(source, replace(wired, old, labels));
   }],
   ['portal/portal-client-foundation.js', (source, locked) => preserve(locked, source, [
-    ['    el("client-billing-summary").textContent =', '    el("client-assigned-coach").textContent =',
+    ['  function staffName(userId)', '  function familyLimit()'],
+    ['    el("client-billing-summary").textContent =', '    const activation = el("client-copy-activation");',
       '    const billing = window.RVAFoundationsPricing?.summary(membership);'],
   ])],
   ['portal/portal-client-lifecycle.js', (source, locked) => {

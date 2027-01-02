@@ -47,6 +47,27 @@
     return row?.display_name || "Assigned coach";
   }
 
+  // This view joins the contact's one active primary assignment. CRM routing
+  // and the membership's historical assignee can each name someone else.
+  async function refreshPrimaryCoach(contactId, version) {
+    const target = el("client-assigned-coach");
+    target.textContent = "Checking…";
+    let row;
+    try {
+      const { data, error } = await client.from("admin_client_coaching_summary")
+        .select("contact_id,coach_user_id,coach_name").eq("contact_id", contactId).maybeSingle();
+      if (!error && data?.contact_id === contactId) row = data;
+    } catch { /* Never substitute an unrelated staff name on a failed lookup. */ }
+    if (version !== foundationVersion || contact?.id !== contactId) return;
+    target.textContent = row ? (row.coach_name || staffName(row.coach_user_id)) : "Unavailable";
+  }
+
+  document.addEventListener("ra:primary-coach-saved", event => {
+    if (contact?.id === event.detail.contactId && membership) {
+      void refreshPrimaryCoach(contact.id, ++foundationVersion);
+    }
+  });
+
   function familyLimit() {
     const row = entitlements.find((item) => item.entitlement_key === "family_profiles" && item.status === "active");
     return row?.limit_value ? Number(row.limit_value) : null;
@@ -76,7 +97,7 @@
     section.querySelector("#client-billing-summary").textContent = billing ??
       ((membership.billing_choice ? title(membership.billing_choice) + " · " : "") +
         money(membership.amount_cents, membership.currency));
-    el("client-assigned-coach").textContent = staffName(membership.assigned_coach_id);
+    void refreshPrimaryCoach(contact.id, foundationVersion);
 
     const activation = el("client-copy-activation");
     activation.classList.toggle("hidden", !(access.status === "ready" && !access.user_id));

@@ -842,3 +842,45 @@ test('Province edits send state and distinguish a missing editor RPC from invali
   assert.equal(form.elements.state.disabled,false);
   assert.equal(form.elements.state.value,' Ontario ');
 });
+
+test('Record header, membership card and coach selector use the active primary even if the owner and membership disagree',async t=>{
+  const stale='other-staff';
+  let summary={contact_id:contact,coach_user_id:coach,coach_name:'Review Coach'};
+  const {$,open,window,emit}=harness(t,'coaching',({table,filters})=>{
+    if(table==='client_access')return {data:{membership_id:'membership'}};
+    if(table==='client_memberships')return {data:{id:'membership',assigned_coach_id:stale,status:'active'}};
+    if(table==='admin_client_coaching_summary'){
+      assert.equal(filters.contact_id,contact);
+      return {data:summary};
+    }
+    return {data:[]};
+  });
+  window.RA_PORTAL.staffDirectory=()=>[
+    {user_id:stale,display_name:'CRM Owner',role:'owner'},
+    {user_id:coach,display_name:'Review Coach',role:'coach'}
+  ];
+  window.eval(read('portal/portal-client-foundation.js'));
+  const show=async()=>{
+    emit('ra:contact-opened',{contactId:contact,contact:{id:contact,assigned_to:stale}});
+    await settle();
+    $('#client-manage-coaching').click();await settle();
+  };
+  await show();
+  assert.equal($('#client-coach-name').textContent,'Review Coach');
+  assert.equal($('#client-assigned-coach').textContent,'Review Coach');
+  assert.equal($('#coaching-primary-coach').value,coach);
+  summary={contact_id:contact,coach_user_id:coach,coach_name:null};
+  await show();
+  assert.equal($('#client-coach-name').textContent,'Review Coach');
+  assert.equal($('#client-assigned-coach').textContent,'Review Coach');
+  summary={contact_id:contact,coach_user_id:null,coach_name:null};
+  await show();
+  assert.equal($('#client-coach-name').textContent,'Unassigned');
+  assert.equal($('#client-assigned-coach').textContent,'Unassigned');
+  assert.equal($('#coaching-primary-coach').value,'');
+  summary=null;
+  await show();
+  assert.equal($('#client-assigned-coach').textContent,'Unavailable');
+  assert.equal($('#client-coach-name').textContent,'Unavailable');
+  assert.equal($('#coaching-save-coach').disabled,true);
+});
