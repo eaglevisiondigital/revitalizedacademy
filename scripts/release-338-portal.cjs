@@ -185,6 +185,9 @@ function invitationHandlers(source, locked) {
 
 function onboarding(source, locked) {
   locked = invitationHandlers(source, locked);
+  const copy = '    showProgramCopy(card,packages.get(enrollment.program_code));';
+  const summary = '    if(showRecordedBalance(card,enrollment,fullAccess))return card;';
+  if (!locked.includes(summary)) locked = replace(locked, copy, copy + '\n' + summary);
   const remind = require('./profile-reminder.cjs');
   const retry = section(source, "else if(event==='SIGNED_IN'", 'else if(session?.user?.id&&identity');
   const resume = section(source, '  // An assignment may have arrived', '  async function openAccount(){');
@@ -212,6 +215,20 @@ function onboarding(source, locked) {
           && !context.agreements?.some(a=>['sent','viewed'].includes(a.status) && !a.already_signed);
       if((returnHome || plainLogin) && !(context.agreements||[]).some(needsSignature)&&`);
   return remind(text);
+}
+
+// Preserve the deployed portal's unrelated controls. Carry the narrow
+// enrollment reader and the post-save refresh into the locked script.
+function paymentSummary(source, locked) {
+  const start = '  // The Action Center and override dialog read';
+  const render = '  function render(){';
+  if (!locked.includes(start)) locked = replace(locked, render, section(source, start, render) + render);
+  const owner = '    const owner=portal.currentUserId();';
+  if (!locked.includes(owner)) {
+    const marker = '    const external=state.';
+    locked = replace(locked, marker, section(source, owner, marker) + marker);
+  }
+  return locked;
 }
 
 module.exports = new Map([
@@ -313,3 +330,7 @@ module.exports = new Map([
     if(!workspace||button.id==="coach-files-upload")button.addEventListener("click",()=>portal.openCoachingUpload(activeContact?.id));
   });`)],
 ]);
+
+const lifecycle = module.exports.get('portal/portal-client-lifecycle.js');
+module.exports.set('portal/portal-client-lifecycle.js', (source, locked) =>
+  paymentSummary(source, lifecycle(source, locked)));

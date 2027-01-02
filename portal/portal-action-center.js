@@ -446,7 +446,10 @@
         tier.months === 1 ? (tier.savedTerm ? "Monthly · See saved commitment" : "Monthly · 3-month minimum") : "Every " + tier.name + (tier.months === 3 ? " paid up front" : "");
       el("activation-commitment").value = activation?.commitment_months || "";
       el("activation-amount").value = activation?.amount_cents != null ? (Number(activation.amount_cents) / 100).toFixed(2) : "";
-      el("activation-payment-status").value = activation?.payment_status || "pending";
+      const balance = portal.enrollmentPaymentStatus?.(activation?.id);
+      const payment = el("activation-payment-status");
+      if (!payment.querySelector('option[value="partially_paid"]')) payment.add(new Option("Partially paid", "partially_paid"));
+      payment.value = balance?.status || activation?.payment_status || "pending";
       el("activation-agreement-status").value = activation?.agreement_status || "not_sent";
       el("activation-access-status").value = activation?.access_status || "pending";
       el("activation-currency").value = activation?.currency || "";
@@ -455,7 +458,7 @@
       el("activation-ops-state").textContent =
         step.step_key === "backend_activation"
           ? "Access " + portal.titleCase(activation?.access_status || "pending")
-          : "Payment " + portal.titleCase(activation?.payment_status || "pending");
+          : "Payment " + portal.titleCase(payment.value) + (balance?.viaSquare ? " · Paid via Square" : "");
 
       setOperationalStatus("activation-status-message", "Use Program & Next Steps on this client record to manage enrollment.");
     }
@@ -689,7 +692,7 @@
         .maybeSingle(),
       client
         .from("journey_enrollment_activations")
-        .select("program_code,program_name,billing_choice,commitment_months,amount_cents,currency,payment_status,agreement_status,access_status,payment_url,agreement_url")
+        .select("id,program_code,program_name,billing_choice,commitment_months,amount_cents,currency,payment_status,agreement_status,access_status,payment_url,agreement_url")
         .eq("journey_id", summary.journey_id)
         .order("created_at", { ascending: false })
         .limit(1)
