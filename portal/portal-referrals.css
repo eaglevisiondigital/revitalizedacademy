@@ -51,6 +51,15 @@
 #advocate-assignment form label { display: grid; gap: 4px; min-width: 0; flex: 1 1 180px; }
 #advocate-assignment form button { min-height: 42px; font-size: 13px; }
 #advocate-assignment p { margin: 4px 0; }
+#advocate-availability:not(:empty) {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-left: 3px solid #40825e;
+  background: #eef5f0;
+}
+#advocate-availability summary { color: #154734; font-weight: 600; cursor: pointer; }
+#advocate-availability ul { padding-left: 18px; margin: 8px 0 0; max-height: 15rem; overflow-y: auto; }
+#advocate-availability li + li { margin-top: 5px; }
 .advocate-assignment-heading, .advocate-assignment-actions {
   display: flex;
   flex-wrap: wrap;

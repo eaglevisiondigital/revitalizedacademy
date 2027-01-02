@@ -8,6 +8,12 @@
 4. Choose an eligible advocate. The referral code helps distinguish similar names. Select **Assign advocate**, check both names and select **Confirm assignment**.
 5. Check the staff name, advocate and time on the receipt. The lead leaves the waiting list and appears in **Advocate Office → My contacts** for the selected advocate. If a response is lost, check **View staff assignments** before acting again.
 
+## If you cannot select an advocate
+
+**Active Referral Profiles** counts everyone with an active referral profile. The lead list shows how many of those profiles can currently receive leads. Open **Why some profiles are unavailable** for names, referral codes and the reason each unavailable profile cannot receive a lead. The same profiles appear disabled in the picker. On a change, the existing advocate appears next to the lead and cannot be selected again.
+
+A person named under **Recorded referrals** can be an ordinary CRM contact. Recording a referral by hand does not create an advocate account. If the person has no profile, have the account owner review advocate setup first. A profile also needs a matching user, contact and authorized Office membership before staff can choose it.
+
 ## Correct an assignment
 
 1. Under **People → Referrals**, select **View staff assignments**. Search for the same lead. Check the lead, current advocate, staff name and time.
@@ -18,13 +24,14 @@ Only staff decisions appear here. An advocate's own manually created contact and
 
 ## Release order
 
-The existing Office database must already have `20270101211000_staff_advocate_lead_assignment.sql`. Apply only the follow-up `supabase/environment-migrations/advocate-office/20270102001149_office_assessment_assignment_access.sql` on that baseline. Check the public functions and grants below before publishing the updated `portal/index.html`, `portal/portal-referrals.js` and `portal/portal-referrals.css` together. The migration creates or replaces functions and sets execute grants. Installing it makes no assignments and writes no lead or audit data.
+On the Office database with `20270102001149_office_assessment_assignment_access.sql` already installed, apply only `supabase/environment-migrations/advocate-office/20270102030212_active_referral_profile_picker.sql`. Check the staff list function and grants before publishing `portal/index.html`, `portal/portal-referrals.js` and `portal/portal-referrals.css` together. The migration replaces one read function. It leaves accounts, referrals, memberships, assignments and the two save functions untouched.
 
 ## Permission and data checks
 
 All four public operations restrict execution to the authenticated role. They check active Owner or Admin status, onboarding, a current account and session, CRM view, CRM management, referral management and contact scope. Privacy holds still apply. An enrolled staff member at the first sign-in level gets a specific verification prompt only after passing the staff checks. That prompt never enrolls or removes a factor. An expired or revoked grant cannot be restored by entering a code.
 
 - `staff_list_assignable_affiliate_leads(p_after, p_limit, p_search, p_assigned)` searches by name or email before paging. The portal displays 25 rows per page. The original two-argument `staff_list_unassigned_affiliate_leads` remains available to the older page.
+- The lead page size does not limit the profile list. The `advocates` array still contains only eligible destinations, so older pages keep their existing behavior. The new `unavailable_advocates` array includes only display name, referral code and reason. It contains no user IDs.
 - The waiting list includes CRM leads and unowned CRM contacts with a Vitality draft or assessment workflow, even after a change in lifecycle stage. No enrollment, staff assignee, click or pin is needed. Staff see the stage, assessment status and existing referral evidence. Health answers and credentials stay private. An unowned conversion needs review.
 - `staff_assign_existing_affiliate_contact(p_contact_id, p_affiliate_user_id)` uses the advocate's auth user ID. It only creates an owner for an eligible unowned contact. The first audit action is `affiliate_lead_assigned`.
 - `staff_reassign_existing_affiliate_contact(p_contact_id, p_affiliate_user_id, p_previous_affiliate_user_id, p_expected_revision)` verifies the current staff receipt, owner and revision under lock. It updates the owner in place, increments the revision and records `affiliate_lead_reassigned` in the same transaction. A stale confirmation or failed audit leaves the owner unchanged. A later conversion marked `existing_owner` stays on file.

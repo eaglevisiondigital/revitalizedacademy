@@ -80,7 +80,7 @@ test("People loads unowned leads only with the staff role, active session and al
   ui.event("ra:permissions-loaded");
   await tick();
   assert.deepEqual(ui.calls,[{name:read,args:{p_after:null,p_limit:25,p_search:"",p_assigned:false}}]);
-  assert.match(ui.get("#referral-admin-metrics").textContent,/Active Advocates/);
+  assert.match(ui.get("#referral-admin-metrics").textContent,/Active Referral Profiles/);
   assert.equal(ui.panel.hidden,false);
   ui.state.denied="crm.manage";
   ui.event("ra:permissions-loaded");
@@ -291,6 +291,29 @@ test("cancel and a session change clear the code and ignore late verification",a
   assert.equal(ui.calls.length,1);
   assert.equal(ui.panel.hidden,true);
   assert.equal(ui.get("#advocate-verification").hidden,true);
+});
+
+test("unavailable profiles have no usable ID, display reasons and clear on session reset",async t=>{
+  const unavailable=["no_account","no_membership","pending","suspended","revoked","mismatch","access_incomplete"].map(
+    (reason,i)=>({display_name:"<b>Profile</b> "+i,referral_code:"RVA-"+i,reason}));
+  const ui=setup(t,{answer:()=>({data:{items:[person],advocates:[],unavailable_advocates:unavailable,next_cursor:null}})});
+  await tick();
+  const box=ui.get("#advocate-availability");
+  assert.match(box.textContent,/0 of 7 active referral profiles can receive leads/);
+  assert.equal(box.querySelector("b"),null);
+  const select=ui.get("[data-advocate-select]");
+  assert.deepEqual([...select.options].slice(1).map(o=>o.text.split(" · ").at(-1)),[
+    "No linked account","No Office membership","Office access pending","Office access suspended",
+    "Office access revoked","Account links need review","Office access incomplete"
+  ]);
+  assert.ok([...select.options].slice(1).every(o=>o.disabled&&!o.value));
+  select.selectedIndex=1;
+  select.dispatchEvent(new ui.doc.defaultView.Event("change"));
+  assert.equal(ui.get("[data-advocate-review]").disabled,true);
+  assert.ok(ui.calls.every(c=>c.name===read));
+  ui.event("ra:staff-access-reset");
+  assert.equal(box.textContent,"");
+  assert.equal(ui.list.textContent,"");
 });
 
 test("manual_referral records how the lead was added without implying any verified evidence",async t=>{
