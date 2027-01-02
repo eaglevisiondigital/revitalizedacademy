@@ -266,7 +266,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       .replace('portal-coaching.js?v=weekly-20261228-wins-1', 'portal-coaching.js?v=locked')
       .replace(/^.*(?:id="coaching-wins"|personal-wins\.(?:js|css)).*$/gm, '')
       .replace('src="portal-health-mission.js?v=mission-edits-20270102', 'src="/portal/portal-health-mission.js?v=1')
-      .replace('portal.js?v=69bbafd9e1dcd7fb', 'portal.js?v=locked'),
+      .replace('portal.js?v=' + digest(read('portal/portal.js')).slice(0, 16), 'portal.js?v=locked'),
     'portal/portal-programs.js': read('portal/portal-programs.js').replace('let courseBuilderModal=null;', 'let courseBuilderModal=null; function saveCourseLesson(){}'),
     'portal/portal-programs.css': '.course-builder-lesson-actions{display:flex}\n',
     'portal/portal-action-center.js': read('portal/portal-action-center.js'),
