@@ -82,6 +82,10 @@ The [founder review](docs/engineering/nutrition/detox-tracking.md#justyn-olivers
 
 The TEST preview combines bowel movements, urination, four frequency ranges, a logging score, intake answers and diary totals. Meal Plans adds saved meals by category and a full-page name and brand search. The TEST catalog now has 355,000 distinct USDA FDC IDs. The hosted workflow checks the paid Progress history card and food searches beyond the original 11,373 records. [Review notes and verification](docs/engineering/nutrition/detox-tracking.md) describe the data boundary and the signed-in walks. Draft only. No production change or merge.
 
+## Edit a 40 Day Health Mission in progress | January 1, 2027 | Draft
+
+The old member database returned no revision, leaving the coach editor read-only even before the first check-in. The [forward migration](supabase/environment-migrations/member-app/20270102031009_ongoing_health_mission_edits.sql) supports the member-local release and the versioned schedule release. Install that file alone before releasing the editor. See the [coach walk and release checks](docs/engineering/mission-editor.md).
+
 ## Start dates and all four mission targets | December 30, 2026
 
 [PR #462](https://github.com/eaglevisiondigital/revitalizedacademy/pull/462) now lets the assigned coach correct the start date and the Day 10, 20, 30 and 40 targets during an active mission. TEST migration `20261230094516_health_mission_schedule_targets` retains the existing RPCs. Two signed-in coach saves and ten fresh reads on a local build against hosted TEST confirmed the new schedule and targets for both roles. Both member writes returned HTTP 403 with SQLSTATE `42501`. The [verification record](docs/engineering/mission-editor.md#mission-verification-december-30-utc) covers the checks and preview limitation. No production, release or hold changes.

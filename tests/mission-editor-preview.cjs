@@ -46,6 +46,10 @@ test('all three PR refs ship identical editor files bound to the deploy commit',
     }
     assert.match(String(read('portal/v3-founder-review/founder.js')), /save_section/);
     assert.match(String(read('portal/portal-health-mission.js')), /can_revise/);
+    for (const page of ['portal/index.html', 'member/app/index.html']) {
+      assert.match(String(read(page)), /\/js\/personal-wins\.js\?/);
+      assert.match(String(read(page)), /\/css\/personal-wins\.css\?/);
+    }
     assert.match(String(read('member/app/health-mission.js')), /recommendations/);
     assert.match(String(read('_headers')), /noindex/);
     assert.throws(() => build({ ...env, HEAD: ref }, output), /clean output/);

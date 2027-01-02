@@ -265,6 +265,104 @@ test('started mission saves four milestones at one revision and preserves comple
   assert.doesNotMatch(card.textContent, /Focus areas|Recommendations|Walk after lunch/);
 });
 
+test('the old active mission without a revision explains the lock even before the first check-in', async t => {
+  const data = started();
+  delete data.revision;
+  for (const row of data.milestones) {
+    delete row.can_revise;
+    delete row.focus_areas;
+    delete row.recommendations;
+    row.habits.forEach(habit => { habit.done_today = false; habit.completed_days = 0; });
+  }
+  let writes = 0;
+  const { panel, form, fields, open } = editor(t, async name => {
+    if (name !== 'get_client_health_mission') writes++;
+    return { data };
+  });
+  for (const allowed of [true, false]) {
+    data.milestones[1].can_edit = allowed;
+    await open();
+    assert.equal(fields().length, 20);
+    assert.ok(fields().every(field => field.matches(':disabled')));
+    assert.ok(form.querySelector('button').hidden);
+    assert.match(panel.querySelector('[role=status]').textContent, /server needs an update/);
+    form.requestSubmit();
+  }
+  assert.equal(writes, 0);
+});
+
+test('only a coach with completion access can revise the current block and future notes', async t => {
+  const data = started();
+  for (const stage of data.milestones) {
+    stage.can_edit_target = true;
+    stage.can_revise = stage.status !== 'elapsed';
+    stage.can_edit = stage.status !== 'elapsed';
+  }
+  const { open, panel, form, fill } = editor(t, async (name, args) => {
+    if (name === 'get_client_health_mission') return { data: structuredClone(data) };
+    const future = args.p_milestones[2];
+    assert.equal(future.recommendations, 'Walk after lunch');
+    data.milestones[2].recommendations = future.recommendations;
+    data.revision = 'revision2';
+    return { data: structuredClone(data) };
+  });
+  await open();
+  const fields = index => Array.from(form.querySelectorAll('fieldset')[index].querySelectorAll('textarea'));
+  assert.match(panel.querySelector('summary').textContent, /Edit 40 Day Health Mission/);
+  assert.ok(fields(0).slice(1).every(field => field.matches(':disabled')));
+  for (const index of [1, 2, 3]) {
+    assert.equal(fields(index).length, 7);
+    assert.ok(fields(index).every(field => field.matches(':enabled')));
+  }
+  fill(fields(2)[2], 'Walk after lunch');
+  form.requestSubmit();
+  await settle();
+  assert.equal(panel.querySelector('[role=status]').textContent, 'Health Mission saved.');
+  assert.equal(fields(2)[2].value, 'Walk after lunch');
+  assert.match(panel.textContent, /1 of 10 days completed/);
+  data.can_view_completion = false;
+  await open();
+  assert.ok(fields(1).every(field => field.matches(':disabled')));
+  assert.ok(fields(2).slice(0, 3).every(field => field.matches(':disabled')));
+  assert.ok(fields(2).slice(3).every(field => field.matches(':enabled')));
+  assert.doesNotMatch(panel.textContent, /days completed/);
+  data.state = 'ended';
+  data.can_view_completion = true;
+  await open();
+  assert.equal(form.querySelectorAll('textarea:enabled').length, 0);
+  assert.ok(form.querySelector('button').hidden);
+});
+
+test('a new revision alone cannot confirm missing edits or a changed habit ID', async t => {
+  const data = started();
+  let writes = 0;
+  const { open, panel, form, fill } = editor(t, async name => {
+    if (name === 'get_client_health_mission') return { data };
+    const reply = structuredClone(data);
+    reply.revision = 'revision2';
+    const stage = reply.milestones[1];
+    writes++;
+    if (writes > 1) stage.habits[0].title = 'Walk twice';
+    if (writes > 2) {
+      stage.focus_areas = 'Stretch gently';
+      stage.habits[0].id = 'replacement';
+    }
+    return { data: reply };
+  });
+  await open();
+  const current = form.querySelectorAll('fieldset')[1].querySelectorAll('textarea');
+  fill(current[1], 'Stretch gently');
+  fill(current[3], 'Walk twice');
+  for (let i = 0; i < 3; i++) {
+    form.requestSubmit();
+    await settle();
+    assert.match(panel.querySelector('[role=status]').textContent, /couldn’t save/);
+    assert.equal(current[3].value, 'Walk twice');
+    assert.equal(current[1].value, 'Stretch gently');
+  }
+  assert.equal(writes, 3);
+});
+
 test('a coach can save only the start date, then all four targets without reopening past habits or notes', async t => {
   const data = started();
   data.can_edit_start = true;
