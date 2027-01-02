@@ -176,14 +176,19 @@
 
   // The inbox's preview can be redacted or truncated. Always load authorized
   // message rows, in a stable order, for both the drawer and the open thread.
+  async function readThread(request){
+    try { return await request; }
+    catch { return {error:true}; }
+  }
+
   async function showThread(row,thread,current){
     const messages=[];
     const pageSize=100;
     for(let offset=0;;offset+=pageSize){
-      const {data,error}=await client.from("member_messages")
+      const {data,error}=await readThread(client.from("member_messages")
         .select("id,sender_user_id,sender_contact_id,body,message_type,created_at")
         .eq("conversation_id",row.conversation_id).is("deleted_at",null)
-        .order("created_at").order("id").range(offset,offset+pageSize-1);
+        .order("created_at").order("id").range(offset,offset+pageSize-1));
       if(!current())return false;
       if(error){
         thread.textContent="Messages could not be loaded. Reopen the conversation to retry.";
@@ -270,24 +275,34 @@
     const current=()=>contactTasks.current(task)&&activeContact?.id===contactId&&canMessage();
     const section=el("client-messaging-section");
     const preview=el("client-message-preview");
-    const {data,error}=await client.from("admin_contact_conversations")
-      .select("conversation_id,contact_id,conversation_type,status,title,last_message_at")
+    // The preview view also computes a last-message snippet. The record needs
+    // only the authorized thread identity and then the actual transcript.
+    const {data,error}=await readThread(client.from("member_conversations")
+      .select("conversation_id:id,contact_id,conversation_type,status,title,last_message_at")
       .eq("contact_id",contactId).eq("conversation_type","coach_client")
-      .eq("status","active").maybeSingle();
+      .eq("status","active").maybeSingle());
     if(!current())return;
     contactConversation=error?null:data;
     section.classList.remove("hidden");
     el("client-open-conversation").disabled=!data||Boolean(error);
     shortcuts.forEach(button=>button.hidden=false);
+    function retry() {
+      const button=document.createElement("button");
+      button.type="button";
+      button.textContent="Retry messages";
+      button.onclick=()=>{ if(current())void loadContactConversation(contactId); };
+      preview.append(button);
+    }
     if(!contactConversation){
-      preview.textContent=error?"Conversation could not be loaded. Reopen the client to retry.":"No active conversation. Check the member’s account and primary coach assignment.";
+      preview.textContent=error?"Conversation could not be loaded. ":"No active conversation. Check the member’s account and primary coach assignment.";
+      if(error)retry();
       el("client-message-chip").textContent="No thread";
       return;
     }
     const inboxRow=inboxRows.find(r=>r.conversation_id===data.conversation_id&&r.staff_user_id===task.session.userId);
     el("client-message-chip").textContent=Number(inboxRow?.unread_count||0)+" Unread";
     setStatus("client-message-status","");
-    await showThread(data,preview,current);
+    if(!await showThread(data,preview,current)&&current())retry();
   }
 
   portal.openCoachingMessage=async(contactId)=>{

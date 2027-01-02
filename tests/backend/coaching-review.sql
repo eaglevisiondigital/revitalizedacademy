@@ -115,6 +115,8 @@ BEGIN
      OR NOT EXISTS(SELECT 1 FROM storage.objects WHERE name=path) THEN RAISE EXCEPTION 'Coach cannot retrieve the file'; END IF;
 
   SELECT conversation_id INTO STRICT thread FROM public.admin_contact_conversations WHERE contact_id=member_id AND conversation_type='coach_client';
+  IF (SELECT id FROM public.member_conversations WHERE contact_id=member_id AND conversation_type='coach_client' AND status='active')
+       IS DISTINCT FROM thread THEN RAISE EXCEPTION 'Scoped thread identity mismatch'; END IF;
   INSERT INTO public.member_messages(conversation_id,body,sender_user_id) VALUES(thread,'First',auth.uid()),(thread,'Second',auth.uid());
   IF (SELECT count(*) FROM public.member_messages WHERE conversation_id=thread)<>2 THEN RAISE EXCEPTION 'Missing messages'; END IF;
 END $$;

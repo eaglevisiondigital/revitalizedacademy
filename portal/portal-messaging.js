@@ -9,6 +9,7 @@
   const PUBLISHABLE_KEY = window.RVA_ENV.supabaseKey;
   const VIDEO_PAGE_BASE = (window.RVA_ENV.publicSiteOrigin + "/v/?token=");
 
+  const historyTasks = portal.createAuthenticatedTaskGuard();
   let contact = null;
   let smsPreference = null;
   let smsSettings = null;
@@ -116,7 +117,7 @@
     }
   }
 
-  function renderMessageHistory() {
+  function renderMessageHistory(incomplete) {
     const list = el("contact-messages-list");
     list.replaceChildren();
 
@@ -131,7 +132,7 @@
       ...videos.map((video) => ({ kind: "video", created_at: video.created_at, row: video }))
     ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
-    if (!combined.length) {
+    if (!combined.length && !incomplete) {
       const empty = document.createElement("div");
       empty.className = "drawer-empty";
       empty.textContent = "No messages or personal videos yet.";
@@ -198,40 +199,78 @@
     });
   }
 
-  async function loadMessaging(contactId, contactRecord) {
-    contact = contactRecord;
-
-    const [preferenceResult, settingsResult, templatesResult, messagesResult, videosResult] = await Promise.all([
-      client.from("contact_sms_preferences").select("*").eq("contact_id", contactId).maybeSingle(),
-      client.from("communication_channel_settings").select("*").eq("channel", "sms").maybeSingle(),
-      client.from("message_templates").select("*").eq("channel", "sms").eq("active", true).order("name"),
-      client.from("contact_messages").select("*").eq("contact_id", contactId).order("created_at", { ascending: false }).limit(30),
-      client.from("personal_video_messages").select("*").eq("contact_id", contactId).order("created_at", { ascending: false }).limit(20)
-    ]);
-
-    smsPreference = preferenceResult.data || { contact_id: contactId, status: "unknown" };
-    smsSettings = settingsResult.data || { setup_status: "setup_required", is_enabled: false };
-    templates = templatesResult.data || [];
-    messages = messagesResult.data || [];
-    videos = videosResult.data || [];
-
-    const ids = videos.map((video) => video.id);
-    if (ids.length) {
-      const { data } = await client
-        .from("personal_video_views")
-        .select("video_message_id,viewed_at")
-        .in("video_message_id", ids)
-        .order("viewed_at", { ascending: false });
-      videoViews = data || [];
-    } else {
-      videoViews = [];
-    }
-
+  function clearMessaging() {
+    historyTasks.cancel();
+    contact = null;
+    smsSettings = smsPreference = null;
+    messages = videos = videoViews = templates = [];
+    el("contact-messages-list").replaceChildren();
+    el("contact-text-action").disabled = true;
+    el("contact-video-action").disabled = true;
+    el("sms-consent-form").querySelector('[type="submit"]').disabled = true;
     renderConsent();
-    renderMessageHistory();
+  }
 
-    el("contact-text-action").disabled = !contact.phone;
+  async function loadMessaging(contactId, contactRecord) {
+    clearMessaging();
+    if (!contactId || contactRecord?.id !== contactId) return;
+    const task = historyTasks.begin();
+    if (!task) return;
+    contact = contactRecord;
+    const current = () => historyTasks.current(task) && contact?.id === contactId;
+    const list = el("contact-messages-list");
+    list.textContent = "Loading messages…";
+    // Supabase can either reject the request or resolve it with an error.
+    // Keep history independent of consent, composer and video services.
+    const failed = new Set();
+    async function read(label, request, fallback) {
+      try {
+        const result = await request();
+        if (!result.error) return result.data ?? fallback;
+      } catch { /* Report only the affected section, never response data. */ }
+      failed.add(label);
+      return fallback;
+    }
+    const history = read("messages", () => client.from("contact_messages")
+      .select("id,channel,status,body,created_at,video_message_id").eq("contact_id", contactId)
+      .order("created_at", { ascending: false }).limit(30), []);
+    const extras = Promise.all([
+      read("SMS permission", () => client.from("contact_sms_preferences").select("*").eq("contact_id", contactId).maybeSingle(), null),
+      read("text availability", () => client.from("communication_channel_settings").select("setup_status,is_enabled").eq("channel", "sms").maybeSingle(), null),
+      read("templates", () => client.from("message_templates").select("id,name,body").eq("channel", "sms").eq("active", true).order("name"), []),
+      read("videos", () => client.from("personal_video_messages").select("id,title,personal_message,created_at,status,share_token").eq("contact_id", contactId).order("created_at", { ascending: false }).limit(20), [])
+    ]);
+    const rows = await history;
+    if (!current()) return;
+    messages = rows;
+    if (messages.length) renderMessageHistory(true);
+    const results = await extras;
+    if (!current()) return;
+    [smsPreference, smsSettings, templates, videos] = results;
+    renderConsent();
+    el("contact-text-action").disabled = !contact.phone || failed.has("SMS permission");
     el("contact-video-action").disabled = false;
+    el("sms-consent-form").querySelector('[type="submit"]').disabled = failed.has("SMS permission");
+    const ids = videos.map(video => video.id);
+    if (ids.length) {
+      const views = await read("video views", () => client.from("personal_video_views")
+        .select("video_message_id,viewed_at").in("video_message_id", ids).order("viewed_at", { ascending: false }), []);
+      if (!current()) return;
+      videoViews = views;
+    }
+    renderMessageHistory(failed.has("messages") || failed.has("videos"));
+    if (failed.size) {
+      const notice = document.createElement("p");
+      notice.setAttribute("role", "status");
+      notice.textContent = "Could not load " + [...failed].join(", ") + ". ";
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "mini-button";
+      retry.textContent = "Retry";
+      retry.onclick = () => { if (current()) refreshCurrentContactMessaging(); };
+      notice.append(retry);
+      list.append(notice);
+    }
   }
 
   async function refreshCurrentContactMessaging() {
@@ -559,15 +598,16 @@
     if (event.detail?.body) el("text-message-body").value = String(event.detail.body);
   });
 
+  document.addEventListener("ra:staff-access-reset", clearMessaging);
   document.addEventListener("ra:contact-closed", () => {
-    contact = null;
+    clearMessaging();
     closeModal(el("text-modal"));
     closeModal(el("video-modal"));
   });
 
   el("sms-consent-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!contact?.id) return;
+    if (!contact?.id || event.currentTarget.querySelector('[type="submit"]').disabled) return;
 
     const status = el("sms-consent-status").value;
     const now = new Date().toISOString();

@@ -45,7 +45,9 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   }
   assert.deepEqual(release.test_account_marker, ['portal/portal-people.css']);
   assert.ok(all.includes('portal/portal-people.css'));
-  const separate = new Set([...release.test_account_marker, ...release.fitness_journal, ...nutrition, ...release.local_day, ...release.advocate_assignment]);
+  assert.deepEqual(release.contact_history, ['portal/portal-messaging.js']);
+  assert.ok(all.includes('portal/portal-messaging.js'));
+  const separate = new Set([...release.contact_history, ...release.test_account_marker, ...release.fitness_journal, ...nutrition, ...release.local_day, ...release.advocate_assignment]);
   const paths = all.slice(0, -1).filter(file => !separate.has(file));
   const head = '8359afb6a3518ff0c65d0e41e9eb84603cdeb4c4';
   const main = 'dfc919235522376805c90b6cbee633c2b5dfd308';
