@@ -28,11 +28,11 @@ Release requires the [Office migration](supabase/environment-migrations/advocate
 
 **Local checks.** Run `npm test` and `npm run test:backend` with the disposable PostgreSQL fixture. With Chromium and Playwright available, run `node --test tests/community-wins-browser.cjs tests/client-wins-coach-browser.cjs` using `RVA_CHROMIUM_EXECUTABLE` for a local Chromium installation. The browser walks use a synthetic transport. The SQL tests separately exercise the member and coach permissions, moderation and paging.
 
-## Staff assignment to Advocate Office | January 1, 2027 | Draft
+## Staff assignment to Advocate Office | January 1, 2027 | Draft correction
 
-Open People → Referrals → Leads without an advocate. Review the recorded evidence, choose an eligible advocate and confirm the lead's name and destination. The lead appears in that advocate's Office. A manual assignment does not rewrite the referral, Sales Rep, staff assignee or reward.
+In **People → Referrals**, verify your identity if prompted, then search **Leads without an advocate** by name or email. Assessments can appear without a referral pin. Use **View staff assignments** to correct an earlier staff decision. **Change advocate** shows the previous and new advocate before confirmation. The staff audit retains both decisions. Recorded referrals are separate from Office access.
 
-Install the [Office assignment migration](supabase/environment-migrations/advocate-office/20270101211000_staff_advocate_lead_assignment.sql) before publishing the reviewed staff assets. See the [checks and staff instructions](docs/engineering/staff-advocate-assignment.md). No lead is assigned on installation.
+On a database with the original assignment migration, install the [assessment and assignment update](supabase/environment-migrations/advocate-office/20270102001149_office_assessment_assignment_access.sql) before publishing the portal assets. No lead is assigned on installation. See the [checks and staff instructions](docs/engineering/staff-advocate-assignment.md).
 
 ## Dashboard Biometrics and My Program Progress | January 1, 2027 | Draft
 

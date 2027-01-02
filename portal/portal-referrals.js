@@ -214,15 +214,25 @@
     const list=el("advocate-assignment-list");
     const status=el("advocate-assignment-status");
     const refresh=el("advocate-assignment-refresh");
+    const switchList=el("advocate-assignment-switch");
+    const title=el("advocate-assignment-title");
+    const description=el("advocate-assignment-description");
     const back=el("advocate-assignment-back");
     const more=el("advocate-assignment-more");
     const dialog=el("advocate-assignment-dialog");
     const question=el("advocate-assignment-question");
+    const verify=el("advocate-verify");
+    const verification=el("advocate-verification");
+    const factor=verification.elements.namedItem("factor");
+    const code=verification.elements.namedItem("code");
+    const search=el("advocate-search");
+    const term=search.elements.namedItem("term");
     const tasks=portal.createAuthenticatedTaskGuard();
     const date=new Intl.DateTimeFormat("en-US",{
       month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"
     });
     let pages=[null],next=null,selection=null,busy=false;
+    let controller=null,challengeTask=null,query="",assigned=false;
     let workspace=document.body.dataset.raWorkspace;
     let waitingForPermissions=false;
 
@@ -275,12 +285,91 @@
     function setBusy(value){
       busy=value;
       list.inert=value;
+      search.inert=verification.inert=value;
       list.setAttribute("aria-busy",String(value));
-      refresh.disabled=more.disabled=back.disabled=value;
+      switchList.disabled=verify.disabled=refresh.disabled=more.disabled=back.disabled=value;
+    }
+
+    function clearVerification(){
+      controller?.cancel();
+      controller=challengeTask=null;
+      code.value="";
+      factor.replaceChildren();
+      verify.hidden=verification.hidden=true;
+    }
+
+    function verificationRequired(error){
+      if(error?.code!=="42501"||error.hint!=="office_assignment_mfa_required")return false;
+      clearVerification();
+      search.hidden=true;
+      verify.hidden=false;
+      status.textContent="Verify your identity with your authenticator app to view and assign leads.";
+      return true;
+    }
+
+    function retryVerification(message){
+      clearVerification();
+      verify.hidden=false;
+      status.textContent=message;
+      verify.focus();
+    }
+
+    async function startVerification(){
+      if(busy||verify.hidden||!allowed())return;
+      const task=tasks.begin();
+      if(!task)return reset();
+      challengeTask=task;
+      setBusy(true);
+      try{
+        controller=window.RA_MFA.controller({portal});
+        const view=await controller.inspect();
+        if(!tasks.current(task)||!allowed())return;
+        if(view.assurance==="aal2")return load();
+        if(view.phase!=="existing"||!view.verified.length)throw Error("Authenticator unavailable");
+        for(const choice of view.verified)factor.add(new Option(choice.label,String(choice.index)));
+        verify.hidden=true;
+        verification.hidden=false;
+        status.textContent="Enter the code from your authenticator app.";
+      }catch{
+        if(tasks.current(task)&&allowed())retryVerification("Could not open your authenticator. Check your account settings and try again.");
+      }finally{
+        if(tasks.current(task)){
+          setBusy(false);
+          if(!verification.hidden)code.focus();
+        }
+      }
+    }
+
+    async function verifyIdentity(event){
+      event.preventDefault();
+      if(busy||verification.hidden)return;
+      const task=challengeTask;
+      if(!task||!tasks.current(task)||!allowed())return reset();
+      const entered=code.value;
+      code.value="";
+      if(!/^\d{6}$/.test(entered))return;
+      setBusy(true);
+      status.textContent="Verifying your code…";
+      try{
+        // Both portal builds support verify on an inspected, existing factor.
+        const result=await controller.verify(Number(factor.value),entered);
+        if(!tasks.current(task)||!allowed())return;
+        if(!result.verified||result.assurance!=="aal2")throw Error("Unconfirmed verification");
+        // Only retry the read. A save always needs a fresh staff confirmation.
+        return load();
+      }catch{
+        if(tasks.current(task)&&allowed())retryVerification("Could not verify your code. Try again with a fresh code.");
+      }finally{
+        if(tasks.current(task))setBusy(false);
+      }
     }
 
     function reset(){
       tasks.cancel();
+      clearVerification();
+      search.hidden=true;
+      term.value=query="";
+      assigned=false;
       dismiss();
       setBusy(false);
       panel.hidden=true;
@@ -299,11 +388,18 @@
       person.append(node("strong",name));
       if(row.email&&row.email!==name)person.append(node("span",row.email));
       const context=[row.lifecycle_stage&&portal.titleCase(row.lifecycle_stage),when(row.created_at)].filter(Boolean);
+      if(row.assessment_status)context.push(row.assessment_status==="completed"?"Assessment completed":"Assessment started");
       person.append(node("span",context.join(" · ")));
+      const prior=row.current_assignment;
+      if(prior){
+        person.append(node("strong","Current advocate · "+prior.advocate_name));
+        person.append(node("span",[prior.assigned_by_name,when(prior.assigned_at)].filter(Boolean).join(" · ")));
+      }
       item.append(person,details(row));
 
-      if(row.blocked_reason||!advocates.length){
-        item.append(node("p",row.blocked_reason||"No active advocates are available."));
+      const choices=advocates.filter(a=>a.user_id!==prior?.affiliate_user_id);
+      if(row.blocked_reason||!choices.length){
+        item.append(node("p",row.blocked_reason||(prior?"No other active advocates are available.":"No active advocates are available.")));
         return item;
       }
       const controls=node("div",null,"advocate-assignment-choice");
@@ -311,11 +407,11 @@
       select.dataset.advocateSelect="";
       select.setAttribute("aria-label","Choose an advocate for "+name);
       select.add(new Option("Choose an advocate",""));
-      for(const advocate of advocates){
+      for(const advocate of choices){
         const label=[advocate.display_name,advocate.referral_code].filter(Boolean).join(" · ");
         select.add(new Option(label||advocate.user_id,advocate.user_id));
       }
-      const review=node("button","Assign advocate","secondary-button compact");
+      const review=node("button",prior?"Change advocate":"Assign advocate","secondary-button compact");
       review.type="button";
       review.dataset.advocateReview="";
       review.disabled=true;
@@ -323,10 +419,16 @@
       review.addEventListener("click",()=>{
         if(busy||selection||!list.contains(item)||!allowed())return;
         if(!tasks.current(task))return reset();
-        const advocate=advocates.find(a=>a.user_id===select.value);
+        const advocate=choices.find(a=>a.user_id===select.value);
         if(!advocate)return;
         const lead=row.email&&row.email!==name?name+" ("+row.email+")":name;
-        question.textContent="Assign "+lead+" to "+select.selectedOptions[0].text+"?";
+        const destination=select.selectedOptions[0].text;
+        question.textContent=prior?"Change the advocate for "+lead+" from "+prior.advocate_name+" to "+destination+"?":
+          "Assign "+lead+" to "+destination+"?";
+        el("advocate-assignment-impact").textContent=prior?
+          "The previous advocate will lose Office access to this lead. The new advocate will gain access. The recorded referral stays the same.":
+          "This gives the advocate access to this lead in their Office. It does not change the recorded referral.";
+        dialog.querySelector("[data-advocate-confirm]").textContent=prior?"Confirm change":"Confirm assignment";
         selection={row,advocate,lead,item,task};
         dialog.showModal();
       });
@@ -340,28 +442,45 @@
       const task=tasks.begin();
       if(!task)return reset();
       dismiss();
+      clearVerification();
       panel.hidden=false;
+      title.textContent=assigned?"Staff assignments":"Leads without an advocate";
+      description.textContent=assigned?"Find a lead assigned by staff and choose a different advocate.":
+        "Review the referral details and choose who should see each lead in their Office.";
+      switchList.textContent=assigned?"View unassigned leads":"View staff assignments";
       setBusy(true);
       status.textContent=message||"Loading leads…";
       list.replaceChildren();
       back.hidden=more.hidden=true;
       const cursor=pages.at(-1);
       try{
-        const {data,error}=await client.rpc("staff_list_unassigned_affiliate_leads",{p_after:cursor,p_limit:25});
+        const {data,error}=await client.rpc("staff_list_assignable_affiliate_leads",{
+          p_after:cursor,p_limit:25,p_search:query,p_assigned:assigned
+        });
         if(!tasks.current(task)||!allowed())return;
         if(error)throw error;
+        if(data.items.some(row=>assigned?
+          !row.current_assignment?.affiliate_user_id||!row.current_assignment.revision:row.current_assignment)){
+          throw Error("Unexpected lead list");
+        }
         if(!data.items.length&&pages.length>1){
           pages.pop();
           return load(message);
         }
+        search.hidden=false;
+        term.value=query;
         list.replaceChildren(...data.items.map(row=>renderLead(row,data.advocates,task)));
+        list.scrollTop=0;
         next=data.next_cursor;
         more.hidden=!next;
         back.hidden=pages.length<=1;
         status.textContent=message;
-        if(!data.items.length)list.append(node("li","No leads are waiting for an advocate."));
+        if(!data.items.length)list.append(node("li",query?"No leads match your search.":
+          assigned?"There are no staff assignments.":"No leads are waiting for an advocate."));
       }catch(error){
         if(!tasks.current(task)||!allowed())return;
+        if(verificationRequired(error))return;
+        if(error?.code==="42501")search.hidden=true;
         const reason=error?.code==="42501"?"You do not have permission to assign advocates.":
           "Could not load leads. Refresh the list to try again.";
         status.textContent=[message,reason].filter(Boolean).join(" ");
@@ -382,16 +501,22 @@
       status.textContent="Saving assignment…";
       status.focus();
       try{
-        const {data,error}=await client.rpc("staff_assign_existing_affiliate_contact",{
-          p_contact_id:row.contact_id,p_affiliate_user_id:advocate.user_id
-        });
+        const prior=row.current_assignment;
+        const args={p_contact_id:row.contact_id,p_affiliate_user_id:advocate.user_id};
+        if(prior){
+          args.p_previous_affiliate_user_id=prior.affiliate_user_id;
+          args.p_expected_revision=prior.revision;
+        }
+        const {data,error}=await client.rpc(prior?"staff_reassign_existing_affiliate_contact":"staff_assign_existing_affiliate_contact",args);
         if(!tasks.current(task)||!allowed())return;
         if(error)throw error;
         if(data.contact_id!==row.contact_id||data.affiliate_user_id!==advocate.user_id||
+          (prior&&data.previous_affiliate_user_id!==prior.affiliate_user_id)||
           !data.assigned_by||!when(data.assigned_at))throw Error("Incomplete assignment receipt");
         const actor=data.assigned_by_name||data.assigned_by;
         const name=data.advocate_name||advocate.display_name||advocate.user_id;
-        await load(actor+" assigned "+lead+" to "+name+" on "+when(data.assigned_at)+".");
+        const action=prior?" changed the advocate for "+lead+" from "+data.previous_advocate_name:" assigned "+lead;
+        await load(actor+action+" to "+name+" on "+when(data.assigned_at)+".");
       }catch(error){
         if(!tasks.current(task)||!allowed())return;
         const messages={
@@ -402,6 +527,8 @@
         };
         list.replaceChildren();
         back.hidden=more.hidden=true;
+        if(verificationRequired(error))return;
+        if(error?.code==="42501")search.hidden=true;
         const message=messages[error?.code];
         if(message&&error.code!=="42501")return load(message);
         status.textContent=message||"Could not confirm the assignment. Refresh the list before trying again.";
@@ -417,6 +544,25 @@
     dialog.querySelector("[data-advocate-cancel]").addEventListener("click",dismiss);
     dialog.addEventListener("cancel",dismiss);
     dialog.querySelector("[data-advocate-confirm]").addEventListener("click",confirm);
+    verify.addEventListener("click",startVerification);
+    verification.addEventListener("submit",verifyIdentity);
+    verification.querySelector('[type="button"]').addEventListener("click",()=>{
+      if(!busy)retryVerification("Verification canceled. Verify your identity to load leads.");
+    });
+    function find(value){
+      if(busy||search.hidden)return;
+      query=value.trim();
+      pages=[null];
+      void load();
+    }
+    search.addEventListener("submit",event=>{event.preventDefault();find(term.value);});
+    search.querySelector('[type="button"]').addEventListener("click",()=>find(""));
+    switchList.addEventListener("click",()=>{
+      if(busy||!allowed())return;
+      assigned=!assigned;
+      pages=[null];
+      void load();
+    });
     refresh.addEventListener("click",()=>{if(!busy){pages=[null];void load();}});
     more.addEventListener("click",()=>{
       if(!busy&&next){pages.push(next);void load();status.focus();}

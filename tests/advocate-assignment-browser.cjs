@@ -8,7 +8,8 @@ const {chromium}=require(process.env.RVA_PLAYWRIGHT_MODULE||"playwright");
 const root=path.resolve(__dirname,"..");
 const origin="https://staff.invalid";
 
-for(const width of [1366,375])test("People > Referrals with a keyboard at "+width+"px",async t=>{
+for(const width of [1366,375])for(const mfa of [true,false])
+test("People > Referrals at "+width+"px with "+(mfa?"Owner verification and no pin":"a recorded touch"),async t=>{
   const browser=await chromium.launch({executablePath:process.env.RVA_CHROMIUM_EXECUTABLE||undefined});
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width,height:820}});
@@ -20,42 +21,83 @@ for(const width of [1366,375])test("People > Referrals with a keyboard at "+widt
     if(url.origin!==origin)return route.abort();
     if(url.pathname==="/portal/")return route.fulfill({contentType:"text/html",
       body:fs.readFileSync(path.join(root,"portal/index.html"),"utf8").replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"")});
-    if(/^\/(portal|css)\/[\w.-]+\.css$/.test(url.pathname)){
+    if(/^\/(portal|portal\/affiliate-office|css)\/[\w.-]+\.css$/.test(url.pathname)){
       const file=path.join(root,url.pathname);
       if(fs.existsSync(file))return route.fulfill({path:file,contentType:"text/css"});
     }
     return route.fulfill({status:204});
   });
   await page.goto(origin+"/portal/");
-  await page.evaluate(()=>{
+  await page.evaluate(mfa=>{
     const portal=document.getElementById("portal-view");
     document.body.replaceChildren(portal);
     portal.classList.remove("hidden");
     window.calls=[];
     window.staffReady=false;
+    // The real portal controller uses this local Auth stand-in. All network
+    // traffic outside the synthetic page is blocked by the route above.
+    const base="https://auth.invalid";
+    window.RVA_ENV={allowedOrigins:[location.origin],supabaseUrl:base};
+    const user={id:"admin",factors:[{factor_type:"totp",id:crypto.randomUUID(),status:"verified"}]};
+    const claims={iss:base+"/auth/v1",sub:user.id,session_id:crypto.randomUUID(),aud:"authenticated",
+      exp:Math.floor(Date.now()/1000)+3600,aal:mfa?"aal1":"aal2"};
+    const session={user,access_token:"synthetic"};
+    const challenge=crypto.randomUUID();
+    window.fetch=async request=>{
+      const path=new URL(request.url).pathname;
+      if(path.endsWith("/challenge"))return {data:{id:challenge}};
+      if(path.endsWith("/verify")&&await request.text()==="123456"){
+        claims.aal="aal2";
+        return {data:{user}};
+      }
+      return {error:{code:"mfa_verification_failed"}};
+    };
+    function request(id,action,body){
+      return window.RA_MFA.requestFetch(base+"/auth/v1/factors/"+id+"/"+action,{
+        method:"POST",headers:{authorization:"Bearer "+session.access_token},body
+      });
+    }
+    const auth={
+      getSession:async()=>({data:{session}}),getUser:async()=>({data:{user}}),getClaims:async()=>({data:{claims}}),
+      mfa:{
+        enroll(){throw Error("No enrollment allowed");},
+        challenge:({factorId})=>request(factorId,"challenge"),
+        verify:({factorId,challengeId,code})=>challengeId===challenge&&request(factorId,"verify",code)
+      }
+    };
     const lead={contact_id:"lead-a",first_name:"Jordan",last_name:"Lee",lifecycle_stage:"assessment_lead",
       email:"jordan.lee@example.invalid",evidence:[{kind:"touch",surface:"vitality-roadmap",
         occurred_at:"2026-12-31T15:00:00Z",advocate_name:"Alex One",touch_id:"11111111-1111-4111-8111-111111111111"}]};
+    if(mfa)Object.assign(lead,{assessment_status:"completed",evidence:[]});
     const active=[{user_id:"user-a",display_name:"Alex One",referral_code:"RVA-1111111111"},
       {user_id:"user-b",display_name:"Taylor Two",referral_code:"RVA-2222222222"}];
+    let current=null;
     window.RA_PORTAL={
       captureStaffSession:()=>window.staffReady?{userId:"admin"}:null,currentStaffRole:()=>"owner",hasPermission:()=>true,
       createAuthenticatedTaskGuard:()=>{
         let epoch=0;
-        return {begin:()=>++epoch,current:task=>task===epoch,cancel:()=>epoch++};
+        return {begin:()=>({epoch:++epoch,session:{userId:user.id}}),current:task=>task.epoch===epoch,cancel:()=>epoch++};
       },
       titleCase:label=>label.replaceAll("_"," "),
-      authClient:{from:()=>({select:()=>({order:()=>({data:[]}),maybeSingle:()=>({data:{}})})}),
+      mfaTransportBound:true,
+      authClient:{auth,from:table=>({select:()=>({order:()=>({data:table==="admin_referral_pipeline"?
+        [{referred_name:"Separate contact",referrer_name:"History only",source_channel:"staff_manual",status:"referred"}]:[]}),
+        maybeSingle:()=>({data:{}})})}),
         rpc:async(name,args)=>{
           window.calls.push({name,args});
-          if(name==="staff_list_unassigned_affiliate_leads")return {data:{
-            items:window.calls.some(call=>call.name==="staff_assign_existing_affiliate_contact")?[]:[lead],advocates:active,next_cursor:null}};
-          return {data:{contact_id:"lead-a",affiliate_user_id:"user-b",advocate_name:"Taylor Two",
-            assigned_by:"admin",assigned_by_name:"Pat Manager",assigned_at:"2027-01-01T18:30:00Z"}};
+          if(claims.aal==="aal1")return {error:{code:"42501",hint:"office_assignment_mfa_required"}};
+          if(name==="staff_list_assignable_affiliate_leads")return {data:{
+            items:args.p_assigned===Boolean(current)?[{...lead,current_assignment:current}]:[],advocates:active,next_cursor:null}};
+          const advocate=active.find(a=>a.user_id===args.p_affiliate_user_id);
+          current={contact_id:"lead-a",affiliate_user_id:advocate.user_id,advocate_name:advocate.display_name,
+            previous_affiliate_user_id:current?.affiliate_user_id,previous_advocate_name:current?.advocate_name,
+            assigned_by:"admin",assigned_by_name:"Pat Manager",revision:current?"2":"1",
+            assigned_at:current?"2027-01-01T18:35:00Z":"2027-01-01T18:30:00Z"};
+          return {data:current};
         }}
     };
-  });
-  for(const file of ["portal-referrals.js","portal-shell.js"])await page.addScriptTag({path:path.join(root,"portal",file)});
+  },mfa);
+  for(const file of ["portal-mfa.js","portal-referrals.js","portal-shell.js"])await page.addScriptTag({path:path.join(root,"portal",file)});
   await page.evaluate(()=>{window.staffReady=true;document.dispatchEvent(new Event("ra:permissions-loaded"));});
   assert.equal(await page.evaluate(()=>window.calls.length),0);
   const people=page.locator('.ra-nav-item[data-workspace="people"]');
@@ -67,10 +109,32 @@ for(const width of [1366,375])test("People > Referrals with a keyboard at "+widt
   const panel=page.locator("#advocate-assignment");
   await panel.waitFor({state:"visible"});
   assert.equal(await page.evaluate(()=>window.calls.length),1);
+  await page.getByRole("region",{name:"Recorded referrals"}).getByText("Referred by History only").waitFor();
+  assert.doesNotMatch(await panel.innerText(),/History only/);
+  if(mfa){
+    assert.equal(await panel.locator("[data-contact-id]").count(),0);
+    for(const code of ["000000","123456"]){
+      await panel.getByRole("button",{name:"Verify identity"}).click();
+      const input=panel.getByLabel("Six-digit code");
+      await input.fill(code);
+      await input.press("Enter");
+      if(code==="000000"){
+        await panel.getByText(/Could not verify your code/).waitFor();
+        assert.equal(await input.inputValue(),"");
+        assert.equal(await page.evaluate(()=>window.calls.length),1);
+      }
+    }
+    const search=panel.getByLabel("Find a lead by name or email");
+    await search.fill("Jordan Lee");
+    await search.press("Enter");
+    assert.deepEqual(await page.evaluate(()=>window.calls.at(-1).args),{p_search:"Jordan Lee",p_after:null,p_limit:25,p_assigned:false});
+    assert.match(await panel.innerText(),/Assessment completed/);
+    assert.match(await panel.innerText(),/Referral · Not recorded/);
+  }
   const select=panel.locator("[data-advocate-select]");
   assert.equal(await select.inputValue(),"");
   assert.ok(await panel.locator("[data-advocate-review]").isDisabled());
-  assert.match(await panel.innerText(),/Touch ID 11111111/);
+  if(!mfa)assert.match(await panel.innerText(),/Touch ID 11111111/);
   assert.equal(await panel.evaluate(p=>p.scrollWidth<=p.clientWidth+1&&
     [...p.querySelectorAll("li,select")].every(el=>el.getBoundingClientRect().right<=p.getBoundingClientRect().right+1)),true);
   await select.selectOption("user-b");
@@ -79,12 +143,24 @@ for(const width of [1366,375])test("People > Referrals with a keyboard at "+widt
   await panel.locator("dialog").waitFor({state:"visible"});
   assert.ok(await panel.locator("[data-advocate-cancel]").evaluate(el=>document.activeElement===el));
   await page.keyboard.press("Escape");
-  assert.equal(await page.evaluate(()=>window.calls.length),1);
+  assert.equal(await page.evaluate(()=>window.calls.length),mfa?3:1);
   await review.press("Enter");
   await panel.locator("[data-advocate-confirm]").press("Enter");
   await panel.getByText(/Pat Manager assigned Jordan Lee.*Taylor Two/).waitFor();
   assert.equal(await panel.locator("[data-contact-id]").count(),0);
   assert.deepEqual(await page.evaluate(()=>window.calls.filter(c=>c.name==="staff_assign_existing_affiliate_contact")),
     [{name:"staff_assign_existing_affiliate_contact",args:{p_contact_id:"lead-a",p_affiliate_user_id:"user-b"}}]);
+  await panel.getByRole("button",{name:"View staff assignments"}).click();
+  await panel.getByText("Current advocate · Taylor Two").waitFor();
+  assert.equal(await select.locator('option[value="user-b"]').count(),0);
+  await select.selectOption("user-a");
+  await panel.getByRole("button",{name:"Change advocate"}).click();
+  await panel.getByText(/from Taylor Two to Alex One/).waitFor();
+  await panel.getByRole("button",{name:"Confirm change"}).click();
+  await panel.getByText(/Pat Manager changed the advocate for Jordan Lee.*from Taylor Two to Alex One/).waitFor();
+  await panel.getByText("Current advocate · Alex One").waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.calls.filter(c=>c.name==="staff_reassign_existing_affiliate_contact")),
+    [{name:"staff_reassign_existing_affiliate_contact",args:{p_contact_id:"lead-a",p_affiliate_user_id:"user-a",
+      p_previous_affiliate_user_id:"user-b",p_expected_revision:"1"}}]);
   assert.deepEqual(errors,[]);
 });

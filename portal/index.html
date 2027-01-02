@@ -44,7 +44,7 @@
   <link rel="stylesheet" href="portal-people.css?v=154">
   <link rel="stylesheet" href="portal-vitality-assessments.css?v=101">
   <link rel="stylesheet" href="portal-staff-access.css?v=154">
-  <link rel="stylesheet" href="portal-referrals.css?v=20270101-assignment">
+  <link rel="stylesheet" href="portal-referrals.css?v=20270102-assessment">
   <link rel="stylesheet" href="portal-family-requests.css?v=159">
   <link rel="stylesheet" href="portal-team-calendar.css?v=20261228-appointments">
   <link rel="stylesheet" href="portal-documents.css?v=review-20261214">
@@ -2833,12 +2833,27 @@
             <div class="advocate-assignment-heading">
               <div>
                 <h3 id="advocate-assignment-title">Leads without an advocate</h3>
-                <p>Review the referral details and choose who should see each lead in their Office.</p>
+                <p id="advocate-assignment-description">Review the referral details and choose who should see each lead in their Office.</p>
               </div>
-              <button type="button" id="advocate-assignment-refresh" class="secondary-button compact">Refresh leads</button>
+              <div class="advocate-assignment-actions">
+                <button type="button" id="advocate-assignment-switch" class="secondary-button compact">View staff assignments</button>
+                <button type="button" id="advocate-assignment-refresh" class="secondary-button compact">Refresh leads</button>
+              </div>
             </div>
             <p id="advocate-assignment-status" role="status" tabindex="-1"></p>
-            <ul id="advocate-assignment-list" aria-label="Leads without an advocate"></ul>
+            <button id="advocate-verify" type="button" class="secondary-button compact" hidden>Verify identity</button>
+            <form id="advocate-verification" hidden>
+              <label>Authenticator<select name="factor" required></select></label>
+              <label>Six-digit code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+              <button class="primary-button" type="submit">Verify and load leads</button>
+              <button class="secondary-button compact" type="button">Cancel</button>
+            </form>
+            <form id="advocate-search" role="search" aria-labelledby="advocate-assignment-title" hidden>
+              <label>Find a lead by name or email<input type="search" name="term" maxlength="254" autocomplete="off"></label>
+              <button class="secondary-button compact" type="submit">Search leads</button>
+              <button class="secondary-button compact" type="button">Clear search</button>
+            </form>
+            <ul id="advocate-assignment-list" aria-labelledby="advocate-assignment-title"></ul>
             <div class="advocate-assignment-actions">
               <button type="button" id="advocate-assignment-back" class="secondary-button compact" hidden>Previous leads</button>
               <button type="button" id="advocate-assignment-more" class="secondary-button compact" hidden>Next leads</button>
@@ -2852,7 +2867,8 @@
               </div>
             </dialog>
           </section>
-          <div id="referral-admin-list" class="referral-admin-list">
+          <h3 id="referral-history-title">Recorded referrals</h3>
+          <div id="referral-admin-list" class="referral-admin-list" role="region" aria-labelledby="referral-history-title">
             <div class="empty-state">Loading referral pipeline...</div>
           </div>
         </section>
@@ -3720,7 +3736,7 @@
   <script defer src="portal-staff-access.js?v=183-advocate-onboarding-20261202"></script>
   <script defer src="portal-permissions.js?v=content-library-136"></script>
   <script defer src="portal-member-recovery.js?v=1"></script>
-  <script defer src="portal-referrals.js?v=20270101-assignment"></script>
+  <script defer src="portal-referrals.js?v=20270102-assessment"></script>
   <script defer src="portal-family-requests.js?v=167"></script>
   <script defer src="portal-team-calendar.js?v=20261228-appointments"></script>
   <script defer src="portal-documents.js?v=review-20261214"></script>
