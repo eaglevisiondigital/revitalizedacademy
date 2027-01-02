@@ -10,6 +10,12 @@ The My Program and Dashboard bottom bars share the Biometrics link to health his
 
 Navigation tests in `tests/member-program-library.cjs` cover Dashboard, Detox and the other My Program pages. The local Chromium walk in `tests/biometrics-browser.cjs` opens Biometrics from Detox, then verifies adherence through My Program.
 
+## Advocate Office contact pages | January 1, 2027 | Draft
+
+**My contacts** on Referrals and the Office dashboard shows up to 25 contacts per page. Search and follow-up stage filters apply to all loaded contacts. **Load more contacts** still retrieves the next batch when available. Tasks stay at five per page.
+
+The release already includes `portal/affiliate-office/live-office.mjs`. No database change is needed. Run `npm test` for paging across batches and the release file check. With Playwright and Chromium available, run `node --test tests/advocate-office-pages-browser.cjs` to check desktop and mobile behavior with 16 and 37 contacts.
+
 ## Vitality Roadmap referrals in Advocate Office | January 1, 2027 | Draft
 
 A verified link can now put a new lead in the referring advocate’s My contacts list when the assessment starts. The Office receives only its normal contact fields. The lead's email may still need verification. An existing contact keeps the verified completion requirement. A later visit cannot replace a first pin or transfer an owner. The CRM Sales Rep and Assigned fields remain independent.
