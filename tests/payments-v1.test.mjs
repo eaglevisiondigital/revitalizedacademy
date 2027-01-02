@@ -116,7 +116,7 @@ test('isolated payment preview requires an exact deploy origin and the preview d
     ...values, CONTEXT: 'deploy-preview', SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
     DEPLOY_PRIME_URL: alias, DEPLOY_URL: immutable,
     RVA_PAYMENTS_ORIGIN: alias, RVA_PAYMENTS_PREVIEW_ORIGIN: alias,
-    RVA_PAYMENTS_SUPABASE_URL: 'https://ferlxtisjxdvkjkgkqiy.supabase.co',
+    RVA_PAYMENTS_SUPABASE_URL: 'https://bbpcaewczdovasqofhpo.supabase.co',
   };
   const withOverrides = extra => ({get: key => ({...preview, ...extra})[key]});
   assert.equal(paymentEnvironment(withOverrides()).origin, alias);

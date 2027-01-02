@@ -6,7 +6,7 @@ const {resolve} = require('../../js/environment.js');
 
 module.exports = function preview(env, output) {
   const appOrigin = 'https://deploy-preview-476--revitalizedacademy.netlify.app';
-  const projectRef = 'ferlxtisjxdvkjkgkqiy';
+  const {projectRef} = require('../../config/enrollment-payment-preview.json');
   const supabaseUrl = 'https://' + projectRef + '.supabase.co';
   assert.equal(env.CONTEXT, 'deploy-preview');
   assert.equal(env.SITE_ID, 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06');

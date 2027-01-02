@@ -10,7 +10,7 @@ const read = path => readFileSync(new URL('../'+path, import.meta.url),'utf8');
 const page = read('member/onboarding/index.html');
 const script = read('member/onboarding/onboarding.js');
 const origin = 'https://deploy-preview-42--revitalizedacademy.netlify.app';
-const project = 'https://ferlxtisjxdvkjkgkqiy.supabase.co';
+const project = 'https://bbpcaewczdovasqofhpo.supabase.co';
 const id = '11111111-1111-4111-8111-111111111111';
 const user = {id:'member-fixture', email:'member@example.invalid', email_confirmed_at:'2026-01-01'};
 const config = {

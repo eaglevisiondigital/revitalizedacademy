@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'), os=require('node:os'),path=require('node:path'),vm=require('node:vm');
 const {build}=require('../scripts/build-site.cjs');
 const base='https://deploy-preview-329--revitalizedacademy.netlify.app';
-const backend='https://ferlxtisjxdvkjkgkqiy.supabase.co';
+const backend='https://bbpcaewczdovasqofhpo.supabase.co';
 const env={NETLIFY:'true',CONTEXT:'deploy-preview',REVIEW_ID:'329',HEAD:'codex/enrollment-terms-agreement-20261212',SITE_ID:'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',COMMIT_REF:'2'.repeat(40),DEPLOY_PRIME_URL:base,DEPLOY_URL:'https://'+'a'.repeat(24)+'--revitalizedacademy.netlify.app',RVA_R12_PREVIEW_PUBLISHABLE_KEY:'sb_publishable_test'};
 function compile(t,settings) {
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'review329-'));

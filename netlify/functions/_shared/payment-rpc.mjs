@@ -6,7 +6,7 @@ const projectByOrigin = new Map([
   ['https://revitalizedacademy-staging.netlify.app', 'bvooallokgfktssadsrv'],
 ]);
 const previewSiteId = 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06';
-const previewProject = 'ferlxtisjxdvkjkgkqiy';
+const previewProject = 'bbpcaewczdovasqofhpo';
 const previewAlias = /^https:\/\/deploy-preview-[1-9][0-9]*--revitalizedacademy\.netlify\.app$/;
 const immutablePreview = /^https:\/\/[0-9a-f]{24}--revitalizedacademy\.netlify\.app$/;
 const safeErrors = new Set([

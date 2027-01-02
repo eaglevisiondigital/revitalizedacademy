@@ -4,7 +4,7 @@ import {paymentApp} from '../../../netlify/functions/_shared/payments.mjs';
 
 // In-process transport only. This URL is a routing constant required by the
 // shared preview validator. Nothing here opens a connection to that project.
-const database = 'https://ferlxtisjxdvkjkgkqiy.supabase.co';
+const database = 'https://bbpcaewczdovasqofhpo.supabase.co';
 const origin = 'https://deploy-preview-455--revitalizedacademy.netlify.app';
 const denied = () => Response.json({message: 'invoice_not_available'}, {status: 403});
 const disabled = () => { throw Error('No external transport in the invoice fixture'); };

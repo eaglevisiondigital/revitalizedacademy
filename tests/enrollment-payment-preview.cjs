@@ -11,6 +11,7 @@ const deployId='a'.repeat(24);
 const alias=`https://deploy-preview-${scope.review}--${scope.host}`;
 const immutable=`https://${deployId}--${scope.host}`;
 const projectUrl=`https://${scope.projectRef}.supabase.co`;
+const retiredProject='ferlxtisjxdvkjkgkqiy';
 const serviceKey='server-only-local-fixture';
 const buildEnv={
  NETLIFY:'true', CONTEXT:'deploy-preview', SITE_ID:scope.siteId,
@@ -56,6 +57,47 @@ test('enrollment preview validates review refs, rejects production context and b
  }
 });
 
+test('only the approved enrollment previews rotate to the replacement TEST project', () => {
+ assert.equal(scope.projectRef,'bbpcaewczdovasqofhpo');
+ const corrections={...buildEnv,HEAD:'pull/329/head',REVIEW_ID:'329',DEPLOY_PRIME_URL:alias.replace('-300--','-329--')};
+ const wrongPublicKey='fixture.'+Buffer.from(JSON.stringify({role:'anon',ref:retiredProject})).toString('base64url')+'.fixture';
+ for(const env of [buildEnv,corrections]){
+  const resolved=config(env);
+  assert.equal(resolved.projectRef,scope.projectRef);
+  assert.equal(resolved.paymentMode,'synthetic');
+  assert.throws(()=>deploymentGuard({...resolved,projectRef:retiredProject},env));
+  assert.throws(()=>config({...env,RVA_R12_PREVIEW_PUBLISHABLE_KEY:wrongPublicKey}));
+  assert.throws(()=>config({...env,RVA_R12_PREVIEW_PUBLISHABLE_KEY:''}));
+ }
+ const ordinary=config({...buildEnv,REVIEW_ID:'1000',HEAD:'pull/1000/head',DEPLOY_PRIME_URL:alias.replace('-300--','-1000--')});
+ assert.equal(ordinary.supabaseUrl,require('../config/staging-preview.json').supabaseUrl);
+ assert.notEqual(ordinary.projectRef,scope.projectRef);
+});
+
+test('agreement signing review keeps one origin and records the approved project and commit', t => {
+ const review='476';
+ const env={...buildEnv,HEAD:'pull/476/head',REVIEW_ID:review,DEPLOY_PRIME_URL:alias.replace('-300--','-476--')};
+ const parent=fs.mkdtempSync(path.join(os.tmpdir(),'signing-preview-'));
+ t.after(()=>fs.rmSync(parent,{recursive:true,force:true}));
+ const dist=path.join(parent,'agreement-preview');
+ const preview=require('../scripts/staging/agreement-sign-preview.cjs');
+ for(const patch of [{SITE_ID:'wrong'},{CONTEXT:'branch-deploy'},{CONTEXT:'production'},{REVIEW_ID:'300'},
+                     {DEPLOY_PRIME_URL:alias},{COMMIT_REF:''},{RVA_R12_PREVIEW_PUBLISHABLE_KEY:''}]){
+  assert.throws(()=>preview({...env,...patch},dist));
+  assert.equal(fs.existsSync(dist),false);
+ }
+ build(env,parent);
+ const read=name=>fs.readFileSync(path.join(dist,name),'utf8');
+ const settings=JSON.parse(read('runtime-config.js').slice('window.RVA_PUBLIC_CONFIG = '.length,-1));
+ assert.equal(settings.projectRef,scope.projectRef);
+ assert.equal(settings.supabaseUrl,projectUrl);
+ assert.equal(settings.paymentMode,'synthetic');
+ assert.deepEqual(settings.allowedOrigins,[env.DEPLOY_PRIME_URL]);
+ assert.deepEqual(JSON.parse(read('agreement-build.json')),{projectRef:scope.projectRef,commit:env.COMMIT_REF});
+ assert.ok(fs.existsSync(path.join(dist,'member/onboarding/index.html')));
+ for(const name of ['pay','portal','supabase','netlify'])assert.equal(fs.existsSync(path.join(dist,name)),false);
+});
+
 test('payment Functions use the exact unpublished preview and sandbox only', async () => {
  const {previewEnvironment}=await import('../netlify/enrollment-payment-preview-functions/_shared/environment.mts');
  const {paymentEnvironment,paymentMode,sandboxRecipients}=await import('../netlify/functions/_shared/payment-rpc.mjs');
@@ -80,11 +122,16 @@ test('payment Functions use the exact unpublished preview and sandbox only', asy
   assert.throws(()=>previewEnvironment(new Request(origin),context,localEnv(runtime)));
  }
  for(const mismatch of [
+  {RVA_PAYMENTS_SUPABASE_URL:'https://'+retiredProject+'.supabase.co'},
   {RVA_PAYMENTS_PREVIEW_ORIGINS:immutable}, {RVA_PAYMENTS_SUPABASE_URL:'https://voalfpxiyznnqfcqcymd.supabase.co'},
   {RVA_PAYMENTS_MODE:'live'}, {RVA_PAYMENTS_ENABLED:'false'}, {RVA_PAYMENT_GATEWAY:'authorize_net'},
  ]){
   assert.throws(()=>previewEnvironment(new Request(alias),context,localEnv({...runtime,...mismatch})));
  }
+ const env=previewEnvironment(new Request(alias),context,localEnv(runtime));
+ assert.throws(()=>paymentEnvironment({get:name=>name==='RVA_PAYMENTS_SUPABASE_URL'?
+   'https://'+retiredProject+'.supabase.co':env.get(name)}),/environment_mismatch/);
+ assert.throws(()=>previewEnvironment(new Request(alias),{...context,deploy:{...context.deploy,id:'bad'}},localEnv(runtime)));
  assert.throws(()=>previewEnvironment(new Request(alias),{...context,site:{id:'other-site'}},localEnv(runtime)));
  assert.throws(()=>previewEnvironment(new Request(alias),{...context,deploy:{...context.deploy,published:true}},localEnv(runtime)));
  const payments=await import('../netlify/enrollment-payment-preview-functions/payments.mts');

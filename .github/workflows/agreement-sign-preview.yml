@@ -30,7 +30,7 @@ jobs:
           const {setTimeout:sleep} = require('node:timers/promises');
           const {chromium} = require('playwright');
           const origin = 'https://deploy-preview-476--revitalizedacademy.netlify.app';
-          const ref = 'ferlxtisjxdvkjkgkqiy';
+          const ref = 'bbpcaewczdovasqofhpo';
           const host = 'https://' + ref + '.supabase.co';
           (async () => {
             let meta;

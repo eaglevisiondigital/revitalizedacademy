@@ -33,7 +33,7 @@ const runMock=async (patch={},config=secret,failCase=null,malformed=null)=>{
   };
   const mod={};
   const fetch=async (url, init)=>{
-    assert.equal(url,'https://ferlxtisjxdvkjkgkqiy.supabase.co/rest/v1/rpc/rva329_ci_evidence');
+    assert.equal(url,'https://bbpcaewczdovasqofhpo.supabase.co/rest/v1/rpc/rva329_ci_evidence');
     assert.equal(init.redirect,'error');assert.equal(init.method,'POST');
     assert.equal(init.headers.apikey,env.RVA_R12_PREVIEW_PUBLISHABLE_KEY);
     const d=JSON.parse(init.body);
@@ -49,7 +49,7 @@ const runMock=async (patch={},config=secret,failCase=null,malformed=null)=>{
     if(cmd==='/node')return {stdout:'/isolated/chromium\n'};
     if(a[0]==='/isolated/hosted-proof/hosted.py') {
       const id=a[1]; accepted.push(id);
-      data={deployment:{commit:env.COMMIT_REF,project:'ferlxtisjxdvkjkgkqiy',origin:env.DEPLOY_PRIME_URL,
+      data={deployment:{commit:env.COMMIT_REF,project:'bbpcaewczdovasqofhpo',origin:env.DEPLOY_PRIME_URL,
         application_scope:'hosted', api_prefix:'rva329_'},result:'PASS'};
       if(malformed && id===malformed)data.bad=owner.password;
       if(id===failCase)throw Error();
