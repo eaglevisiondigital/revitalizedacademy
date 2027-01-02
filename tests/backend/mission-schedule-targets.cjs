@@ -31,6 +31,9 @@ before(async () => {
   await db.exec(file('../fixtures/member-days.sql'));
   await db.exec(file('../fixtures/mission-schedule-targets.sql'));
   await db.exec(migration);
+  // Also exercise the already-versioned upgrade path. The PostgreSQL
+  // regression covers the release that has no edit log or revision field.
+  await db.exec(file('../../supabase/environment-migrations/member-app/20270102031009_ongoing_health_mission_edits.sql'));
   today = (await rows('select current_date::text as today'))[0].today;
   await db.query("insert into public.journey_enrollment_activations values($1,'active',true)", [activation]);
   await db.query("insert into public.client_memberships values($1,$2,'active')", [membership, activation]);
@@ -213,6 +216,8 @@ test('current habit and coaching notes remain editable with their check-in histo
   const progress = await checkins();
   const expected = await memberRead();
   const change = payload(initial);
+  assert.deepEqual(initial.milestones.map(row => row.can_revise), [false, true, true, true]);
+  change[2].focus_areas = expected.milestones[2].focus_areas = 'Prepare for the next stage';
   change[1].habits[0] = expected.milestones[1].habits[0].title = 'Walk after breakfast';
   change[1].focus_areas = expected.milestones[1].focus_areas = 'Build a morning routine';
   change[1].recommendations = expected.milestones[1].recommendations = 'Start with ten minutes';
@@ -261,6 +266,7 @@ test('a combined save crosses stages, retaining credits and auditing the origina
   assert.equal(shifted.milestones[0].status, 'active');
   assert.equal(shifted.milestones[1].status, 'upcoming');
   assert.equal(shifted.milestones[1].can_edit, false);
+  assert.equal(shifted.milestones[1].can_revise, false);
   assert.deepEqual(shifted.milestones.map(row => row.habits), initial.milestones.map(row => row.habits));
   assert.deepEqual((await edits()).map(entry => entry.end_day), [20, 10, 20, 30, 40]);
   const locked = payload(shifted);

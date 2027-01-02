@@ -52,7 +52,8 @@ function staffAssets(config, { coaching = false } = {}) {
     'portal/portal-mfa.js', 'portal/portal.js', 'portal/portal-permissions.js',
     'portal/portal-staff-onboarding.js', 'portal/portal-shell.js', 'portal/portal-account.js',
     'portal/portal-people-directory.js', 'portal/vitality-question-catalog.js', 'portal/portal-vitality-assessments.js',
-    ...(coaching ? ['member/navigation/local-day.js', 'portal/portal-coaching.js', 'portal/portal-health-mission.js'] : []),
+    ...(coaching ? ['member/navigation/local-day.js', 'portal/portal-coaching.js', 'portal/portal-health-mission.js',
+      'js/personal-wins.js', 'css/personal-wins.css'] : []),
     ...[...manifest].filter(file => /^portal\/portal(?:-[\w-]+)?\.css$/.test(file)),
   ];
   for (const file of files) {

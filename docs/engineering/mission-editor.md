@@ -2,6 +2,16 @@
 
 ## 40 Day Health Mission
 
+### Ongoing edits on the member-local and schedule releases
+
+The original member-local reader omitted the revision and the editor disabled every active field. Its writer also refused any block with a check-in. For either supported release, apply only `20270102031009_ongoing_health_mission_edits.sql` in the member-app directory after approval. It verifies both functions and the milestone guard. On the older release it adds the two coaching note fields and a restricted private edit log. On the schedule release it keeps those existing structures. Both paths replace only the private snapshot and writer. A different definition stops installation.
+
+Open **People → client → Manage Coaching → Edit 40 Day Health Mission**. Change the current target, a habit with completions, focus areas and recommendations. Upcoming blocks without recorded progress can also be revised. Choose **Save Health Mission**, reopen and check the member dashboard. Confirm the new text, today's checkmark and the original completed-day total. Past habits and notes stay locked. The staff editor checks returned IDs, content and revision before reporting success.
+
+Run `npm run test:backend` for a disposable PostgreSQL upgrade on Day 12 with three stored check-ins. The database test uses a synthetic active membership and exercises the coach and member RPCs, session grants, assignment and edit history. Run `node --test tests/active-mission-browser.cjs` with Playwright and Chromium for the separate two-width browser walk with synthetic responses. The schedule tests below now exercise the versioned upgrade too.
+
+### Earlier schedule release
+
 From People, open the assigned client, choose Manage Coaching and expand 40 Day Health Mission. While the mission is active, a coach can change the start date and the targets for Days 10, 20, 30 and 40. Day 40 is the end goal. The current ten-day milestone also has four non-negotiable habits, Focus areas and Recommendations. An elapsed milestone allows target corrections only.
 
 Changing the start date previews the new day before saving. Day 40 falls 39 calendar days after the start. A date outside the active window can move the mission to Upcoming or Ended. An ended mission is locked. An upcoming mission with saved check-ins retains its date lock until Day 1. Check-ins stay with the same habit and calendar date, even if the new dates move the member into a different milestone. The member dashboard shows the start date and the selected target. Members keep the current habit check-in controls.

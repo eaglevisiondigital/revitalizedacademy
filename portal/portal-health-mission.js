@@ -14,6 +14,8 @@
   const stageDays = [10, 20, 30, 40];
   const nativeSizing = window.CSS?.supports('field-sizing', 'content');
   const details = byId('client-health-mission-details');
+  const summary = details.querySelector('summary');
+  const heading = summary.textContent;
   const dateHint = node('small');
   dateHint.id = 'mission-date-hint';
   dateHint.setAttribute('aria-live', 'polite');
@@ -33,6 +35,7 @@
     scope = undefined;
     panel.hidden = true;
     details.open = false;
+    summary.textContent = heading;
     start.value = '';
     stages.replaceChildren();
     message.textContent = '';
@@ -109,20 +112,24 @@
     const group = node('fieldset');
     const target = field('Target', row?.target, 2000);
     const active = canReviseMission(data);
-    const manage = data.can_manage === true && (data.state !== 'active' || active);
-    const revise = active && manage && row?.can_revise === true && row.status === 'active';
-    const editStage = manage && (row ? row.can_edit === true && row.status !== 'elapsed' : !data.milestones.length);
+    const manage = data.can_manage === true && data.state !== 'ended' && (data.state !== 'active' || active);
+    const canReview = data.can_view_completion === true;
+    const revise = active && manage && canReview && row?.can_revise === true &&
+      (row.status === 'active' || row.status === 'upcoming');
+    const editStage = manage && (row ? row.can_edit === true && row.status !== 'elapsed' &&
+      (row.status !== 'active' || canReview) : !data.milestones.length);
     const editHabits = revise || editStage;
     // A coach can correct a past target without reopening the habits or notes.
     const editTarget = active && row?.can_edit_target !== undefined
-      ? manage && row.can_edit_target === true : editStage;
+      ? manage && canReview && row.can_edit_target === true : editStage;
     const title = day === 40 ? 'Day 40 end goal' : `Day ${day}`;
-    group.append(node('legend', active && row?.status === 'active' ? title + ' · Current' : title), target.caption);
+    const phase = active && { elapsed: 'Past', active: 'Current', upcoming: 'Upcoming' }[row?.status];
+    group.append(node('legend', phase ? title + ' · ' + phase : title), target.caption);
     const editable = editTarget || editHabits;
     target.input.disabled = !editTarget;
     if (manage && !editHabits) {
       group.append(node('small', editTarget ? 'Habits and notes are locked for this milestone.' : 'This milestone is locked.'));
-    } else if (revise && !editStage) {
+    } else if (revise && row.status === 'active') {
       group.append(node('small', (editTarget ? '' : 'The target is locked. ') + 'Saved check-ins stay with each habit.'));
     }
     const notes = {};
@@ -164,18 +171,38 @@
     };
   }
 
+  // A newer revision alone cannot prove that an older server kept the edits.
+  // Counts may change during a save, but check-ins must keep the same habit ID.
+  function savedMilestonesMatch(saved, submitted, previous) {
+    return saved?.length === 4 && submitted.every(change => {
+      const row = saved.find(item => item.day === change.day);
+      const before = previous.find(item => item.day === change.day);
+      return row?.target === change.target && row.focus_areas === change.focus_areas &&
+        row.recommendations === change.recommendations && row.habits?.length === 4 &&
+        row.habits.every((habit, index) =>
+          habit.id === before.habits[index].id && habit.title === change.habits[index]);
+    });
+  }
+
   function display(current, data) {
     if (!data || !Array.isArray(data.milestones) || (!data.milestones.length && data.can_manage !== true)) return;
     if (canReviseMission(data) && !stageDays.every(day =>
       data.milestones.find(stage => stage.day === day)?.habits?.length === 4)) throw Error('Incomplete mission');
     current.data = data;
-    current.editStart = data.can_manage === true && data.can_edit_start === true &&
-      (data.state !== 'active' || canReviseMission(data));
+    current.editStart = data.can_manage === true && data.can_edit_start === true && data.state !== 'ended' &&
+      (data.state !== 'active' || (canReviseMission(data) && data.can_view_completion === true));
     current.stages = stageDays.map(day => stage(data, day, data.milestones.find(row => row.day === day)));
     start.value = data.starts_on || '';
     previewDate();
     stages.replaceChildren(...current.stages.map(row => row.group));
     save.hidden = !current.stages.some(row => row.editable) && !current.editStart;
+    summary.textContent = data.state === 'active' && !save.hidden ? 'Edit ' + heading : heading;
+    if (data.state === 'active' && data.can_manage === true && !canReviseMission(data)) {
+      form.before(message);
+      message.textContent = 'This mission is read-only. The server needs an update before you can edit a mission in progress.';
+    } else {
+      form.after(message);
+    }
     setBusy(current, false);
     panel.hidden = false;
     fitAll();
@@ -228,8 +255,8 @@
       });
       if (scope !== current) return;
       if (!data?.starts_on || (active && (data.id !== current.data.id || data.revision == null ||
-        data.revision === current.data.revision || data.starts_on !== startsOn || data.milestones?.length !== 4 ||
-        milestones.some(({ day, target }) => data.milestones.find(row => row.day === day)?.target !== target)))) {
+        data.revision === current.data.revision || data.starts_on !== startsOn ||
+        !savedMilestonesMatch(data.milestones, milestones, current.data.milestones)))) {
         throw Error('No health mission returned');
       }
       display(current, data);
