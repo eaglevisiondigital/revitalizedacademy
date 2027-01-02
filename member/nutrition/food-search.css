@@ -122,3 +122,27 @@ html:has(.rvan-food-browser[open]) { overflow: hidden; }
 .rvan-food-browser [data-food=review] [data-food=name] { flex: 1; }
 .rvan-food-browser [data-food=lines] button { background: transparent; color: #78412b; padding: .4rem; }
 .rvan-food-browser [data-food=commit] { background: var(--meal-green); color: white; width: 100%; }
+
+@media (max-width: 30rem) {
+  .rvan-food-browser .food-filters {
+    grid-template-columns: minmax(6rem, 1fr) 2fr;
+    gap: .5rem;
+  }
+  .rvan-food-browser .food-filters label { margin: 0; }
+  .rvan-food-browser .food-filters:has(label:not([hidden]) [data-food=brand]) { grid-template-columns: 1fr 1fr; }
+  .rvan-food-browser .food-filters label:has([data-food=brand]) { grid-column: 1 / -1; }
+  .rvan-food-browser .food-filters select { padding-inline: .2rem; min-height: 44px; font-weight: 400; }
+  .rvan-food-browser .food-filters + details summary { padding-block: .6rem; }
+  .rvan-food-browser .food-choices {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: .25rem;
+    margin: 0;
+    scroll-padding-inline: .25rem;
+  }
+  .rvan-food-browser .food-choices button {
+    flex: none;
+    white-space: nowrap;
+    min-height: 44px;
+  }
+}

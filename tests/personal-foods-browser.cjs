@@ -481,3 +481,59 @@ test('review multiple foods, log once, save for later and reuse the same meal', 
     } finally { await page.close(); }
   }
 });
+
+test('food categories stay compact on phones and wrap on desktop', async t => {
+  const db = await nutritionDb({ fullCatalog: true });
+  t.after(() => db.close());
+  await db.exec(read('supabase/environment-migrations/client-nutrition/20261216001540_member_personal_foods.sql'));
+  await db.exec(read('supabase/migrations/20261216001235_usda_reference_foods.sql'));
+  await db.exec(read('supabase/migrations/20261228004839_member_food_browse.sql'));
+  await db.query('select public.import_usda_foods($1::jsonb)', [JSON.stringify(foods.map(normalize))]);
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' });
+  t.after(() => browser.close());
+  const { page, errors } = await open(browser, db, 390);
+  await page.locator('[data-hot=food]').click();
+  const dialog = page.locator('.rvan-food-browser');
+  const categories = dialog.locator('[data-food=categories]');
+  const filter = dialog.locator('[data-food=filter]');
+  const summary = dialog.locator('summary');
+  const result = dialog.locator('[data-food=results] article').first();
+  await filter.selectOption('Vegetables & Fruits');
+  await result.waitFor();
+  const names = await categories.locator('button').allTextContents();
+  assert.equal(names.length,18);
+  assert.deepEqual(await filter.locator('option').allTextContents(), names);
+  for (const [width,height] of [[320,640],[390,844],[480,850],[1440,900]]) {
+    await page.setViewportSize({width,height});
+    await dialog.evaluate(n => n.scrollTop = 0);
+    await page.mouse.move(0,0);
+    const closed = (await result.boundingBox()).y;
+    if (evidence) await page.screenshot({path:path.join(evidence,'closed-'+width+'.png')});
+    await summary.click();
+    const expanded = (await result.boundingBox()).y;
+    const strip = await categories.evaluate(n=>({
+      rows:new Set(Array.from(n.children,b=>b.offsetTop)).size,
+      overflow:n.scrollWidth > n.clientWidth,
+      height:n.offsetHeight
+    }));
+    console.log({width,closed,expanded,...strip});
+    if (evidence) await page.screenshot({path:path.join(evidence,'expanded-'+width+'.png')});
+    assert.ok(await dialog.evaluate(n=>n.scrollWidth === n.clientWidth));
+    if (width <= 480) {
+      assert.equal(strip.rows,1);
+      assert.ok(strip.overflow && strip.height <= 64);
+      assert.ok(expanded < height);
+    } else {
+      assert.ok(strip.rows > 1 && !strip.overflow);
+    }
+    await summary.click();
+  }
+  await page.setViewportSize({width:390,height:844});
+  await summary.click();
+  await categories.locator('button').last().click();
+  assert.equal(await filter.inputValue(),names.at(-1));
+  await filter.selectOption('Supplements');
+  await dialog.locator('[data-food=brand]').waitFor();
+  assert.ok(await dialog.evaluate(n=>n.scrollWidth === n.clientWidth));
+  assert.deepEqual(errors,[]);
+});
