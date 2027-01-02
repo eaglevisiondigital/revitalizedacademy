@@ -57,6 +57,20 @@
     const name=plan.catalog_only?'Catalog plan':plan.plan_code==='holistic_foundations_monthly_flex'?'Monthly Flex':'Other plan';
     return {name,label:name+' · Review the recorded terms with Finance.'};
   }
+  function enrollmentNextStep(){
+    if(state.enrollment_created&&state.activation_id&&state.payment_status==='pending'&&state.payment_satisfied===false&&
+       !state.ready_for_access&&!['inactive','suspended'].includes(state.member_access)&&
+       ['signed','waived'].includes(state.agreement_status)&&state.agreement_mapping_ready&&
+       state.agreement_publication_status!=='held'&&!state.signing_blocker&&!state.external_payment&&
+       !state.staff_finance_review&&allowed('finance.manage')&&allowed('finance.view')&&
+       portal.hasInvoicePayment?.(contact.id,state.activation_id)){
+      return 'An invoice for this contact shows a payment. Enrollment payment is pending. Review Invoices with Finance. Compare the receipt, agreement and existing credits before requesting or recording payment.';
+    }
+    return nextStep();
+  }
+  document.addEventListener('ra:invoice-payments-changed',()=>{
+    if(state&&contact&&allowed('finance.manage'))status('lifecycle-next',enrollmentNextStep());
+  });
   function planText(plan,terms=foundationsTerms(plan)){
     if(terms)return terms.label;
     const name=plan.display_name||plan.name||plan.plan_code;
@@ -271,7 +285,7 @@
       list.append(row);
     }
     if(state.enrollment_created)appendProgramDetails(list,state.program_code);
-    status('lifecycle-next',nextStep());
+    status('lifecycle-next',enrollmentNextStep());
     el('lifecycle-choose-program').disabled=state.terms_locked===true;
     if(state.terms_locked)el('lifecycle-enrollment-form').hidden=true;
     el('lifecycle-record-external').hidden=!canRecordExternal();
@@ -639,7 +653,7 @@
   document.addEventListener('ra:client-foundation-loaded',event=>{
     if(!contact || event.detail.contactId!==contact.id)return;
     foundation=event.detail;
-    if(state)status('lifecycle-next',nextStep());
+    if(state)status('lifecycle-next',enrollmentNextStep());
   });
   document.addEventListener('ra:contact-closed',reset);document.addEventListener('ra:staff-access-reset',reset);
   document.addEventListener('ra:lifecycle-agreement-updated',()=>{if(contact)load();});

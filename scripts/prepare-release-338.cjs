@@ -191,6 +191,15 @@ function overlayAsset(file, source, before) {
   }
   const text = reconcile.get(file)(bytes.toString('utf8'), locked.toString('utf8'));
   if (file.endsWith('.js')) new Script(text, { filename: file });
+  if (file === 'portal/portal-client-lifecycle.js') {
+    // Preserve the locked enrollment permissions and steps, adding the same
+    // contact-level review used when the drawer starts or refreshes locally.
+    const step = "status('lifecycle-next',nextStep())";
+    if (!text.includes('function enrollmentNextStep()') || !text.includes(step)) throw Error('Review the locked payment guidance');
+    const reviewed = text.replaceAll(step, "status('lifecycle-next',enrollmentNextStep())");
+    new Script(reviewed, { filename: file });
+    return Buffer.from(reviewed);
+  }
   return Buffer.from(text);
 }
 
