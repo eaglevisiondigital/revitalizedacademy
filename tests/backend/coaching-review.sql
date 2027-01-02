@@ -141,6 +141,30 @@ BEGIN
   IF FOUND THEN RAISE EXCEPTION 'Staff without CRM manage completed a team task'; END IF;
 END $$;
 
+-- A contact may have both ordinary unowned work and an open client task.
+-- Changing coach must keep the latter with its original recipient.
+RESET ROLE;
+SAVEPOINT open_task;
+DO $$
+DECLARE
+  client_id uuid := current_setting('review.member_id')::uuid;
+  next_coach uuid := '68141214-0000-4000-8000-000000000001';
+  work_id uuid;
+BEGIN
+  INSERT INTO public.follow_up_tasks(contact_id,title,task_type)
+    VALUES(client_id,'Coach follow-up','general') RETURNING id INTO work_id;
+  UPDATE public.client_memberships SET assigned_coach_id=next_coach
+    WHERE primary_contact_id=client_id;
+  IF NOT EXISTS (SELECT FROM public.client_coach_assignments WHERE contact_id=client_id
+      AND role='primary' AND status='active' AND coach_user_id=next_coach)
+    OR NOT EXISTS (SELECT FROM public.follow_up_tasks WHERE id=work_id AND assigned_to=next_coach)
+    OR NOT EXISTS (SELECT FROM public.follow_up_tasks WHERE contact_id=client_id
+      AND task_type='desk_client' AND assigned_to IS NULL AND status='open')
+    THEN RAISE EXCEPTION 'Primary coach or task recipient was lost'; END IF;
+END $$;
+ROLLBACK TO open_task;
+SET LOCAL ROLE authenticated;
+
 -- Round 2. Use the same real roles, contact scope, activity triggers and
 -- access checks as the one-time Work Desk cases above.
 SELECT set_config('request.jwt.claim.sub','68141214-0000-4000-8000-000000000001',true);
