@@ -14,14 +14,15 @@ const row=async(sql,params)=>(await query(sql,params)).rows[0];
 const value=async(sql,params)=>Object.values(await row(sql,params))[0];
 const staff={user:randomUUID(),session:randomUUID()};
 const migration=readFileSync('supabase/environment-migrations/advocate-office/20270101211000_staff_advocate_lead_assignment.sql','utf8');
+const assessmentAccess=readFileSync('supabase/environment-migrations/advocate-office/20270102001149_office_assessment_assignment_access.sql','utf8');
 
 async function makeAdvocate(code) {
   const user = randomUUID(), session = randomUUID(), email = user+'@example.invalid';
   const contact = await value("insert into public.contacts(first_name,email,record_kind) values ('Fixture',$1,'staff') returning id",[email]);
   await query('insert into auth.users(id,email,email_confirmed_at) values ($1,$2,now())',[user,email]);
   await query('insert into auth.sessions(id,user_id) values ($1,$2)',[session,user]);
-  const profile = await value(`insert into public.referral_profiles(contact_id,user_id,referral_code,status)
-    values ($1,$2,$3,'active') returning id`,[contact,user,code]);
+  const profile = await value(`insert into public.referral_profiles(contact_id,user_id,referral_code,status,display_name)
+    values ($1,$2,$3,'active',$4) returning id`,[contact,user,code,'Advocate '+code[4]]);
   const digest = require('node:crypto').createHash('sha256').update('Fixture').digest('hex');
   const template = await value(`insert into public.agreement_templates(agreement_key,name,version,content_text,
     content_hash,status,audience,document_type) values ($1,'Fixture','1','Fixture',$2,'published','staff','coach_nda')
@@ -53,6 +54,7 @@ before(async()=>{
     alter table private.hhl_registrations add contact_id uuid, add privacy_hold boolean default false;
     alter table private.hhl_requests add registration_id uuid references private.hhl_registrations(id)`);
   await query(migration.replace(/^begin;$/m,'').replace(/commit;\s*$/,''));
+  await query(assessmentAccess.replace(/^begin;$/m,'').replace(/commit;\s*$/,''));
   // The recovered staff onboarding trigger references a missing field. Keep
   // that unrelated callback out of synthetic NDA seeding only.
   await query('alter table public.staff_agreements disable trigger staff_agreements_sync_onboarding');
@@ -64,7 +66,7 @@ before(async()=>{
   await query(`insert into public.staff_permission_catalog(permission_key,label,category)
     select x,x,'synthetic' from unnest(array['crm.view','crm.manage','referrals.manage']) x on conflict do nothing;
     insert into public.staff_role_permission_defaults(role,permission_key,allowed)
-    select r,k,true from unnest(array['owner','admin','support']) r,
+    select r,k,true from unnest(array['owner','admin','support','coach']) r,
       unnest(array['crm.view','crm.manage','referrals.manage']) k
     on conflict(role,permission_key) do update set allowed=true`);
   await query(`insert into public.staff_access(user_id,role,status,onboarding_status,contact_scope,display_name)
@@ -93,8 +95,18 @@ async function authenticated(actor,sql,args=[],extra={}) {
 }
 const list=(after=null,limit=25,claims={})=>authenticated(staff,
   'select public.staff_list_unassigned_affiliate_leads(p_after=>$1,p_limit=>$2)',[after,limit],claims);
-const assign=(id,user)=>authenticated(staff,
-  'select public.staff_assign_existing_affiliate_contact(p_affiliate_user_id=>$1,p_contact_id=>$2)',[user,id]);
+const search=(term,claims={},after=null,limit=25,assigned=false)=>authenticated(staff,
+  'select public.staff_list_assignable_affiliate_leads(p_search=>$1,p_after=>$2,p_limit=>$3,p_assigned=>$4)',
+  [term,after,limit,assigned],claims);
+const assignedLeads=(claims={})=>search('Sample',claims,null,25,true);
+const reassign=(id,user,previous,revision,claims={})=>authenticated(staff,
+  `select public.staff_reassign_existing_affiliate_contact(p_contact_id=>$1,p_affiliate_user_id=>$2,
+    p_previous_affiliate_user_id=>$3,p_expected_revision=>$4)`,[id,user,previous,revision],claims);
+const receipts=async()=> (await query(`select actor_user_id,staff_user_id,action,previous_value,new_value,created_at
+  from public.staff_access_audit where action in ('affiliate_lead_assigned','affiliate_lead_reassigned')
+  order by created_at`)).rows;
+const assign=(id,user,claims={})=>authenticated(staff,
+  'select public.staff_assign_existing_affiliate_contact(p_affiliate_user_id=>$1,p_contact_id=>$2)',[user,id],claims);
 const office=actor=>authenticated(actor,"select public.affiliate_friday_operation('contacts.list','{}',null)");
 const audit=()=>row("select actor_user_id,staff_user_id,new_value,created_at from public.staff_access_audit where action='affiliate_lead_assigned'");
 async function issuedTouch(actor=first) {
@@ -110,6 +122,112 @@ async function pin(touch) {
     values('vitality-roadmap',$1,$2,$3) returning id`,[draft,touch,touch?first.user:null]);
   return {draft,id};
 }
+
+async function completedAssessment({emptyPin=false,workflowOnly=false}={}){
+  const start='2026-11-27T19:23:25Z',finish='2026-12-13T15:28:00Z';
+  await query(`update public.contacts set assigned_to=null,created_at=$2,first_source='website_vitality_assessment',
+    referral_source=null,sales_rep_name=null where id=$1`,[lead,start]);
+  const workflow=await value(`insert into public.workflow_records(contact_id,workflow_type,status,current_step,
+    completion_percent,started_at,completed_at,last_activity_at)
+    values ($1,'vitality_assessment','completed','complete',100,$2,$3,$3) returning id`,[lead,start,finish]);
+  if(workflowOnly)return;
+  const draft=await value(`insert into private.vitality_assessment_drafts
+    (contact_id,workflow_id,recipient,identity,status,created_at,verified_at,completed_at)
+    values ($1,$2,'person@example.invalid','{}','completed',$3,$3,$4) returning id`,[lead,workflow,start,finish]);
+  if(emptyPin)await query(`insert into private.affiliate_form_pins(source_surface,source_record_id,created_at)
+    values('vitality-roadmap',$1,$2)`,[draft,start]);
+}
+
+async function originalRecords(){
+  return row(`select to_jsonb(c) as contact,
+    (select jsonb_agg(w) from public.workflow_records w where w.contact_id=c.id) as workflows,
+    (select jsonb_agg(d) from private.vitality_assessment_drafts d where d.contact_id=c.id) as drafts,
+    (select jsonb_agg(p) from private.affiliate_form_pins p) as pins,
+    (select jsonb_agg(t) from private.affiliate_touches t) as touches,
+    (select jsonb_agg(x) from private.affiliate_conversions x) as conversions,
+    (select jsonb_agg(r) from public.referrals r where referred_contact_id=c.id) as referrals
+    from public.contacts c where c.id=$1`,[lead]);
+}
+
+const needsVerification={code:'42501',hint:'office_assignment_mfa_required'};
+for(const [role,emptyPin] of [['owner',false],['admin',true]]){
+  test(role+' can verify, find and assign a completed unassigned assessment with '+(emptyPin?'an empty pin':'no pin'),async()=>{
+    await completedAssessment({emptyPin});
+    await query('update public.staff_access set role=$2 where user_id=$1',[staff.user,role]);
+    await query("insert into auth.mfa_factors values($1,'verified')",[staff.user]);
+    const original=await originalRecords();
+    assert.equal(original.contact.assigned_to,null);
+    assert.deepEqual(original.workflows.map(w=>w.workflow_type),['vitality_assessment']);
+    assert.equal(original.drafts[0].status,'completed');
+    assert.equal(original.pins?.length||0,Number(emptyPin));
+    assert.deepEqual([original.touches,original.conversions,original.referrals],[null,null,null]);
+    await assert.rejects(list(),needsVerification);
+    await assert.rejects(search('Sample'),needsVerification);
+    await assert.rejects(assign(lead,first.user),needsVerification);
+    assert.equal(await audit(),undefined);
+    const verified={aal:'aal2'};
+    const page=await list(null,25,verified);
+    assert.deepEqual(page.items.map(i=>i.contact_id),[lead]);
+    assert.deepEqual(page.items[0].evidence,[]);
+    assert.equal(page.items[0].assessment_status,'completed');
+    assert.equal(page.items[0].blocked_reason,null);
+    assert.deepEqual((await search('  sAMPLE LEAD ',verified)).items,page.items);
+    assert.deepEqual((await search('PERSON@EXAMPLE',verified)).items,page.items);
+    const receipt=await assign(lead,first.user,verified);
+    const record=await audit();
+    assert.equal(record.actor_user_id,staff.user);
+    assert.deepEqual(record.new_value,receipt);
+    assert.equal(Date.parse(receipt.assigned_at),record.created_at.valueOf());
+    assert.deepEqual((await search('Sample',verified)).items,[]);
+    assert.deepEqual((await office(first)).items.map(item=>item.id),[lead]);
+    assert.deepEqual((await office(second)).items,[]);
+    assert.deepEqual(await originalRecords(),original);
+  });
+}
+
+test('assessment eligibility survives a stage change and includes older workflows without drafts',async()=>{
+  await completedAssessment({workflowOnly:true});
+  await query("update public.contacts set lifecycle_stage='applicant' where id=$1",[lead]);
+  assert.equal((await list()).items[0].assessment_status,'completed');
+  await query("update public.contacts set lifecycle_stage='client' where id=$1",[lead]);
+  assert.equal((await search('Sample')).items[0].contact_id,lead);
+  await assign(lead,first.user);
+  assert.equal((await office(first)).items[0].id,lead);
+});
+
+test('search filters before paging, treats wildcards literally and honors holds and contact scope',async()=>{
+  await completedAssessment();
+  await query(`insert into public.contacts(first_name,lifecycle_stage)
+    select 'Other','lead' from generate_series(1,30)`);
+  const page=await search('other',{},null,25);
+  assert.equal(page.items.length,25);
+  assert.equal((await search('other',{},page.next_cursor)).items.length,5);
+  assert.deepEqual((await search('Sample',{},null,1)).items.map(i=>i.contact_id),[lead]);
+  assert.deepEqual((await search('%')).items,[]);
+  await assert.rejects(search('a'.repeat(255)),{code:'22023'});
+  await query("update public.staff_access set contact_scope='assigned' where user_id=$1",[staff.user]);
+  assert.deepEqual((await search('Sample')).items,[]);
+  await assert.rejects(assign(lead,first.user),/no longer available/);
+  await query("update public.staff_access set contact_scope='all' where user_id=$1",[staff.user]);
+  await query("insert into private.hhl_registrations(id,contact_id,privacy_hold) values(gen_random_uuid(),$1,true)",[lead]);
+  assert.deepEqual((await search('Sample')).items,[]);
+  await assert.rejects(assign(lead,first.user),/no longer available/);
+});
+
+test('coach with all three grants cannot read or assign even at elevated assurance',async()=>{
+  // Same unrelated NDA seeding callback as in before(). Restore before any checks.
+  await query('alter table public.staff_agreements disable trigger staff_agreements_sync_onboarding');
+  await query("update public.staff_access set role='coach',onboarding_status='complete' where user_id=$1",[staff.user]);
+  await query('alter table public.staff_agreements enable trigger staff_agreements_sync_onboarding');
+  await query("update public.staff_access set onboarding_status='complete' where user_id=$1",[staff.user]);
+  assert.equal(await value(`select bool_and(private.staff_has_permission($1,k))
+    from unnest(array['crm.view','crm.manage','referrals.manage']) k`,[staff.user]),true);
+  await query("insert into auth.mfa_factors values($1,'verified')",[staff.user]);
+  await assert.rejects(list(),/access required/);
+  await assert.rejects(search('Sample',{aal:'aal2'}),/access required/);
+  await assert.rejects(assign(lead,first.user,{aal:'aal2'}),/access required/);
+  assert.equal(await audit(),undefined);
+});
 
 test('staff choose an eligible advocate for an unassigned lead with no click, preserving the original evidence',async()=>{
   await pin(null);
@@ -207,7 +325,109 @@ test('all lead stages paginate without duplicates and exclude clients, applicant
   await assert.rejects(list(null,101),/page size/);
 });
 
-test('two staff decisions cannot overwrite an owner or duplicate the audit',async()=>{
+test('reassignment moves current Office access and preserves a referral, touch, converted pin and conversion',async()=>{
+  const {draft,id}=await pin(await issuedTouch());
+  await query("insert into public.referrals(referred_contact_id,source_channel,referral_code) values($1,'website','SAMPLE')",[lead]);
+  const initial=await assign(lead,first.user);
+  await query("update private.vitality_assessment_drafts set status='completed',verified_at=now(),completed_at=now() where id=$1",[draft]);
+  await query("update private.affiliate_form_pins set state='eligible' where id=$1",[id]);
+  assert.ok(await value('select private.affiliate_finish_conversion($1,$2,$3)',[id,lead,draft]));
+  const before=await originalRecords();
+  assert.equal(before.conversions[0].state,'existing_owner');
+  assert.equal(before.pins[0].state,'converted');
+  assert.equal(before.referrals[0].referral_code,'SAMPLE');
+  const [{current_assignment:prior,evidence}]=(await assignedLeads()).items;
+  assert.equal(evidence.length,2);
+  assert.equal(prior.affiliate_user_id,first.user);
+  const read=actor=>authenticated(actor,"select public.affiliate_friday_operation('contacts.read',$1,null)",[{contact_id:lead}]);
+  assert.equal((await read(first)).id,lead);
+  await assert.rejects(read(second),/contact_not_found/);
+  const change=await reassign(lead,second.user,first.user,prior.revision);
+  await assert.rejects(read(first),/contact_not_found/);
+  assert.equal((await read(second)).id,lead);
+  assert.deepEqual((await assignedLeads()).items[0].evidence,evidence);
+  assert.deepEqual(await originalRecords(),before);
+  const history=await receipts();
+  assert.deepEqual(history.map(r=>r.new_value),[initial,change]);
+  assert.deepEqual(history[1].previous_value,prior);
+  assert.equal(change.previous_advocate_name,'Advocate A');
+  assert.equal(change.advocate_name,'Advocate B');
+  for(const entry of history){
+    assert.equal(entry.new_value.assigned_by,staff.user);
+    assert.equal(entry.new_value.assigned_by_name,'Test Owner');
+    assert.equal(entry.new_value.affiliate_user_id,entry.staff_user_id);
+    assert.equal(Date.parse(entry.new_value.assigned_at),entry.created_at.valueOf());
+  }
+});
+
+test('an older staff receipt is editable, an advocate-created owner or automatic owner is protected',async()=>{
+  await query(`insert into private.affiliate_lead_owners(contact_id,affiliate_user_id,source_surface)
+    values ($1,$2,'manual')`,[lead,first.user]);
+  assert.deepEqual((await assignedLeads()).items,[]);
+  await assert.rejects(reassign(lead,second.user,first.user,1),{code:'40001'});
+  // The original release did not include the previous advocate or revision in its receipt.
+  await query(`insert into public.staff_access_audit(staff_user_id,action,actor_user_id,new_value,created_at)
+    select affiliate_user_id,'affiliate_lead_assigned',$2::uuid,jsonb_build_object(
+      'contact_id',contact_id,'affiliate_user_id',affiliate_user_id,'advocate_name','Advocate A',
+      'assigned_by',$2::uuid,'assigned_by_name','Test Owner','assigned_at',acquired_at),acquired_at
+    from private.affiliate_lead_owners where contact_id=$1`,[lead,staff.user]);
+  await query("update private.affiliate_lead_owners set source_surface='vitality-roadmap' where contact_id=$1",[lead]);
+  assert.deepEqual((await assignedLeads()).items,[]);
+  await assert.rejects(reassign(lead,second.user,first.user,1),{code:'40001'});
+  await query("update private.affiliate_lead_owners set source_surface='manual' where contact_id=$1",[lead]);
+  await query("update private.affiliate_memberships set status='suspended' where user_id=$1",[first.user]);
+  const current=(await assignedLeads()).items[0].current_assignment;
+  assert.equal(current.advocate_name,'Advocate A');
+  assert.equal((await reassign(lead,second.user,first.user,current.revision)).affiliate_user_id,second.user);
+});
+
+test('a stale confirmation, including A to B to A, or an ineligible replacement cannot overwrite staff choices',async()=>{
+  await assert.rejects(reassign(lead,second.user,null,null),{code:'40001'});
+  await assign(lead,first.user);
+  await assert.rejects(reassign(lead,first.user,first.user,1),{code:'22023'});
+  await assert.rejects(reassign(lead,second.profile,first.user,1),{code:'22023'});
+  await assert.rejects(reassign(lead,second.user,second.user,1),{code:'40001'});
+  await reassign(lead,second.user,first.user,1);
+  await reassign(lead,first.user,second.user,2);
+  await assert.rejects(reassign(lead,second.user,first.user,1),{code:'40001'});
+  assert.equal((await assignedLeads()).items[0].current_assignment.revision,'3');
+  assert.equal((await receipts()).length,3);
+  assert.equal((await office(first)).items[0].id,lead);
+});
+
+test('reassignment enforces verification, current grants, contact scope and privacy holds',async()=>{
+  await assign(lead,first.user);
+  const change=(claims={})=>reassign(lead,second.user,first.user,1,claims);
+  await query("insert into auth.mfa_factors values($1,'verified')",[staff.user]);
+  await assert.rejects(assignedLeads(),needsVerification);
+  await assert.rejects(change(),needsVerification);
+  const verified={aal:'aal2'};
+  await query("update public.staff_access set role='support' where user_id=$1",[staff.user]);
+  await assert.rejects(change(verified),/access required/);
+  await query("update public.staff_access set role='admin',contact_scope='assigned' where user_id=$1",[staff.user]);
+  await query('update public.contacts set assigned_to=null where id=$1',[lead]);
+  assert.deepEqual((await assignedLeads(verified)).items,[]);
+  await assert.rejects(change(verified),/no longer available/);
+  await query("update public.staff_access set contact_scope='all' where user_id=$1",[staff.user]);
+  await query('insert into private.hhl_registrations(id,contact_id,privacy_hold) values(gen_random_uuid(),$1,true)',[lead]);
+  assert.deepEqual((await assignedLeads(verified)).items,[]);
+  await assert.rejects(change(verified),/no longer available/);
+  assert.equal((await receipts()).length,1);
+});
+
+test('audit failure rolls back the change and keeps the original receipt and Office access',async()=>{
+  const receipt=await assign(lead,first.user);
+  await query(`create function private.synthetic_change_error() returns trigger language plpgsql
+    as $$begin raise exception 'fixture audit failed'; end;$$;
+    create trigger fixture_failure before insert on public.staff_access_audit
+      for each row execute function private.synthetic_change_error()`);
+  await assert.rejects(reassign(lead,second.user,first.user,1),/fixture audit failed/);
+  assert.deepEqual((await receipts()).map(r=>r.new_value),[receipt]);
+  assert.equal((await office(first)).items[0].id,lead);
+  assert.deepEqual((await office(second)).items,[]);
+});
+
+test('two first assignment decisions cannot overwrite an owner or duplicate the audit',async()=>{
   await list();
   await assign(lead,first.user);
   await assert.rejects(assign(lead,second.user),/no longer available/);
@@ -262,12 +482,16 @@ for(const denied of ['referrals.manage','crm.view','crm.manage']) test('staff re
   await query(`insert into public.staff_permission_overrides(user_id,permission_key,allowed,reason,updated_by)
     values ($1,$2,false,'fixture',$1)`,[staff.user,denied]);
   await assert.rejects(list(),/access required/);
-  await assert.rejects(assign(lead,first.user),/access required/);
+  await assert.rejects(search('Sample',{aal:'aal2'}),/access required/);
+  await assert.rejects(assign(lead,first.user,{aal:'aal2'}),/access required/);
 });
 
 test('anonymous, non-staff, expired, stale, missing MFA and unprivileged sessions are refused',async()=>{
   for(const role of ['anon','service_role','authenticated']){
     for(const routine of ['public.staff_list_unassigned_affiliate_leads(uuid,integer)',
+      'public.staff_list_assignable_affiliate_leads(uuid,integer,text,boolean)','private.office_assessment_status(uuid)',
+      'public.staff_reassign_existing_affiliate_contact(uuid,uuid,uuid,bigint)','private.staff_office_contact_in_scope(uuid)',
+      'private.office_staff_assignment(uuid)','private.record_staff_office_assignment(uuid,uuid,boolean,uuid,bigint)',
       'public.staff_assign_existing_affiliate_contact(uuid,uuid)','private.office_lead_evidence(uuid)',
       'private.staff_unowned_office_lead(uuid)','private.require_office_assignment_staff()']){
       assert.equal(await value("select has_function_privilege($1,$2,'execute')",[role,routine]),
@@ -275,16 +499,16 @@ test('anonymous, non-staff, expired, stale, missing MFA and unprivileged session
     }
   }
   await assert.rejects(authenticated(first,'select public.staff_list_unassigned_affiliate_leads()'),/access required/);
-  for(const claims of [{role:'anon'},{exp:1},{session_id:randomUUID()}])
+  for(const claims of [{role:'anon'},{exp:1},{session_id:randomUUID()},{aal:null},{aal:'unknown'}])
     await assert.rejects(list(null,25,claims),/access required/);
   await query("insert into auth.mfa_factors values($1,'verified')",[staff.user]);
-  await assert.rejects(list(),/access required/);
+  await assert.rejects(list(),needsVerification);
   assert.equal((await list(null,25,{aal:'aal2'})).items.length,1);
   await query("update public.staff_access set role='support',onboarding_status='complete' where user_id=$1",[staff.user]);
   await assert.rejects(list(null,25,{aal:'aal2'}),/access required/);
 });
 
-test('People list, explicit selection, confirmation, audit and Office read use the same lead and advocate',async t=>{
+for(const verify of [true,false])test('People to Office with '+(verify?'an MFA Owner and no assessment pin':'a recorded original touch'),async t=>{
   const {JSDOM}=require('jsdom');
   const {window:w}=new JSDOM(readFileSync('portal/index.html','utf8'),{runScripts:'outside-only'});
   t.after(()=>w.close());
@@ -299,8 +523,27 @@ test('People list, explicit selection, confirmation, audit and Office read use t
     for(let i=0;i<200&&!condition();i++) await new Promise(resolve=>setTimeout(resolve,15));
     assert.ok(condition(),status.textContent);
   };
-  const touch=await issuedTouch();
-  await pin(touch);
+  let touch;
+  const claims={aal:'aal1'};
+  if(verify){
+    await completedAssessment();
+    await query("insert into auth.mfa_factors values($1,'verified')",[staff.user]);
+    // Auth is synthetic. List, save, audit and Office reads use real local SQL.
+    w.RA_MFA={controller:()=>({
+      inspect:async()=>({phase:'existing',assurance:'aal1',verified:[{index:0,label:'Fixture'}]}),
+      verify:async(index,code)=>{
+        assert.equal(index,0);
+        assert.equal(code,'123456');
+        claims.aal='aal2';
+        return {verified:true,assurance:claims.aal};
+      },
+      cancel(){}
+    })};
+  }else{
+    touch=await issuedTouch();
+    await pin(touch);
+  }
+  const original=await originalRecords();
   const operations=[];
   w.RA_PORTAL={
     hasPermission:()=>true,currentStaffRole:()=>'owner',captureStaffSession:()=>staff.user,
@@ -313,17 +556,41 @@ test('People list, explicit selection, confirmation, audit and Office read use t
       from:()=>({select:()=>({order:()=>({data:[]}),maybeSingle:()=>({data:{}})})}),
       async rpc(name,args){
         operations.push(name);
-        if(name==='staff_list_unassigned_affiliate_leads') return {data:await list(args.p_after,args.p_limit)};
+        if(name==='staff_list_assignable_affiliate_leads'){
+          try{
+            return {data:await search(args.p_search,claims,args.p_after,args.p_limit,args.p_assigned)};
+          }catch(error){return {error:{code:error.code,hint:error.hint}};}
+        }
+        if(name==='staff_reassign_existing_affiliate_contact'){
+          return {data:await reassign(args.p_contact_id,args.p_affiliate_user_id,
+            args.p_previous_affiliate_user_id,args.p_expected_revision,claims)};
+        }
         assert.equal(name,'staff_assign_existing_affiliate_contact');
-        return {data:await assign(args.p_contact_id,args.p_affiliate_user_id)};
+        return {data:await assign(args.p_contact_id,args.p_affiliate_user_id,claims)};
       }
     }
   };
   w.eval(readFileSync('portal/portal-referrals.js','utf8'));
   doc.dispatchEvent(new w.Event('ra:permissions-loaded'));
+  if(verify){
+    await waitFor(()=>!get('#advocate-verify').hidden);
+    assert.equal(get('[data-advocate-select]'),null);
+    assert.match(status.textContent,/Verify your identity/);
+    get('#advocate-verify').click();
+    await waitFor(()=>!get('#advocate-verification').hidden);
+    get('#advocate-verification input').value='123456';
+    get('#advocate-verification [type=submit]').click();
+    await waitFor(()=>!get('#advocate-search').hidden);
+    get('#advocate-search input').value='Sample Lead';
+    get('#advocate-search [type=submit]').click();
+  }
   await waitFor(()=>get('[data-advocate-select]'));
   const item=get('[data-contact-id="'+lead+'"]');
-  assert.ok(item.textContent.includes(touch));
+  if(verify){
+    assert.match(item.textContent,/Assessment completed/);
+    assert.match(item.textContent,/Referral · Not recorded/);
+    assert.equal(operations.length,3);
+  }else assert.ok(item.textContent.includes(touch));
   const select=item.querySelector('[data-advocate-select]');
   assert.equal(select.value,'');
   select.value=first.user;
@@ -339,4 +606,24 @@ test('People list, explicit selection, confirmation, audit and Office read use t
   assert.equal((await audit()).new_value.contact_id,lead);
   assert.equal((await office(first)).items[0].id,lead);
   assert.deepEqual((await office(second)).items,[]);
+  get('#advocate-assignment-switch').click();
+  await waitFor(()=>get('[data-advocate-select]'));
+  assert.match(get('#advocate-assignment-list').textContent,/Current advocate · Advocate A/);
+  const change=get('[data-advocate-select]');
+  assert.deepEqual([...change.options].map(o=>o.value),['',second.user]);
+  change.value=second.user;
+  change.dispatchEvent(new w.Event('change'));
+  get('[data-advocate-review]').click();
+  assert.match(dialog.textContent,/Sample Lead.*from Advocate A to Advocate B/);
+  assert.equal((await receipts()).length,1);
+  get('[data-advocate-confirm]').click();
+  await waitFor(()=>get('#advocate-assignment-list').getAttribute('aria-busy')==='false' && status.textContent.includes('from Advocate A to Advocate B'));
+  assert.match(get('#advocate-assignment-list').textContent,/Current advocate · Advocate B/);
+  assert.equal(operations.filter(n=>n==='staff_reassign_existing_affiliate_contact').length,1);
+  assert.deepEqual((await office(first)).items,[]);
+  assert.deepEqual((await office(second)).items.map(item=>item.id),[lead]);
+  assert.deepEqual((await receipts()).map(r=>[r.action,r.actor_user_id,r.new_value.previous_affiliate_user_id,r.new_value.affiliate_user_id]),[
+    ['affiliate_lead_assigned',staff.user,null,first.user],['affiliate_lead_reassigned',staff.user,first.user,second.user]
+  ]);
+  assert.deepEqual(await originalRecords(),original);
 });

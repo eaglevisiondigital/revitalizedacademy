@@ -8,8 +8,9 @@ const script=readFileSync("portal/portal-referrals.js","utf8");
 const source=new JSDOM(html).window.document;
 const markup=["referral-admin-panel","referral-program-modal"].map(id=>source.getElementById(id).outerHTML).join("");
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-const read="staff_list_unassigned_affiliate_leads";
+const read="staff_list_assignable_affiliate_leads";
 const write="staff_assign_existing_affiliate_contact";
+const stepUp={error:{code:"42501",hint:"office_assignment_mfa_required"}};
 const person={contact_id:"lead-a",first_name:"Jordan",last_name:"Lee",email:"jordan@example.invalid",
   created_at:"2027-01-01T18:30:00Z",lifecycle_stage:"assessment_lead",referral_source:"Sales Rep",sales_rep_name:"Sample Sales",evidence:[]};
 const advocates=[{user_id:"user-x",display_name:"Alex One",referral_code:"RVA-0000000001"},
@@ -78,7 +79,7 @@ test("People loads unowned leads only with the staff role, active session and al
   ui.state.session="admin";
   ui.event("ra:permissions-loaded");
   await tick();
-  assert.deepEqual(ui.calls,[{name:read,args:{p_after:null,p_limit:25}}]);
+  assert.deepEqual(ui.calls,[{name:read,args:{p_after:null,p_limit:25,p_search:"",p_assigned:false}}]);
   assert.match(ui.get("#referral-admin-metrics").textContent,/Active Advocates/);
   assert.equal(ui.panel.hidden,false);
   ui.state.denied="crm.manage";
@@ -226,6 +227,70 @@ test("a new staff identity cannot confirm a previous staff member's selection",a
   assert.equal(ui.dialog.open,false);
   assert.equal(ui.panel.hidden,true);
   assert.ok(ui.calls.every(call=>call.name===read));
+});
+
+test("an actual denial offers no verification or assignment",async t=>{
+  const ui=setup(t,{answer:()=>({error:{code:"42501"}})});
+  await tick();
+  assert.match(ui.status.textContent,/do not have permission/);
+  assert.equal(ui.get("#advocate-verify").hidden,true);
+  assert.equal(ui.get("#advocate-search").hidden,true);
+  assert.equal(ui.list.textContent,"");
+});
+
+test("verification during a save reloads the search and requires a new choice and confirmation",async t=>{
+  const ui=setup(t,{answer:name=>name===write?stepUp:page()});
+  await tick();
+  const form=ui.get("#advocate-search");
+  form.querySelector("input").value="  Jordan Lee ";
+  form.querySelector("[type=submit]").click();
+  await tick();
+  ui.choose();
+  ui.get("[data-advocate-confirm]").click();
+  await tick();
+  assert.equal(ui.list.textContent,"");
+  assert.equal(ui.dialog.open,false);
+  assert.equal(ui.get("#advocate-verify").hidden,false);
+  ui.doc.defaultView.RA_MFA={controller:()=>({
+    inspect:async()=>({phase:"existing",verified:[{label:"App",index:0}]}),
+    verify:async()=>({verified:true,assurance:"aal2"}),cancel(){}
+  })};
+  ui.get("#advocate-verify").click();
+  await tick();
+  ui.get("#advocate-verification input").value="123456";
+  ui.get("#advocate-verification [type=submit]").click();
+  await tick();
+  assert.deepEqual(ui.calls.map(c=>c.name),[read,read,write,read]);
+  assert.equal(ui.calls.at(-1).args.p_search,"Jordan Lee");
+  assert.equal(ui.get("[data-advocate-select]").value,"");
+  assert.equal(ui.get("[data-advocate-review]").disabled,true);
+  form.querySelector("[type=button]").click();
+  assert.deepEqual(ui.calls.at(-1),{name:read,args:{p_after:null,p_limit:25,p_search:"",p_assigned:false}});
+});
+
+test("cancel and a session change clear the code and ignore late verification",async t=>{
+  const ui=setup(t,{answer:()=>stepUp});
+  await tick();
+  let finish;
+  ui.doc.defaultView.RA_MFA={controller:()=>({
+    inspect:async()=>({phase:"existing",verified:[{label:"App",index:0}]}),
+    verify:()=>new Promise(resolve=>{finish=resolve;}),cancel(){}
+  })};
+  const input=ui.get("#advocate-verification input");
+  for(const action of ["button","submit"]){
+    ui.get("#advocate-verify").click();
+    await tick();
+    input.value="123456";
+    ui.get("#advocate-verification [type="+action+"]").click();
+    assert.equal(input.value,"");
+  }
+  ui.event("ra:staff-access-reset");
+  ui.state.session="someone-else";
+  finish({verified:true,assurance:"aal2"});
+  await tick();
+  assert.equal(ui.calls.length,1);
+  assert.equal(ui.panel.hidden,true);
+  assert.equal(ui.get("#advocate-verification").hidden,true);
 });
 
 test("manual_referral records how the lead was added without implying any verified evidence",async t=>{
