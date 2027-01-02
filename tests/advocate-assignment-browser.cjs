@@ -71,6 +71,12 @@ test("People > Referrals at "+width+"px with "+(mfa?"Owner verification and no p
     if(mfa)Object.assign(lead,{assessment_status:"completed",evidence:[]});
     const active=[{user_id:"user-a",display_name:"Alex One",referral_code:"RVA-1111111111"},
       {user_id:"user-b",display_name:"Taylor Two",referral_code:"RVA-2222222222"}];
+    const unavailable=[];
+    if(mfa){
+      for(let i=1;i<=11;i++)active.push({user_id:"active-"+i,display_name:"Eligible "+i,referral_code:"RVA-A"+String(i).padStart(9,"0")});
+      const states=[...Array(21).fill("no_membership"),...Array(11).fill("revoked"),"suspended","pending"];
+      states.forEach((reason,i)=>unavailable.push({display_name:"Profile "+(i+1),referral_code:"RVA-P"+String(i+1).padStart(9,"0"),reason}));
+    }
     let current=null;
     window.RA_PORTAL={
       captureStaffSession:()=>window.staffReady?{userId:"admin"}:null,currentStaffRole:()=>"owner",hasPermission:()=>true,
@@ -82,12 +88,13 @@ test("People > Referrals at "+width+"px with "+(mfa?"Owner verification and no p
       mfaTransportBound:true,
       authClient:{auth,from:table=>({select:()=>({order:()=>({data:table==="admin_referral_pipeline"?
         [{referred_name:"Separate contact",referrer_name:"History only",source_channel:"staff_manual",status:"referred"}]:[]}),
-        maybeSingle:()=>({data:{}})})}),
+        maybeSingle:()=>({data:{active_ambassadors:active.length+unavailable.length}})})}),
         rpc:async(name,args)=>{
           window.calls.push({name,args});
           if(claims.aal==="aal1")return {error:{code:"42501",hint:"office_assignment_mfa_required"}};
           if(name==="staff_list_assignable_affiliate_leads")return {data:{
-            items:args.p_assigned===Boolean(current)?[{...lead,current_assignment:current}]:[],advocates:active,next_cursor:null}};
+            items:args.p_assigned===Boolean(current)?[{...lead,current_assignment:current}]:[],advocates:active,
+            unavailable_advocates:unavailable,next_cursor:null}};
           const advocate=active.find(a=>a.user_id===args.p_affiliate_user_id);
           current={contact_id:"lead-a",affiliate_user_id:advocate.user_id,advocate_name:advocate.display_name,
             previous_affiliate_user_id:current?.affiliate_user_id,previous_advocate_name:current?.advocate_name,
@@ -134,6 +141,24 @@ test("People > Referrals at "+width+"px with "+(mfa?"Owner verification and no p
   const select=panel.locator("[data-advocate-select]");
   assert.equal(await select.inputValue(),"");
   assert.ok(await panel.locator("[data-advocate-review]").isDisabled());
+  if(mfa){
+    assert.match(await page.locator("#referral-admin-metrics").textContent(),/Active Referral Profiles47/);
+    assert.match(await panel.innerText(),/13 of 47 active referral profiles can receive leads/);
+    assert.match(await panel.innerText(),/Recording a referral by hand does not create an advocate profile/);
+    const choices=await select.evaluate(s=>Array.from(s.options).slice(1).map(o=>({text:o.text,value:o.value,disabled:o.disabled})));
+    assert.equal(choices.length,47);
+    assert.equal(choices.filter(o=>o.value&&!o.disabled).length,13);
+    assert.equal(choices.filter(o=>!o.value&&o.disabled).length,34);
+    assert.equal(new Set(choices.map(o=>o.text.match(/RVA-\w{10}/)[0])).size,47);
+    const reasonList=panel.locator("#advocate-availability details");
+    await reasonList.locator("summary").click();
+    assert.equal(await reasonList.locator("li").count(),34);
+    assert.match(await reasonList.innerText(),/Profile 34 · RVA-P000000034 · Office access pending/);
+    if(process.env.RVA_PICKER_PROOF_DIR){
+      await panel.screenshot({path:path.join(process.env.RVA_PICKER_PROOF_DIR,"picker-"+width+".png")});
+    }
+    await reasonList.locator("summary").click();
+  }
   if(!mfa)assert.match(await panel.innerText(),/Touch ID 11111111/);
   assert.equal(await panel.evaluate(p=>p.scrollWidth<=p.clientWidth+1&&
     [...p.querySelectorAll("li,select")].every(el=>el.getBoundingClientRect().right<=p.getBoundingClientRect().right+1)),true);
@@ -153,6 +178,7 @@ test("People > Referrals at "+width+"px with "+(mfa?"Owner verification and no p
   await panel.getByRole("button",{name:"View staff assignments"}).click();
   await panel.getByText("Current advocate · Taylor Two").waitFor();
   assert.equal(await select.locator('option[value="user-b"]').count(),0);
+  if(mfa)assert.equal(await select.locator("option:disabled").count(),34);
   await select.selectOption("user-a");
   await panel.getByRole("button",{name:"Change advocate"}).click();
   await panel.getByText(/from Taylor Two to Alex One/).waitFor();

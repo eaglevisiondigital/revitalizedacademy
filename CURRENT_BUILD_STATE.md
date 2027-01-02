@@ -38,7 +38,7 @@ Release requires the [Office migration](supabase/environment-migrations/advocate
 
 In **People → Referrals**, verify your identity if prompted, then search **Leads without an advocate** by name or email. Assessments can appear without a referral pin. Use **View staff assignments** to correct an earlier staff decision. **Change advocate** shows the previous and new advocate before confirmation. The staff audit retains both decisions. Recorded referrals are separate from Office access.
 
-On a database with the original assignment migration, install the [assessment and assignment update](supabase/environment-migrations/advocate-office/20270102001149_office_assessment_assignment_access.sql) before publishing the portal assets. No lead is assigned on installation. See the [checks and staff instructions](docs/engineering/staff-advocate-assignment.md).
+The picker lists all active referral profiles and explains why some cannot receive leads. A manually recorded referral alone does not create a profile. On the database with the [assessment and assignment update](supabase/environment-migrations/advocate-office/20270102001149_office_assessment_assignment_access.sql) already installed, apply only the [profile picker update](supabase/environment-migrations/advocate-office/20270102030212_active_referral_profile_picker.sql) before publishing the portal assets. No account changes or assignments run on installation. See the [checks and staff instructions](docs/engineering/staff-advocate-assignment.md).
 
 ## Dashboard Biometrics and My Program Progress | January 1, 2027 | Draft
 

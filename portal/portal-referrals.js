@@ -37,7 +37,7 @@
     el("referral-admin-metrics").replaceChildren(
       stat("Total Referrals",metrics.total_referrals||0),
       stat("Converted",metrics.converted_referrals||0),
-      stat("Active Advocates",metrics.active_ambassadors||0),
+      stat("Active Referral Profiles",metrics.active_ambassadors||0),
       stat("Pending Rewards",metrics.pending_rewards||0),
       stat("Issued Rewards",metrics.issued_rewards||0)
     );
@@ -212,6 +212,7 @@
     const panel=el("advocate-assignment");
     if(!panel||!portal.createAuthenticatedTaskGuard)return;
     const list=el("advocate-assignment-list");
+    const availability=el("advocate-availability");
     const status=el("advocate-assignment-status");
     const refresh=el("advocate-assignment-refresh");
     const switchList=el("advocate-assignment-switch");
@@ -374,13 +375,43 @@
       setBusy(false);
       panel.hidden=true;
       list.replaceChildren();
+      availability.replaceChildren();
       status.textContent="";
       pages=[null];
       next=null;
       back.hidden=more.hidden=true;
     }
 
-    function renderLead(row,advocates,task){
+    function profileLabel(profile){
+      return [profile.display_name,profile.referral_code].filter(Boolean).join(" · ");
+    }
+
+    function availabilityLabel(profile){
+      const reason={
+        no_account:"No linked account",no_membership:"No Office membership",
+        mismatch:"Account links need review",revoked:"Office access revoked",
+        suspended:"Office access suspended",pending:"Office access pending",
+        access_incomplete:"Office access incomplete"
+      }[profile.reason];
+      return profileLabel(profile)+" · "+(reason||"Unavailable");
+    }
+
+    function showAvailability(eligible,unavailable){
+      const count=unavailable.length;
+      const summary=node("strong",eligible+" of "+(eligible+count)+" active referral profiles can receive leads.");
+      const explanation=node("p","Recording a referral by hand does not create an advocate profile or grant Office access.");
+      availability.replaceChildren(summary,explanation);
+      if(count){
+        // Native phone pickers can clip or omit disabled options.
+        const details=node("details");
+        const reasons=node("ul");
+        for(const profile of unavailable)reasons.append(node("li",availabilityLabel(profile)));
+        details.append(node("summary","Why some profiles are unavailable ("+count+")"),reasons);
+        availability.append(details);
+      }
+    }
+
+    function renderLead(row,advocates,unavailable,task){
       const item=node("li");
       item.dataset.contactId=row.contact_id;
       const name=[row.first_name,row.last_name].filter(Boolean).join(" ")||row.email||"Unnamed lead";
@@ -398,8 +429,8 @@
       item.append(person,details(row));
 
       const choices=advocates.filter(a=>a.user_id!==prior?.affiliate_user_id);
-      if(row.blocked_reason||!choices.length){
-        item.append(node("p",row.blocked_reason||(prior?"No other active advocates are available.":"No active advocates are available.")));
+      if(row.blocked_reason||(!choices.length&&!unavailable.length)){
+        item.append(node("p",row.blocked_reason||(prior?"No other advocates are available.":"No advocates are available.")));
         return item;
       }
       const controls=node("div",null,"advocate-assignment-choice");
@@ -408,8 +439,17 @@
       select.setAttribute("aria-label","Choose an advocate for "+name);
       select.add(new Option("Choose an advocate",""));
       for(const advocate of choices){
-        const label=[advocate.display_name,advocate.referral_code].filter(Boolean).join(" · ");
-        select.add(new Option(label||advocate.user_id,advocate.user_id));
+        select.add(new Option(profileLabel(advocate)||advocate.user_id,advocate.user_id));
+      }
+      if(unavailable.length){
+        const group=node("optgroup");
+        group.label="Unavailable";
+        for(const profile of unavailable){
+          const option=new Option(availabilityLabel(profile),"");
+          option.disabled=true;
+          group.append(option);
+        }
+        select.append(group);
       }
       const review=node("button",prior?"Change advocate":"Assign advocate","secondary-button compact");
       review.type="button";
@@ -451,6 +491,7 @@
       setBusy(true);
       status.textContent=message||"Loading leads…";
       list.replaceChildren();
+      availability.replaceChildren();
       back.hidden=more.hidden=true;
       const cursor=pages.at(-1);
       try{
@@ -469,7 +510,9 @@
         }
         search.hidden=false;
         term.value=query;
-        list.replaceChildren(...data.items.map(row=>renderLead(row,data.advocates,task)));
+        const unavailable=data.unavailable_advocates||[];
+        if(data.unavailable_advocates)showAvailability(data.advocates.length,unavailable);
+        list.replaceChildren(...data.items.map(row=>renderLead(row,data.advocates,unavailable,task)));
         list.scrollTop=0;
         next=data.next_cursor;
         more.hidden=!next;
@@ -526,6 +569,7 @@
           "22023":"This advocate is no longer eligible."
         };
         list.replaceChildren();
+        availability.replaceChildren();
         back.hidden=more.hidden=true;
         if(verificationRequired(error))return;
         if(error?.code==="42501")search.hidden=true;

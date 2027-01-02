@@ -368,16 +368,17 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.equal(shell.split('id="advocate-assignment"').length, 2);
   for (const file of release.advocate_assignment) {
     assert.equal(output(file), read(file));
-    assert.equal(shell.split(path.basename(file) + '?v=20270102-assessment"').length, 2);
+    assert.equal(shell.split(path.basename(file) + '?v=20270102-picker"').length, 2);
   }
-  for (const id of ['advocate-search','advocate-verification','advocate-assignment-switch','referral-history-title']) {
+  for (const id of ['advocate-search','advocate-verification','advocate-assignment-switch','referral-history-title','advocate-availability']) {
     assert.equal(shell.split('id="' + id + '"').length, 2);
   }
   assert.ok(shell.indexOf('src="portal-mfa.js?') >= 0 &&
     shell.indexOf('src="portal-mfa.js?') < shell.indexOf('src="portal-referrals.js?'));
   assert.match(output('portal/portal-referrals.js'), /office_assignment_mfa_required/);
   assert.match(output('portal/portal-referrals.js'), /staff_reassign_existing_affiliate_contact/);
-  assert.match(output('portal/portal-referrals.js'), /Active Advocates/);
+  assert.match(output('portal/portal-referrals.js'), /Active Referral Profiles/);
+  assert.match(output('portal/portal-referrals.js'), /unavailable_advocates/);
   assert.equal(shell.split('src="portal-invoices.js?v=cad-terms-1"').length, 2);
   assert.ok(shell.indexOf('src="/js/foundations-pricing.js') >= 0 &&
     shell.indexOf('src="/js/foundations-pricing.js') < shell.indexOf('src="portal-invoices.js'));

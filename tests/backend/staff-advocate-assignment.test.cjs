@@ -15,14 +15,16 @@ const value=async(sql,params)=>Object.values(await row(sql,params))[0];
 const staff={user:randomUUID(),session:randomUUID()};
 const migration=readFileSync('supabase/environment-migrations/advocate-office/20270101211000_staff_advocate_lead_assignment.sql','utf8');
 const assessmentAccess=readFileSync('supabase/environment-migrations/advocate-office/20270102001149_office_assessment_assignment_access.sql','utf8');
+const profilePicker=readFileSync('supabase/environment-migrations/advocate-office/20270102030212_active_referral_profile_picker.sql','utf8');
 
-async function makeAdvocate(code) {
+async function makeAdvocate(code,profileOnly=false) {
   const user = randomUUID(), session = randomUUID(), email = user+'@example.invalid';
   const contact = await value("insert into public.contacts(first_name,email,record_kind) values ('Fixture',$1,'staff') returning id",[email]);
   await query('insert into auth.users(id,email,email_confirmed_at) values ($1,$2,now())',[user,email]);
   await query('insert into auth.sessions(id,user_id) values ($1,$2)',[session,user]);
   const profile = await value(`insert into public.referral_profiles(contact_id,user_id,referral_code,status,display_name)
     values ($1,$2,$3,'active',$4) returning id`,[contact,user,code,'Advocate '+code[4]]);
+  if(profileOnly)return {user,session,profile,code};
   const digest = require('node:crypto').createHash('sha256').update('Fixture').digest('hex');
   const template = await value(`insert into public.agreement_templates(agreement_key,name,version,content_text,
     content_hash,status,audience,document_type) values ($1,'Fixture','1','Fixture',$2,'published','staff','coach_nda')
@@ -55,6 +57,7 @@ before(async()=>{
     alter table private.hhl_requests add registration_id uuid references private.hhl_registrations(id)`);
   await query(migration.replace(/^begin;$/m,'').replace(/commit;\s*$/,''));
   await query(assessmentAccess.replace(/^begin;$/m,'').replace(/commit;\s*$/,''));
+  await query(profilePicker.replace(/^begin;$/m,'').replace(/commit;\s*$/,''));
   // The recovered staff onboarding trigger references a missing field. Keep
   // that unrelated callback out of synthetic NDA seeding only.
   await query('alter table public.staff_agreements disable trigger staff_agreements_sync_onboarding');
@@ -227,6 +230,82 @@ test('coach with all three grants cannot read or assign even at elevated assuran
   await assert.rejects(search('Sample',{aal:'aal2'}),/access required/);
   await assert.rejects(assign(lead,first.user,{aal:'aal2'}),/access required/);
   assert.equal(await audit(),undefined);
+});
+
+test('a CRM lead who referred someone by hand has referral history but no advocate identity',async()=>{
+  const referrer=await value(`insert into public.contacts(first_name,last_name,email,record_kind,lifecycle_stage)
+    values('Sample','Referrer','referrer@example.invalid','crm','lead') returning id`);
+  await query(`insert into public.referrals(referrer_contact_id,referred_contact_id,status,source_channel,referral_code)
+    values($1,$2,'referred','staff_manual',null)`,[referrer,lead]);
+  const original=await originalRecords();
+  const page=await list();
+  assert.ok(page.items.some(r=>r.contact_id===referrer));
+  const [evidence]=page.items.find(r=>r.contact_id===lead).evidence;
+  assert.equal(evidence.advocate_name,'Sample Referrer');
+  assert.equal(evidence.surface,'staff_manual');
+  assert.equal(evidence.referral_status,'referred');
+  assert.equal(evidence.referral_code,null);
+  assert.deepEqual(page.advocates.map(a=>a.user_id).sort(),[first.user,second.user].sort());
+  assert.deepEqual(page.unavailable_advocates,[]);
+  await assert.rejects(assign(lead,referrer),/eligible advocate/);
+  for(const table of ['public.profiles','public.referral_profiles','private.affiliate_memberships']){
+    assert.equal(await value('select count(*)::int from '+table+' where contact_id=$1',[referrer]),0);
+  }
+  assert.equal(await value("select count(*)::int from auth.users where email='referrer@example.invalid'"),0);
+  assert.deepEqual(await originalRecords(),original);
+  assert.equal(await audit(),undefined);
+});
+
+test('all 47 active profiles are accounted for independently of lead pagination, only 13 can receive leads',async()=>{
+  // Same fixture-only NDA callback as before(). No changes to Office policy.
+  await query('alter table public.staff_agreements disable trigger staff_agreements_sync_onboarding');
+  const added=[];
+  for(let i=0;i<45;i++)added.push(await makeAdvocate('RVA-X'+String(i).padStart(9,'0'),i>=24));
+  await query('alter table public.staff_agreements enable trigger staff_agreements_sync_onboarding');
+  const many=await search('Sample',{},null,1);
+  assert.equal(many.advocates.length,26);
+  assert.equal(many.unavailable_advocates.length,21);
+  const states=['pending','suspended',...Array(11).fill('revoked')];
+  for(const [i,state] of states.entries()){
+    await query("update private.affiliate_memberships set status=$2 where user_id=$1",[added[i+11].user,state]);
+  }
+  const page=await search('Sample',{},null,1);
+  assert.equal(page.advocates.length,13);
+  assert.equal(page.unavailable_advocates.length,34);
+  const shown=[...page.advocates,...page.unavailable_advocates];
+  assert.equal(new Set(shown.map(a=>a.referral_code)).size,47);
+  assert.equal(await value("select count(*)::int from public.referral_profiles where status='active'"),47);
+  assert.ok(page.unavailable_advocates.every(a=>Object.keys(a).sort().join(',')==='display_name,reason,referral_code'));
+  for(const [reason,count] of Object.entries({no_membership:21,revoked:11,suspended:1,pending:1})){
+    assert.equal(page.unavailable_advocates.filter(a=>a.reason===reason).length,count);
+  }
+  const unavailable=[added[11],added[12],added[13],added[24]];
+  for(const a of unavailable)await assert.rejects(assign(lead,a.user),/eligible advocate/);
+  await assign(lead,first.user);
+  const assigned=await assignedLeads();
+  assert.deepEqual(assigned.unavailable_advocates,page.unavailable_advocates);
+  assert.deepEqual(assigned.advocates,page.advocates);
+  for(const a of unavailable)await assert.rejects(reassign(lead,a.user,first.user,1),/eligible advocate/);
+  assert.equal((await receipts()).length,1);
+});
+
+test('missing or mismatched account links, incomplete authority and inactive profiles never become destinations',async()=>{
+  await query('update public.referral_profiles set user_id=null where id=$1',[first.profile]);
+  await query('update public.referral_profiles set user_id=$1 where id=$2',[first.user,second.profile]);
+  const page=await list();
+  assert.deepEqual(page.advocates,[]);
+  assert.deepEqual(page.unavailable_advocates.map(a=>a.reason),['no_account','mismatch']);
+  await assert.rejects(assign(lead,first.user),/eligible advocate/);
+  await assert.rejects(assign(lead,second.user),/eligible advocate/);
+  await query('update public.referral_profiles set user_id=$1 where id=$2',[second.user,second.profile]);
+  await query('update auth.users set email_confirmed_at=null where id=$1',[second.user]);
+  await query("update public.referral_profiles set status='paused' where id=$1",[first.profile]);
+  assert.deepEqual((await list()).unavailable_advocates.map(a=>a.reason),['access_incomplete']);
+  await assert.rejects(assign(lead,second.user),/eligible advocate/);
+  await query("update public.referral_profiles set status='disabled' where id=$1",[second.profile]);
+  const none=await list();
+  assert.deepEqual(none.advocates,[]);
+  assert.deepEqual(none.unavailable_advocates,[]);
 });
 
 test('staff choose an eligible advocate for an unassigned lead with no click, preserving the original evidence',async()=>{
