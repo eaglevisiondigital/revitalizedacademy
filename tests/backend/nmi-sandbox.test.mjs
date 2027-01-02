@@ -150,8 +150,9 @@ test('sandbox invoice and coaching lifecycle writes exactly one ledger outcome p
     assert.equal((await staffCall('staff-invoice-send', { invoice_id: invoice.id })).status, 'sent');
     assert.equal(mails.length, 1);
     assert.deepEqual(mails[0].to, [email]);
-    assert.match(mails[0].text, /125\.00 CAD/);
-    const [, token] = mails[0].text.match(/\/pay\/([A-Za-z0-9_-]{43})/);
+    assert.equal(mails[0].text, '');
+    assert.match(mails[0].html, /CA\$125\.00/);
+    const [, token] = mails[0].html.match(/href="https:\/\/[^"]+\/pay\/([A-Za-z0-9_-]{43})"/);
     assert.equal((await staffCall('staff-invoice-mark-paid', { invoice_id: invoice.id }, 409)).error, 'invoice_ledger_unmatched');
     assert.equal((await payerCall('begin', { token, consent: true })).tokenizationKey, fixture.RVA_NMI_SANDBOX_TOKENIZATION_KEY);
     assert.equal(transactions.length, 0);

@@ -6,4 +6,14 @@ test('server owns price, route, commitment and eligibility snapshots',()=>{for(c
 test('annual eligibility uses authoritative memberships and audited override',()=>{assert.match(pricing,/client_memberships m/);assert.match(pricing,/status IN \('active','completed'\)/);assert.match(pricing,/eligibility_months/);assert.match(pricing,/program_plan_eligibility_override/);assert.match(pricing,/contact_activity/);assert.match(html,/Approve Annual Eligibility/);});
 test('agreement and payment gates stay fail closed with no mappings',()=>{assert.match(pricing,/production_client_agreement_publication[\s\S]*status'='held/);assert.match(pricing,/zero active Holistic Foundations agreement mappings/);assert.match(pricing,/NOT payment_enabled OR configuration_state='live_ready'/);assert.doesNotMatch(pricing,/INSERT INTO public\.program_agreement_requirements/i);assert.match(html,/No agreement is issued, no charge occurs and no paid access is activated/);});
 test('Payments v1 uses catalog plan snapshots and no obsolete products',()=>{for(const field of ['plan_code','plan_price_id','market_code','minimum_commitment_months','coverage_months','minimum_contract_amount_cents','post_commitment_behavior'])assert.match(payments,new RegExp(field));assert.match(payments,/private\.plan_eligibility/);assert.match(payments,/payment_enabled/);for(const source of [payments,paymentUi])assert.doesNotMatch(source,/holistic_foundations_monthly['"]|holistic_foundations_full|96000/);assert.match(paymentUi,/Current approved enrollment plan/);});
-test('UI is catalog driven and explicitly exposes unsupported market state',()=>{assert.match(lifecycle,/production_client_plan_options/);assert.match(lifecycle,/save_production_client_plan_intent/);assert.match(lifecycle,/Payment configuration pending/);assert.match(html,/lifecycle-country/);assert.match(html,/lifecycle-plan/);assert.doesNotMatch(html,/\$960|6-month minimum/);});
+test('UI is catalog driven and explicitly exposes unsupported market state', () => {
+  assert.match(lifecycle, /production_client_plan_options/);
+  assert.match(lifecycle, /save_production_client_plan_intent/);
+  assert.match(lifecycle, /No approved price for this market/);
+  assert.match(lifecycle, /if\s*\(!proposal\)\s*\{\s*save\.disabled\s*=\s*true;[^}]*Enrollment blocked for /);
+  assert.match(lifecycle, /Set Up External Payments/);
+  assert.doesNotMatch(lifecycle, /Enrollment intent may be saved/);
+  assert.match(html, /lifecycle-country/);
+  assert.match(html, /lifecycle-plan/);
+  assert.doesNotMatch(html, /\$960|6-month minimum/);
+});

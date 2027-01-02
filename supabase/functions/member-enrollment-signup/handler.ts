@@ -14,7 +14,7 @@ export function confirmation(origin: string, hash: string, invitation: string, s
   const url = origin + '/member/onboarding/#confirm=' + encodeURIComponent(hash) +
     (secondary ? '&invite=' : '&enroll=') + encodeURIComponent(invitation);
   const subject = 'Confirm your ReVitalized Academy account';
-  const message = 'Confirm your email to sign in and review your required agreements.';
+  const message = 'Confirm your email to sign in and continue your enrollment.';
   const notice = 'If you didn’t create this account, you can ignore this email.';
   return {
     subject, text: subject + '\n\n' + message + '\n' + url + '\n\n' + notice,
