@@ -1,0 +1,50 @@
+-- Private, separate data step for DT review. Never include this output in a build.
+-- Workbook SHA-256 @workbook@
+-- An install is recorded with its actual database actor. Do not impersonate a staff login.
+begin;
+create temporary table reviewed_test_contacts(
+  contact_id uuid primary key,sheet_row integer unique not null,label text not null,
+  created date not null,signal text not null,reason text not null
+) on commit drop;
+insert into pg_temp.reviewed_test_contacts
+select * from jsonb_populate_recordset(null::pg_temp.reviewed_test_contacts,$review$@rows@$review$::jsonb);
+
+do $batch$
+declare
+  verified integer;
+  inserted integer;
+begin
+  if (select count(*) from pg_temp.reviewed_test_contacts)<>35 or
+     (select encode(sha256(convert_to(string_agg(contact_id::text,',' order by contact_id::text collate "C"),'UTF8')),'hex')
+        from pg_temp.reviewed_test_contacts)<>'@cohort@'
+  then raise exception 'The reviewed contact set changed.'; end if;
+
+  -- Serialize against a staff decision and fail the whole batch on any drift.
+  perform c.id from public.contacts c join pg_temp.reviewed_test_contacts w on c.id=w.contact_id
+    order by c.id for no key update of c;
+  if exists(select from private.contact_test_marker_history h
+    where h.source='workbook' or h.contact_id in (select contact_id from pg_temp.reviewed_test_contacts))
+  then raise exception 'This review ran already or a contact has a staff decision.'; end if;
+  select count(*) into verified from pg_temp.reviewed_test_contacts w join public.contacts c on c.id=w.contact_id
+  where c.record_kind='crm' and (c.created_at at time zone 'UTC')::date=w.created
+    and regexp_replace(trim(concat_ws(' ',c.first_name,c.last_name)),'[[:space:]]+',' ','g')=w.label
+    and not exists(select from private.hhl_registrations r where r.contact_id=c.id and r.privacy_hold)
+    and case w.signal
+      when 'reserved' then lower(c.email) ~ '(@example[.](org|net|com|invalid)$|[.](invalid|test|example|localhost)$|@localhost$)'
+      when 'test' then lower(c.email) ~ '[+][^@]*(test|journey)[^@]*@'
+      when 'alias' then lower(c.email) ~ '[+][^@]*(dt|rva)[^@]*@'
+      else false end;
+  if verified<>35 then raise exception 'A reviewed identity or its evidence changed. No marks applied.'; end if;
+  insert into private.contact_test_marker_history
+    (contact_id,revision,previous_marked,is_test_account,reason,source)
+  select contact_id,1,false,true,reason,'workbook' from pg_temp.reviewed_test_contacts order by sheet_row;
+  get diagnostics inserted=row_count;
+  if inserted<>35 or exists(
+    select 1 from pg_temp.reviewed_test_contacts w
+    left join private.contact_test_marker_history h on h.contact_id=w.contact_id and h.revision=1
+    where h.is_test_account is not true or h.reason is distinct from w.reason
+      or h.source<>'workbook' or h.database_actor is distinct from session_user
+  ) then raise exception 'Marker receipts did not match the approved review.'; end if;
+end;
+$batch$;
+commit;

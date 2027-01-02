@@ -1,3 +1,9 @@
+## Test account markers | January 2, 2027 | Draft
+
+In People, an Owner or Admin with contact management access can mark a contact or member as a test account and remove the marker later. Each change requires a reason and records the staff user and time. Marked records stay visible with a badge in People, Referrals and Advocate Office. They are excluded from lead and advocate totals and from advocate selection.
+
+The [schema migration](supabase/environment-migrations/advocate-office/20270102042540_contact_test_markers.sql) starts with zero markers. The [release and proof notes](docs/engineering/test-account-markers.md) cover the separate, private workbook decision and five unresolved cases. Hold both steps for DT's grade.
+
 ## Team Calendar booking for a staff member who is also a client | January 1, 2027 | Draft
 
 In New appointment, select Coaching Session, another eligible coach and your own existing contact. A staff member with assigned contact access can preview capacity and save if the same account, profile, CRM contact and active member access agree. CRM view and coaching management permissions still apply. The normal contact rules remain in force for other clients and edits. This does not assign a coach or change CRM access.

@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, '..');
 const origin = 'https://revitalizedacademy.com';
 const evidence = process.env.RVA_OFFICE_EVIDENCE_DIR;
 
-async function renderOffice(count) {
+async function renderOffice({count,marked}) {
   const {connectLiveAffiliateOffice} = await import('/portal/affiliate-office/connected.mjs');
   const host = document.getElementById('advocate-workspace');
   document.body.replaceChildren(host);
@@ -17,7 +17,8 @@ async function renderOffice(count) {
   const id = 'advocate-example';
   const items = Array.from({length: count}, (_, i) => ({
     id: 'lead-' + (i + 1), first_name: 'Example', last_name: 'Contact ' + (i + 1),
-    email: 'lead' + (i + 1) + '@example.invalid', follow_up_status: i % 2 ? 'contacted' : 'new'
+    email: 'lead' + (i + 1) + '@example.invalid', follow_up_status: i % 2 ? 'contacted' : 'new',
+    is_test_account: marked && (i === 0 || i === 25)
   }));
   const profile = {display_name: 'Riley Example', referral_code: 'RVA-0123456789', status: 'active'};
   const app = connectLiveAffiliateOffice({
@@ -37,7 +38,7 @@ async function renderOffice(count) {
   await app.ready;
 }
 
-for (const width of [1366, 375]) for (const total of [16, 37]) {
+for (const width of [1366, 375]) for (const total of [16, 37, 26]) {
   test('Referrals at ' + width + 'px with ' + total + ' contacts', async t => {
     const browser = await chromium.launch({executablePath: process.env.RVA_CHROMIUM_EXECUTABLE || undefined});
     t.after(() => browser.close());
@@ -58,7 +59,8 @@ for (const width of [1366, 375]) for (const total of [16, 37]) {
       return route.abort();
     });
     await page.goto(origin + '/portal/?workspace=affiliate#referrals');
-    await page.evaluate(renderOffice, total);
+    const marked = total === 26;
+    await page.evaluate(renderOffice, {count: total, marked});
     const results = page.locator('[data-office-results="contacts"]');
     const status = results.getByRole('status');
     const list = results.locator('[data-affiliate-action="open-contact"]');
@@ -66,6 +68,26 @@ for (const width of [1366, 375]) for (const total of [16, 37]) {
     const filters = page.locator('[data-office-list="contacts"]');
     const search = filters.getByRole('searchbox');
     const stage = filters.getByRole('combobox');
+    if (marked) {
+      const badge=results.locator('.affiliate-test-badge');
+      await badge.waitFor();
+      assert.equal(await badge.innerText(),'Test account');
+      assert.equal(await status.innerText(),'24 contacts · 2 test accounts · Page 1 of 2');
+      assert.equal(await list.count(),25);
+      assert.equal(await results.evaluate(el => el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= innerWidth),true);
+      if (process.env.RVA_MARKER_PROOF_DIR) {
+        await filters.locator('..').evaluate(el => el.scrollIntoView({block:'start',behavior:'instant'}));
+        await page.screenshot({path:path.join(process.env.RVA_MARKER_PROOF_DIR, 'office-'+width+'.png')});
+      }
+      await steps('Next').click();
+      assert.equal(await list.count(),1);
+      assert.equal(await badge.innerText(),'Test account');
+      assert.equal(await status.innerText(),'24 contacts · 2 test accounts · Page 2 of 2');
+      await search.fill('lead26@example.invalid');
+      assert.equal(await status.innerText(),'0 contacts · 1 test account · Page 1 of 1');
+      assert.deepEqual(errors,[]);
+      return;
+    }
     async function verify(start, end) {
       await list.first().waitFor();
       assert.equal(await status.innerText(), start + '–' + end + ' of ' + total + ' contacts');

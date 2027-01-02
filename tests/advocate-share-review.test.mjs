@@ -56,7 +56,7 @@ function installCanvas(win) {
   };
 }
 
-async function office(t, page, {ref = code, wrongDestination = null, contactCount} = {}) {
+async function office(t, page, {ref = code, wrongDestination = null, contactCount, marked = []} = {}) {
   const {window: win} = new JSDOM('<main id="office"></main>', {
     url: origin + '/portal/?workspace=affiliate#' + page, pretendToBeVisual: true,
   });
@@ -68,7 +68,7 @@ async function office(t, page, {ref = code, wrongDestination = null, contactCoun
     : Array.from({length: contactCount}, (_, i) => ({
         id: 'contact-' + (i + 1), first_name: 'Example', last_name: String(i + 1),
         email: 'lead' + (i + 1) + '@example.invalid', phone: '55501' + String(i + 1).padStart(3, '0'),
-        follow_up_status: i % 2 ? 'contacted' : 'new'
+        follow_up_status: i % 2 ? 'contacted' : 'new', is_test_account: marked.includes(i+1)
       }));
   const requests = [], lost = [], downloads = [];
   const profile = {display_name: 'Riley <Owner>', referral_code: ref, status: 'active'};
@@ -120,6 +120,8 @@ async function office(t, page, {ref = code, wrongDestination = null, contactCoun
           const items = contacts.slice(from, from + limit);
           return reply({items, next_cursor: from + limit < contacts.length ? items.at(-1).id : null});
         }
+        case 'GET /api/affiliate-office/contacts/contact-1': return reply(contacts[0]);
+        case 'GET /api/affiliate-office/contacts/contact-1/notes': return reply({items: [], next_cursor: null});
         case 'POST /api/affiliate-office/contacts':
           contacts.push({id: 'contact-2', ...body});
           return reply({id: 'contact-2'});
@@ -280,6 +282,34 @@ test('all 16 contacts fit on a single Referrals page', async t => {
   assert.equal(all('[data-office-results="contacts"] li').length, 16);
   assert.equal(find('[data-affiliate-action="next-page"]'), null);
 });
+
+for (const page of ['dashboard', 'referrals']) {
+  test(page + ' shows test badges without counting marked contacts as leads', async t => {
+    const {doc,find,all,click} = await office(t,page,{contactCount:27,marked:[1,27]});
+    const root = '[data-office-results="contacts"] ';
+    const summary = () => find(root + '[role="status"]').textContent;
+    assert.equal(summary(), '25 contacts · 2 test accounts · Page 1 of 2');
+    assert.equal(all(root + 'li').length,25);
+    assert.equal(find(root + 'li:first-child .affiliate-test-badge').textContent,'Test account');
+    assert.equal(find(root + 'li:nth-child(2) .affiliate-test-badge'),null);
+    if (page === 'dashboard') {
+      assert.match(find('option[value="contact-1"]').textContent,/\(Test account\)$/);
+      assert.equal(find('[data-office-results="tasks"] .affiliate-test-badge').textContent,'Test account');
+    }
+    await click(root + '[data-affiliate-action="next-page"]');
+    assert.equal(summary(),'25 contacts · 2 test accounts · Page 2 of 2');
+    assert.equal(all(root + 'li').length,2);
+    assert.equal(find(root + 'li:last-child .affiliate-test-badge').textContent,'Test account');
+    const field = find('[data-office-list="contacts"] [name="query"]');
+    field.value='lead1@example.invalid';
+    field.dispatchEvent(new doc.defaultView.Event('input',{bubbles:true}));
+    assert.equal(summary(),'0 contacts · 1 test account · Page 1 of 1');
+    assert.equal(all(root + 'li').length,1);
+    await click(root + '[data-affiliate-action="open-contact"]');
+    assert.equal(find('[data-affiliate-form="update-contact"]').closest('section')
+      .querySelector('.affiliate-test-badge').textContent,'Test account');
+  });
+}
 
 test('Content Library previews approved graphics without issuing links and verifies access on download', async t => {
   const {all, requests, downloads, click} = await office(t, 'content-library');

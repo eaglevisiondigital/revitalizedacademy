@@ -69,6 +69,7 @@ test("People > Referrals at "+width+"px with "+(mfa?"Owner verification and no p
       email:"jordan.lee@example.invalid",evidence:[{kind:"touch",surface:"vitality-roadmap",
         occurred_at:"2026-12-31T15:00:00Z",advocate_name:"Alex One",touch_id:"11111111-1111-4111-8111-111111111111"}]};
     if(mfa)Object.assign(lead,{assessment_status:"completed",evidence:[]});
+    else lead.is_test_account=true;
     const active=[{user_id:"user-a",display_name:"Alex One",referral_code:"RVA-1111111111"},
       {user_id:"user-b",display_name:"Taylor Two",referral_code:"RVA-2222222222"}];
     const unavailable=[];
@@ -87,13 +88,15 @@ test("People > Referrals at "+width+"px with "+(mfa?"Owner verification and no p
       titleCase:label=>label.replaceAll("_"," "),
       mfaTransportBound:true,
       authClient:{auth,from:table=>({select:()=>({order:()=>({data:table==="admin_referral_pipeline"?
-        [{referred_name:"Separate contact",referrer_name:"History only",source_channel:"staff_manual",status:"referred"}]:[]}),
+        [{referred_name:"Separate contact",referrer_name:"History only",source_channel:"staff_manual",status:"referred",
+          referred_is_test_account:!mfa,referrer_is_test_account:!mfa}]:[]}),
         maybeSingle:()=>({data:{active_ambassadors:active.length+unavailable.length}})})}),
         rpc:async(name,args)=>{
           window.calls.push({name,args});
           if(claims.aal==="aal1")return {error:{code:"42501",hint:"office_assignment_mfa_required"}};
           if(name==="staff_list_assignable_affiliate_leads")return {data:{
             items:args.p_assigned===Boolean(current)?[{...lead,current_assignment:current}]:[],advocates:active,
+            test_advocates:mfa?[]:[{display_name:"Training profile",referral_code:"RVA-0000000003"}],
             unavailable_advocates:unavailable,next_cursor:null}};
           const advocate=active.find(a=>a.user_id===args.p_affiliate_user_id);
           current={contact_id:"lead-a",affiliate_user_id:advocate.user_id,advocate_name:advocate.display_name,
@@ -159,7 +162,19 @@ test("People > Referrals at "+width+"px with "+(mfa?"Owner verification and no p
     }
     await reasonList.locator("summary").click();
   }
-  if(!mfa)assert.match(await panel.innerText(),/Touch ID 11111111/);
+  if(!mfa){
+    assert.match(await panel.innerText(),/Touch ID 11111111/);
+    assert.match(await panel.innerText(),/2 of 2 active referral profiles/);
+    assert.equal(await select.locator("option").count(),3);
+    assert.doesNotMatch(await select.textContent(),/Training profile/);
+    assert.equal(await page.locator("#referral-admin-list .referral-test-badge:visible").count(),2);
+    assert.equal(await panel.locator(".advocate-assignment-person .referral-test-badge:visible").count(),1);
+    const profiles=panel.locator("#advocate-availability details[open]");
+    assert.match(await profiles.innerText(),/Training profile.*Test account/);
+    if(process.env.RVA_MARKER_PROOF_DIR){
+      await panel.screenshot({path:path.join(process.env.RVA_MARKER_PROOF_DIR,"referrals-"+width+".png")});
+    }
+  }
   assert.equal(await panel.evaluate(p=>p.scrollWidth<=p.clientWidth+1&&
     [...p.querySelectorAll("li,select")].every(el=>el.getBoundingClientRect().right<=p.getBoundingClientRect().right+1)),true);
   await select.selectOption("user-b");

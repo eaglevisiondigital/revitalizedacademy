@@ -25,6 +25,7 @@ const contactFields = {
 };
 const taskStates = { open: 'Open', completed: 'Completed', cancelled: 'Cancelled' };
 const pageSize = { contacts: 25, tasks: 5 };
+const testBadge = row => row?.is_test_account === true ? ' <span class="affiliate-test-badge">Test account</span>' : '';
 const panel = (title, body, symbol) => `<section class="panel"><h2>${symbol ? icon(symbol, 'affiliate-panel-icon') : ''}${e(title)}</h2>${body}</section>`;
 const action = (label, name, value = '') => `<button type="button" class="button subtle" data-affiliate-action="${e(name)}" data-value="${e(value)}">${e(label)}</button>`;
 const pageLink = (label, page, symbol) => `<a class="button" href="#${e(page)}" data-action="navigate" data-page="${e(page)}">${icon(symbol)}${e(label)}</a>`;
@@ -124,10 +125,11 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
 
   function listRows(kind) {
     const filter = filters[kind], task = kind === 'tasks';
-    const names = new Map(state.contacts.map(row => [row.id, contactName(row)]));
+    const contacts = new Map(state.contacts.map(row => [row.id, row]));
     const query = filter.query.trim().toLowerCase();
     const rows = state[kind].filter(row => {
-      const values = task ? [row.title, names.get(row.contact_id)] : [contactName(row), row.email, row.phone];
+      const linked = contacts.get(row.contact_id);
+      const values = task ? [row.title, linked && contactName(linked)] : [contactName(row), row.email, row.phone];
       if (!values.join(' ').toLowerCase().includes(query)) return false;
       if (filter.status === 'overdue') return row.status === 'open' && Date.parse(row.due_at) < Date.now();
       return filter.status === 'all' || filter.status === (task ? row.status : row.follow_up_status);
@@ -137,15 +139,22 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     filter.offset = Math.min(filter.offset, Math.max(0, Math.ceil(rows.length / size) - 1) * size);
     const start = filter.offset, end = Math.min(rows.length, start + size);
     const items = rows.slice(start, end).map(row => {
-      if (!task) return `<li><div><strong>${e(contactName(row))}</strong><div>${e(STAGES[row.follow_up_status] || 'Stage unavailable')}${row.next_follow_up_at ? ` · Follow up ${e(dateLabel(row.next_follow_up_at))}` : ''}</div></div>${action('Open contact', 'open-contact', row.id)}</li>`;
-      const contact = row.contact_id ? action(names.get(row.contact_id) || 'Open contact', 'open-contact', row.contact_id) : '';
+      if (!task) return `<li><div><strong>${e(contactName(row))}</strong>${testBadge(row)}<div>${e(STAGES[row.follow_up_status] || 'Stage unavailable')}${row.next_follow_up_at ? ` · Follow up ${e(dateLabel(row.next_follow_up_at))}` : ''}</div></div>${action('Open contact', 'open-contact', row.id)}</li>`;
+      const linked = contacts.get(row.contact_id);
+      const contact = row.contact_id ? action(linked ? contactName(linked) : 'Open contact', 'open-contact', row.contact_id) + testBadge(linked) : '';
       const toggle = row.status === 'open' ? action('Complete', 'complete-task', row.id) :
         row.status === 'completed' ? action('Reopen', 'reopen-task', row.id) : '';
       return `<li><div><strong>${e(row.title)}</strong>
         <div>${e(taskStates[row.status] || 'Status unavailable')} · ${e(dateLabel(row.due_at))} · ${e(PRIORITIES[row.priority] || 'Normal')} priority</div>
         ${actionRow(contact + action('Edit task', 'open-task', row.id) + toggle)}</div></li>`;
     }).join('');
-    const summary = items ? `${start + 1}–${end} of ${rows.length} ${kind}` : `No ${kind} to display.`;
+    // Marked rows stay visible and take a page slot. Use page numbers instead
+    // of a misleading contact range when the list includes test accounts.
+    const tests = task ? 0 : rows.filter(row => row.is_test_account === true).length;
+    const total = rows.length - tests;
+    const summary = tests
+      ? `${total} contact${total === 1 ? '' : 's'} · ${tests} test account${tests === 1 ? '' : 's'} · Page ${start / size + 1} of ${Math.ceil(rows.length / size)}`
+      : items ? `${start + 1}–${end} of ${rows.length} ${kind}` : `No ${kind} to display.`;
     return `<p role="status" tabindex="-1">${summary}${more ? ' · Searching loaded records' : ''}</p>
       <ul class="affiliate-list">${items}</ul>` +
       actionRow((start ? action('Previous', 'previous-page', kind) : '') +
@@ -171,7 +180,7 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     const email = contact.email ? `<a class="button" href="mailto:${e(encodeURIComponent(contact.email))}">Email</a>` : '';
     const phone = contact.phone?.replace(/[^+0-9]/g, '');
     const call = phone ? `<a class="button" href="tel:${e(phone)}">Call</a>` : '';
-    return panel(contactName(contact), actionRow(action('Close contact', 'close-contact') + email + call) + contactForm(contact) + stage) +
+    return panel(contactName(contact), actionRow(testBadge(contact) + action('Close contact', 'close-contact') + email + call) + contactForm(contact) + stage) +
       panel('Advocate notes', `<p>Use these notes for contact follow-up. Keep health and assessment details in their approved systems.</p>
         ${notes ? `<ul class="affiliate-list">${notes}</ul>` : '<p>No notes to display.</p>'}
         ${state.nextNotes ? action('Load more notes', 'more-notes') : ''}${noteForm}`);
@@ -184,7 +193,8 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
       field(`Due date and time (${zone})`, 'due_at', localDateInput(task?.due_at), { type: 'datetime-local' }) +
       select('Priority', 'priority', PRIORITIES, task?.priority || 'normal') +
       (task ? select('Status', 'status', taskStates, task.status) :
-        select('Contact', 'contact_id', Object.fromEntries((state.contact ? merge(state.contacts, [state.contact]) : state.contacts).map(row => [row.id, contactName(row)])), state.contact?.id, 'Choose a contact'));
+        select('Contact', 'contact_id', Object.fromEntries((state.contact ? merge(state.contacts, [state.contact]) : state.contacts)
+          .map(row => [row.id, contactName(row) + (row.is_test_account ? ' (Test account)' : '')])), state.contact?.id, 'Choose a contact'));
     return panel('Follow-up tasks',
       `<p>Times shown in ${e(zone)}.</p>${widget('tasks')}
       ${task || state.contacts.length ? form(task ? 'update-task' : 'create-task', task ? 'Save task' : 'Add task', fields, task?.id) : '<p>Add a contact before creating a task.</p>'}

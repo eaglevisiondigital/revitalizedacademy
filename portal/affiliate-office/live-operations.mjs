@@ -29,6 +29,10 @@ function reject(code = 'invalid_response') {
 function project(value, type, expectedId) {
   if (!object(value) || !id.test(value.id || '') || (expectedId && value.id !== expectedId)) reject();
   const row = {};
+  if (type === 'contact' && Object.hasOwn(value, 'is_test_account')) {
+    if (typeof value.is_test_account !== 'boolean') reject();
+    row.is_test_account = value.is_test_account;
+  }
   for (const name of projections[type]) {
     const field = value[name];
     if ((field !== null && field !== undefined && typeof field !== 'string') ||
