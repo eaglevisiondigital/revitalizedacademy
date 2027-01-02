@@ -118,10 +118,13 @@
       (row.status === 'active' || row.status === 'upcoming');
     const editStage = manage && (row ? row.can_edit === true && row.status !== 'elapsed' &&
       (row.status !== 'active' || canReview) : !data.milestones.length);
-    const editHabits = revise || editStage;
+    // Only the assigned coach gets this explicit grant. It does not
+    // unlock private progress, dates, notes or elapsed habits.
+    const content = active && manage && data.can_edit_content === true;
+    const editHabits = revise || editStage || (content && row.status === 'active');
     // A coach can correct a past target without reopening the habits or notes.
-    const editTarget = active && row?.can_edit_target !== undefined
-      ? manage && canReview && row.can_edit_target === true : editStage;
+    const editTarget = content || (active && row?.can_edit_target !== undefined
+      ? manage && canReview && row.can_edit_target === true : editStage);
     const title = day === 40 ? 'Day 40 end goal' : `Day ${day}`;
     const phase = active && { elapsed: 'Past', active: 'Current', upcoming: 'Upcoming' }[row?.status];
     group.append(node('legend', phase ? title + ' · ' + phase : title), target.caption);
@@ -129,7 +132,7 @@
     target.input.disabled = !editTarget;
     if (manage && !editHabits) {
       group.append(node('small', editTarget ? 'Habits and notes are locked for this milestone.' : 'This milestone is locked.'));
-    } else if (revise && row.status === 'active') {
+    } else if ((revise || content) && row.status === 'active') {
       group.append(node('small', (editTarget ? '' : 'The target is locked. ') + 'Saved check-ins stay with each habit.'));
     }
     const notes = {};

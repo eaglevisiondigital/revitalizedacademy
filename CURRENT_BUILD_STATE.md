@@ -1,3 +1,7 @@
+## Assigned coach mission edits | January 2, 2027 | Draft
+
+[Local regression and TEST prerequisites](docs/engineering/assigned-coach-mission.md) cover a coach who can manage a plan without viewing private completion data. Hosted proof awaits the missing mission schema on replacement TEST. No migration applied remotely.
+
 ## Test account markers | January 2, 2027 | Draft
 
 In People, an Owner or Admin with contact management access can mark a contact or member as a test account and remove the marker later. Each change requires a reason and records the staff user and time. Marked records stay visible with a badge in People, Referrals and Advocate Office. They are excluded from lead and advocate totals and from advocate selection.

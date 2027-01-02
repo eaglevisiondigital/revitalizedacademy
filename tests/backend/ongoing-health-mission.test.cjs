@@ -126,5 +126,51 @@ test('upgrade an existing Day 12 mission, revise its logged habit and read it as
   for (const actor of [coach,member]) {
     await assert.rejects(as(actor,'select * from private.health_mission_edits'),{code:'42501'});
   }
-  t.diagnostic('Same Day 12 mission, 16 habit IDs and 3 check-ins. Day 20 shows 2 of 10 and checked today. Two edits audited.');
+  // Reproduce the shipped writer with a coach who manages the plan but
+  // cannot see private progress. Keep the same assignment and check-ins.
+  await query(`update staff_role_permission_defaults set allowed=false
+    where role='coach' and permission_key='health.private.view'`);
+  const locked = await staffRead();
+  assert.equal(locked.can_manage,true);
+  assert.equal(locked.can_view_completion,false);
+  assert.equal(locked.milestones[1].can_revise,false);
+  const correction = payload(locked);
+  correction[1].target='Morning routine';
+  correction[1].habits[0]='Take a morning walk';
+  await assert.rejects(save(coach,correction),{code:'42501'});
+  await apply(path+'20270102153653_assigned_coach_mission_content.sql');
+  const reopened = await staffRead();
+  assert.equal(reopened.can_edit_content,true);
+  assert.equal(reopened.can_edit_start,false);
+  const change = payload(reopened);
+  change[1].target='Morning routine';
+  change[1].habits[0]='Take a morning walk';
+  change[2].target='Evening routine';
+  change[2].habits[1]='Stretch before dinner';
+  const notes = structuredClone(change);
+  notes[1].recommendations='Unauthorized note';
+  await assert.rejects(save(coach,notes),{code:'42501'});
+  for (const actor of [other,member]) await assert.rejects(save(actor,change),{code:'42501'});
+  const past = structuredClone(change);
+  past[0].habits[0]='Rewrite history';
+  await assert.rejects(save(coach,past),{code:'22023'});
+  await assert.rejects(as(coach,'select public.set_client_health_mission($1,current_date-12,$2) result',
+    [contact,JSON.stringify(change)]),{code:'42501'});
+  assert.deepEqual(await staffRead(),reopened);
+  const result = await save(coach,change);
+  assert.deepEqual(await staffRead(),result);
+  assert.equal(result.can_view_completion,false);
+  assert.equal(result.milestones[1].target,change[1].target);
+  assert.equal(result.milestones[1].habits[0].title,change[1].habits[0]);
+  assert.ok(result.milestones.every(m=>m.habits.every(h=>h.done_today===null && h.completed_days===null)));
+  await assert.rejects(save(coach,change),{code:'PT409'});
+  const updated = await memberRead();
+  assert.equal(updated.can_edit_content,false);
+  for (const index of [1,2]) {
+    assert.equal(updated.milestones[index].target,change[index].target);
+    assert.deepEqual(updated.milestones[index].habits.map(h=>h.title),change[index].habits);
+  }
+  assert.deepEqual(progress(updated),progress(original));
+  assert.deepEqual(await logs(),recorded);
+  t.diagnostic('Same Day 12 mission, 16 habit IDs and 3 check-ins. Day 20 shows 2 of 10 and checked today. Coach edits without private progress access verified.');
 });

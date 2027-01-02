@@ -291,7 +291,7 @@ test('the old active mission without a revision explains the lock even before th
   assert.equal(writes, 0);
 });
 
-test('only a coach with completion access can revise the current block and future notes', async t => {
+test('without an explicit content grant, private access is required for the current block and future notes', async t => {
   const data = started();
   for (const stage of data.milestones) {
     stage.can_edit_target = true;
@@ -526,4 +526,48 @@ test('upcoming missions keep the date and original twenty fields and use the ori
       day, target: day === 10 ? 'Keep a routine' : target, habits: habits.map(h => h.title),
     })),
   });
+});
+
+test('assigned coach changes a target and a checked habit without private completion access', async t => {
+  const data = started();
+  data.can_view_completion = false;
+  data.can_edit_content = true;
+  for (const stage of data.milestones) {
+    stage.can_revise = stage.can_edit_target = false;
+    for (const habit of stage.habits) habit.completed_days = habit.done_today = null;
+  }
+  data.milestones[1].recommendations = 'Keep this note';
+  let saves = 0;
+  const { open, panel, form, fill } = editor(t, async (name, args) => {
+    if (name === 'set_client_health_mission') {
+      saves++;
+      const change = args.p_milestones[1];
+      assert.equal(change.revision, data.revision);
+      assert.equal(change.recommendations, 'Keep this note');
+      assert.equal(change.target, 'Morning routine');
+      assert.equal(change.habits[0], 'Take a morning walk');
+      data.milestones[1].target = change.target;
+      data.milestones[1].habits[0].title = change.habits[0];
+      data.revision = 'revision2';
+    }
+    return { data: structuredClone(data) };
+  });
+  await open();
+  const fields = () => [...form.querySelectorAll('fieldset')[1].querySelectorAll('textarea')];
+  assert.ok(form.querySelector('input[type=date]').disabled);
+  assert.ok(fields()[1].disabled && fields()[2].disabled);
+  assert.ok(!fields()[0].matches(':disabled') && !fields()[3].matches(':disabled'));
+  fill(fields()[0], 'Morning routine');
+  fill(fields()[3], 'Take a morning walk');
+  form.requestSubmit();
+  await settle();
+  assert.equal(saves, 1);
+  assert.equal(panel.querySelector('[role=status]').textContent, 'Health Mission saved.');
+  await open();
+  assert.equal(fields()[0].value, 'Morning routine');
+  assert.equal(fields()[3].value, 'Take a morning walk');
+  assert.doesNotMatch(panel.textContent, /days completed/);
+  data.can_manage = false;
+  await open();
+  assert.ok(fields().every(input => input.matches(':disabled')));
 });
