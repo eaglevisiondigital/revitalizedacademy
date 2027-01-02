@@ -9,6 +9,8 @@ const habitPreviewBranch = 'codex/rva-habit-tracking-20261202';
 const linkedSiteId = 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06';
 const isolatedPreviewProject = 'ferlxtisjxdvkjkgkqiy';
 const portalPreviews = [
+ { review: '472', branch: 'codex/rva-nutrition-supplements-20261229', name: 'supplements', projectRef: 'bbpcaewczdovasqofhpo',
+   publishableKey: 'sb_publishable_wEdceumDfXJ4zgvtx2m8kQ_dYoZZdxh' },
  { review: '410', branch: 'codex/rva-agreement-workspaces', name: 'audit-review', aliasOnly: true },
  { review: '402', branch: 'codex/rva-acceptance-persistence-20261218', name: 'acceptance-corrections', aliasOnly: true },
  { review: '397', branch: 'codex/justyn-round-1217', name: 'basecamp' },
@@ -83,7 +85,7 @@ function config(env=process.env){
   return resolve({
    environment:'staging',
    supabaseUrl:'https://' + (isolatedPreview?.projectRef ?? isolatedPreviewProject) + '.supabase.co',
-   supabaseKey:env.RVA_R12_PREVIEW_PUBLISHABLE_KEY,
+   supabaseKey:isolatedPreview?.publishableKey ?? env.RVA_R12_PREVIEW_PUBLISHABLE_KEY,
    appOrigin,
    paymentMode:'synthetic',
    fallbackOrigins:appOrigin===immutableOrigin?[]:[immutableOrigin],

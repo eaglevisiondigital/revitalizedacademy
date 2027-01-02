@@ -29,6 +29,7 @@
   }
 
   const format = value => value.toLocaleString(undefined, { maximumFractionDigits: 6 });
+  const servings = quantity => format(quantity) + (quantity === 1 ? " serving" : " servings");
   const nutrientLimits = { energy_kcal: 10000, protein_g: 1000, carbohydrate_g: 1500,
     fat_g: 1000, fiber_g: 500, water_g: 10000 };
   const types = { food: "Custom food", recipe: "Custom recipe", favorite: "Favorite", recent: "Recent food" };
@@ -110,13 +111,17 @@
         Number.isFinite(kcal) && format(kcal) + " kcal"].filter(Boolean).join(" · ")));
       if (food.note) item.append(node("small", food.note));
       if (food.kind === "recipe") {
+        const macros = [["protein_g", "protein"], ["carbohydrate_g", "carbs"], ["fat_g", "fat"]]
+          .filter(([key]) => Number.isFinite(food.nutrition[key]))
+          .map(([key, label]) => format(food.nutrition[key]) + " g " + label);
+        if (macros.length) item.append(node("small", "Per serving · " + macros.join(" · ")));
         const details = node("details");
-        details.append(node("summary", "Ingredients for " + format(food.yield) + " servings"));
+        details.append(node("summary", "Ingredients for " + servings(food.yield)));
         for (const ingredient of food.ingredients) {
-          details.append(node("p", ingredient.name + " · " + format(ingredient.quantity) + " servings"));
+          details.append(node("p", ingredient.name + " · " + servings(ingredient.quantity)));
           if (ingredient.source) details.append(node("small", ingredient.source));
         }
-        item.append(details);
+        item.append(details, button("Edit recipe", () => recipe(food)));
       }
       // A lost response can leave a saved snapshot in the diary. Retry the same
       // item and meal with its original request ID until the library refreshes.
@@ -146,6 +151,7 @@
     function clear() {
       request++;
       closeEditor();
+      field("new-food").hidden = field("copy").hidden = false;
       foods = [];
       recent = [];
       missingLibrary = false;
@@ -156,11 +162,22 @@
       status("");
     }
     async function refresh() {
+      await loadLibrary();
+      // Only a missing library allows a serving snapshot without a recipe record.
+      if (missingLibrary) {
+        field("new-food").hidden = field("copy").hidden = true;
+        field("actions").hidden = false;
+      }
+    }
+
+    async function loadLibrary() {
       const token = ++request;
       try {
         const data = await rpc("get_my_nutrition_library", {});
         if (token !== request) return;
         if (!Array.isArray(data?.foods) || !Array.isArray(data.recent)) throw new Error();
+        missingLibrary = false;
+        field("new-food").hidden = field("copy").hidden = false;
         foods = data.foods;
         recent = data.recent.map(row => ({ ...row, kind: "recent" }));
         const groups = [
@@ -185,7 +202,7 @@
 
     function customFood(code = "") {
       if (!available()) return;
-      if (field("actions").hidden) {
+      if (missingLibrary || field("actions").hidden) {
         status("Your food library is unavailable. Refresh the diary or enter the food manually.");
         return;
       }
@@ -262,13 +279,15 @@
       });
     }
 
-    function recipe() {
-      if (!available()) return;
+    function recipe(saved) {
+      if (!available() || (saved && !foods.includes(saved))) return;
       openEditor(`
-        <h4>Create recipe</h4>
+        <h4>${saved ? "Edit recipe" : "Create recipe"}</h4>
+        ${saved ? "<p>Changes apply the next time you use this recipe. Your past diary entries will stay the same.</p>" : ""}
+        ${missingLibrary ? "<p>Build a meal or smoothie, then choose where to log it. You can save a serving to use again.</p>" : ""}
         <p>Choose foods with recorded nutrients. Only nutrients reported for every ingredient count toward the recipe.</p>
         <form class="rvan-find-form" data-personal="ingredient-search">
-          <label>Find an ingredient<input type="search" name="query" required minlength="2" maxlength="100"></label>
+          <label>Find an ingredient<input type="search" name="query" placeholder="Food, supplement or brand" required minlength="2" maxlength="100"></label>
           <button type="submit">Search</button>
         </form>
         <p data-personal="search-status" role="status"></p>
@@ -281,7 +300,7 @@
           <details class="rvan-wide"><summary>Whole recipe and per serving</summary>
             <div data-personal="panel"></div>
           </details>
-          <button type="submit">Save recipe</button>
+          <button type="submit">${saved ? "Save changes" : missingLibrary ? "Use this recipe" : "Save recipe"}</button>
         </form>`);
       const form = field("recipe-form"), yieldField = form.elements.namedItem("yield");
       const matches = field("matches"), rows = field("ingredients"), message = field("search-status");
@@ -290,7 +309,9 @@
       const proportions = () => ingredients.map(ingredient => ingredient.value());
 
       // Preview the same complete-profile rule the server applies on save.
+      let perServing;
       function calculate() {
+        perServing = {};
         const parts = proportions(), servings = yieldField.valueAsNumber;
         const lines = [], summary = [];
         submit.disabled = true;
@@ -307,6 +328,7 @@
           if (known.length === parts.length) {
             const total = parts.reduce((sum, item) => sum + item.nutrition[key] * item.quantity, 0);
             if (total / servings > (nutrientLimits[key] ?? 1000000000)) tooLarge = true;
+            perServing[key] = Number((total / servings).toFixed(6));
             const value = format(total / servings) + " " + (unit || "");
             detail = format(total) + " " + (unit || "") + " / " + value;
             if (["energy_kcal", "protein_g", "carbohydrate_g", "fat_g"].includes(key)) summary.push(name + " " + value);
@@ -324,21 +346,25 @@
         submit.disabled = !complete || tooLarge;
       }
 
-      function add(food) {
+      function add(food, restoring = false) {
         if (ingredients.length >= 100) return message.textContent = "Use up to 100 ingredients.";
         const grams = food.grams_per_serving || (food.serving_unit === "g" && food.serving_size);
-        const name = food.name.slice(0, 120);
-        const source = (food.fdc_id ? "USDA FoodData Central #" + food.fdc_id :
+        const name = (food.supplement ? food.brand + " · " + food.name : food.name).slice(0, 120);
+        const source = restoring ? food.source : (food.supplement ? `${food.serving_size} ${food.serving_unit} · ${food.id.replace(/^dsld-/, "NIH label #")}` :
+          food.fdc_id ? "USDA FoodData Central #" + food.fdc_id :
           food.personal ? food.note || types[food.kind] : "RVA food catalog").slice(0, 240);
-        const nutrition = tracked(food.nutrition);
+        // Reopen the original label snapshot, even if the catalog has since changed.
+        const nutrition = restoring ? food.nutrition : tracked(food.nutrition);
         const row = node("fieldset", undefined, "rvan-manual-nutrients");
         row.innerHTML = `<legend></legend><small class="rvan-wide"></small>
           <label>Amount<input type="number" step="any" min="0.000001" inputmode="decimal" value="1" required></label>
           <label>Unit<select></select></label>`;
         row.querySelector("legend").textContent = name;
-        row.querySelector("small").textContent = source + (grams ? " · " + format(grams) + " g per serving" : "");
+        row.querySelector("small").textContent = [source, grams && format(grams) + " g per serving"].filter(Boolean).join(" · ");
         const amount = row.querySelector("input"), unit = row.querySelector("select");
-        unit.add(new Option("Serving", "1"));
+        if (restoring) amount.value = food.quantity;
+        const savedUnit = restoring && source?.match(/^(.+?) · NIH label #\d+$/)?.[1];
+        unit.add(new Option(food.supplement ? `${food.serving_size} ${food.serving_unit}` : savedUnit || "Serving", "1"));
         if (grams > 0) {
           unit.add(new Option("Grams", String(1 / grams)));
           unit.add(new Option("Ounces", String(28.349523125 / grams)));
@@ -359,6 +385,7 @@
           calculate();
         }));
         rows.append(row);
+        if (restoring) return;
         matches.replaceChildren();
         message.textContent = "";
         calculate();
@@ -387,7 +414,8 @@
           (entries.length ? "Choose an ingredient." : "No foods with nutrition data found.");
         for (const food of entries) {
           const label = (food.brand ? food.brand + " · " : "") + food.name;
-          const source = food.fdc_id ? "USDA #" + food.fdc_id : food.personal ? types[food.kind] : "RVA";
+          const source = food.supplement ? window.RVASupplements.summary(food) :
+            food.fdc_id ? "USDA #" + food.fdc_id : food.personal ? types[food.kind] : "RVA";
           matches.append(button(label + " · " + source, () => add(food)));
         }
       });
@@ -396,13 +424,37 @@
         event.preventDefault();
         const name = form.elements.namedItem("title").value.trim();
         if (!name) return field("summary").textContent = "Enter a recipe name.";
-        if (!submit.disabled) void save({ kind: "recipe", name, yield: yieldField.valueAsNumber, ingredients: proportions() });
+        calculate();
+        if (submit.disabled || !available()) return;
+        const parts = proportions();
+        if (missingLibrary) {
+          const names = parts.map(part => format(part.quantity) + " × " + part.name);
+          const note = `Makes ${yieldField.value} ${yieldField.valueAsNumber === 1 ? "serving" : "servings"} · ${names.join(" + ")}`;
+          // The diary stores one serving and scales it by the chosen amount.
+          choose({ personal: true, kind: "recipe", name, nutrition: perServing,
+            note: note.length > 220 ? note.slice(0, 219) + "…" : note });
+          closeEditor();
+          return;
+        }
+        const data = { kind: "recipe", name, yield: yieldField.valueAsNumber, ingredients: parts };
+        if (!saved) return void save(data);
+        void mutate("update_my_personal_recipe", {
+          p_id: saved.id, p_food: data,
+          p_expected: { name: saved.name, ingredients: saved.ingredients, yield: saved.yield },
+        }, "Recipe updated.");
       });
+      if (saved) {
+        const title = form.elements.namedItem("title");
+        title.value = saved.name;
+        yieldField.value = saved.yield;
+        for (const part of saved.ingredients) add(part, true);
+        title.focus();
+      }
       calculate();
     }
 
     field("new-food").addEventListener("click", () => customFood());
-    field("new-recipe").addEventListener("click", recipe);
+    field("new-recipe").addEventListener("click", () => recipe());
     field("copy").addEventListener("click", copy);
     return { clear, refresh, find, byBarcode, history: () => recent.map(personal), loaded: () => !library.hidden,
       missing: () => missingLibrary, unknownBarcode: customFood };

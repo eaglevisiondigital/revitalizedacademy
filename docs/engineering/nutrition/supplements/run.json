@@ -1,0 +1,304 @@
+{
+  "origin": "https://deploy-preview-472--revitalizedacademy.netlify.app",
+  "projectRef": "ferlxtisjxdvkjkgkqiy",
+  "commit": "9f244955228795c21a7e644fbc84cc0f78250f1c",
+  "run": "52595704617",
+  "steps": [
+    {
+      "name": "Signed-out gate",
+      "at": "2026-12-29T19:24:55.998Z",
+      "url": "https://deploy-preview-472--revitalizedacademy.netlify.app/member/nutrition/?date=2026-12-29",
+      "commit": "9f244955228795c21a7e644fbc84cc0f78250f1c",
+      "document": 200,
+      "request": "01MB1M6H3J4AAVM1C40PSQCW67"
+    },
+    {
+      "name": "Signed in with the synthetic diary member",
+      "at": "2026-12-29T19:24:57.301Z",
+      "initialCount": 0,
+      "date": "2026-12-29",
+      "targets": 101
+    },
+    {
+      "name": "01-powder",
+      "at": "2026-12-29T19:24:58.748Z",
+      "text": "Pure Protein · 100% Whey, Rich Chocolate · 1 scoop (41.2 g) · 160 kcal · 25 g protein · 9 g carbs · 2.5 g fat · 200 mg sodium"
+    },
+    {
+      "name": "02-one-scoop",
+      "at": "2026-12-29T19:24:58.870Z",
+      "text": "Recipe name\nServings made\nPure Protein · 100% Whey, Rich Chocolate\n1 scoop · NIH label #337368 · 41.2 g per serving\nAmount\nUnit\n1 scoop\nGrams\nOunces\nRemove ingredient\n\nPer serving · Calories 160 kcal · Carbohydrates 9 g · Protein 25 g · Total Fat 2.5 g\n\nWhole recipe and per serving\nUse this recipe"
+    },
+    {
+      "name": "03-smoothie",
+      "at": "2026-12-29T19:24:59.124Z",
+      "text": "Recipe name\nServings made\nPure Protein · 100% Whey, Rich Chocolate\n1 scoop · NIH label #337368 · 41.2 g per serving\nAmount\nUnit\n1 scoop\nGrams\nOunces\nRemove ingredient\nApples, fuji, with skin, raw\nUSDA FoodData Central #1750340 · 100 g per serving\nAmount\nUnit\nServing\nGrams\nOunces\nRemove ingredient\n\nPer serving · Calories 218.20306 kcal · Carbohydrates 24.651162 g · Protein 25.148438 g · Total Fat 2.6625 g\n\nWhole recipe and per serving\nUse this recipe"
+    },
+    {
+      "name": "Saved breakfast",
+      "at": "2026-12-29T19:24:59.445Z",
+      "id": "c0770784-b539-47f3-922e-30c0edf60d74",
+      "label": "Protein smoothie",
+      "slot": "breakfast",
+      "nutrients": {
+        "fat_g": 2.6625,
+        "iron_mg": 1.315,
+        "sugars_g": 15.33,
+        "protein_g": 25.148438,
+        "sodium_mg": 201.013,
+        "calcium_mg": 205.975,
+        "energy_kcal": 218.20306,
+        "potassium_mg": 403.8,
+        "carbohydrate_g": 24.651162
+      },
+      "note": "Makes 1 serving · 1 × Pure Protein · 100% Whey, Rich Chocolate + 1 × Apples, fuji, with skin, raw"
+    },
+    {
+      "name": "04-breakfast",
+      "at": "2026-12-29T19:24:59.520Z",
+      "text": "Breakfast\nProtein smoothie\n1 × 1 serving\n218.2 kcal\n25.15 g Protein\n24.65 g Carbohydrates\n2.66 g Fat\nMakes 1 serving · 1 × Pure Protein · 100% Whey, Rich Chocolate + 1 × Apples, fuji, with skin, raw\nRemove"
+    },
+    {
+      "name": "05-greens",
+      "at": "2026-12-29T19:24:59.899Z",
+      "text": "NuMedica · Power Greens, Refreshing Mint\n1 scoop (10 g) · 45 kcal · 1 g protein · 9 g carbs · 1 g fat · 1 g fiber · 15 mg sodium"
+    },
+    {
+      "name": "06-lunch-portion",
+      "at": "2026-12-29T19:25:00.043Z",
+      "text": "Food name\nNutrition per serving\nCalories (kcal)\nProtein (g)\nCarbs (g)\nFat (g)\nFiber (g, optional)\n\nCheck the serving size on your package. Leave any missing values blank.\n\nMeal\nBreakfast\nLunch\nDinner\nSnacks\nSupplements\nWater / Hydration\nOther\nAmount\nUnit\n1 scoop\nGrams\nOunces\n\n1 serving(s) · Calories / Energy 45 kcal · Protein 1 g · Carbohydrates 9 g · Fat 1 g · Fiber 1 g\n\nAll nutrients (101)\nNote (optional)\nWhen to use it\nAdd to this day\nSave for any day\nRepeat on selected weekdays\nAdd to Diary"
+    },
+    {
+      "name": "Saved lunch",
+      "at": "2026-12-29T19:25:00.366Z",
+      "id": "88406e90-1258-4ca0-9565-f3bec8814952",
+      "label": "NuMedica · Power Greens, Refreshing Mint",
+      "slot": "lunch",
+      "nutrients": {
+        "fat_g": 1,
+        "fiber_g": 1,
+        "iron_mg": 0.8,
+        "sugars_g": 2,
+        "protein_g": 1,
+        "sodium_mg": 15,
+        "energy_kcal": 45,
+        "carbohydrate_g": 9
+      },
+      "note": "1 scoop (10 g) · NIH label #323678"
+    },
+    {
+      "name": "Both entries survived reload",
+      "at": "2026-12-29T19:25:01.176Z",
+      "totals": {
+        "fat_g": 3.6625,
+        "fiber_g": 1,
+        "iron_mg": 2.115,
+        "sugars_g": 17.33,
+        "protein_g": 26.148438,
+        "sodium_mg": 216.013,
+        "calcium_mg": 205.975,
+        "energy_kcal": 263.20306,
+        "potassium_mg": 403.8,
+        "carbohydrate_g": 33.651162
+      }
+    },
+    {
+      "name": "07-after-reload",
+      "at": "2026-12-29T19:25:01.254Z",
+      "text": "Breakfast\nProtein smoothie\n1 × 1 serving\n218.2 kcal\n25.15 g Protein\n24.65 g Carbohydrates\n2.66 g Fat\nMakes 1 serving · 1 × Pure Protein · 100% Whey, Rich Chocolate + 1 × Apples, fuji, with skin, raw\nRemove\nLunch\nNuMedica · Power Greens, Refreshing Mint\n1 × 1 serving\n45 kcal\n1 g Protein\n9 g Carbohydrates\n1 g Fat\n1 g Fiber\n1 scoop (10 g) · NIH label #323678\nRemove"
+    },
+    {
+      "name": "08-totals",
+      "at": "2026-12-29T19:25:01.335Z",
+      "text": "Calories / Energy\n263.2 kcal\nTarget: 2,090 kcal\n12.59% of target\nProtein\n26.15 g\nTarget: 140 g\n18.68% of target\nCarbohydrates\n33.65 g\nTarget: 230 g\n14.63% of target\nFat\n3.66 g\nTarget: 70 g\n5.23% of target\nFiber\n1 g\nWater\nNot logged"
+    },
+    {
+      "name": "Cleanup",
+      "at": "2026-12-29T19:25:02.311Z",
+      "removed": [
+        true,
+        true
+      ],
+      "remaining": 0
+    },
+    {
+      "name": "Signed out",
+      "at": "2026-12-29T19:25:02.471Z",
+      "confirmed": true
+    }
+  ],
+  "requests": [
+    {
+      "path": "/auth/v1/verify",
+      "status": 200,
+      "request": "01a2c343-477e-79fc-b496-84b44ef9dc1a",
+      "at": "2026-12-29T19:24:56.212Z"
+    },
+    {
+      "path": "/auth/v1/user",
+      "status": 200,
+      "request": "01a2c343-48e1-7956-8108-a2c561d2834a",
+      "at": "2026-12-29T19:24:56.557Z"
+    },
+    {
+      "path": "/rest/v1/rpc/get_my_client_nutrition_access",
+      "status": 200,
+      "request": "01a2c343-4a4b-7dd6-9cd2-fc3c046aac8d",
+      "at": "2026-12-29T19:24:56.952Z"
+    },
+    {
+      "path": "/rest/v1/rpc/get_my_client_nutrition",
+      "status": 200,
+      "request": "01a2c343-4b8e-7bf7-a5e3-69e9c8a13aef",
+      "at": "2026-12-29T19:24:57.250Z"
+    },
+    {
+      "path": "/rest/v1/rpc/search_my_nutrition_foods",
+      "status": 200,
+      "request": "01a2c343-5078-776d-94eb-1993f456101f",
+      "at": "2026-12-29T19:24:58.433Z"
+    },
+    {
+      "path": "/rest/v1/rpc/search_my_usda_foods",
+      "status": 200,
+      "request": "01a2c343-507a-7ee7-a3bf-0aa6f78aeca0",
+      "at": "2026-12-29T19:24:58.543Z"
+    },
+    {
+      "path": "/rest/v1/rpc/search_my_nutrition_foods",
+      "status": 200,
+      "request": "01a2c343-52a2-7e99-b473-036b433d3e68",
+      "at": "2026-12-29T19:24:58.992Z"
+    },
+    {
+      "path": "/rest/v1/rpc/search_my_usda_foods",
+      "status": 200,
+      "request": "01a2c343-52a4-70ac-8f35-a64c5ca50e7b",
+      "at": "2026-12-29T19:24:59.010Z"
+    },
+    {
+      "path": "/rest/v1/rpc/log_my_client_nutrition_snapshot",
+      "status": 200,
+      "request": "01a2c343-53ef-7622-b077-45573be23677",
+      "at": "2026-12-29T19:24:59.311Z"
+    },
+    {
+      "path": "/rest/v1/rpc/get_my_client_nutrition",
+      "status": 200,
+      "request": "01a2c343-5446-74db-a66e-3da8b52f6898",
+      "at": "2026-12-29T19:24:59.430Z"
+    },
+    {
+      "path": "/rest/v1/rpc/search_my_nutrition_foods",
+      "status": 200,
+      "request": "01a2c343-552b-7c37-89cd-9d506697d86e",
+      "at": "2026-12-29T19:24:59.618Z"
+    },
+    {
+      "path": "/rest/v1/rpc/search_my_usda_foods",
+      "status": 200,
+      "request": "01a2c343-5532-7ae2-bb73-926539b4e15f",
+      "at": "2026-12-29T19:24:59.719Z"
+    },
+    {
+      "path": "/rest/v1/rpc/log_my_client_nutrition_snapshot",
+      "status": 200,
+      "request": "01a2c343-5752-758a-9e88-1ac70cb19c7f",
+      "at": "2026-12-29T19:25:00.209Z"
+    },
+    {
+      "path": "/rest/v1/rpc/get_my_client_nutrition",
+      "status": 200,
+      "request": "01a2c343-57cc-7f7a-8a34-3744c0a990d7",
+      "at": "2026-12-29T19:25:00.351Z"
+    },
+    {
+      "path": "/auth/v1/user",
+      "status": 200,
+      "request": "01a2c343-5947-786b-8bbd-df119d76f7d3",
+      "at": "2026-12-29T19:25:00.754Z"
+    },
+    {
+      "path": "/rest/v1/rpc/get_my_client_nutrition_access",
+      "status": 200,
+      "request": "01a2c343-5a43-780d-9c4a-86fb35584a57",
+      "at": "2026-12-29T19:25:00.922Z"
+    },
+    {
+      "path": "/rest/v1/rpc/get_my_client_nutrition",
+      "status": 200,
+      "request": "01a2c343-5a9c-790a-9b3a-fe5739d0b22c",
+      "at": "2026-12-29T19:25:01.155Z"
+    },
+    {
+      "path": "/rest/v1/rpc/delete_my_client_nutrition_item",
+      "status": 200,
+      "request": "01a2c343-5c2b-7be6-a4af-f208f3b2feb4",
+      "at": "2026-12-29T19:25:01.424Z"
+    },
+    {
+      "path": "/rest/v1/rpc/delete_my_client_nutrition_item",
+      "status": 200,
+      "request": "01a2c343-5c80-7587-8311-21cc27ad8e23",
+      "at": "2026-12-29T19:25:01.502Z"
+    },
+    {
+      "path": "/auth/v1/user",
+      "status": 200,
+      "request": "01a2c343-5dc9-736d-b916-e1675e7c631e",
+      "at": "2026-12-29T19:25:01.875Z"
+    },
+    {
+      "path": "/rest/v1/rpc/get_my_client_nutrition_access",
+      "status": 200,
+      "request": "01a2c343-5ef6-7e88-bc92-ed8c9bc37da3",
+      "at": "2026-12-29T19:25:02.127Z"
+    },
+    {
+      "path": "/rest/v1/rpc/get_my_client_nutrition",
+      "status": 200,
+      "request": "01a2c343-5f4d-7548-8c75-72c17700a428",
+      "at": "2026-12-29T19:25:02.291Z"
+    },
+    {
+      "path": "/auth/v1/logout",
+      "status": 204,
+      "request": "01a2c343-5ffa-768a-8005-afc8d2ba71a8",
+      "at": "2026-12-29T19:25:02.471Z"
+    }
+  ],
+  "buildRequest": "01MB1M52WN4VJ6VES0C995JZ43",
+  "browser": "159.0.8154.58",
+  "fuji": {
+    "ash_g": 0.4279,
+    "fat_g": 0.1625,
+    "fiber_g": 2.075,
+    "iron_mg": 0.015,
+    "water_g": 83.61,
+    "zinc_mg": 0.01676,
+    "sugars_g": 13.33,
+    "copper_mg": 0.03279,
+    "folate_ug": 0,
+    "glucose_g": 3.038,
+    "lactose_g": 0,
+    "maltose_g": 0,
+    "niacin_mg": 0.09063,
+    "protein_g": 0.1484375,
+    "sodium_mg": 1.013,
+    "sucrose_g": 1.704,
+    "calcium_mg": 5.975,
+    "fructose_g": 8.59,
+    "thiamin_mg": 0.00625,
+    "energy_kcal": 58.20306,
+    "magnesium_mg": 4.67,
+    "manganese_mg": 0.03263,
+    "potassium_mg": 103.8,
+    "phosphorus_mg": 9.78,
+    "riboflavin_mg": 0.0675,
+    "vitamin_b6_mg": 0.03544,
+    "carbohydrate_g": 15.6511625
+  },
+  "verified": true,
+  "cleaned": true,
+  "logout": true
+}

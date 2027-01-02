@@ -50,6 +50,7 @@
             /\b(?:non|not) organic\b/.test(name.join(" ")))) return false;
         if (!phrases.every(phrase => (" " + name.join(" ") + " ").includes(" " + phrase + " "))) return false;
         const labels = [...name, ...tokens(row.brand || "")];
+        if (row.supplement) labels.push(...tokens([row.category, ...(row.aliases || []), "supplements"].join(" ")));
         return required.every(word => labels.some(label => label.includes(word)));
       },
     };
@@ -59,6 +60,7 @@
     if (index === 0) return true;
     if (index === 1) return row.kind === "favorite";
     const name = categories[index].name;
+    if (row.supplement) return name === "Supplements";
     if (name === "Recipes") return row.recipe === true || row.kind === "recipe";
     if (row.recipe || row.kind === "recipe") return false;
     if (name === "Packaged foods" && (row.barcode || row.source_data_type === "Branded")) return true;
@@ -73,7 +75,7 @@
     return categories[index].match.test(normalize(row.name));
   }
 
-  function mount({ panel, meals, date, available, personal, catalog, lookup, saved, logSaved, trackedValues, saveGroup, moreTools, choose, displayName, foodBasis }) {
+  function mount({ panel, meals, date, available, personal, supplements, catalog, lookup, saved, logSaved, trackedValues, saveGroup, moreTools, choose, displayName, foodBasis }) {
     // Keep the member's active diary and date in memory. The route contains
     // no search terms or private food names. Native modal semantics keep
     // keyboard and screen reader navigation inside the full-page view.
@@ -384,7 +386,7 @@
       if (!append) {
         const local = favorites ? [] : catalog().filter(row =>
           words.every(word => normalize(displayName(row)).includes(word)));
-        for (const row of [...(page.rows || []), ...local, ...(personal?.find(term) || [])]) {
+        for (const row of [...(supplements?.find(term) || []), ...(page.rows || []), ...local, ...(personal?.find(term) || [])]) {
           include(row);
         }
         if (category === 0 && /^(?:plain |drinking |tap |bottled |mineral |spring )?water$/i.test(term)) {

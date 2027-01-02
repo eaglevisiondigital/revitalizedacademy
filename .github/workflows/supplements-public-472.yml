@@ -1,0 +1,37 @@
+name: Draft 472 public TEST catalog
+on:
+  pull_request:
+    types: [synchronize]
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  public-catalog:
+    if: >-
+      github.repository == 'eaglevisiondigital/revitalizedacademy' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.number == 472 && github.event.pull_request.draft &&
+      github.head_ref == 'codex/rva-nutrition-supplements-20261229'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Read deployed catalog and signed-out pages
+        env:
+          EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-package-lock --no-save playwright@1.56.1
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node tests/supplements/hosted-catalog.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-472
+          path: preview-evidence/
+          retention-days: 7
+          if-no-files-found: error

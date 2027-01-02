@@ -158,10 +158,11 @@
             <section data-nutrition="meal-capture" aria-label="Photo and voice logging"></section>
             <form class="rvan-find-form" data-nutrition="search-form" role="search" aria-label="Food database">
               <label>Search foods
-                <input type="search" data-nutrition="search" placeholder="Food name or brand" maxlength="100" required>
+                <input type="search" data-nutrition="search" placeholder="Food, supplement or brand" maxlength="100" required>
               </label>
               <button type="submit">Search</button>
             </form>
+            <button type="button" class="rvan-manual" data-nutrition="supplements">Browse supplements</button>
             <div class="rvan-results" data-nutrition="results"></div>
             <form class="rvan-find-form" data-nutrition="barcode-form">
               <label>Barcode
@@ -287,7 +288,7 @@
     const fromDetox = new URLSearchParams(location.search).get("slot") === "supplement";
     let quickSlot = fromDetox ? "supplement" : "breakfast", savedMeals;
     const browser = window.RVAFoodSearch?.mount({
-      panel, meals, personal, displayName, foodBasis, date: () => dayLabel(selectedDate),
+      panel, meals, personal, supplements: window.RVASupplements, displayName, foodBasis, date: () => dayLabel(selectedDate),
       available: () => active() && ready && !writing,
       catalog: () => [...sources.entries()].map(([key, {type, row}]) =>
         type === "recipe" ? { ...row, id: key, name: row.name || row.title, recipe: true } : row),
@@ -843,7 +844,8 @@
         option.value = String(servings);
         units.append(option);
       };
-      add(row?.fdc_id ? "Serving (100 g)" : "Serving", 1);
+      add(row?.supplement ? `${row.serving_size} ${row.serving_unit}` :
+        row?.fdc_id ? "Serving (100 g)" : "Serving", 1);
       const grams = number(row?.grams_per_serving) ?? (row?.fdc_id ? 100 :
         row?.serving_unit === "g" ? number(row.serving_size) : null);
       if (grams > 0) {
@@ -895,6 +897,7 @@
       const weight = number(row.grams_per_serving);
       const size = number(row.serving_size) ?? 1;
       const unit = row.serving_unit || "serving";
+      if (row.supplement) return window.RVASupplements.summary(row, { includeCalories: false });
       const grams = weight !== null && (unit !== "g" || size !== weight) ? ` (${format(weight)} g)` : "";
       return `Serving: ${format(size)} ${unit}${grams}`;
     }
@@ -930,7 +933,8 @@
         const button = node("button");
         button.type = "button";
         button.append(node("strong", displayName(row)), node("small",
-          row.measuredWater ? "100 mL per serving · counts toward hydration" : foodBasis(row)));
+          row.supplement ? window.RVASupplements.summary(row) :
+            row.measuredWater ? "100 mL per serving · counts toward hydration" : foodBasis(row)));
         if (row.fdc_id) button.append(node("small", providerBasis(row)));
         button.addEventListener("click", () => {
           chooseLookupResult(row);
@@ -956,8 +960,27 @@
         .filter(([value]) => value !== null).map(([value, unit]) => `${format(value)} ${unit}`);
       return `USDA FoodData Central #${row.fdc_id} · ${nutrients.length ? nutrients.join(" · ") + " per 100 g" : "Nutrient values unavailable"}`;
     }
+    // Preserve every measured nutrient when showing the editable macros.
+    function populateSnapshot(row) {
+      lookupNutrients = Object.fromEntries(Object.entries(row.nutrition || {})
+        .filter(([key,value]) => tracked.has(key) && number(value) !== null && value >= 0));
+      for (const field of manualFields) field.required = false;
+      el("manual-label").value = (row.supplement ? displayName(row) : row.name).slice(0, el("manual-label").maxLength);
+      for (const field of manualFields) field.value = number(row.nutrition?.[field.dataset.manualNutrient]) ?? "";
+      manualRequest = undefined;
+      setPortions(row);
+    }
     function chooseLookupResult(row) {
       if (!active() || !ready || writing) return;
+      if (row.supplement) {
+        startLookup(displayName(row) + " · " + window.RVASupplements.summary(row));
+        setManual(true);
+        populateSnapshot(row);
+        el("source-state").textContent = "Check the serving size on your package. Leave any missing values blank.";
+        lockControls();
+        el("quantity").focus();
+        return;
+      }
       findRequest++;
       stopCamera();
       if (row.recipe && sources.get(row.id)?.type === "recipe") {
@@ -968,15 +991,7 @@
         el("find-status").textContent = `${displayName(row)} selected.`;
       } else if (row.measuredWater || row.fdc_id || row.personal) {
         setManual(true);
-        // A provider record uses a 100 g basis. Preserve the complete numeric
-        // profile when users review the editable macros, including measured water.
-        lookupNutrients = Object.fromEntries(Object.entries(row.nutrition || {})
-          .filter(([key,value]) => tracked.has(key) && number(value) !== null && value >= 0));
-        for (const field of manualFields) field.required = false;
-        el("manual-label").value = row.name.slice(0, el("manual-label").maxLength);
-        for (const field of manualFields) field.value = number(row.nutrition?.[field.dataset.manualNutrient]) ?? "";
-        manualRequest = undefined;
-        setPortions(row);
+        populateSnapshot(row);
         if (row.personal) {
           el("find-status").textContent = `${row.name} selected. ${foodBasis(row)}.`;
           el("source-state").textContent = "Nutrition per serving.";
@@ -1025,13 +1040,15 @@
       return foods;
     }
     async function rankedResults(query) {
-      const [provider, catalog] = await Promise.allSettled([
+      const [provider, catalog, labels] = await Promise.allSettled([
         providerLookup("search", query), rpc("search_my_nutrition_foods", { p_query: query }),
+        window.RVASupplements?.search(query) || [],
       ]);
       const local = Array.isArray(catalog.value) ? catalog.value.filter(usableFood) : [];
       const verified = row => row.source_verified === true ||
         (row.source_verified == null && row.nutrition_available === true);
-      return { provider, rows: [...local.filter(verified), ...(provider.value || []), ...local.filter(row => !verified(row))] };
+      return { provider, labels, rows: [...(labels.value || []), ...local.filter(verified),
+        ...(provider.value || []), ...local.filter(row => !verified(row))] };
     }
     async function browseFoods(query, terms, offset) {
       // Reference paging and filtering never leave the authenticated diary
@@ -1061,7 +1078,7 @@
       if (!active() || !ready || writing) return;
       const token = startLookup("Searching foods…");
       try {
-        const { provider, rows } = await rankedResults(query);
+        const { provider, labels, rows } = await rankedResults(query);
         if (!currentLookup(token)) return;
         rows.push(...(personal?.find(query) || []));
         if (/^(?:plain |drinking |tap |bottled |mineral |spring )?water$/i.test(query)) {
@@ -1071,6 +1088,7 @@
         showResults(rows);
         el("find-status").textContent = rows.length ? `${rows.length} ${rows.length === 1 ? "food found" : "foods found"}. Choose a result.`
           : "No foods match. Try another search, check the barcode, or enter the food manually.";
+        if (labels.status === "rejected") el("find-status").textContent += " Supplement labels are unavailable.";
         if (provider.status === "rejected") el("find-status").textContent += " USDA FoodData Central is temporarily unavailable.";
       } catch {
         if (currentLookup(token)) el("find-status").textContent = "Food search is unavailable. Try again or enter the food manually.";
@@ -1329,6 +1347,7 @@
         const [data, templates] = await Promise.all([
           rpc("get_my_client_nutrition", { p_log_date: date, p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
           rpc("get_my_meal_templates").catch(() => null),
+          window.RVASupplements?.search("").catch(() => null),
         ]);
         if (token !== request || !active()) return;
         if (data?.day?.date !== date || !Array.isArray(data.day.items) ||
@@ -1425,9 +1444,12 @@
           target.scrollIntoView({block:"center"});
         }
         return true;
-      } catch {
+      } catch (error) {
         if (!active()) return;
-        if (name === "log_my_client_manual_nutrition" || name === "log_my_client_nutrition_snapshot") {
+        if (name === "update_my_personal_recipe" && error?.code === "40001") {
+          status("This recipe changed. Refresh your diary and reopen the recipe before you edit it again.", true);
+          el("retry").hidden = false;
+        } else if (name === "log_my_client_manual_nutrition" || name === "log_my_client_nutrition_snapshot") {
           status("Save could not be confirmed. Retry the same action or refresh the diary to check.", true);
         } else {
           clear();
@@ -1519,6 +1541,19 @@
       el("find-status").textContent = "";
       sourceHint();
     });
+    el("supplements").addEventListener("click", async () => {
+      if (!active() || !ready || writing) return;
+      const token = startLookup("Loading supplements…");
+      el("search").value = "";
+      try {
+        const labels = await window.RVASupplements.search("");
+        if (!currentLookup(token)) return;
+        showResults(labels);
+        el("find-status").textContent = "Choose a supplement or search by brand.";
+      } catch {
+        if (currentLookup(token)) el("find-status").textContent = "Supplement labels are unavailable. Try again.";
+      }
+    });
     el("search-form").addEventListener("submit", event => {
       event.preventDefault();
       const query = el("search").value.trim();
@@ -1585,7 +1620,9 @@
         status("Choose an amount between 0.01 and 100 servings.", true);
         return;
       }
-      const attribution = selectedFood?.fdc_id ? "USDA FDC #" + selectedFood.fdc_id :
+      const servingBased = selectedFood?.personal || selectedFood?.supplement;
+      const attribution = selectedFood?.supplement ? `${selectedFood.serving_size} ${selectedFood.serving_unit} (${selectedFood.grams_per_serving} g) · ${selectedFood.id.replace(/^dsld-/, "NIH label #")}` :
+        selectedFood?.fdc_id ? "USDA FDC #" + selectedFood.fdc_id :
         selectedFood?.personal ? selectedFood.note : null;
       const note = [attribution, el("note").value.trim()].filter(Boolean).join(" · ");
       if (note.length > 240) {
@@ -1607,7 +1644,7 @@
         const days = mode === "weekly" ? checkedDays() : [];
         if (mode === "weekly" && !days.length) return;
         void mutate("save_my_meal_template", {
-          p_meal_slot: params.p_meal_slot, p_source_type: lookupNutrients && !selectedFood?.personal ? "lookup" : params.p_source_type,
+          p_meal_slot: params.p_meal_slot, p_source_type: lookupNutrients && !servingBased ? "lookup" : params.p_source_type,
           p_source_id: params.p_source_id, p_quantity: quantity, p_note: params.p_note,
           p_weekdays: days, p_label: manual ? label : null, p_nutrients: manual ? nutrients : null,
         }, "Meal saved. Choose it from My saved meals.");
@@ -1619,7 +1656,7 @@
           void mutate("log_my_client_nutrition_snapshot", {
             p_request_id: manualRequest, p_log_date: selectedDate, p_meal_slot: params.p_meal_slot,
             p_label: label, p_quantity: quantity, p_nutrients: nutrients, p_note: params.p_note,
-            p_basis: selectedFood?.personal ? "serving" : "100g",
+            p_basis: servingBased ? "serving" : "100g",
           }, "Entry added to your diary.");
           return;
         }

@@ -68,3 +68,26 @@ test('unchanged source refresh records verification without mutating food or rec
  assert.deepEqual((await q('select to_jsonb(i) v from public.recipe_ingredients i where recipe_id=$1',[r])).rows,priorIngredients);
  assert.equal(Number(await val("select count(*) from private.food_source_history where food_id=$1 and action='refresh_unchanged' and actor_id=$2 and source_version=$3",[f.id,owner,f.source_version])),2);
 });
+
+test('A permitted coach can calculate a label serving without publishing the food or exposing its draft to a member',async()=>{
+ const label=require('../../data/supplements.json').find(row=>row.category==='Protein powder');
+ const name=label.brand+' · '+label.name;
+ const insert=`insert into public.food_catalog(methodology_id,name,brand,category,serving_size,serving_unit,
+   grams_per_serving,nutrition,active,data_source,source_record_id,source_verified,notes)
+   values ($1,$2,$3,$4,$5,$6,$7,$8,false,'Supplement label',$9,false,$10) returning id`;
+ const values=[method,name,label.brand,label.category,label.serving_size,label.serving_unit,
+   label.grams_per_serving,label.nutrition,label.id,label.source];
+ await assert.rejects(actor(member,insert,values),/permission denied|row-level security/i);
+ const food=(await actor(coach,insert,values)).rows[0].id;
+ assert.equal((await actor(member,'select id from public.food_catalog where id=$1',[food])).rowCount,0);
+ const id=(await actor(coach,`insert into public.recipes(methodology_id,title,servings)
+   values ($1,'Protein smoothie',1) returning id`,[method])).rows[0].id;
+ await actor(coach,`insert into public.recipe_ingredients(recipe_id,food_id,ingredient,quantity,unit)
+   values ($1,$2,$3,1,'servings')`,[id,food,name]);
+ const calculate=async()=> (await actor(coach,'select public.recalculate_recipe_nutrition($1) result',[id])).rows[0].result;
+ const serving=await calculate();
+ assert.equal(serving.total_recipe_weight_grams,label.grams_per_serving);
+ assert.deepEqual(serving.nutrition_per_serving,label.nutrition);
+ await actor(coach,`update public.recipe_ingredients set quantity=$2,unit='g' where recipe_id=$1`,[id,label.grams_per_serving/2]);
+ assert.equal((await calculate()).nutrition_per_serving.protein_g,label.nutrition.protein_g/2);
+});

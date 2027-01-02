@@ -1,0 +1,840 @@
+{
+  "checked": "2026-12-29T17:19:23.208982+00:00",
+  "project": "ferlxtisjxdvkjkgkqiy",
+  "queries": {
+    "Pure Protein": {
+      "search_my_usda_foods": [
+        {
+          "brand": "PURE PROTEIN BAR",
+          "name": "LEMON CAKE",
+          "fdc_id": 728426
+        },
+        {
+          "brand": "NOT A BRANDED ITEM",
+          "name": "PURE PROTEIN BAR",
+          "fdc_id": 576071
+        },
+        {
+          "brand": "International Protein Ind. Inc",
+          "name": "PURE SAFFLOWER OIL",
+          "fdc_id": 496819
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE MILK PROTEIN BAR",
+          "fdc_id": 533999
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE WHEY PROTEIN BAR",
+          "fdc_id": 508244
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE MILK PROTEIN BARS",
+          "fdc_id": 534013
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE MILK PROTEIN BARS",
+          "fdc_id": 534010
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE MILK PROTEIN BARS",
+          "fdc_id": 534008
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE WHEY PROTEIN BARS",
+          "fdc_id": 503185
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE WHEY PROTEIN BARS",
+          "fdc_id": 503184
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE WHEY PROTEIN SHAKE",
+          "fdc_id": 580509
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE WHEY PROTEIN SHAKE",
+          "fdc_id": 580508
+        },
+        {
+          "brand": "International Protein Ind. Inc",
+          "name": "LORIVA, PURE CANOLA OIL",
+          "fdc_id": 493341
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE WHEY PROTEIN POWDER",
+          "fdc_id": 594994
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE WHEY PROTEIN POWDER",
+          "fdc_id": 582561
+        }
+      ],
+      "search_my_nutrition_foods": []
+    },
+    "Pure Protein bar": {
+      "search_my_usda_foods": [
+        {
+          "brand": "NOT A BRANDED ITEM",
+          "name": "PURE PROTEIN BAR",
+          "fdc_id": 576071
+        },
+        {
+          "brand": "PURE PROTEIN BAR",
+          "name": "LEMON CAKE",
+          "fdc_id": 728426
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE MILK PROTEIN BAR",
+          "fdc_id": 533999
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE WHEY PROTEIN BAR",
+          "fdc_id": 508244
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE MILK PROTEIN BARS",
+          "fdc_id": 534013
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE MILK PROTEIN BARS",
+          "fdc_id": 534010
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE MILK PROTEIN BARS",
+          "fdc_id": 534008
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE WHEY PROTEIN BARS",
+          "fdc_id": 503185
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE WHEY PROTEIN BARS",
+          "fdc_id": 503184
+        },
+        {
+          "brand": "GET IN SHAPE",
+          "name": "PEANUT BUTTER PURE RAW ORGANIC PROTEIN BAR",
+          "fdc_id": 804111
+        },
+        {
+          "brand": "KNOW-HOW GET IN SHAPE",
+          "name": "PEANUT BUTTER PURE ORGANIC RAW PROTEIN BARS",
+          "fdc_id": 803837
+        },
+        {
+          "brand": "KNOW-HOW GET IN SHAPE",
+          "name": "COCONUT, VANILLA & LEMON PURE RAW ORGANIC PROTEIN BAR",
+          "fdc_id": 804793
+        },
+        {
+          "brand": "KNOW-HOW GET IN SHAPE",
+          "name": "COCONUT, VANILLA & LEMON PURE RAW ORGANIC PROTEIN BAR",
+          "fdc_id": 804491
+        },
+        {
+          "brand": "KNOW-HOW GET IN SHAPE",
+          "name": "CACAO, CACAO NIBS & ORANGE PURE RAW ORGANIC PROTEIN BAR",
+          "fdc_id": 803875
+        },
+        {
+          "brand": "KNOW-HOW GET IN SHAPE",
+          "name": "CACAO, CACAO NIBS & ORANGE PURE ORGANIC RAW PROTEIN BARS",
+          "fdc_id": 804099
+        }
+      ],
+      "search_my_nutrition_foods": []
+    },
+    "Pure Protein whey": {
+      "search_my_usda_foods": [
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE WHEY PROTEIN BAR",
+          "fdc_id": 508244
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE WHEY PROTEIN BARS",
+          "fdc_id": 503185
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE WHEY PROTEIN BARS",
+          "fdc_id": 503184
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE WHEY PROTEIN SHAKE",
+          "fdc_id": 580509
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE WHEY PROTEIN SHAKE",
+          "fdc_id": 580508
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE WHEY PROTEIN POWDER",
+          "fdc_id": 594994
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE WHEY PROTEIN POWDER",
+          "fdc_id": 582561
+        },
+        {
+          "brand": "Wisconsin Specialty Protein",
+          "name": "SIMPLY PURE WHEY PROTEIN",
+          "fdc_id": 553907
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE WHEY PROTEIN POWDER",
+          "fdc_id": 550933
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE WHEY PROTEIN POWDER",
+          "fdc_id": 534001
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "100% PURE WHEY PROTEIN POWDER",
+          "fdc_id": 576208
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE WHEY PROTEIN POWDER, VANILLA",
+          "fdc_id": 553767
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE WHEY PROTEIN SHAKE, VANILLA, VANILLA",
+          "fdc_id": 692864
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PURE WHEY PROTEIN SHAKE, STRAWBERRY, STRAWBERRY",
+          "fdc_id": 699980
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "ABBOTT, EAS, PURE WHEY PROTEIN POWDER, CHOCOLATE",
+          "fdc_id": 503189
+        }
+      ],
+      "search_my_nutrition_foods": []
+    },
+    "protein powder": {
+      "search_my_usda_foods": [
+        {
+          "brand": null,
+          "name": "Beverages, Protein powder soy based",
+          "fdc_id": 173181
+        },
+        {
+          "brand": null,
+          "name": "Beverages, Protein powder whey based",
+          "fdc_id": 173180
+        },
+        {
+          "brand": null,
+          "name": "Beverages, Whey protein powder isolate",
+          "fdc_id": 173177
+        },
+        {
+          "brand": null,
+          "name": "Beverages, ABBOTT, EAS soy protein powder",
+          "fdc_id": 174813
+        },
+        {
+          "brand": null,
+          "name": "Beverages, ABBOTT, EAS whey protein powder",
+          "fdc_id": 173167
+        },
+        {
+          "brand": null,
+          "name": "Protein supplement, milk based, Muscle Milk, powder",
+          "fdc_id": 173459
+        },
+        {
+          "brand": null,
+          "name": "Beverages, nutritional shake mix, high protein, powder",
+          "fdc_id": 174181
+        },
+        {
+          "brand": null,
+          "name": "Protein supplement, milk based, Muscle Milk Light, powder",
+          "fdc_id": 173460
+        },
+        {
+          "brand": null,
+          "name": "Beverages, UNILEVER, SLIMFAST Shake Mix, high protein, whey powder, 3-2-1 Plan,",
+          "fdc_id": 173174
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PROTEIN POWDER",
+          "fdc_id": 799399
+        },
+        {
+          "brand": "Nestle Healthcare Nutrition, Inc.",
+          "name": "PROTEIN POWDER",
+          "fdc_id": 706558
+        },
+        {
+          "brand": "Azag Inc.",
+          "name": "PROTEIN POWDER",
+          "fdc_id": 598279
+        },
+        {
+          "brand": "QUEST NUTRITION, LLC",
+          "name": "PROTEIN POWDER",
+          "fdc_id": 595885
+        },
+        {
+          "brand": "QUEST NUTRITION, LLC",
+          "name": "PROTEIN POWDER",
+          "fdc_id": 595883
+        },
+        {
+          "brand": "Ross Products Division",
+          "name": "PROTEIN POWDER",
+          "fdc_id": 593397
+        }
+      ],
+      "search_my_nutrition_foods": []
+    },
+    "Optimum Nutrition": {
+      "search_my_usda_foods": [
+        {
+          "brand": "OPTIMUM NUTRITION",
+          "name": "WHEY PROTEIN POWDER DRINK MIX",
+          "fdc_id": 584245
+        },
+        {
+          "brand": "OPTIMUM NUTRITION",
+          "name": "VANILLA CREME PROTEIN WAFERS, VANILLA CREME",
+          "fdc_id": 737754
+        },
+        {
+          "brand": "OPTIMUM NUTRITION",
+          "name": "PROTEIN CAKE BITES, PEANUT BUTTER CHOCOLATE",
+          "fdc_id": 600450
+        },
+        {
+          "brand": "OPTIMUM NUTRITION",
+          "name": "ISOLATE WHEY PROTEIN POWDER DRINK MIX, VANILLA",
+          "fdc_id": 602396
+        },
+        {
+          "brand": "OPTIMUM NUTRITION",
+          "name": "CINNAMON ROLL FLAVOR PROTEIN ALMONDS, CINNAMON",
+          "fdc_id": 600007
+        },
+        {
+          "brand": "OPTIMUM NUTRITION",
+          "name": "BIRTHDAY CAKE PROTEIN SNACK CAKE BITES, BIRTHDAY CAKE",
+          "fdc_id": 602317
+        },
+        {
+          "brand": "Optimum Nutrition, Inc.",
+          "name": "GOURMET CHOCOLATE 100% ISOLATE PROTEIN POWDER DRINK MIX",
+          "fdc_id": 805539
+        },
+        {
+          "brand": "OPTIMUM NUTRITION",
+          "name": "BBQ PROTEIN RIDGES DELICIOUSLY SAVORY PROTEIN SNACK, BBQ",
+          "fdc_id": 745020
+        },
+        {
+          "brand": "OPTIMUM NUTRITION",
+          "name": "DELICIOUSLY CRUNCHY PROTEIN SNACK, SALTED TOFFEE PRETZEL",
+          "fdc_id": 601199
+        },
+        {
+          "brand": "OPTIMUM NUTRITION",
+          "name": "CHOCOLATE WHEY ISOLATE PROTEIN POWDER DRINK MIX, CHOCOLATE",
+          "fdc_id": 681306
+        },
+        {
+          "brand": "OPTIMUM NUTRITION",
+          "name": "DARK CHOCOLATE TRUFFLE PROTEIN ALMONDS, DARK CHOCOLATE TRUFFLE",
+          "fdc_id": 600006
+        },
+        {
+          "brand": "Optimum Nutrition, Inc.",
+          "name": "TAHITIAN VANILLA FLAVORED 100% ISOLATE PROTEIN POWDER DRINK MIX",
+          "fdc_id": 805547
+        },
+        {
+          "brand": "OPTIMUM NUTRITION",
+          "name": "CHOCOLATE FROSTED DONUT PROTEIN SNACK CAKE BITES, CHOCOLATE FROSTED DONUT",
+          "fdc_id": 673862
+        },
+        {
+          "brand": "OPTIMUM NUTRITION",
+          "name": "PROTEIN CRISP DELICIOUSLY CRUNCHY PROTEIN SNACK BAR, PEANUT BUTTER CRUNCH",
+          "fdc_id": 600517
+        }
+      ],
+      "search_my_nutrition_foods": []
+    },
+    "whey": {
+      "search_my_usda_foods": [
+        {
+          "brand": null,
+          "name": "Whey, acid, dried",
+          "fdc_id": 171281
+        },
+        {
+          "brand": null,
+          "name": "Whey, acid, fluid",
+          "fdc_id": 170885
+        },
+        {
+          "brand": null,
+          "name": "Whey, sweet, dried",
+          "fdc_id": 171283
+        },
+        {
+          "brand": null,
+          "name": "Whey, sweet, fluid",
+          "fdc_id": 171282
+        },
+        {
+          "brand": null,
+          "name": "Beverages, Protein powder whey based",
+          "fdc_id": 173180
+        },
+        {
+          "brand": null,
+          "name": "Beverages, Whey protein powder isolate",
+          "fdc_id": 173177
+        },
+        {
+          "brand": null,
+          "name": "Beverages, ABBOTT, EAS whey protein powder",
+          "fdc_id": 173167
+        },
+        {
+          "brand": null,
+          "name": "Beverages, Chocolate-flavored drink, whey and milk based",
+          "fdc_id": 167711
+        },
+        {
+          "brand": null,
+          "name": "Beverages, UNILEVER, SLIMFAST Shake Mix, high protein, whey powder, 3-2-1 Plan,",
+          "fdc_id": 173174
+        },
+        {
+          "brand": "WHEY 2 BE!",
+          "name": "COOKIE",
+          "fdc_id": 549018
+        },
+        {
+          "brand": "KILLER WHEY!",
+          "name": "DESSERTS",
+          "fdc_id": 586420
+        },
+        {
+          "brand": "KILLER WHEY!",
+          "name": "ICE CREAM",
+          "fdc_id": 554345
+        },
+        {
+          "brand": "KILLER WHEY!",
+          "name": "ICE CREAM",
+          "fdc_id": 554331
+        },
+        {
+          "brand": "NO WHEY! FOODS",
+          "name": "SAFE SANTA",
+          "fdc_id": 564409
+        },
+        {
+          "brand": "THE PROTEIN BALL CO.",
+          "name": "WHEY PROTEIN",
+          "fdc_id": 776020
+        }
+      ],
+      "search_my_nutrition_foods": []
+    },
+    "greens drink": {
+      "search_my_usda_foods": [
+        {
+          "brand": null,
+          "name": "Beverages, tea, green, ready-to-drink, diet",
+          "fdc_id": 171885
+        },
+        {
+          "brand": null,
+          "name": "Beverages, tea, green, ready-to-drink, sweetened",
+          "fdc_id": 174128
+        },
+        {
+          "brand": null,
+          "name": "Beverages, tea, green, ready to drink, unsweetened",
+          "fdc_id": 171911
+        },
+        {
+          "brand": null,
+          "name": "Beverages, yellow green colored citrus soft drink with caffeine",
+          "fdc_id": 174828
+        },
+        {
+          "brand": null,
+          "name": "Beverages, tea, green, ready to drink, ginseng and honey, sweetened",
+          "fdc_id": 171883
+        },
+        {
+          "brand": null,
+          "name": "Beverages, SNAPPLE, tea, black and green, ready to drink, lemon, diet",
+          "fdc_id": 173218
+        },
+        {
+          "brand": null,
+          "name": "Beverages, SNAPPLE, tea, black and green, ready to drink, peach, diet",
+          "fdc_id": 173215
+        },
+        {
+          "brand": null,
+          "name": "Beverages, tea, green, ready-to-drink, citrus, diet, fortified with vitamin C",
+          "fdc_id": 174121
+        },
+        {
+          "brand": "BOTTLE GREEN",
+          "name": "SPARKLING DRINK",
+          "fdc_id": 466068
+        },
+        {
+          "brand": "VEGA",
+          "name": "GREENS DRINK MIX",
+          "fdc_id": 516767
+        },
+        {
+          "brand": "CAFFE D'VITA",
+          "name": "GREEN TEA DRINK MIX",
+          "fdc_id": 580460
+        },
+        {
+          "brand": "Ahold Usa, Inc.",
+          "name": "GREEN TEA DRINK MIX",
+          "fdc_id": 451151
+        },
+        {
+          "brand": "ROAR BEVERAGES LLC",
+          "name": "GREEN RUSH SPORT DRINK",
+          "fdc_id": 421962
+        },
+        {
+          "brand": "ITO EN (North America) Inc.",
+          "name": "ITO EN, GREEN TEA DRINK",
+          "fdc_id": 634000
+        },
+        {
+          "brand": "ITO EN (North America) Inc.",
+          "name": "ITO EN, GREEN TEA DRINK",
+          "fdc_id": 425101
+        }
+      ],
+      "search_my_nutrition_foods": []
+    },
+    "Power Greens": {
+      "search_my_usda_foods": [
+        {
+          "brand": "Natural Selection Foods, LLC",
+          "name": "POWER GREENS",
+          "fdc_id": 628672
+        },
+        {
+          "brand": "Safeway, Inc.",
+          "name": "POWER GREENS",
+          "fdc_id": 574480
+        },
+        {
+          "brand": "Taylor Fresh Foods, Inc.",
+          "name": "POWER GREENS",
+          "fdc_id": 472794
+        },
+        {
+          "brand": "LA TORTILLA FACTORY",
+          "name": "POWER GREEN WRAPS",
+          "fdc_id": 530304
+        },
+        {
+          "brand": "FARMERS' DIRECT",
+          "name": "ORGANIC POWER GREENS",
+          "fdc_id": 546282
+        },
+        {
+          "brand": "Giant Eagle, Inc.",
+          "name": "ORGANIC POWER GREENS",
+          "fdc_id": 528401
+        },
+        {
+          "brand": "Green Chemical Products Inc.",
+          "name": "ORGANIC POWER GREENS",
+          "fdc_id": 472176
+        },
+        {
+          "brand": "Star Markets Co.",
+          "name": "ORGANIC POWER GREENS",
+          "fdc_id": 450805
+        },
+        {
+          "brand": "Zukay Live Foods",
+          "name": "GREEN PROBIOTIC GUT POWER",
+          "fdc_id": 833822
+        },
+        {
+          "brand": "Natural Selection Foods, LLC",
+          "name": "ORGANIC DEEP GREEN BLENDS POWER",
+          "fdc_id": 405379
+        },
+        {
+          "brand": "READY PAC FOODS",
+          "name": "CHOPPED SALAD BLEND POWER GREENS",
+          "fdc_id": 531005
+        },
+        {
+          "brand": "Taylor Fresh Foods, Inc.",
+          "name": "POWER GREENS FRESH COLLARD GREENS",
+          "fdc_id": 472792
+        },
+        {
+          "brand": "Taylor Fresh Foods, Inc.",
+          "name": "TAYLOR FARMS ORGANIC, POWER GREENS",
+          "fdc_id": 448011
+        },
+        {
+          "brand": "Taylor Fresh Foods, Inc.",
+          "name": "TAYLOR FARMS ORGANIC, POWER GREENS",
+          "fdc_id": 448005
+        },
+        {
+          "brand": "WHOLE FOODS MARKET",
+          "name": "FIT COLD PRESSED POWER GREENS JUICE",
+          "fdc_id": 537886
+        }
+      ],
+      "search_my_nutrition_foods": []
+    },
+    "NuMedica": {
+      "search_my_usda_foods": [],
+      "search_my_nutrition_foods": []
+    },
+    "Amazing Grass": {
+      "search_my_usda_foods": [
+        {
+          "brand": "Grass Advantage",
+          "name": "AMAZING GRASS, PROTEIN SUPERFOOD NUTRITION SHAKE",
+          "fdc_id": 553662
+        },
+        {
+          "brand": "WHOLE FOODS MARKET",
+          "name": "KALE, PINEAPPLE, CELERY, AMAZING GRASS COLD PRESSED JUICE",
+          "fdc_id": 518549
+        },
+        {
+          "brand": "Grass Advantage",
+          "name": "AMAZING GRASS, GREEN SUPERFOOD, WHOLE FOOD NUTRITION BAR, ORIGINAL",
+          "fdc_id": 494435
+        },
+        {
+          "brand": "Grass Advantage",
+          "name": "AMAZING GRASS, PROTEIN SUPERFOOD WHOLE FOOD NUTRITION SHAKE, ORIGINAL",
+          "fdc_id": 553663
+        }
+      ],
+      "search_my_nutrition_foods": []
+    },
+    "creatine": {
+      "search_my_usda_foods": [],
+      "search_my_nutrition_foods": []
+    },
+    "collagen": {
+      "search_my_usda_foods": [
+        {
+          "brand": "T.G. Foods, Inc.",
+          "name": "COLLAGEN PEPTIDES",
+          "fdc_id": 805651
+        },
+        {
+          "brand": "Nunaturals, Inc.",
+          "name": "GELICIOUS COLLAGEN",
+          "fdc_id": 584683
+        },
+        {
+          "brand": "BULLETPROOF",
+          "name": "COLLAGEN PROTEIN BAR",
+          "fdc_id": 595174
+        },
+        {
+          "brand": "BULLETPROOF",
+          "name": "COLLAGEN PROTEIN BAR",
+          "fdc_id": 568399
+        },
+        {
+          "brand": "BULLETPROOF",
+          "name": "COLLAGEN PROTEIN BAR",
+          "fdc_id": 554580
+        },
+        {
+          "brand": "PRIMAL KITCHEN",
+          "name": "COLLAGEN PEPTIDE DRINK MIX",
+          "fdc_id": 553916
+        },
+        {
+          "brand": "Artisanal Blue Northern Foods, LLC",
+          "name": "UNSWEETENED COLLAGEN CREAMER",
+          "fdc_id": 801801
+        },
+        {
+          "brand": "PRIMAL KITCHEN",
+          "name": "UNFLAVORED COLLAGEN PEPTIDES",
+          "fdc_id": 695384
+        },
+        {
+          "brand": "Wild Friends Foods, Inc.",
+          "name": "VANILLA COLLAGEN PEANUT BUTTER",
+          "fdc_id": 808315
+        },
+        {
+          "brand": "MCTBar",
+          "name": "KETO COCOA COLLAGEN PROTEIN BARS",
+          "fdc_id": 803691
+        },
+        {
+          "brand": "MCTBar",
+          "name": "COOKIE DOUGH COLLAGEN PROTEIN BAR",
+          "fdc_id": 803753
+        },
+        {
+          "brand": "BULLETPROOF",
+          "name": "COLLAGEN PROTEIN COLD BREW COFFEE",
+          "fdc_id": 598786
+        },
+        {
+          "brand": "PURELY ELIZABETH",
+          "name": "VANILLA PECAN COLLAGEN PROTEIN OATS",
+          "fdc_id": 733982
+        },
+        {
+          "brand": "MCTBar",
+          "name": "CARAMEL SEA SALT COLLAGEN PROTEIN BAR",
+          "fdc_id": 803873
+        },
+        {
+          "brand": "BULLETPROOF",
+          "name": "VANILLA SHORTBREAD COLLAGEN PROTEIN BAR",
+          "fdc_id": 731072
+        }
+      ],
+      "search_my_nutrition_foods": []
+    },
+    "Fuji": {
+      "search_my_usda_foods": [
+        {
+          "brand": null,
+          "name": "Apples, fuji, with skin, raw",
+          "fdc_id": 1750340
+        },
+        {
+          "brand": null,
+          "name": "Apples, raw, fuji, with skin (Includes foods for USDA's Food Distribution Program)",
+          "fdc_id": 167793
+        },
+        {
+          "brand": "Fuji Food Products Inc.",
+          "name": "GINGER",
+          "fdc_id": 806555
+        },
+        {
+          "brand": "Brothers International Food Corporation",
+          "name": "FUJI APPLE",
+          "fdc_id": 795161
+        },
+        {
+          "brand": "Brothers International Food Corporation",
+          "name": "FUJI APPLE",
+          "fdc_id": 411415
+        },
+        {
+          "brand": "BENTO EXPRESS",
+          "name": "FUJI COMBO",
+          "fdc_id": 358648
+        },
+        {
+          "brand": "Nash Finch Company",
+          "name": "FUJI APPLES",
+          "fdc_id": 806507
+        },
+        {
+          "brand": "Topco Associates, Inc.",
+          "name": "FUJI APPLES",
+          "fdc_id": 676800
+        },
+        {
+          "brand": "Meijer, Inc.",
+          "name": "FUJI APPLES",
+          "fdc_id": 673670
+        },
+        {
+          "brand": "Ahold USA, Inc.",
+          "name": "FUJI APPLES",
+          "fdc_id": 579711
+        },
+        {
+          "brand": "Meijer, Inc.",
+          "name": "FUJI APPLES",
+          "fdc_id": 569435
+        },
+        {
+          "brand": "Meijer, Inc.",
+          "name": "FUJI APPLES",
+          "fdc_id": 566756
+        },
+        {
+          "brand": "Meijer, Inc.",
+          "name": "FUJI APPLES",
+          "fdc_id": 566651
+        },
+        {
+          "brand": "Meijer, Inc.",
+          "name": "FUJI APPLES",
+          "fdc_id": 566639
+        },
+        {
+          "brand": "Meijer, Inc.",
+          "name": "FUJI APPLES",
+          "fdc_id": 566635
+        }
+      ],
+      "search_my_nutrition_foods": [
+        {
+          "brand": null,
+          "name": "Apples, fuji, with skin, raw",
+          "fdc_id": null
+        }
+      ]
+    }
+  }
+}
