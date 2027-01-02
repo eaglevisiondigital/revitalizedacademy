@@ -1,5 +1,68 @@
 # ReVitalized Academy journey audit
 
+## Replacement TEST and staff activation
+
+**Result for DT · January 2, 2027.** Two new synthetic members finished active and signed in through hosted Auth. Each could read only their own membership with all six entitlements. **An actual processor transaction remains UNPROVEN.** The TEST walk used one simulated successful CAD 99 outcome and a separate staff-recorded payment correction. No charge was submitted. Neither the earlier outage nor the earlier local-only grades below describe the restored project. This update takes precedence for the hosted results. [Hosted evidence](docs/engineering/journey-audit-20270101/EVIDENCE.md#replacement-test-evidence)
+
+The previous TEST reference was absent from the Eagle Vision organization list and the management lookup returned “Project not found.” That establishes unavailability to this organization. Deletion was not independently established. One replacement was provisioned with the approved monthly charge. The initial restore used main `33f9112` and the September 26 baseline. All 66 application migrations ran in filename order in three atomic batches. The project had 232 application tables, 209 views, eight private buckets, five programs and no public table without row-level security. Auth, contacts, payments and jobs were empty. On later main `f510abc` the application migration inputs are unchanged. Four separate environment-specific Office and mission scripts were outside this chain.
+
+The main restore supplied three historical offers and no agreement templates. An isolated candidate layer added 19 journey migrations, reviewed billing routines, interval compatibility and TEST fixtures. Checks found eight Foundations prices, two Intensive prices, two coaching shells, 12 synthetic templates and 14 mappings. No customer records, real legal approvals, production credentials or dispatch workers were copied.
+
+### Fresh members and first sign-in
+
+| Leg | Grade | Hosted observation |
+|---|---|---|
+| 01 Synthetic fixture | PASS | One confirmed synthetic account and a single test-only monthly agreement. The publisher had no login. |
+| 02 Enroll | PASS | One enrollment, no signed agreement, no active membership and no staff access. |
+| 03 Sign | PASS | One verified signature against the rendered content. Membership stayed inactive. |
+| 04 Record successful TEST outcome | PASS at the database | One simulated CAD 99 result and replay yielded one successful ledger entry, one active membership and a CAD 99 installment due one calendar month later. |
+| Actual processor transaction | **UNPROVEN** | No verified end-to-end sandbox checkout for the new project. The historical payment preview lacks the Foundations checkout handler. Its isolated bindings and controlled recipient were not confirmed. No live transaction was attempted. |
+| 05 Member access | PASS | Onboarding and membership agreed. One welcome was queued. |
+| 06 First sign-in | PASS | Zero prior logins. Auth login and identity returned HTTP 200. The access view and onboarding RPC each returned HTTP 200 under that member's credentials. One own enrollment, full access and six entitlements. A fresh session followed the ledger event. |
+| 07 Staff correction | PASS | Second member. Staff recorded and replayed a Square receipt before signature. The member signed. Staff reversed the credit and recorded a replacement. Two receipts and one reversal left CAD 99 credited, CAD 198 due and membership active. |
+| 08 Member 2 first sign-in | PASS | Zero prior logins. The same four HTTP checks returned 200, with one own enrollment, six entitlements and full access. Both signatures and both active memberships persisted. |
+| Credential removal | PASS | Each one-use Vault secret was removed immediately after that member's login. After each deletion the count was zero. A separate exact-name lookup verified both secrets absent. No staff grants remained. |
+| 09 Close the temporary approval | PASS | No visible test contracts, active mappings or authorizations remain. Both signed records and both active membership rows remain. The ongoing access check also requires the agreement publication gate, so a new rehearsal needs a fresh synthetic approval. |
+
+Enrollment and signing used application database functions under synthetic roles. First sign-in used the hosted password endpoint and actual member-authorized HTTP reads from inside TEST. These observations do not establish a browser walkthrough, email confirmation or delivered mail. Both welcome messages were queued with no attempts. No receipt reached an inbox. No production site settings, customer data or live payment were changed.
+
+### Hosted matrix by plan and currency
+
+Each cell names a case in the [execution ledger](docs/engineering/journey-audit-20270101/EVIDENCE.md#hosted-case-ledger). **S** means sign, **P** means record previously collected funds and **A** means grant early access or verify ordinary activation if the requirements are already met. PSA and PAS cover payment before signature. SPA and SAP cover signature before payment. ASP and APS start with access. The last column covers replacement of paper evidence, revised terms, installment changes and credits. The credit and balance refer to the initial signing threshold and the outstanding amount before corrections.
+
+| Plan | Credit / due | Automatic or assigned start | ASP | APS | PAS | SAP | PSA | SPA | Edit |
+|---|---:|---|---|---|---|---|---|---|---|
+| Foundations monthly CAD | 99 / 198 | PASS F01 | PASS F02 | PASS F03 | PASS F04 | PASS F05 | PASS F06 | PASS F07 | PASS C01 |
+| Foundations monthly USD | 99 / 198 | PASS F29 | PASS F30 | PASS F31 | PASS F32 | PASS F33 | PASS F34 | PASS F35 | PASS C05 |
+| Foundations 3 months CAD | 267 / 0 | PASS F08 | PASS F09 | PASS F10 | PASS F11 | PASS F12 | PASS F13 | PASS F14 | PASS C02 |
+| Foundations 3 months USD | 267 / 0 | PASS F36 | PASS F37 | PASS F38 | PASS F39 | PASS F40 | PASS F41 | PASS F42 | PASS C06 |
+| Foundations 6 months CAD | 474 / 0 | PASS F15 | PASS F16 | PASS F17 | PASS F18 | PASS F19 | PASS F20 | PASS F21 | PASS C03 |
+| Foundations 6 months USD | 474 / 0 | PASS F43 | PASS F44 | PASS F45 | PASS F46 | PASS F47 | PASS F48 | PASS F49 | PASS C07 |
+| Foundations annual CAD | 828 / 0 | PASS F22 | PASS F23 | PASS F24 | PASS F25 | PASS F26 | PASS F27 | PASS F28 | PASS C04 |
+| Foundations annual USD | 828 / 0 | PASS F50 | PASS F51 | PASS F52 | PASS F53 | PASS F54 | PASS F55 | PASS F56 | PASS C08 |
+| Regular coaching† CAD | 400 / 800 | Assigned PASS A10 / A11 | PASS A12 | PASS A13 | PASS A14 | PASS A15 | PASS A16 | PASS A17 | PASS A18 |
+| Regular coaching† USD | 400 / 800 | Assigned PASS A28 / A29 | PASS A30 | PASS A31 | PASS A32 | PASS A33 | PASS A34 | PASS A35 | PASS A36 |
+| Intensive CAD | 10,000 / 20,000 | Assigned PASS A01 | PASS A03 | PASS A04 | PASS A05 | PASS A06 | PASS A07 | PASS A08 | PASS A09 |
+| Intensive USD | 10,000 / 20,000 | Assigned PASS A19 | PASS A21 | PASS A22 | PASS A23 | PASS A24 | PASS A25 | PASS A26 | PASS A27 |
+
+All eight self-service Foundations cases, 72 staff orders and 12 correction cases passed at the hosted database boundary. Each staff order also reversed and restored credit and verified access. The two assigned Intensive invoice cases checked signature, simulated settlement, replay and refund. A separate USD terminal check passed. The CAD-specific negative test correctly refused the USD-only terminal function. The USD example used a synthetic 1.441237 conversion for CAD 14,412.37 against USD 10,000. A current charge-day quote remains unverified.
+
+† Regular coaching is staff-mediated. Its generic 400 and 800 values are fixture amounts. The assigned-start checks used full external receipts on two example programs in each market. No self-service or unattended coaching collection was demonstrated. The assigned Intensive path also starts with staff. For every row, an actual processor request, full browser path, delivered welcome and delivered receipt remain **UNPROVEN**. Real Foundations enrollments remain 0 of 4 observed. The first genuine guest intake and a production-ready meal template remain outside these synthetic results.
+
+### Fixes, incident and release status
+
+- [#499](https://github.com/eaglevisiondigital/revitalizedacademy/pull/499) replaces [#480](https://github.com/eaglevisiondigital/revitalizedacademy/pull/480) and remains first in the release order. The accepted 13-case rollback check passed once. The isolated dispatch check used a simulated mailbox with manual ticks. The installed signed-account issuer rejected the isolated origin. A fixture supplied the invitations for the two subsequent claim checks. The real invitation transport, timed delivery and processor leg are still unproven. Releasing this path also requires verified target mappings and the matching database, portal and Edge components. No merge or production release took place.
+- [#501](https://github.com/eaglevisiondigital/revitalizedacademy/pull/501) and [#510](https://github.com/eaglevisiondigital/revitalizedacademy/pull/510) failed because of branch-specific missing dependencies. Hosted TEST was not part of those jobs. [#501](https://github.com/eaglevisiondigital/revitalizedacademy/pull/501) now handles the journal before [#499](https://github.com/eaglevisiondigital/revitalizedacademy/pull/499) installs it. [#510](https://github.com/eaglevisiondigital/revitalizedacademy/pull/510) verifies partial rollout prerequisites and includes the held paths before the signup fixture is available. The corrected heads `0b79744` and `ceb305a` passed push and pull-request gates.
+- [#491](https://github.com/eaglevisiondigital/revitalizedacademy/pull/491) was rebased again after main moved. Its new head is `9df1c9a`. [#499](https://github.com/eaglevisiondigital/revitalizedacademy/pull/499) is `9b9344b` with the original eight migration files unchanged. Both target `f510abc` directly. GitHub reported both mergeable with green checks. Local [#499](https://github.com/eaglevisiondigital/revitalizedacademy/pull/499) passed 537 main tests and 709 backend tests. [#491](https://github.com/eaglevisiondigital/revitalizedacademy/pull/491) passed 80 combined checks and an isolated transcript test. A separate locked-deployment check was unavailable.
+- [#525](https://github.com/eaglevisiondigital/revitalizedacademy/pull/525) fixes owner agreement selection when the saved interval was missing from the reader. [#526](https://github.com/eaglevisiondigital/revitalizedacademy/pull/526) corrects the enrollment TEST project binding. [#533](https://github.com/eaglevisiondigital/revitalizedacademy/pull/533) corrects the staff portal cache digest. Each is a direct draft into main. The bulk environment request was denied. It returned no variables. No production settings changed.
+- [#532](https://github.com/eaglevisiondigital/revitalizedacademy/pull/532) prevents an unsafe recommendation to request another payment when Finance can already see an invoice payment. The correct action is to match the receipt, invoice, agreement and existing credits. A same-contact invoice alone does not establish an enrollment credit. Seven synthetic database and display checks distinguished a matched signing payment from an unrelated invoice. An actual settlement was reported externally. **The live application match, current Messages panel and current primary-coach display remain UNPROVEN.** No authenticated production staff record was available. No speculative credit, coach reassignment or second collection was made.
+
+---
+
+## Original January 1 audit
+
+The remainder preserves the initial local findings, older PR heads and the original TEST outage for comparison. The replacement TEST grades and more recent heads above supersede those historical entries.
+
 **January 1, 2027 · For DT review · Hold publication**
 
 The integrated local candidate took all **eight Foundations price and currency combinations** from verified signup to paid access without staff intervention in the transaction. All **72 combinations of staff order, offer and currency** reconciled twice, once with a portal signature and once with external paper evidence. All **12 correction cases** passed. These results come from isolated databases and simulated external services. **Hosted TEST is UNPROVEN across the matrix. Live Foundations verification remains 0 of 4 offers.** No charge, production form submission, production SQL, data repair, email to a customer, merge to main or deployment was performed.

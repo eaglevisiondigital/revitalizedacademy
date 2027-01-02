@@ -1,4 +1,154 @@
-# Local evidence for the January 1 journey audit
+# Evidence for the journey audit
+
+## Replacement TEST evidence
+
+### Capture method
+
+The connector returned the closing marker of each fail-fast request. The ledger pairs that marker with the ordered assertions in the submitted SQL. Each case throws on an unexpected condition. The case names were extracted from the executable statements and the counts checked against the returned totals. They are not 114 independent browser sessions. The initial smoke check and later repeated runs on the installed catalog are excluded from the total.
+
+| Batch | Source | Passed | SHA-256 of executed file |
+|---|---|---:|---|
+| F | overlay-all.sql | 56 | `f8438c88b7838431516402a139261346ced7dd7a45dbc6e8b441f8fa630e255a` |
+| A | assigned-all.sql | 36 | `4afb56bc7934225b744d985dc0b0e3762e0455c1647fc81762d1050f925dbecb` |
+| C | foundations-corrections.sql | 8 | `00efcb48d50357c7d7a60c084c4e8123f93f8fc995d191285f8f4e84ce25ef92` |
+| R | enrollment.sql | 13 | `ab5a08b19d7f09456d0fd6d2ae65baae2487950058c2bc38ce1c3727ec82103e` |
+| N | isolated-notifications-final-rollback.sql | 1 | `fe2b4ae0746db433d5893bf6fe60c8b9bd502d5cafe3b8deb149a2343037be3b` |
+
+F, A and C ran 100 cases on the restored empty database with the candidate installed inside the transaction. Each case forced deferred constraints before rollback. R is the accepted single 13-case run. Each of its savepoints was rolled back and the outer transaction rolled back at line 1064 before the final guards and count. It was not rerun. The subsequent read found zero users, contacts, staff, activations, agreements, payments, finance entries, invitations, jobs, dispatch tickets and leases. The five holds were present and both sequence cursors were unused. N used isolated scheduler copies, manual ticks and a database mailbox. The installed transport was never invoked.
+
+The baseline seed included program, journey, permission and bucket definitions. The installer omitted managed-platform grants, protected application privileges between batches and bound the onboarding origin to a non-routable test address. It normalized an end-of-file terminator and combined transaction boundaries. The candidate added missing interval fields, scoped the price matcher to the correct offer, restored the reviewed issuer and tier routines, allowed only synthetic routes in its tests and restored private schema usage for service execution. The main, acceptance and proof layers are separate. A combined pass cannot establish deployment of any single PR.
+
+### Member evidence
+
+The first synthetic adult joined the CAD 99 monthly plan with a 297 minimum. The second followed the staff correction flow. Both were confirmed synthetic Auth fixtures with no previous sign-in. No inbox was used to create the fixtures. A server-side check on the isolated project called its own Auth and REST APIs over HTTPS. The returned user and membership had to match the fresh identity. Only status and aggregate fields were retained.
+
+| Member | Login | Identity | Own access | Onboarding | Membership | Entitlements | Exact-name secret remaining |
+|---|---:|---:|---:|---:|---|---:|---:|
+| 1 | 200 | 200 | 200 | 200 | 1 active | 6 | 0 |
+| 2 | 200 | 200 | 200 | 200 | 1 active | 6 | 0 |
+
+Both readbacks showed nutrition, fitness, biometrics and full access. The independent session checks followed the simulated outcome and corrected receipt respectively. After closure there were two verified signatures, two active membership records, two queued welcomes, no active authorizations and no staff privileges. Closing the synthetic publication window stops future access under that temporary approval.
+
+### Hosted case ledger
+
+| Case | Plan | Currency | Action | Hosted database |
+|---|---|---|---|---|
+| F01 | monthly 99 | CAD | AUTO | PASS |
+| F02 | monthly 99 | CAD | ASP | PASS |
+| F03 | monthly 99 | CAD | APS | PASS |
+| F04 | monthly 99 | CAD | PAS | PASS |
+| F05 | monthly 99 | CAD | SAP | PASS |
+| F06 | monthly 99 | CAD | PSA | PASS |
+| F07 | monthly 99 | CAD | SPA | PASS |
+| F08 | 3 month | CAD | AUTO | PASS |
+| F09 | 3 month | CAD | ASP | PASS |
+| F10 | 3 month | CAD | APS | PASS |
+| F11 | 3 month | CAD | PAS | PASS |
+| F12 | 3 month | CAD | SAP | PASS |
+| F13 | 3 month | CAD | PSA | PASS |
+| F14 | 3 month | CAD | SPA | PASS |
+| F15 | 6 month | CAD | AUTO | PASS |
+| F16 | 6 month | CAD | ASP | PASS |
+| F17 | 6 month | CAD | APS | PASS |
+| F18 | 6 month | CAD | PAS | PASS |
+| F19 | 6 month | CAD | SAP | PASS |
+| F20 | 6 month | CAD | PSA | PASS |
+| F21 | 6 month | CAD | SPA | PASS |
+| F22 | annual | CAD | AUTO | PASS |
+| F23 | annual | CAD | ASP | PASS |
+| F24 | annual | CAD | APS | PASS |
+| F25 | annual | CAD | PAS | PASS |
+| F26 | annual | CAD | SAP | PASS |
+| F27 | annual | CAD | PSA | PASS |
+| F28 | annual | CAD | SPA | PASS |
+| F29 | monthly 99 | USD | AUTO | PASS |
+| F30 | monthly 99 | USD | ASP | PASS |
+| F31 | monthly 99 | USD | APS | PASS |
+| F32 | monthly 99 | USD | PAS | PASS |
+| F33 | monthly 99 | USD | SAP | PASS |
+| F34 | monthly 99 | USD | PSA | PASS |
+| F35 | monthly 99 | USD | SPA | PASS |
+| F36 | 3 month | USD | AUTO | PASS |
+| F37 | 3 month | USD | ASP | PASS |
+| F38 | 3 month | USD | APS | PASS |
+| F39 | 3 month | USD | PAS | PASS |
+| F40 | 3 month | USD | SAP | PASS |
+| F41 | 3 month | USD | PSA | PASS |
+| F42 | 3 month | USD | SPA | PASS |
+| F43 | 6 month | USD | AUTO | PASS |
+| F44 | 6 month | USD | ASP | PASS |
+| F45 | 6 month | USD | APS | PASS |
+| F46 | 6 month | USD | PAS | PASS |
+| F47 | 6 month | USD | SAP | PASS |
+| F48 | 6 month | USD | PSA | PASS |
+| F49 | 6 month | USD | SPA | PASS |
+| F50 | annual | USD | AUTO | PASS |
+| F51 | annual | USD | ASP | PASS |
+| F52 | annual | USD | APS | PASS |
+| F53 | annual | USD | PAS | PASS |
+| F54 | annual | USD | SAP | PASS |
+| F55 | annual | USD | PSA | PASS |
+| F56 | annual | USD | SPA | PASS |
+| A01 | total-wellness-12 | CAD | INVOICE | PASS |
+| A02 | total-wellness-12 | CAD | TERMINAL DENIED | PASS |
+| A03 | total-wellness-12 | CAD | ASP | PASS |
+| A04 | total-wellness-12 | CAD | APS | PASS |
+| A05 | total-wellness-12 | CAD | PAS | PASS |
+| A06 | total-wellness-12 | CAD | SAP | PASS |
+| A07 | total-wellness-12 | CAD | PSA | PASS |
+| A08 | total-wellness-12 | CAD | SPA | PASS |
+| A09 | total-wellness-12 | CAD | CORRECT | PASS |
+| A10 | vitality-accelerator | CAD | EXTERNAL | PASS |
+| A11 | total-wellness-6 | CAD | EXTERNAL | PASS |
+| A12 | test-coaching | CAD | ASP | PASS |
+| A13 | test-coaching | CAD | APS | PASS |
+| A14 | test-coaching | CAD | PAS | PASS |
+| A15 | test-coaching | CAD | SAP | PASS |
+| A16 | test-coaching | CAD | PSA | PASS |
+| A17 | test-coaching | CAD | SPA | PASS |
+| A18 | test-coaching | CAD | CORRECT | PASS |
+| A19 | total-wellness-12 | USD | INVOICE | PASS |
+| A20 | total-wellness-12 | USD | TERMINAL | PASS |
+| A21 | total-wellness-12 | USD | ASP | PASS |
+| A22 | total-wellness-12 | USD | APS | PASS |
+| A23 | total-wellness-12 | USD | PAS | PASS |
+| A24 | total-wellness-12 | USD | SAP | PASS |
+| A25 | total-wellness-12 | USD | PSA | PASS |
+| A26 | total-wellness-12 | USD | SPA | PASS |
+| A27 | total-wellness-12 | USD | CORRECT | PASS |
+| A28 | vitality-accelerator | USD | EXTERNAL | PASS |
+| A29 | total-wellness-6 | USD | EXTERNAL | PASS |
+| A30 | test-coaching | USD | ASP | PASS |
+| A31 | test-coaching | USD | APS | PASS |
+| A32 | test-coaching | USD | PAS | PASS |
+| A33 | test-coaching | USD | SAP | PASS |
+| A34 | test-coaching | USD | PSA | PASS |
+| A35 | test-coaching | USD | SPA | PASS |
+| A36 | test-coaching | USD | CORRECT | PASS |
+| C01 | monthly 99 | CAD | CORRECT | PASS |
+| C02 | 3 month | CAD | CORRECT | PASS |
+| C03 | 6 month | CAD | CORRECT | PASS |
+| C04 | annual | CAD | CORRECT | PASS |
+| C05 | monthly 99 | USD | CORRECT | PASS |
+| C06 | 3 month | USD | CORRECT | PASS |
+| C07 | 6 month | USD | CORRECT | PASS |
+| C08 | annual | USD | CORRECT | PASS |
+| R01 | Supplement | — | annual catalog and prior mapping | PASS |
+| R02 | Supplement | — | collection guard | PASS |
+| R03 | Supplement | — | atomic external schedule | PASS |
+| R04 | Supplement | — | Square before any portal contract (original label cash before portal copy) | PASS |
+| R05 | Supplement | — | paper signed | PASS |
+| R06 | Supplement | — | power of attorney signed | PASS |
+| R07 | Supplement | — | amended program and schedule | PASS |
+| R08 | Supplement | — | late balance settlement | PASS |
+| R09 | Supplement | — | verification and wrong profile | PASS |
+| R10 | Supplement | — | paid origin denied then fixture claim | PASS |
+| R11 | Supplement | — | unpaid origin denied then fixture claim | PASS |
+| R12 | Supplement | — | replacement credit cad | PASS |
+| R13 | Supplement | — | replacement credit usd | PASS |
+| N01 | Supplement | — | isolated dispatch manual ticks | PASS |
+
+---
 
 [Return to the report](../../../JOURNEY-AUDIT-REPORT.md)
 
