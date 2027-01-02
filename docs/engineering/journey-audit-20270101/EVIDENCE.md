@@ -29,6 +29,27 @@ The first synthetic adult joined the CAD 99 monthly plan with a 297 minimum. The
 
 Both readbacks showed nutrition, fitness, biometrics and full access. The independent session checks followed the simulated outcome and corrected receipt respectively. After closure there were two verified signatures, two active membership records, two queued welcomes, no active authorizations and no staff privileges. Closing the synthetic publication window stops future access under that temporary approval.
 
+### Staff messages and primary coach
+
+These 12 additional hosted assertions ran after the synthetic publication approval closed. A new fictional client had seeded message history. An authenticated staff reader retrieved the transcript, observed the same conversation as the preview and retried a reply without a duplicate. The 101 visible messages spanned two pages. Reassignment retained the conversation. A separate member without paid access could not read the app transcript. This check does not establish a positive member send, a live browser display or a particular customer's current assignment.
+
+The proof compared the original sequence cursors and checked the restored holds. It ended in an explicit full rollback. The final result returned the following assertion names and PASS. SHA-256 of the submitted file was `ab867a060a3c50936a33b52f51b5adff6fa571ac19a2bf45f02d61d53d454ec1`.
+
+| ID | Assertion | Result |
+|---|---|---|
+| M01 | assigned coach summary | PASS |
+| M02 | direct active thread matches preview | PASS |
+| M03 | independent contact history latest first | PASS |
+| M04 | stable reply id retry exactly once | PASS |
+| M05 | transcript two pages ordered and deleted excluded | PASS |
+| M06 | membership row alone does not grant app transcript | PASS |
+| M07 | unrelated account sees no history | PASS |
+| M08 | authenticated reassignment updates single primary and directory | PASS |
+| M09 | ordinary work assigned client task stays with member | PASS |
+| M10 | next coach reads existing thread without duplication | PASS |
+| M11 | active primary wins over stale membership and routing | PASS |
+| M12 | no delivery dispatch publishing or payment | PASS |
+
 ### Hosted case ledger
 
 | Case | Plan | Currency | Action | Hosted database |
