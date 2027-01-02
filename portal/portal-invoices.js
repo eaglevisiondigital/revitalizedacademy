@@ -58,6 +58,22 @@
     return data;
   }
 
+  // A ledger match proves receipt on an invoice only. A missing enrollment
+  // identifier in the snapshot is never evidence of an enrollment credit.
+  function showInvoicePayments(viewer, rows) {
+    const id = contact?.id;
+    const payments = new Set(rows.filter(row => row.sent_at &&
+      ['payment_received', 'reconciled', 'paid'].includes(row.status) &&
+      ['paid', 'settled'].includes(row.provider_status) &&
+      (!row.reversal_status || row.reversal_status === 'failed') &&
+      Number.isSafeInteger(row.total_cents) && row.total_cents > 0 && row.ledger_paid_cents === row.total_cents
+    ).map(row => row.activation_id || null));
+    portal.hasInvoicePayment = (contactId, activationId) => Boolean(viewer && viewer === portal.currentUserId?.() &&
+      id && id === contactId && id === contact?.id && portal.hasPermission?.('finance.view') &&
+      (payments.has(null) || payments.has(activationId)));
+    document.dispatchEvent(new Event('ra:invoice-payments-changed'));
+  }
+
   function close() {
     dialog?.remove();
     dialog = null;
@@ -66,6 +82,7 @@
   function reset() {
     generation++;
     contact = null;
+    showInvoicePayments(null, []);
     close();
     list.replaceChildren();
     status.textContent = '';
@@ -149,11 +166,13 @@
   }
 
   async function load(message) {
+    const viewer = portal.currentUserId?.();
     const current = ++generation;
     const id = contact?.id;
     if (!id || !portal.hasPermission?.('finance.view')) {
       section.classList.add('hidden');
       list.replaceChildren();
+      showInvoicePayments(null, []);
       return;
     }
     section.classList.remove('hidden');
@@ -163,6 +182,7 @@
       const rows = await api('staff-invoice-list', {contact_id: id});
       if (generation !== current) return;
       list.replaceChildren(...rows.map(render));
+      showInvoicePayments(viewer, rows);
       status.textContent = message || (rows.length ? '' : 'No invoices yet.');
     } catch (error) {
       if (generation === current) status.textContent = error.message;

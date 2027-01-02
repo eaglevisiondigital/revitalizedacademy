@@ -243,6 +243,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
         '    el("client-billing-summary").textContent = "old summary";\n'),
     'portal/portal-client-lifecycle.js': read('portal/portal-client-lifecycle.js')
       .replace(/  function foundationsTerms\([\s\S]*?(?=  function planText\()/, '')
+      .replaceAll("status('lifecycle-next',enrollmentNextStep())", "status('lifecycle-next',nextStep())")
       .replace(/    const saved=state.enrollment_plan[\s\S]*?(?=\n    const payment=)/, '    const saved=state.enrollment_plan;')
       .replace('Plan:planName,Market:', "Plan:saved?.display_name||state.plan_code||'Not selected',Market:"),
     'portal/portal-agreements.js': read('portal/portal-agreements.js')
@@ -302,6 +303,11 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   const published = path.join(dir, 'production-dist');
   const output = file => fs.readFileSync(path.join(published, file), 'utf8');
   assert.equal(receipt.production_ready, false);
+  const lifecycleScript = output('portal/portal-client-lifecycle.js');
+  assert.ok(lifecycleScript.includes("status('lifecycle-next',enrollmentNextStep())"));
+  assert.ok(lifecycleScript.includes('function enrollmentNextStep()'));
+  assert.ok(!lifecycleScript.includes("status('lifecycle-next',nextStep())"));
+  assert.ok(output('portal/portal-invoices.js').includes('portal.hasInvoicePayment'));
   assert.deepEqual(receipt.packaged_files.sort(), [...all].sort());
   assert.equal(receipt.files, all.length + 1);
   assert.equal(output('js/vitality-resume.js'), read('js/vitality-resume.js'));
