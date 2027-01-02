@@ -21,7 +21,7 @@ const greens = {
   source: 'https://example.invalid/greens',
 };
 
-function setup(t) {
+function setup(t, labels = [powder,greens]) {
   const { window } = new JSDOM('', { url: 'https://test.invalid/portal/', runScripts: 'outside-only' });
   t.after(() => window.close());
   const { state, client } = installBetaFixture(window);
@@ -32,7 +32,7 @@ function setup(t) {
   window.eval(readFileSync('js/supplements.js', 'utf8'));
   const usda = [];
   window.fetch = async (url, options) => {
-    if (url === '/data/supplements.json') return Response.json([powder,greens]);
+    if (url === '/data/supplements.json') return Response.json(labels);
     assert.equal(url, '/.netlify/functions/food-database');
     const query = JSON.parse(options.body);
     usda.push(query);
@@ -160,4 +160,21 @@ test('A denied Food Library read never falls back to creating a draft', async t 
   await tick();
   assert.match(get('[data-food-status]').textContent, /Permission denied/);
   assert.ok(state.calls.every(c => c.op === 'select'));
+});
+
+test('The coach recipe search lists every catalog label and filters by brand without adding foods',async t=>{
+  const labels=require('../data/supplements.json');
+  const {window,get,recipe,search,state,usda}=setup(t,labels);
+  await window.RA_RECIPE_BUILDER.open(recipe);
+  get('#recipe-builder-search').click();
+  const titles=()=>[...window.document.querySelectorAll('.food-database-result strong')].map(e=>e.textContent);
+  const title=row=>row.brand+' · '+row.name;
+  await search('','supplements');
+  assert.deepEqual(titles(),labels.map(title));
+  for(const brand of new Set(labels.map(row=>row.brand))) {
+    await search(brand,'supplements');
+    for(const row of labels.filter(row=>row.brand===brand)) assert(titles().includes(title(row)));
+  }
+  assert.equal(usda.length,0);
+  assert.ok(state.calls.every(c=>c.op==='select'));
 });

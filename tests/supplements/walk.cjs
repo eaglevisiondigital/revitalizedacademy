@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const date = '2026-12-29';
 const member = 'd58fdba5-0a06-4aa8-b18d-c5e217f3942c';
-const test = 'https://ferlxtisjxdvkjkgkqiy.supabase.co';
+const test = 'https://bbpcaewczdovasqofhpo.supabase.co';
 const now = () => new Date().toISOString();
 const nutrients = ['energy_kcal', 'protein_g', 'carbohydrate_g', 'fat_g'];
 const macros = row => nutrients.map(key => row[key]);
@@ -86,6 +86,7 @@ module.exports = async function walk(page, hash, report, dir) {
     const initial = await load(()=>page.reload());
     assert.equal(initial.items.length,0);
     record('Signed in with the synthetic diary member',{initialCount:0,date,targets:initial.targets.length});
+    await page.locator('[data-nutrition="more-tools"]:not([open]) > summary').click();
     await p('new-recipe').click();
     const query = p('ingredient-search').locator('input');
     const search = async term => {await query.fill(term); await query.press('Enter');};

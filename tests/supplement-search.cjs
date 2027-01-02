@@ -61,10 +61,11 @@ async function diary(t, {initial='', offline=false}={}) {
   return {n,f,results,dialog,categories,search,writes,browse};
 }
 
-test('The 13 food filters preserve favorites and USDA paging without duplicating label products',async t=>{
+test('The food filters preserve favorites and USDA paging without duplicating label products',async t=>{
   const {n,f,search,results,categories,browse}=await diary(t);
   n('browse').click();
-  assert.equal(categories.length,13);
+  assert.deepEqual(categories.slice(0,2).map(c=>c.textContent),['All','Favorites']);
+  assert(categories.some(c=>c.textContent==='Whole foods'));
   await search('','Supplements');
   assert.equal(results.children.length,labels.length);
   await search('','Favorites');
@@ -105,11 +106,14 @@ test('The Detox shortcut and quick add keep the brand, label serving, active mea
 });
 
 test('Save a meal with a powder by alias and preserve its exact label nutrients',async t=>{
-  const {n,search,results,writes}=await diary(t);
+  const {n,f,search,results,writes}=await diary(t);
   n('save-slot').click();
   await search('ON whey double rich');
   assert.equal(results.children.length,1);
   results.querySelector('article button:last-child').click();
+  assert.equal(writes.length,0);
+  assert.match(f('total').textContent,/120 kcal.*24 g protein/);
+  f('commit').click();
   await tick();
   const {name,args}=writes[0];
   assert.equal(name,'save_my_meal_template');
@@ -127,4 +131,24 @@ test('Missing supplement data leaves ordinary food search and favorites usable',
   assert.equal(results.querySelectorAll('[data-fdc-id]').length,24);
   await search('','Favorites');
   assert.match(results.textContent,/Favorite fruit/);
+});
+
+test('Supplement brand filters preserve the requested brands and show each label exactly once',async t=>{
+  const {n,f,results,search,writes}=await diary(t);
+  n('browse').click();
+  await search('','Supplements');
+  const filter=f('brand');
+  const options=[...filter.options].map(o=>o.value).filter(Boolean);
+  assert.deepEqual(options.slice(0,8),['Avena Originals','BiOptimizers','Silverceuticals','Z!nt','Terrasole','Lifewise.biz','Genuine Health','Purdyme']);
+  assert.equal(options.length,new Set(options).size);
+  for (const name of new Set(labels.map(label=>label.brand))) {
+    assert(options.includes(name));
+    filter.value=name;
+    filter.onchange();
+    await tick();
+    const rows=labels.filter(label=>label.brand===name);
+    assert.deepEqual([...results.children].map(el=>el.dataset.catalogId),rows.map(row=>row.id));
+    for (const row of rows) assert(results.textContent.includes(name+' · '+row.name));
+  }
+  assert.equal(writes.length,0);
 });

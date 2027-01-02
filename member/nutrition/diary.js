@@ -276,19 +276,10 @@
     });
     let dayTargets = [], selectedFood;
     const personalRoot = el("personal");
-    const library = window.RVAPersonalFoods?.mount({
+    const personal = window.RVAPersonalFoods?.mount({
       root: personalRoot, rpc, mutate, available: () => active() && ready && !writing,
       date: () => selectedDate, targets: () => dayTargets, search: remoteFoods, choose: chooseLookupResult, meals,
     });
-    // The full-page browser asks for matching on-device foods synchronously.
-    // Label rows have their own IDs and only appear in All and Supplements.
-    const personal = library && {
-      ...library,
-      find(query) {
-        const labels = window.RVASupplements?.find(query) || [];
-        return [...labels.map(row => ({ ...row, tags: ["Supplements"] })), ...library.find(query)];
-      },
-    };
     const bowel = window.RVABowelLogging?.mount({
       root: el("bowel"), rpc, date: () => selectedDate, dateKey, navigate,
       active, available: () => active() && ready && !writing, setWriting, resumeDay,
@@ -297,7 +288,7 @@
     const fromDetox = new URLSearchParams(location.search).get("slot") === "supplement";
     let quickSlot = fromDetox ? "supplement" : "breakfast", savedMeals;
     const browser = window.RVAFoodSearch?.mount({
-      panel, meals, personal, displayName, foodBasis, date: () => dayLabel(selectedDate),
+      panel, meals, personal, supplements: window.RVASupplements, displayName, foodBasis, date: () => dayLabel(selectedDate),
       available: () => active() && ready && !writing,
       catalog: () => [...sources.entries()].map(([key, {type, row}]) =>
         type === "recipe" ? { ...row, id: key, name: row.name || row.title, recipe: true } : row),
@@ -1078,25 +1069,6 @@
       }
       return { rows: local, unavailable: true };
     }
-    async function browseFoods(query, terms, offset) {
-      // Reference paging and filtering never leave the authenticated diary
-      // project. Preserve the existing provider for older deployments.
-      const [reference, catalog] = await Promise.allSettled([
-        rpc("browse_my_usda_foods", { p_query: query, p_terms: terms, p_offset: offset }),
-        query && !offset ? rpc("search_my_nutrition_foods", { p_query: query }) : [],
-      ]);
-      const local = Array.isArray(catalog.value) ? catalog.value.filter(usableFood) : [];
-      if (reference.status === "fulfilled" && Array.isArray(reference.value) &&
-          reference.value.every(row => usableFood(row) && Number.isSafeInteger(row.fdc_id))) {
-        return { reference: reference.value.slice(0, 24), more: reference.value.length > 24 && offset + 24 <= 10000, rows: local };
-      }
-      if (!offset && query && reference.reason?.code === "PGRST202") {
-        try {
-          return { rows: [...await providerLookup("search", query), ...local] };
-        } catch { /* Keep the member's searchable diary sources available. */ }
-      }
-      return { rows: local, unavailable: true };
-    }
     async function remoteFoods(query) {
       const { rows, provider } = await rankedResults(query);
       if (!rows.length && provider.status === "rejected") throw provider.reason;
@@ -1108,7 +1080,7 @@
       try {
         const { provider, labels, rows } = await rankedResults(query);
         if (!currentLookup(token)) return;
-        rows.push(...(library?.find(query) || []));
+        rows.push(...(personal?.find(query) || []));
         if (/^(?:plain |drinking |tap |bottled |mineral |spring )?water$/i.test(query)) {
           rows.unshift({ name: "Plain water", measuredWater: true, nutrition: { water_g: 100 } });
         }

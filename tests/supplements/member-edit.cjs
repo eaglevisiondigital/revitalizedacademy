@@ -15,7 +15,7 @@ module.exports = async function memberEdit(page, report, dir) {
   assert(local || origin === 'https://deploy-preview-472--revitalizedacademy.netlify.app');
   assert.equal(new URL(page.url()).origin, origin);
   assert.equal(new URL(page.url()).pathname, '/member/nutrition/');
-  const test = local ? origin : 'https://ferlxtisjxdvkjkgkqiy.supabase.co';
+  const test = local ? origin : 'https://bbpcaewczdovasqofhpo.supabase.co';
   const member = local ? '00000000-0000-4000-8000-000000000001' : 'd58fdba5-0a06-4aa8-b18d-c5e217f3942c';
   const rpc = test + '/rest/v1/rpc/';
   const scope = local ? 'LOCAL · Chromium, PGlite and simulated member sign-in' : 'Hosted TEST';
@@ -41,6 +41,12 @@ module.exports = async function memberEdit(page, report, dir) {
   };
   const p = key => page.locator('[data-personal="' + key + '"]');
   const form = p('recipe-form');
+  async function openRecipeTools() {
+    const more = page.locator('[data-nutrition="more-tools"]');
+    await more.waitFor();
+    if (await more.getAttribute('open') === null) await more.locator(':scope > summary').click();
+    await p('new-recipe').waitFor();
+  }
   const waitFor = method => page.waitForResponse(r => r.url() === rpc + method && r.request().method() === 'POST');
   const onResponse = response => {
     const u = new URL(response.url());
@@ -54,7 +60,7 @@ module.exports = async function memberEdit(page, report, dir) {
     assert.equal(response.status(), 200);
     const { foods } = await response.json();
     assert(Array.isArray(foods));
-    await p('new-recipe').waitFor();
+    await openRecipeTools();
     await p('library').waitFor();
     return foods;
   };
@@ -112,7 +118,7 @@ module.exports = async function memberEdit(page, report, dir) {
     record(method === save ? 'Saved to my recipes' : 'Saved the edit to the same recipe', { row });
   };
   try {
-    await p('new-recipe').waitFor();
+    await openRecipeTools();
     const signed = await page.evaluate(async ({ test, member, origin, local }) => {
       const c = window.RVA_ENV;
       if (location.origin !== origin || c.appOrigin !== origin || c.supabaseUrl !== test ||
