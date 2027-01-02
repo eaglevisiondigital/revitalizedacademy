@@ -1,4 +1,4 @@
--- Only for RVA TEST ferlxtisjxdvkjkgkqiy and disposable loopback tests.
+-- Only for RVA TEST @TEST_REF@ and disposable loopback tests.
 -- Send this entire generated batch in one execute_sql call. The inner exception
 -- undoes the DML even if the client automatically commits a successful statement.
 do $proof$
@@ -54,12 +54,31 @@ begin
       raise exception 'Expected RVA TEST migration ledger or marked disposable fixture';
     end if;
   else
+    -- Replacement TEST restored main's calendar changes in the third batch.
     if not exists (select from supabase_migrations.schema_migrations
-                   where version='20261229133157' and name='test_calendar_changes_compat')
+                   where version='20270102005026' and name='rva_test_main_33f9112_restore_03'
+                     and position('20261228185445_calendar_changes.sql' in statements[1]) > 0)
        or not exists (select from supabase_migrations.schema_migrations
-                      where name='coach_zoom_booking_defaults')
-       or to_regprocedure('private.default_booking_zoom_url()') is null then
-      raise exception 'Expected RVA TEST calendar compatibility and Zoom defaults';
+                      where version='20270102073603' and name='coach_zoom_booking_defaults'
+                        and cardinality(statements)=1
+                        and encode(sha256(convert_to(statements[1],'UTF8')),'hex') =
+                          '5c859b641ae5c2abd8b2c9d179782796183b1db8d131073c4b97c854b6628d62')
+       or exists (
+         select from (values
+           ('public.journey_appointments', 'appointment_zoom_default', 'private.default_booking_zoom_url()'),
+           ('public.coaching_sessions', 'session_zoom_default', 'private.default_booking_zoom_url()'),
+           ('public.journey_appointments', 'notify_member_appointment_trigger', 'private.notify_member_appointment()'),
+           ('public.coaching_sessions', 'notify_coaching_appointment_trigger', 'private.notify_member_appointment()'),
+           ('public.member_notifications', 'queue_notification_delivery_trigger', 'private.queue_notification_delivery()'),
+           ('public.member_notifications', 'queue_push_delivery_trigger', 'private.queue_push_delivery()')
+         ) expected(rel, trig, fn)
+         where not exists (
+           select from pg_catalog.pg_trigger t where t.tgrelid=to_regclass(expected.rel)
+             and t.tgname=expected.trig and t.tgfoid=to_regprocedure(expected.fn)
+             and t.tgenabled in ('O','A') and not t.tgisinternal
+         )
+       ) then
+      raise exception 'Expected restored RVA TEST calendar, Zoom defaults and delivery triggers';
     end if;
   end if;
   perform set_config('lock_timeout','2s',true);

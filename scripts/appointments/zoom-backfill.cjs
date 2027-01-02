@@ -3,7 +3,7 @@
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const candidates = readFileSync(join(__dirname, 'zoom-candidates.sql'), 'utf8').trim();
-const project = 'ferlxtisjxdvkjkgkqiy';
+const project = 'bbpcaewczdovasqofhpo';
 
 // Bind the proof to the exact reviewed plan, not just a row count. Do not print IDs or URLs.
 const summary = `select jsonb_build_object(
@@ -28,7 +28,8 @@ function dryRun() {
 function proof(plan) {
   if (!/^[0-9a-f]{64}$/.test(plan)) throw new Error('Supply the plan from the aggregate dry run');
   const body = readFileSync(join(__dirname, 'zoom-rollback.sql.in'), 'utf8');
-  return body.replaceAll('@CANDIDATES@', () => candidates).replaceAll('@SUMMARY@', () => summary)
+  return body.replaceAll('@TEST_REF@', project)
+    .replaceAll('@CANDIDATES@', () => candidates).replaceAll('@SUMMARY@', () => summary)
     .replaceAll('@PLAN@', plan);
 }
 

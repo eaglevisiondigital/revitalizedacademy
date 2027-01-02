@@ -1,3 +1,7 @@
+## Appointment Zoom rehearsal | January 2, 2027 | TEST only
+
+Replacement TEST `bbpcaewczdovasqofhpo` has the #487 Zoom defaults. The [#488 rollback rehearsal](docs/engineering/appointment-changes/zoom-backfill/README.md) found zero existing candidates. One synthetic future booking with a linked session generated four replacement notices and four delivery jobs. Both records and all queue changes rolled back. No production backfill is authorized. David's ruling on suppressing notices is pending.
+
 ## Member shortcuts, daily Detox score and assigning habits | December 31, 2026
 
 Member Home links to Nutrition, Detox, Habits and Workout in that order. The Drainage Markers Assessment keeps its existing answers and grading. The separate [daily score](docs/engineering/nutrition/detox-tracking.md#what-the-numbers-mean) counts every entry against the selected day's meal count and water goal.

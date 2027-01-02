@@ -19,6 +19,20 @@ test('Zoom backfill SQL requires a prior plan and has no commit mode', () => {
   assert.doesNotMatch(proof('a'.repeat(64)), /\b(commit;|disable trigger|session_replication_role)\b/i);
 });
 
+test('hosted rehearsal checks replacement TEST restore, Zoom migration and live triggers', () => {
+  const sql = proof('a'.repeat(64));
+  for (const batch of [dryRun(), sql]) {
+    assert.match(batch, /^-- .*RVA TEST bbpcaewczdovasqofhpo\b/);
+    assert.doesNotMatch(batch, /@[A-Z_]+@/);
+  }
+  assert.match(sql, /20270102005026.*rva_test_main_33f9112_restore_03/);
+  assert.match(sql, /20261228185445_calendar_changes\.sql/);
+  assert.match(sql, /20270102073603.*coach_zoom_booking_defaults/);
+  assert.match(sql, /5c859b641ae5c2abd8b2c9d179782796183b1db8d131073c4b97c854b6628d62/);
+  assert.match(sql, /queue_notification_delivery_trigger/);
+  assert.match(sql, /t\.tgenabled in \('O','A'\)/);
+});
+
 test('rollback restores blank links, versions, confirmations, delivery jobs, tasks and credits', async t => {
   const db = new Client();
   await db.connect();

@@ -1,0 +1,192 @@
+{
+  "project": "bbpcaewczdovasqofhpo",
+  "scope": "Hosted RVA TEST only",
+  "run_at_utc": "2027-01-02T07:38:41.322245+00:00",
+  "calendar_restore": {
+    "version": "20270102005026",
+    "name": "rva_test_main_33f9112_restore_03",
+    "includes": "20261228185445_calendar_changes.sql"
+  },
+  "population": {
+    "commit": "4c8e7c10159fc928b477ff51beba2940e406fcc5",
+    "source": "supabase/environment-migrations/rva-test/20270101062749_coach_zoom_booking_defaults.sql",
+    "source_sha256": "5c859b641ae5c2abd8b2c9d179782796183b1db8d131073c4b97c854b6628d62",
+    "ledger_before": 6,
+    "ledger_after": 7,
+    "prior_entries_unchanged": true,
+    "installed": {
+      "version": "20270102073603",
+      "name": "coach_zoom_booking_defaults",
+      "batches": 1,
+      "hash": "5c859b641ae5c2abd8b2c9d179782796183b1db8d131073c4b97c854b6628d62"
+    },
+    "triggers": [
+      {
+        "tab": "journey_appointments",
+        "tgname": "appointment_zoom_default",
+        "tgenabled": "O",
+        "definition": "CREATE TRIGGER appointment_zoom_default BEFORE INSERT OR UPDATE OF status ON public.journey_appointments FOR EACH ROW EXECUTE FUNCTION private.default_booking_zoom_url()",
+        "invoker": true
+      },
+      {
+        "tab": "coaching_sessions",
+        "tgname": "session_zoom_default",
+        "tgenabled": "O",
+        "definition": "CREATE TRIGGER session_zoom_default BEFORE INSERT ON public.coaching_sessions FOR EACH ROW EXECUTE FUNCTION private.default_booking_zoom_url()",
+        "invoker": true
+      }
+    ]
+  },
+  "rehearsal": {
+    "source_commit": "42028ad5c51ae2ceeb4d7888b72d477ce7110b48",
+    "branch_base": "85571aeb5e2ed5a96f78468ec4ef7a5b413ee993",
+    "change": "Retargeted the hosted guard to the replacement restore, exact Zoom migration hash and enabled triggers. Selector and rollback DML unchanged.",
+    "unmodified_test": {
+      "dry_run": {
+        "plan": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "review": 0,
+        "no_room": 0,
+        "eligible": 0,
+        "appointments": 0,
+        "past_scheduled": 0,
+        "linked_sessions": 0,
+        "standalone_sessions": 0
+      },
+      "proof": {
+        "plan": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "review": 0,
+        "no_room": 0,
+        "eligible": 0,
+        "rolled_back": true,
+        "appointments": 0,
+        "notice_delta": 0,
+        "past_scheduled": 0,
+        "push_job_delta": 0,
+        "linked_sessions": 0,
+        "updated_sessions": 0,
+        "repeat_candidates": 0,
+        "delivery_job_delta": 0,
+        "matched_saved_room": 0,
+        "standalone_sessions": 0,
+        "updated_appointments": 0,
+        "booking_and_queue_state_restored": true
+      },
+      "independent_dry_run": {
+        "plan": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "review": 0,
+        "no_room": 0,
+        "eligible": 0,
+        "appointments": 0,
+        "past_scheduled": 0,
+        "linked_sessions": 0,
+        "standalone_sessions": 0
+      }
+    },
+    "synthetic": {
+      "description": "One future appointment and one linked session with the same assigned coach and contact. Both were scheduled before the coach saved a synthetic room. The coach and member each qualified for notices. Separate outer rollbacks removed each fixture.",
+      "aggregate": {
+        "at": "2027-01-02T07:38:32.144243+00:00",
+        "dry": {
+          "plan": "98579f5873d5a4a2997652d1bc68268ad0d6e5f2391c445e683c3adc3a0eea70",
+          "review": 0,
+          "no_room": 0,
+          "eligible": 2,
+          "appointments": 1,
+          "past_scheduled": 0,
+          "linked_sessions": 1,
+          "standalone_sessions": 0
+        },
+        "proof": null,
+        "fixture_removed": true,
+        "blank_pair_restored": true,
+        "before_booking_queue": {
+          "jobs": 4,
+          "sent": 0,
+          "with_link": 0,
+          "recipients": 2,
+          "queued_email": 4,
+          "original_notices": 4
+        },
+        "outer_state_restored": true
+      },
+      "rehearsal": {
+        "at": "2027-01-02T07:38:41.322245+00:00",
+        "dry": {
+          "plan": "98579f5873d5a4a2997652d1bc68268ad0d6e5f2391c445e683c3adc3a0eea70",
+          "review": 0,
+          "no_room": 0,
+          "eligible": 2,
+          "appointments": 1,
+          "past_scheduled": 0,
+          "linked_sessions": 1,
+          "standalone_sessions": 0
+        },
+        "proof": {
+          "plan": "98579f5873d5a4a2997652d1bc68268ad0d6e5f2391c445e683c3adc3a0eea70",
+          "review": 0,
+          "no_room": 0,
+          "eligible": 2,
+          "rolled_back": true,
+          "appointments": 1,
+          "notice_delta": 4,
+          "past_scheduled": 0,
+          "push_job_delta": 0,
+          "linked_sessions": 1,
+          "updated_sessions": 1,
+          "repeat_candidates": 0,
+          "delivery_job_delta": 4,
+          "matched_saved_room": 2,
+          "standalone_sessions": 0,
+          "updated_appointments": 1,
+          "booking_and_queue_state_restored": true
+        },
+        "fixture_removed": true,
+        "blank_pair_restored": true,
+        "before_booking_queue": {
+          "jobs": 4,
+          "sent": 0,
+          "with_link": 0,
+          "recipients": 2,
+          "queued_email": 4,
+          "original_notices": 4
+        },
+        "outer_state_restored": true
+      }
+    },
+    "independent_final_dry_run": {
+      "plan": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "review": 0,
+      "no_room": 0,
+      "eligible": 0,
+      "appointments": 0,
+      "past_scheduled": 0,
+      "linked_sessions": 0,
+      "standalone_sessions": 0
+    },
+    "before_fixture": {
+      "appointments": 0,
+      "sessions": 0,
+      "rooms": 0,
+      "notices": 5,
+      "jobs": 5,
+      "push_jobs": 0,
+      "tasks": 0,
+      "credits": 0,
+      "queue_digest": "387d724e9fe9bd17d7a4a1ffee0c7e15296e7e4cecaf1507e4c4c4c215efe121"
+    },
+    "after_fixture": {
+      "appointments": 0,
+      "sessions": 0,
+      "rooms": 0,
+      "notices": 5,
+      "jobs": 5,
+      "push_jobs": 0,
+      "tasks": 0,
+      "credits": 0,
+      "queue_digest": "387d724e9fe9bd17d7a4a1ffee0c7e15296e7e4cecaf1507e4c4c4c215efe121"
+    },
+    "outer_counts_and_queue_digest_match": true,
+    "backfill_committed": false,
+    "external_delivery": false
+  }
+}
