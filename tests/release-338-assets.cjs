@@ -225,6 +225,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   );
   const inputs = {
     'member/password-reset.html': '<p>Older locked reset page</p>',
+    'portal/affiliate-office/live-office.mjs': '// Previous five-contact page',
     'unrelated.html': 'unrelated locked bytes',
     'portal/portal-invoices.js': '// Locked fixed-price enrollment dialog',
     'index.html': expectedHomepage
@@ -363,6 +364,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.notEqual(output(invoice), inputs[invoice]);
   assert.equal(output(invoice), read(invoice));
   const shell = output('portal/index.html');
+  assert.equal(output('portal/affiliate-office/live-office.mjs'), read('portal/affiliate-office/live-office.mjs'));
   assert.equal(shell.split('id="advocate-assignment"').length, 2);
   for (const file of release.advocate_assignment) {
     assert.equal(output(file), read(file));

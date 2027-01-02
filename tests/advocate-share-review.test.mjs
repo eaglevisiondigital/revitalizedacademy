@@ -56,14 +56,20 @@ function installCanvas(win) {
   };
 }
 
-async function office(t, page, {ref = code, wrongDestination = null} = {}) {
+async function office(t, page, {ref = code, wrongDestination = null, contactCount} = {}) {
   const {window: win} = new JSDOM('<main id="office"></main>', {
     url: origin + '/portal/?workspace=affiliate#' + page, pretendToBeVisual: true,
   });
   const doc = win.document;
   const host = doc.querySelector('#office');
   const user = 'advocate-' + ref;
-  const contacts = [{id: 'contact-1', first_name: 'Taylor', last_name: 'Testgarden'}];
+  const contacts = contactCount === undefined
+    ? [{id: 'contact-1', first_name: 'Taylor', last_name: 'Testgarden'}]
+    : Array.from({length: contactCount}, (_, i) => ({
+        id: 'contact-' + (i + 1), first_name: 'Example', last_name: String(i + 1),
+        email: 'lead' + (i + 1) + '@example.invalid', phone: '55501' + String(i + 1).padStart(3, '0'),
+        follow_up_status: i % 2 ? 'contacted' : 'new'
+      }));
   const requests = [], lost = [], downloads = [];
   const profile = {display_name: 'Riley <Owner>', referral_code: ref, status: 'active'};
   const network = t.mock.method(globalThis, 'fetch', () => assert.fail('Unexpected network request'));
@@ -107,8 +113,13 @@ async function office(t, page, {ref = code, wrongDestination = null} = {}) {
           })), next_cursor: null});
         case 'PATCH /api/affiliate-office/tasks/task-5':
           return reply({id:'task-5'});
-        case 'GET /api/affiliate-office/contacts':
-          return reply({items: contacts, next_cursor: null});
+        case 'GET /api/affiliate-office/contacts': {
+          const cursor = endpoint.searchParams.get('cursor');
+          const from = cursor ? contacts.findIndex(row => row.id === cursor) + 1 : 0;
+          const limit = Number(endpoint.searchParams.get('limit'));
+          const items = contacts.slice(from, from + limit);
+          return reply({items, next_cursor: from + limit < contacts.length ? items.at(-1).id : null});
+        }
         case 'POST /api/affiliate-office/contacts':
           contacts.push({id: 'contact-2', ...body});
           return reply({id: 'contact-2'});
@@ -220,6 +231,54 @@ test('Referrals puts all four Add Contacts fields before the existing list and s
   assert.deepEqual(requests.find(r => r.route === 'POST /api/affiliate-office/contacts').body, fields);
   assert.equal(find('[data-affiliate-status]').textContent, 'Saved.');
   assert.match(find('.affiliate-list').textContent, /River Testgarden/);
+});
+
+for (const page of ['referrals', 'dashboard']) {
+  test(page + ' keeps the 25-contact page boundaries across server batches', async t => {
+    const {find, all, click, doc, requests} = await office(t, page, {contactCount: 63});
+    const root = '[data-office-results="contacts"]';
+    const status = () => find(root + ' [role="status"]');
+    const ids = () => all(root + ' [data-affiliate-action="open-contact"]').map(b => b.dataset.value);
+    const step = name => click(root + ' [data-affiliate-action="' + name + '"]');
+    const change = (name, value) => {
+      const field = find('[data-office-list="contacts"] [name="' + name + '"]');
+      field.value = value;
+      field.dispatchEvent(new doc.defaultView.Event('input', {bubbles: true}));
+    };
+    assert.match(status().textContent, /^1–25 of 50 contacts · Searching loaded records/);
+    const first = ids();
+    await step('next-page');
+    assert.match(status().textContent, /^26–50 of 50 contacts/);
+    assert.equal(doc.activeElement, status());
+    const second = ids();
+    await step('more-contacts');
+    assert.equal(status().textContent, '26–50 of 63 contacts');
+    await step('next-page');
+    assert.equal(status().textContent, '51–63 of 63 contacts');
+    assert.deepEqual([...first, ...second, ...ids()], Array.from({length: 63}, (_, i) => 'contact-' + (i + 1)));
+    await step('previous-page');
+    assert.deepEqual(ids(), second);
+    change('status', 'contacted');
+    assert.equal(status().textContent, '1–25 of 31 contacts');
+    await step('next-page');
+    assert.deepEqual(ids(), [52, 54, 56, 58, 60, 62].map(n => 'contact-' + n));
+    change('query', 'LEAD60@');
+    assert.deepEqual(ids(), ['contact-60']);
+    change('query', '55501061');
+    assert.equal(status().textContent, 'No contacts to display.');
+    change('status', 'all');
+    assert.deepEqual(ids(), ['contact-61']);
+    change('query', '');
+    assert.deepEqual(ids(), first);
+    assert.equal(requests.filter(r => r.route.endsWith('/contacts')).length, 2);
+  });
+}
+
+test('all 16 contacts fit on a single Referrals page', async t => {
+  const {find, all} = await office(t, 'referrals', {contactCount: 16});
+  assert.equal(find('[data-office-results="contacts"] [role="status"]').textContent, '1–16 of 16 contacts');
+  assert.equal(all('[data-office-results="contacts"] li').length, 16);
+  assert.equal(find('[data-affiliate-action="next-page"]'), null);
 });
 
 test('Content Library previews approved graphics without issuing links and verifies access on download', async t => {

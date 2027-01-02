@@ -24,6 +24,7 @@ const contactFields = {
   phone: ['Phone', 'tel', 32]
 };
 const taskStates = { open: 'Open', completed: 'Completed', cancelled: 'Cancelled' };
+const pageSize = { contacts: 25, tasks: 5 };
 const panel = (title, body, symbol) => `<section class="panel"><h2>${symbol ? icon(symbol, 'affiliate-panel-icon') : ''}${e(title)}</h2>${body}</section>`;
 const action = (label, name, value = '') => `<button type="button" class="button subtle" data-affiliate-action="${e(name)}" data-value="${e(value)}">${e(label)}</button>`;
 const pageLink = (label, page, symbol) => `<a class="button" href="#${e(page)}" data-action="navigate" data-page="${e(page)}">${icon(symbol)}${e(label)}</a>`;
@@ -131,7 +132,7 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
       if (filter.status === 'overdue') return row.status === 'open' && Date.parse(row.due_at) < Date.now();
       return filter.status === 'all' || filter.status === (task ? row.status : row.follow_up_status);
     });
-    const size = 5;
+    const size = pageSize[kind];
     const more = task ? state.nextTasks : state.nextContacts;
     filter.offset = Math.min(filter.offset, Math.max(0, Math.ceil(rows.length / size) - 1) * size);
     const start = filter.offset, end = Math.min(rows.length, start + size);
@@ -145,7 +146,7 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
         ${actionRow(contact + action('Edit task', 'open-task', row.id) + toggle)}</div></li>`;
     }).join('');
     const summary = items ? `${start + 1}–${end} of ${rows.length} ${kind}` : `No ${kind} to display.`;
-    return `<p role="status">${summary}${more ? ' · Searching loaded records' : ''}</p>
+    return `<p role="status" tabindex="-1">${summary}${more ? ' · Searching loaded records' : ''}</p>
       <ul class="affiliate-list">${items}</ul>` +
       actionRow((start ? action('Previous', 'previous-page', kind) : '') +
         (end < rows.length ? action('Next', 'next-page', kind) : more ? action('Load more ' + kind, 'more-' + kind) : ''));
@@ -485,10 +486,14 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     try {
       switch (affiliateAction) {
         case 'previous-page':
-        case 'next-page':
-          filters[value].offset += affiliateAction === 'next-page' ? 5 : -5;
-          host.querySelector(`[data-office-results="${value}"]`).innerHTML = listRows(value);
+        case 'next-page': {
+          const size = pageSize[value];
+          filters[value].offset += affiliateAction === 'next-page' ? size : -size;
+          const results = host.querySelector(`[data-office-results="${value}"]`);
+          results.innerHTML = listRows(value);
+          if (value === 'contacts') results.querySelector('[role="status"]').focus();
           return;
+        }
         case 'complete-task':
         case 'reopen-task': {
           const row = state.tasks.find(task => task.id === value);
