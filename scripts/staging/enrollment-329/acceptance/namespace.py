@@ -1,7 +1,7 @@
 import re
 from urllib.parse import urlparse
 HOSTED='https://deploy-preview-329--revitalizedacademy.netlify.app'
-PROJECT='ferlxtisjxdvkjkgkqiy'
+PROJECT='bbpcaewczdovasqofhpo'
 BACKEND='https://'+PROJECT+'.supabase.co'
 PREFIX='rva329_'
 RPC_BASE='/rest/v1/rpc/'+PREFIX

@@ -64,7 +64,7 @@ async function build() {
   for(const file of ['payments','payment-invoices','payment-domain','payment-rpc','payment-gateway','production-billing']){
     let content=asset('netlify/functions/_shared/'+file+'.mjs').toString();
     if(file==='payment-rpc'){
-      const pin="const previewProject = 'ferlxtisjxdvkjkgkqiy';";
+      const pin="const previewProject = 'bbpcaewczdovasqofhpo';";
       assert(content.includes(pin) && content.includes('const approved = origin ==='));
       content=content.replace(pin,"const previewProject = 'nqijwrtgnivvkocwqkmh';")
         .replace('const approved = origin ===', "const approved = alias === '"+alias+"' && immutable === '"+origin+"' && origin ===");

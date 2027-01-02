@@ -5,7 +5,7 @@
   'use strict';
   const send = window.fetch.bind(window);
   const deny = () => Response.json({message: 'Unavailable in the isolated enrollment preview.'}, {status: 403});
-  const database = 'https://ferlxtisjxdvkjkgkqiy.supabase.co';
+  const database = 'https://bbpcaewczdovasqofhpo.supabase.co';
   if (config.environment !== 'staging' || config.paymentMode !== 'synthetic' ||
       config.supabaseUrl !== database || !config.allowedOrigins.includes(window.location.origin)) {
     throw Error('Invalid PR 329 preview configuration');
