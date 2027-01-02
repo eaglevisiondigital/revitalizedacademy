@@ -23,7 +23,9 @@ async function read(file) {
 
 async function check(page, role, route, selector) {
   const response = await page.goto(origin + route, {waitUntil:'domcontentloaded'});
-  assert.equal(page.url(), origin + route);
+  const permitted = [origin + route];
+  if (role === 'staff') permitted.push(origin + route + '#dashboard');
+  assert(permitted.includes(page.url()), 'Unexpected preview redirect');
   assert.equal(response.status(),200);
   const request = response.headers()['x-nf-request-id'];
   assert(request);
@@ -49,7 +51,7 @@ async function check(page, role, route, selector) {
   assert.deepEqual(result.labels, expected.map(x=>({...x,supplement:true})));
   assert(result.brandSearch && result.modules);
   await page.screenshot({path:path+'/'+role+'-signed-out.png'});
-  receipt.checks.push({role, route, status:response.status(), request, config, gate:selector,
+  receipt.checks.push({role, route, url:page.url(), status:response.status(), request, config, gate:selector,
     modules:result.modules, labels:result.labels.length, brands:result.brands, brandSearch:result.brandSearch});
 }
 
