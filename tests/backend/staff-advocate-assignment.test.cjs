@@ -16,6 +16,7 @@ const staff={user:randomUUID(),session:randomUUID()};
 const migration=readFileSync('supabase/environment-migrations/advocate-office/20270101211000_staff_advocate_lead_assignment.sql','utf8');
 const assessmentAccess=readFileSync('supabase/environment-migrations/advocate-office/20270102001149_office_assessment_assignment_access.sql','utf8');
 const profilePicker=readFileSync('supabase/environment-migrations/advocate-office/20270102030212_active_referral_profile_picker.sql','utf8');
+const testMarkers=readFileSync('supabase/environment-migrations/advocate-office/20270102042540_contact_test_markers.sql','utf8');
 
 async function makeAdvocate(code,profileOnly=false) {
   const user = randomUUID(), session = randomUUID(), email = user+'@example.invalid';
@@ -24,7 +25,7 @@ async function makeAdvocate(code,profileOnly=false) {
   await query('insert into auth.sessions(id,user_id) values ($1,$2)',[session,user]);
   const profile = await value(`insert into public.referral_profiles(contact_id,user_id,referral_code,status,display_name)
     values ($1,$2,$3,'active',$4) returning id`,[contact,user,code,'Advocate '+code[4]]);
-  if(profileOnly)return {user,session,profile,code};
+  if(profileOnly)return {user,session,profile,code,contact};
   const digest = require('node:crypto').createHash('sha256').update('Fixture').digest('hex');
   const template = await value(`insert into public.agreement_templates(agreement_key,name,version,content_text,
     content_hash,status,audience,document_type) values ($1,'Fixture','1','Fixture',$2,'published','staff','coach_nda')
@@ -43,7 +44,7 @@ async function makeAdvocate(code,profileOnly=false) {
     values ($1,$2,$3,'active',$4,1,$5,'fixture','fixture','fixture','fixture',$1,now())`,
     [user,contact,profile,code,acceptance]);
   assert.equal(await value('select private.affiliate_referral_authority($1)',[user]),true);
-  return { user, session, profile, code };
+  return { user, session, profile, code, contact };
 }
 
 let first,second,lead;
@@ -58,6 +59,7 @@ before(async()=>{
   await query(migration.replace(/^begin;$/m,'').replace(/commit;\s*$/,''));
   await query(assessmentAccess.replace(/^begin;$/m,'').replace(/commit;\s*$/,''));
   await query(profilePicker.replace(/^begin;$/m,'').replace(/commit;\s*$/,''));
+  await query(testMarkers.replace(/^begin;$/m,'').replace(/commit;\s*$/,''));
   // The recovered staff onboarding trigger references a missing field. Keep
   // that unrelated callback out of synthetic NDA seeding only.
   await query('alter table public.staff_agreements disable trigger staff_agreements_sync_onboarding');
@@ -111,6 +113,13 @@ const receipts=async()=> (await query(`select actor_user_id,staff_user_id,action
 const assign=(id,user,claims={})=>authenticated(staff,
   'select public.staff_assign_existing_affiliate_contact(p_affiliate_user_id=>$1,p_contact_id=>$2)',[user,id],claims);
 const office=actor=>authenticated(actor,"select public.affiliate_friday_operation('contacts.list','{}',null)");
+const markers=(ids,actor=staff,claims={})=>authenticated(actor,
+  'select public.staff_get_contact_test_markers(p_contact_ids=>$1)',[ids],claims);
+const mark=(id,marked=true,revision=0,reason='Synthetic account in the local fixture',actor=staff,claims={})=>
+  authenticated(actor,`select public.staff_set_contact_test_marker(p_contact_id=>$1,p_marked=>$2,
+    p_reason=>$3,p_expected_revision=>$4)`,[id,marked,reason,revision],claims);
+const markerHistory=async()=> (await query(`select contact_id,is_test_account,revision,changed_by,changed_at,
+  reason,previous_marked,source from private.contact_test_marker_history order by revision`)).rows;
 const audit=()=>row("select actor_user_id,staff_user_id,new_value,created_at from public.staff_access_audit where action='affiliate_lead_assigned'");
 async function issuedTouch(actor=first) {
   return value(`insert into private.affiliate_touches(token_hash,affiliate_user_id,referral_profile_id,destination_key)
@@ -287,6 +296,248 @@ test('all 47 active profiles are accounted for independently of lead pagination,
   assert.deepEqual(assigned.advocates,page.advocates);
   for(const a of unavailable)await assert.rejects(reassign(lead,a.user,first.user,1),/eligible advocate/);
   assert.equal((await receipts()).length,1);
+});
+
+test('mark and remove use the contact ID, advance revisions and retain both staff receipts',async()=>{
+  const twin=await value("insert into public.contacts(first_name,last_name) values('Sample','Lead') returning id");
+  const before=await originalRecords();
+  const [initial]=await markers([lead]);
+  assert.deepEqual(initial,{contact_id:lead,is_test_account:false,can_manage:true,revision:0});
+  const added=await mark(lead,true,0,'Confirmed local test identity');
+  assert.equal(added.is_test_account,true);
+  assert.equal(added.revision,1);
+  const directory=()=>authenticated(staff,
+    'select is_test_account from public.admin_people_directory where id=$1',[lead]);
+  assert.equal(await directory(),true);
+  const found=await markers([lead,twin]);
+  assert.equal(found.length,2);
+  assert.equal(found.find(r=>r.contact_id===twin).is_test_account,false);
+  assert.equal(found.find(r=>r.contact_id===lead).is_test_account,true);
+  assert.doesNotMatch(JSON.stringify(found),/Confirmed local test identity|changed_by|reason/);
+  assert.equal((await search('Sample')).items.find(r=>r.contact_id===lead).is_test_account,true);
+  const admin={user:randomUUID(),session:randomUUID()};
+  await query("insert into auth.users(id,email,email_confirmed_at) values($1,'admin@example.invalid',now())",[admin.user]);
+  await query('insert into auth.sessions(id,user_id) values ($1,$2)',[admin.session,admin.user]);
+  await query(`insert into public.staff_access(user_id,role,status,onboarding_status,contact_scope)
+    values($1,'admin','active','complete','all')`,[admin.user]);
+  const removed=await mark(lead,false,1,'Verified the client should be counted',admin);
+  assert.equal(removed.is_test_account,false);
+  assert.equal(removed.revision,2);
+  assert.equal(await directory(),false);
+  assert.deepEqual(await markers([lead]),[{...initial,revision:2}]);
+  const history=await markerHistory();
+  assert.deepEqual(history.map(r=>[r.revision,r.previous_marked,r.is_test_account,r.reason]),[
+    [1,false,true,'Confirmed local test identity'],[2,true,false,'Verified the client should be counted']
+  ]);
+  for(const [i,receipt] of [added,removed].entries()){
+    assert.equal(receipt.changed_by,[staff.user,admin.user][i]);
+    assert.equal(receipt.contact_id,lead);
+    assert.equal(history[i].changed_by,receipt.changed_by);
+    assert.equal(history[i].contact_id,receipt.contact_id);
+    assert.equal(Date.parse(receipt.changed_at),history[i].changed_at.valueOf());
+    assert.equal(history[i].source,'staff');
+  }
+  assert.deepEqual(await originalRecords(),before);
+});
+
+test('the marker follows a member contact without changing login, membership or client access',async()=>{
+  const user=randomUUID();
+  await query("insert into auth.users(id,email,email_confirmed_at) values ($1,'client@example.invalid',now())",[user]);
+  const contact=await value('select contact_id from public.profiles where user_id=$1',[user]);
+  const membership=await value(`insert into public.client_memberships(primary_contact_id,program_code,status)
+    values($1,'holistic-foundations','active') returning id`,[contact]);
+  await query(`insert into public.client_access(membership_id,contact_id,user_id,status,needs_onboarding_claim)
+    values ($1,$2,$3,'active',false)`,[membership,contact,user]);
+  const identity=()=>row(`select to_jsonb(u) as account,to_jsonb(c) as contact,to_jsonb(m) as membership,
+      to_jsonb(a) as access,to_jsonb(p) as profile
+    from auth.users u join public.profiles p on u.id=p.user_id
+    join public.contacts c on c.id=p.contact_id
+    join public.client_access a on a.user_id=u.id and a.contact_id=c.id
+    join public.client_memberships m on m.id=a.membership_id where u.id=$1`,[user]);
+  const before=await identity();
+  assert.equal(before.access.status,'active');
+  await mark(contact);
+  assert.equal((await markers([contact]))[0].is_test_account,true);
+  assert.deepEqual(await identity(),before);
+  await mark(contact,false,1);
+  assert.deepEqual(await identity(),before);
+});
+
+test('blank reasons, no-ops and stale confirmations cannot change state or append false history',async()=>{
+  for(const reason of [null,'','   ','x'.repeat(501)])await assert.rejects(mark(lead,true,0,reason),{code:'22023'});
+  for(const [marked,revision] of [[null,0],[true,null],[true,-1]]){
+    await assert.rejects(mark(lead,marked,revision),{code:'22023'});
+  }
+  await assert.rejects(mark(lead,false,0),{code:'40001'});
+  await assert.rejects(markers(Array.from({length:251},()=>randomUUID())),{code:'22023'});
+  assert.deepEqual(await markerHistory(),[]);
+  await mark(lead);
+  await assert.rejects(mark(lead,true,1),{code:'40001'});
+  await assert.rejects(mark(lead,false,0),{code:'40001'});
+  await mark(lead,false,1);
+  await assert.rejects(mark(lead,true,0),{code:'40001'});
+  assert.equal((await markerHistory()).length,2);
+  assert.equal((await markers([lead]))[0].is_test_account,false);
+});
+
+test('a failed marker receipt rolls back the change',async()=>{
+  await query(`create function private.synthetic_marker_error() returns trigger language plpgsql
+    as $$begin raise exception 'fixture marker audit failed'; end;$$;
+    create trigger fixture_failure before insert on private.contact_test_marker_history
+      for each row execute function private.synthetic_marker_error()`);
+  await assert.rejects(mark(lead),/fixture marker audit failed/);
+  assert.equal((await markers([lead]))[0].revision,0);
+  assert.deepEqual(await markerHistory(),[]);
+});
+
+test('marker state and history have no direct API grants, and non-staff cannot use the RPCs',async()=>{
+  for(const role of ['authenticated','anon','service_role']){
+    for(const table of ['private.contact_test_markers','private.contact_test_marker_history']){
+      assert.equal(await value("select has_table_privilege($1,$2,'select,insert,update,delete,truncate')",[role,table]),false);
+    }
+    for(const routine of ['public.staff_get_contact_test_markers(uuid[])',
+      'public.staff_set_contact_test_marker(uuid,boolean,text,integer)']){
+      assert.equal(await value("select has_function_privilege($1,$2,'execute')",[role,routine]),role==='authenticated');
+    }
+  }
+  await assert.rejects(mark(lead,true,0,'Attempt by an advocate',first),{code:'42501'});
+  await assert.rejects(markers([lead],first),{code:'42501'});
+  for(const claims of [{exp:1},{role:'anon'},{session_id:randomUUID()}]){
+    await assert.rejects(mark(lead,true,0,'Invalid session',staff,claims),{code:'42501'});
+  }
+  await query("insert into auth.mfa_factors values($1,'verified')",[staff.user]);
+  await assert.rejects(mark(lead),{code:'42501'});
+  assert.deepEqual(await markerHistory(),[]);
+  await mark(lead,true,0,'Verified session',staff,{aal:'aal2'});
+  assert.equal((await markerHistory()).length,1);
+  assert.equal(await authenticated(first,'select private.staff_contact_test_badge($1)',[lead]),false);
+  await assert.rejects(authenticated(staff,'select private.contact_is_test($1)',[lead]),{code:'42501'});
+});
+
+test('marker reads honor contact scope and writes require a current manager grant',async()=>{
+  const unrelated=await value("insert into public.contacts(first_name) values('Other') returning id");
+  await query("update public.staff_access set role='admin',contact_scope='assigned' where user_id=$1",[staff.user]);
+  assert.deepEqual((await markers([lead,unrelated])).map(r=>r.contact_id),[lead]);
+  await assert.rejects(mark(unrelated),{code:'42501'});
+  await query("update public.staff_access set role='support',contact_scope='all' where user_id=$1",[staff.user]);
+  assert.equal((await markers([lead]))[0].can_manage,false);
+  await assert.rejects(mark(lead),{code:'42501'});
+  await query("update public.staff_access set role='owner' where user_id=$1",[staff.user]);
+  await query(`insert into public.staff_permission_overrides(user_id,permission_key,allowed,reason,updated_by)
+    values ($1,'crm.manage',false,'fixture',$1)`,[staff.user]);
+  assert.equal((await markers([lead]))[0].can_manage,false);
+  await assert.rejects(mark(lead),{code:'42501'});
+  await query(`insert into public.staff_permission_overrides(user_id,permission_key,allowed,reason,updated_by)
+    values ($1,'crm.view',false,'fixture',$1)`,[staff.user]);
+  await assert.rejects(markers([lead]),{code:'42501'});
+  await assert.rejects(mark(lead),{code:'42501'});
+  assert.deepEqual(await markerHistory(),[]);
+});
+
+test('test profiles leave both picker arrays and cannot receive stale assignments or changes',async()=>{
+  const metrics=()=>authenticated(staff,'select active_ambassadors::int from public.admin_referral_metrics');
+  assert.equal(await metrics(),2);
+  await mark(first.contact);
+  assert.equal(await metrics(),1);
+  let page=await list();
+  assert.deepEqual(page.advocates.map(r=>r.user_id),[second.user]);
+  assert.deepEqual(page.unavailable_advocates,[]);
+  assert.deepEqual(page.test_advocates,[{display_name:'Advocate A',referral_code:first.code}]);
+  await assert.rejects(assign(lead,first.user),{code:'22023'});
+  await assign(lead,second.user);
+  await assert.rejects(reassign(lead,first.user,second.user,1),{code:'22023'});
+  assert.equal((await receipts()).length,1);
+  assert.equal((await office(second)).items[0].id,lead);
+  await query("update private.affiliate_memberships set status='suspended' where user_id=$1",[first.user]);
+  page=await assignedLeads();
+  assert.deepEqual(page.unavailable_advocates,[]);
+  assert.equal(page.test_advocates.length,1);
+  await mark(first.contact,false,1);
+  assert.equal(await metrics(),2);
+  assert.equal((await list()).unavailable_advocates[0].reason,'suspended');
+  await query("update private.affiliate_memberships set status='active' where user_id=$1",[first.user]);
+  assert.equal((await list()).advocates.length,2);
+  await reassign(lead,first.user,second.user,1);
+  assert.equal((await office(first)).items[0].id,lead);
+});
+
+test('lead metrics exclude marked assessments and webinar leads while retaining the directory rows',async()=>{
+  const webinar=await value("insert into public.contacts(first_name,lifecycle_stage) values('Webinar','webinar_lead') returning id");
+  const snapshot=()=>authenticated(staff,`select jsonb_build_object(
+    'dashboard',d.assessment_leads,'webinar',d.webinar_leads,'health',p.assessment_leads,
+    'funnel',f.stage_count,'members',p.active_memberships,'total',d.total_contacts,
+    'visible',(select count(*) from public.admin_people_directory where id in ($1,$2)))
+    from public.admin_dashboard_metrics d cross join public.admin_platform_health_metrics p
+    cross join public.admin_conversion_funnel f where f.stage_name='Assessment Leads'`,[lead,webinar]);
+  const full=await snapshot();
+  assert.equal(full.visible,2);
+  assert.ok(full.dashboard>0 && full.webinar>0 && full.health>0 && full.funnel>0);
+  await mark(lead);
+  await mark(webinar);
+  assert.deepEqual(await snapshot(),{...full,dashboard:full.dashboard-1,webinar:full.webinar-1,
+    health:full.health-1,funnel:full.funnel-1});
+  await mark(lead,false,1);
+  await mark(webinar,false,1);
+  assert.deepEqual(await snapshot(),full);
+});
+
+test('badges and counts follow either marked endpoint without changing Office or referral evidence',async()=>{
+  const {draft,id}=await pin(await issuedTouch());
+  await query(`insert into public.referrals(referrer_contact_id,referred_contact_id,source_channel,referral_code,status,converted_at)
+    values($1,$2,'website',$3,'converted',now())`,[first.contact,lead,first.code]);
+  await assign(lead,first.user);
+  await query("update private.vitality_assessment_drafts set status='completed',verified_at=now(),completed_at=now() where id=$1",[draft]);
+  await query("update private.affiliate_form_pins set state='eligible' where id=$1",[id]);
+  assert.ok(await value('select private.affiliate_finish_conversion($1,$2,$3)',[id,lead,draft]));
+  const original=await originalRecords();
+  assert.equal(original.pins[0].state,'converted');
+  assert.equal(original.conversions[0].state,'existing_owner');
+  const owner=()=>row('select * from private.affiliate_lead_owners where contact_id=$1',[lead]);
+  const priorOwner=await owner();
+  const priorReceipts=await receipts();
+  const metrics=()=>authenticated(staff,`select jsonb_build_array(r.total_referrals,r.converted_referrals,d.assessment_leads)
+    from public.admin_referral_metrics r cross join public.admin_dashboard_metrics d`);
+  const pipeline=()=>authenticated(staff,`select jsonb_build_array(referred_is_test_account,referrer_is_test_account)
+    from public.admin_referral_pipeline where referred_contact_id=$1`,[lead]);
+  const summary=()=>authenticated(staff,`select jsonb_build_array(total_referrals,converted_referrals,is_test_account)
+    from public.admin_referral_summary where contact_id=$1`,[first.contact]);
+  const initial=await metrics();
+  assert.equal(initial[0],1);
+  assert.equal(initial[1],1);
+  assert.ok(initial[2]>0);
+  assert.deepEqual(await pipeline(),[false,false]);
+  assert.deepEqual(await summary(),[1,1,false]);
+  await mark(lead);
+  assert.deepEqual(await metrics(),[0,0,initial[2]-1]);
+  assert.deepEqual(await pipeline(),[true,false]);
+  assert.deepEqual(await summary(),[0,0,false]);
+  assert.equal((await assignedLeads()).items[0].is_test_account,true);
+  const assigned=(await office(first)).items[0];
+  assert.equal(assigned.id,lead);
+  assert.equal(assigned.is_test_account,true);
+  assert.doesNotMatch(JSON.stringify(assigned),/changed_by|reason|marker_history/);
+  assert.deepEqual((await office(second)).items,[]);
+  await mark(first.contact);
+  assert.deepEqual(await metrics(),[0,0,initial[2]-1]);
+  assert.deepEqual(await pipeline(),[true,true]);
+  await mark(lead,false,1);
+  assert.deepEqual(await metrics(),[0,0,initial[2]]);
+  assert.deepEqual(await pipeline(),[false,true]);
+  assert.deepEqual(await summary(),[0,0,true]);
+  const item=(await assignedLeads()).items[0];
+  assert.equal(item.current_assignment.is_test_account,true);
+  assert.equal(item.evidence.length,2);
+  assert.ok(item.evidence.every(r=>r.is_test_account===true));
+  assert.deepEqual(await originalRecords(),original);
+  assert.deepEqual(await owner(),priorOwner);
+  assert.deepEqual(await receipts(),priorReceipts);
+  await mark(first.contact,false,1);
+  assert.deepEqual(await metrics(),initial);
+  assert.deepEqual(await pipeline(),[false,false]);
+  assert.deepEqual(await summary(),[1,1,false]);
+  assert.deepEqual(await originalRecords(),original);
+  assert.deepEqual(await owner(),priorOwner);
+  assert.deepEqual(await receipts(),priorReceipts);
 });
 
 test('missing or mismatched account links, incomplete authority and inactive profiles never become destinations',async()=>{
@@ -585,6 +836,53 @@ test('anonymous, non-staff, expired, stale, missing MFA and unprivileged session
   assert.equal((await list(null,25,{aal:'aal2'})).items.length,1);
   await query("update public.staff_access set role='support',onboarding_status='complete' where user_id=$1",[staff.user]);
   await assert.rejects(list(null,25,{aal:'aal2'}),/access required/);
+});
+
+test('the People panel updates the PostgreSQL marker, advocate picker and audit in both directions',async t=>{
+  const {JSDOM}=require('jsdom');
+  const {window:w}=new JSDOM(readFileSync('portal/index.html','utf8'),{runScripts:'outside-only'});
+  t.after(()=>w.close());
+  const doc=w.document;
+  let session=null;
+  const events=[];
+  doc.addEventListener('ra:test-account-changed',e=>events.push([e.detail.contact_id,e.detail.is_test_account]));
+  // Only the shell and identity are simulated. Every marker read and write runs
+  // through the public RPC under the authenticated local PostgreSQL role.
+  w.RA_PORTAL={
+    captureStaffSession:()=>session,hasPermission:()=>true,loadDashboard:()=>{},staffDirectory:()=>[],
+    createAuthenticatedTaskGuard(){
+      let epoch=0;
+      return {begin:()=>++epoch,cancel:()=>++epoch,current:n=>n===epoch};
+    },
+    authClient:{async rpc(name,args){
+      if(name==='staff_get_contact_test_markers')return {data:await markers(args.p_contact_ids)};
+      assert.equal(name,'staff_set_contact_test_marker');
+      return {data:await mark(args.p_contact_id,args.p_marked,args.p_expected_revision,args.p_reason)};
+    }}
+  };
+  w.eval(readFileSync('portal/portal-people-directory.js','utf8'));
+  session=staff.user;
+  doc.getElementById('contact-content').classList.remove('hidden');
+  const panel=doc.querySelector('.people-test-marker');
+  const wait=async condition=>{
+    for(let i=0;i<200&&!condition();i++)await new Promise(resolve=>setTimeout(resolve,15));
+    assert.ok(condition(),panel.textContent);
+  };
+  for(const [i,marked] of [true,false].entries()){
+    doc.dispatchEvent(new w.CustomEvent('ra:contact-opened',{detail:{contactId:first.contact}}));
+    await wait(()=>panel.querySelector('button'));
+    assert.equal(panel.querySelector('button').textContent,marked?'Mark as test account':'Remove test marker');
+    panel.querySelector('button').click();
+    panel.querySelector('textarea').value=marked?'Confirmed fixture':'Corrected classification';
+    panel.querySelector('form').requestSubmit();
+    await wait(()=>events.length===i+1);
+    assert.deepEqual(events[i],[first.contact,marked]);
+    assert.equal(Boolean(doc.querySelector('#contact-badges .people-test-badge')),marked);
+    assert.equal((await list()).advocates.some(a=>a.user_id===first.user),!marked);
+    doc.dispatchEvent(new w.Event('ra:contact-closed'));
+  }
+  assert.deepEqual((await markerHistory()).map(r=>[r.changed_by,r.reason]),
+    [[staff.user,'Confirmed fixture'],[staff.user,'Corrected classification']]);
 });
 
 for(const verify of [true,false])test('People to Office with '+(verify?'an MFA Owner and no assessment pin':'a recorded original touch'),async t=>{

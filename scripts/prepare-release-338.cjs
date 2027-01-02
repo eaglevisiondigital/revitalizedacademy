@@ -119,6 +119,7 @@ function reviewedPaths() {
     throw Error('Incomplete or unexpected weekly check-in assets');
   }
   paths.push(...weekly);
+  addReviewedFiles(release.test_account_marker, ['portal/portal-people.css']);
   addReviewedFiles(release.advocate_assignment, ['portal/portal-referrals.js', 'portal/portal-referrals.css']);
   addReviewedFiles(release.personal_wins, ['js/personal-wins.js', 'css/personal-wins.css']);
   addReviewedFiles(release.biometrics, ['member/progress/biometrics.css']);

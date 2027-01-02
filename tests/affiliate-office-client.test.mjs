@@ -101,6 +101,20 @@ test('contact and task reads preserve pagination and require valid envelopes', a
   ]);
 });
 
+test('only a boolean test flag reaches Office contacts and audit evidence stays private', async t => {
+  const row = {id:'contact-a', is_test_account:true, reason:'Private evidence', changed_by:other};
+  const { api } = fixture(t, payload => Response.json(envelope(
+    payload.p_action === 'session' ? limited : {items:[row], next_cursor:null}
+  )));
+  await api.verifyAccess();
+  const [item] = (await api.listContacts()).items;
+  assert.equal(item.is_test_account,true);
+  assert.equal(Object.hasOwn(item,'reason'),false);
+  assert.equal(Object.hasOwn(item,'changed_by'),false);
+  row.is_test_account='true';
+  await assert.rejects(api.listContacts(),error=>error.code==='invalid_response');
+});
+
 test('an eligible owner explicitly signs the Office NDA before the scoped workspace opens', async t => {
   const { window } = new JSDOM('<section id="office"></section>', {
     url: origin + '/portal/?workspace=affiliate', pretendToBeVisual: true, runScripts: 'outside-only',

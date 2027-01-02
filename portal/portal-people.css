@@ -157,3 +157,27 @@
 .people-directory-name span{font-size:10.5px}
 .people-toolbar .primary-button.compact{font-size:13px}
 .people-saved-views .secondary-button.compact{font-size:12px}
+
+.people-directory-name .people-test-badge,
+.contact-badges .people-test-badge{
+  display:inline-block;padding:2px 8px;border:1px solid #f1cd72;border-radius:999px;
+  background:#fef3c7;color:#713f12;font-size:11px;font-weight:700;line-height:1.4;
+}
+.people-test-marker p:empty{display:none}
+.people-test-marker p{font-size:13px;line-height:1.5;margin:8px 0;color:var(--green-deep)}
+.people-test-marker form{
+  padding:14px;background:#fff;border:1px solid var(--line);border-radius:12px;
+  font-size:13px;color:var(--green-deep);
+}
+.people-test-marker form p{margin:0 0 12px}
+.people-test-marker label{display:block;font-weight:700}
+.people-test-marker textarea{
+  display:block;margin-top:6px;width:100%;padding:10px;border-radius:8px;border:1px solid #809087;
+  font:inherit;font-weight:400;color:inherit;resize:vertical;
+}
+.people-test-marker small{display:block;margin-top:6px;font-size:12px}
+.people-test-marker form button{margin:12px 8px 0 0}
+.people-test-marker select,.people-test-marker input{
+  display:block;width:100%;padding:10px;margin-top:6px;color:inherit;background:#fff;
+  border:1px solid #809087;border-radius:8px;
+}

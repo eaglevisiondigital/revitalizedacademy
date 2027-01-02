@@ -91,6 +91,21 @@
 }
 #advocate-assignment-list span, #advocate-assignment-list strong { display: block; }
 #advocate-assignment-list span { color: #53645b; }
+.referral-admin-panel .referral-test-badge,
+#advocate-assignment-list .referral-test-badge {
+  display: inline-block;
+  vertical-align: middle;
+  margin: 2px 0;
+  padding: 2px 8px;
+  border: 1px solid #f1cd72;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #713f12;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
 .advocate-assignment-evidence strong { margin-top: 5px; }
 .advocate-assignment-choice { display: grid; gap: 8px; }
 #advocate-assignment select, #advocate-assignment input {

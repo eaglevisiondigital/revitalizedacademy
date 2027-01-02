@@ -19,7 +19,7 @@ const page=(items=[person],next_cursor=null)=>({data:{items,advocates,next_curso
 const receipt={data:{contact_id:"lead-a",affiliate_user_id:"user-y",advocate_name:"Taylor Two",
   assigned_by:"admin",assigned_by_name:"Pat Manager",assigned_at:"2027-01-01T18:30:00Z"}};
 
-function setup(t,{role="admin",denied="",workspace="people",answer=()=>page()}={}){
+function setup(t,{role="admin",denied="",workspace="people",answer=()=>page(),history=()=>[],metrics=()=>({})}={}){
   const {window:w}=new JSDOM(markup,{runScripts:"outside-only"});
   t.after(()=>w.close());
   const doc=w.document;
@@ -41,7 +41,7 @@ function setup(t,{role="admin",denied="",workspace="people",answer=()=>page()}={
     },
     titleCase:value=>value.replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase()),
     authClient:{
-      from:()=>({select:()=>({order:()=>({data:[]}),maybeSingle:()=>({data:{}})})}),
+      from:table=>({select:()=>({order:()=>({data:table==="admin_referral_pipeline"?history():[]}),maybeSingle:()=>({data:metrics()})})}),
       rpc:async(name,args)=>{
         calls.push({name,args:{...args}});
         return answer(name,args,calls.length);
@@ -59,6 +59,49 @@ function setup(t,{role="admin",denied="",workspace="people",answer=()=>page()}={
   return {calls,doc,get,state,dialog,event,choose,status:get("#advocate-assignment-status"),
     panel:get("#advocate-assignment"),list:get("#advocate-assignment-list")};
 }
+
+test("Referrals keeps marked people and historical evidence visible while refreshing picker and totals",async t=>{
+  let marked=false;
+  const ui=setup(t,{
+    history:()=>[{referred_name:"Lead",referrer_name:"Referrer",status:"referred",
+      referred_is_test_account:marked,referrer_is_test_account:marked}],
+    metrics:()=>({active_ambassadors:marked?1:2}),
+    answer:(_name,args)=>({data:{items:[{...person,is_test_account:marked,
+      current_assignment:args.p_assigned?{affiliate_user_id:"user-y",advocate_name:"Taylor Two",revision:1,is_test_account:marked}:null,
+      evidence:[{kind:"touch",advocate_name:"Taylor Two",is_test_account:marked}]}],
+      advocates:marked?[advocates[0]]:advocates,unavailable_advocates:[],
+      test_advocates:marked?[{display_name:"Taylor Two",referral_code:"RVA-0000000002"}]:[]}})
+  });
+  ui.event("ra:permissions-loaded");
+  await tick();
+  ui.choose();
+  assert.equal(ui.dialog.open,true);
+  marked=true;
+  ui.event("ra:test-account-changed");
+  assert.equal(ui.dialog.open,false);
+  assert.equal(ui.list.textContent,"");
+  await tick();
+  const list=selector=>Array.from(ui.doc.querySelectorAll(selector));
+  assert.match(ui.get("#referral-admin-metrics").textContent,/Active Referral Profiles1/);
+  assert.deepEqual(list("#referral-admin-list .referral-test-badge").map(node=>node.textContent),["Test account","Test account"]);
+  assert.equal(list("#advocate-assignment-list .referral-test-badge").length,2);
+  assert.match(ui.get("#advocate-availability").textContent,/1 of 1 active referral profiles/);
+  assert.match(ui.get("#advocate-availability details[open] li").textContent,/Taylor Two.*Test account/);
+  assert.doesNotMatch(ui.get("[data-advocate-select]").textContent,/Taylor Two|RVA-0000000002/);
+  ui.get("#advocate-assignment-switch").click();
+  await tick();
+  assert.equal(list("#advocate-assignment-list .referral-test-badge").length,3);
+  assert.match(ui.get(".advocate-assignment-person").textContent,/Current advocate · Taylor Two Test account/);
+  ui.get("#advocate-assignment-switch").click();
+  await tick();
+  marked=false;
+  ui.event("ra:test-account-changed");
+  await tick();
+  assert.equal(list(".referral-test-badge").length,0);
+  assert.match(ui.get("#referral-admin-metrics").textContent,/Active Referral Profiles2/);
+  assert.match(ui.get("[data-advocate-select]").textContent,/Taylor Two/);
+  assert.ok(ui.calls.every(({name})=>name===read));
+});
 
 test("People loads unowned leads only with the staff role, active session and all three permissions",async t=>{
   const ui=setup(t,{workspace:"dashboard"});

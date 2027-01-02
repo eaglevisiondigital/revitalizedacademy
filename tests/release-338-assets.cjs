@@ -43,7 +43,9 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
     assert.ok(all.includes(file));
     assert.ok(require('../config/public-files.json').includes(file));
   }
-  const separate = new Set([...release.fitness_journal, ...nutrition, ...release.local_day, ...release.advocate_assignment]);
+  assert.deepEqual(release.test_account_marker, ['portal/portal-people.css']);
+  assert.ok(all.includes('portal/portal-people.css'));
+  const separate = new Set([...release.test_account_marker, ...release.fitness_journal, ...nutrition, ...release.local_day, ...release.advocate_assignment]);
   const paths = all.slice(0, -1).filter(file => !separate.has(file));
   const head = '8359afb6a3518ff0c65d0e41e9eb84603cdeb4c4';
   const main = 'dfc919235522376805c90b6cbee633c2b5dfd308';
@@ -226,6 +228,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   const inputs = {
     'member/password-reset.html': '<p>Older locked reset page</p>',
     'portal/affiliate-office/live-office.mjs': '// Previous five-contact page',
+    'portal/portal-people.css': '/* Prior People styles */',
     'unrelated.html': 'unrelated locked bytes',
     'portal/portal-invoices.js': '// Locked fixed-price enrollment dialog',
     'index.html': expectedHomepage
@@ -368,7 +371,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.equal(shell.split('id="advocate-assignment"').length, 2);
   for (const file of release.advocate_assignment) {
     assert.equal(output(file), read(file));
-    assert.equal(shell.split(path.basename(file) + '?v=20270102-picker"').length, 2);
+    assert.equal(shell.split(path.basename(file) + '?v=20270102-marker"').length, 2);
   }
   for (const id of ['advocate-search','advocate-verification','advocate-assignment-switch','referral-history-title','advocate-availability']) {
     assert.equal(shell.split('id="' + id + '"').length, 2);
@@ -439,8 +442,14 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     assert.ok(output('portal/index.html').includes(marker), marker);
   }
   for (const file of release.coaching_links) assert.equal(output(file), read(file));
-  assert.match(output('portal/index.html'), /portal-people-directory\.js\?v=20270101-drawer"/);
+  assert.match(output('portal/index.html'), /portal-people-directory\.js\?v=20270102-marker"/);
   const directoryScript = output('portal/portal-people-directory.js');
+  assert.match(directoryScript, /staff_set_contact_test_marker/);
+  assert.match(directoryScript, /staff_get_contact_test_markers/);
+  assert.equal(shell.split('portal-people.css?v=20270102-marker"').length, 2);
+  for (const asset of ['portal/portal-people.css', 'portal/affiliate-office/live-operations.mjs',
+    'portal/affiliate-office/office.css']) assert.equal(output(asset),read(asset),asset);
+  assert.match(output('portal/portal-referrals.js'), /test_advocates/);
   assert.match(directoryScript, /clientRecordUrl/);
   assert.doesNotMatch(directoryScript, /clientRecordUrl\(row\.id\)/);
   assert.match(directoryScript, /button\.textContent=portal\.personName\(row\)/);

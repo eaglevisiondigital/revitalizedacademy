@@ -142,6 +142,209 @@
   }
   setupRecord();
 
+  // Only display a saved marker. The optional staging review hints above
+  // are never treated as evidence for a marker or as a reason to save one.
+  function testBadge(){
+    const badge=document.createElement("span");
+    badge.className="people-test-badge";
+    badge.textContent="Test account";
+    return badge;
+  }
+
+  function setupTestMarker(){
+    const actions=document.querySelector("#contact-content > .contact-actions");
+    const badges=el("contact-badges");
+    if(!actions||!badges)return;
+    const tasks=portal.createAuthenticatedTaskGuard();
+    const box=document.createElement("div");
+    box.className="people-test-marker";
+    const status=document.createElement("p");
+    status.setAttribute("role","status");
+    actions.after(box);
+    let id=null,controller=null;
+
+    function clear(){
+      tasks.cancel();
+      controller?.cancel();
+      controller=null;
+      box.replaceChildren();
+      badges.querySelector(".people-test-badge")?.remove();
+    }
+    function current(task){
+      return tasks.current(task)&&canRead()&&!el("contact-content").classList.contains("hidden");
+    }
+    function button(label){
+      const node=document.createElement("button");
+      node.type="button";
+      node.className="secondary-button compact";
+      node.textContent=label;
+      return node;
+    }
+
+    // Use the same verified factors and transport as the existing staff
+    // assignment screen. Verification must never submit the saved draft.
+    async function stepUp(task,review){
+      status.textContent="Checking your authenticator…";
+      const unavailable=()=>{
+        if(!current(task))return;
+        status.textContent="Could not open your authenticator. Check account settings and try again.";
+        review();
+      };
+      try{
+        controller=window.RA_MFA.controller({portal});
+        const view=await controller.inspect();
+        if(!current(task))return;
+        if(view.assurance==="aal2")return review(true);
+        if(view.phase!=="existing"||!view.verified.length)return unavailable();
+        const challenge=document.createElement("form");
+        const factor=document.createElement("select");
+        factor.setAttribute("aria-label","Authenticator");
+        for(const item of view.verified)factor.add(new Option(item.label,String(item.index)));
+        const code=document.createElement("input");
+        code.type="text";
+        code.inputMode="numeric";
+        code.autocomplete="one-time-code";
+        code.setAttribute("aria-label","Authenticator code");
+        code.maxLength=6;
+        code.pattern="[0-9]{6}";
+        code.required=true;
+        const verify=button("Verify identity");
+        verify.type="submit";
+        challenge.append(factor,code,verify);
+        status.textContent="Enter the six-digit code from your authenticator app. Then review the change and confirm it again.";
+        status.after(challenge);
+        code.focus();
+        challenge.addEventListener("submit",async event=>{
+          event.preventDefault();
+          if(!current(task)||!challenge.isConnected||verify.disabled||!/^\d{6}$/.test(code.value))return;
+          const entered=code.value;
+          code.value="";
+          factor.disabled=code.disabled=verify.disabled=true;
+          status.textContent="Checking your code…";
+          try{
+            const result=await (controller.verifyStepUp||controller.verify)(Number(factor.value),entered);
+            if(!current(task))return;
+            if(result.verified&&result.assurance==="aal2")return review(true);
+            status.textContent="Try a fresh code from your authenticator.";
+            factor.disabled=code.disabled=verify.disabled=false;
+            code.focus();
+          }catch{unavailable();}
+        });
+      }catch{unavailable();}
+    }
+
+    function display(task,row,notice=""){
+      const marked=row.is_test_account;
+      badges.querySelector(".people-test-badge")?.remove();
+      if(marked)badges.append(testBadge());
+      status.textContent=notice;
+      box.replaceChildren(status);
+      if(row.can_manage!==true||!portal.hasPermission("crm.manage"))return;
+
+      const edit=button(marked?"Remove test marker":"Mark as test account");
+      box.prepend(edit);
+      edit.addEventListener("click",()=>{
+        if(!current(task))return;
+        const form=document.createElement("form");
+        const impact=document.createElement("p");
+        impact.textContent=marked?
+          "This account will count again. Advocate eligibility still depends on Office access.":
+          "This excludes the account from lead and advocate counts and the advocate picker. Records stay intact.";
+        const label=document.createElement("label");
+        label.textContent="Reason for this change";
+        const reason=document.createElement("textarea");
+        reason.maxLength=500;
+        reason.required=true;
+        reason.rows=2;
+        label.append(reason);
+        const audit=document.createElement("small");
+        audit.textContent="Your identity, the time and the reason will be recorded.";
+        const save=button(marked?"Confirm removal":"Confirm test account");
+        save.type="submit";
+        save.className="primary-button compact";
+        const cancel=button("Cancel");
+        cancel.addEventListener("click",()=>{
+          if(!current(task))return;
+          if(controller)return refresh();
+          box.replaceChildren(edit,status);
+          status.textContent="";
+          edit.focus();
+        });
+        form.append(impact,label,audit,save,cancel);
+        status.textContent="";
+        box.replaceChildren(form,status);
+        reason.focus();
+        form.addEventListener("submit",async event=>{
+          event.preventDefault();
+          if(!current(task)||!form.isConnected||save.disabled||!portal.hasPermission("crm.manage"))return;
+          if(!reason.value.trim()){
+            status.textContent="Enter a reason for the audit record.";
+            reason.focus();
+            return;
+          }
+          save.disabled=cancel.disabled=reason.disabled=true;
+          status.textContent="Saving…";
+          const contactId=id,next=!marked;
+          try{
+            const {data,error}=await client.rpc("staff_set_contact_test_marker",{
+              p_contact_id:contactId,p_marked:next,p_reason:reason.value.trim(),p_expected_revision:row.revision
+            });
+            if(!current(task))return;
+            if(error||data?.contact_id!==contactId||data.is_test_account!==next||
+              !Number.isInteger(data.revision)||data.revision<=row.revision)throw error;
+            display(task,data,marked?"Test marker removed.":"Test account marked.");
+            document.dispatchEvent(new CustomEvent("ra:test-account-changed",{
+              detail:{contact_id:contactId,is_test_account:data.is_test_account}
+            }));
+            // A dashboard refresh also reloads the current directory filters.
+            if(portal.loadDashboard)void portal.loadDashboard();
+            else void load();
+          }catch(error){
+            if(!current(task))return;
+            if(error?.code==="42501"&&error.hint==="test_marker_mfa_required"){
+              cancel.disabled=false;
+              return stepUp(task,verified=>{
+                controller?.cancel();
+                controller=null;
+                save.disabled=reason.disabled=false;
+                box.replaceChildren(form,status);
+                if(verified)status.textContent="Identity verified. Review the change and confirm it again.";
+                reason.focus();
+              });
+            }
+            status.textContent=error?.code==="42501"?"You cannot change this marker. Reopen the record to check access.":
+              "Could not confirm the change. Reopen the record to check its latest status.";
+            box.replaceChildren(status);
+          }
+        });
+      });
+    }
+    async function refresh(){
+      clear();
+      if(!id||!canRead())return;
+      const task=tasks.begin();
+      if(!current(task))return;
+      try{
+        const {data,error}=await client.rpc("staff_get_contact_test_markers",{p_contact_ids:[id]});
+        if(!current(task))return;
+        const row=data?.[0];
+        if(error||row?.contact_id!==id||typeof row.is_test_account!=="boolean"||
+          !Number.isInteger(row.revision)||row.revision<0)throw error;
+        display(task,row);
+      }catch{
+        if(!current(task))return;
+        status.textContent="Could not check the test marker. Reopen the record to try again.";
+        box.replaceChildren(status);
+      }
+    }
+    document.addEventListener("ra:contact-opened",event=>{id=event.detail.contactId;void refresh();});
+    document.addEventListener("ra:permissions-loaded",refresh);
+    for(const event of ["ra:staff-access-refreshing","ra:staff-access-unavailable","ra:permissions-refresh"])
+      document.addEventListener(event,clear);
+    for(const event of ["ra:contact-closed","ra:staff-access-reset"])
+      document.addEventListener(event,()=>{id=null;clear();});
+  }
+
   function render(rows){
     const body=el("contacts-body");
     body.replaceChildren();
@@ -185,6 +388,7 @@
       const small=document.createElement("span");
       small.textContent=[row.email,row.phone].filter(Boolean).join(" · ");
       wrap.append(strong,small); name.append(wrap);
+      if(row.is_test_account===true)wrap.append(testBadge());
       appendReviewHint(wrap,row);
 
       const stage=document.createElement("td"); stage.append(portal.makeBadge?portal.makeBadge(row.lifecycle_stage):document.createTextNode(portal.titleCase(row.lifecycle_stage||"")));
@@ -223,6 +427,7 @@
 
   const planFilter=el("people-program-filter");
   const canRead=()=>Boolean(portal.captureStaffSession()&&portal.hasPermission?.("crm.view"));
+  setupTestMarker();
 
   // Page eligibility rows before applying directory sort/search and pagination.
   // Keep even a large membership cohort out of a single PostgREST URL.
@@ -236,7 +441,7 @@
     }
     return rows;
   }
-  async function filterByPlan(directory,value,start,end,task){
+  async function filterByPlan(directory,value,start,end,task,countOnly){
     const current=()=>directoryTasks.current(task)&&canRead();
     const course=value.startsWith("course:");
     const field=course?"contact_id":"primary_contact_id";
@@ -256,6 +461,7 @@
       const ordered=directory.select("id");
       const candidates=await pages(()=>ordered,current);
       const matches=candidates.filter(r=>ids.has(r.id));
+      if(countOnly)return {count:matches.length};
       const selected=matches.slice(start,end+1).map(r=>r.id);
       const byId=new Map();
       for(let i=0;i<selected.length&&current();i+=80){
@@ -307,27 +513,9 @@
     planFilter.value=selected;
   }
 
-  function searchFilter(search){
-    // Quote PostgREST logic values separately from escaping ILIKE wildcards.
-    const pattern=value=>JSON.stringify("%"+value.replace(/[\\%_*]/g,"\\$&")+"%");
-    const terms=search.split(/[\s,]+/).filter(Boolean);
-    const names=terms.map(term=>{
-      const match=pattern(term);
-      return "or(first_name.ilike."+match+",last_name.ilike."+match+")";
-    });
-    // Every name token must match. Keep formatted phone and email queries intact.
-    const full=pattern(search);
-    const fields=["email.ilike."+full,"phone.ilike."+full];
-    if(names.length)fields.unshift(names.length===1?names[0]:"and("+names.join(",")+")");
-    return fields.join(",");
-  }
-
-  async function load(){
-    const version=++loadVersion;
-    const search=el("people-search-input").value.trim();
-    const task=directoryTasks.begin();
-    if(!task||!canRead())return;
-    let q=client.from("admin_people_directory").select("*",{count:"exact"});
+  function directoryPage(search,task,countLeads=false){
+    let q=client.from("admin_people_directory").select(countLeads?"id":"*",{count:"exact"});
+    if(countLeads)q=q.eq("is_test_account",false);
 
     if(search)q=q.or(searchFilter(search));
 
@@ -360,25 +548,56 @@
 
     q=applySort(q);
 
-    const start=mode==="recent"?0:page*pageSize;
-    const end=mode==="recent"?24:start+pageSize-1;
+    const start=countLeads||mode==="recent"?0:page*pageSize;
+    const end=countLeads?0:mode==="recent"?24:start+pageSize-1;
+    return planFilter.value?filterByPlan(q.order("id"),planFilter.value,start,end,task,countLeads):q.range(start,end);
+  }
+
+  function searchFilter(search){
+    // Quote PostgREST logic values separately from escaping ILIKE wildcards.
+    const pattern=value=>JSON.stringify("%"+value.replace(/[\\%_*]/g,"\\$&")+"%");
+    const terms=search.split(/[\s,]+/).filter(Boolean);
+    const names=terms.map(term=>{
+      const match=pattern(term);
+      return "or(first_name.ilike."+match+",last_name.ilike."+match+")";
+    });
+    // Every name token must match. Keep formatted phone and email queries intact.
+    const full=pattern(search);
+    const fields=["email.ilike."+full,"phone.ilike."+full];
+    if(names.length)fields.unshift(names.length===1?names[0]:"and("+names.join(",")+")");
+    return fields.join(",");
+  }
+
+  async function load(){
+    const version=++loadVersion;
+    const search=el("people-search-input").value.trim();
+    const task=directoryTasks.begin();
+    if(!task||!canRead())return;
+    const leads=quickView==="new_leads"||
+      ["lead","assessment_lead","webinar_lead"].includes(el("people-stage-filter").value);
     if(planFilter.value){
       el("contacts-body").replaceChildren();
       el("people-result-count").textContent="Filtering people…";
-      q=filterByPlan(q.order("id"),planFilter.value,start,end,task);
-    }else q=q.range(start,end);
+    }
 
+    // Keep every row available for review and use the full result size for
+    // pagination. A lead count must use the same filters across all pages.
+    const q=directoryPage(search,task);
+    const leadCount=leads?await directoryPage(search,task,true):null;
     const {data,error,count}=await q;
     if(version!==loadVersion||search!==el("people-search-input").value.trim())return;
+    if(!directoryTasks.current(task)||!canRead())return;
     if(error){
       el("people-result-count").textContent="People could not be loaded.";
       return;
     }
-    if(!directoryTasks.current(task)||!canRead())return;
     total=count||0;
     render(data||[]);
     updateBulkBar();
-    el("people-result-count").textContent=(mode==="recent"?"Showing recent people · ":"All people · ")+total+" total";
+    const summary=mode==="recent"?"Showing recent people · ":"All people · ";
+    const leadText=leadCount?.error||leadCount?.count==null?"Lead count unavailable":
+      leadCount.count+(leadCount.count===1?" lead":" leads")+" excluding test accounts";
+    el("people-result-count").textContent=summary+(leads?leadText:total+" total");
     el("people-page-label").textContent=mode==="recent"?"Recent 25":"Page "+(page+1);
     el("people-prev").disabled=mode==="recent"||page===0;
     el("people-next").disabled=mode==="recent"||(page+1)*pageSize>=total;

@@ -10,6 +10,15 @@
   let pipeline=[];
   let rewards=[];
   let metrics={};
+  let pipelineVersion=0;
+
+  function identify(target,marked){
+    if(marked!==true)return;
+    const badge=document.createElement("span");
+    badge.className="referral-test-badge";
+    badge.textContent="Test account";
+    target.append(" ",badge);
+  }
 
   function setStatus(id,message,type=""){
     const target=el(id);
@@ -65,6 +74,7 @@
       referred.className="referral-admin-person";
       const name=document.createElement("strong");
       name.textContent=row.referred_name||row.referred_email||"Referred person";
+      identify(name,row.referred_is_test_account);
       const email=document.createElement("span");
       email.textContent=row.referred_email||row.referred_phone||"";
       referred.append(name,email);
@@ -73,6 +83,7 @@
       copy.className="referral-admin-copy";
       const referrer=document.createElement("strong");
       referrer.textContent="Referred by "+(row.referrer_name||row.referrer_email||"Unknown");
+      identify(referrer,row.referrer_is_test_account);
       const meta=document.createElement("span");
       meta.textContent=[
         row.referral_program_name||"",
@@ -113,6 +124,7 @@
   }
 
   async function load(){
+    const version=++pipelineVersion;
     if(!(portal.hasPermission?.("referrals.manage")??false)){
       el("referral-admin-panel").classList.add("hidden");
       return;
@@ -125,10 +137,12 @@
       client.from("admin_referral_rewards").select("*").order("created_at",{ascending:false}),
       client.from("admin_referral_metrics").select("*").maybeSingle()
     ]);
+    if(version!==pipelineVersion||!portal.hasPermission?.("referrals.manage"))return;
 
     const failed=[pipelineResult,rewardResult,metricsResult].find((r)=>r.error);
     if(failed?.error){
-      el("referral-admin-list").innerHTML='<div class="empty-state">Referral data could not be loaded. '+failed.error.message+'</div>';
+      el("referral-admin-list").textContent="Referral data could not be loaded. Refresh to try again.";
+      el("referral-admin-metrics").replaceChildren();
       return;
     }
 
@@ -265,7 +279,9 @@
         const label=entry.kind==="touch"?"Link visit":"Referral";
         const surface=entry.surface==="vitality-roadmap"?"Vitality Roadmap":
           entry.surface==="health-hope-live"?"Health & Hope Live":entry.surface;
-        box.append(node("strong",label+" · "+(entry.advocate_name||"Advocate not recorded")));
+        const name=node("strong",label+" · "+(entry.advocate_name||"Advocate not recorded"));
+        identify(name,entry.is_test_account);
+        box.append(name);
         const info=[surface,when(entry.occurred_at)].filter(Boolean).join(" · ");
         if(info)box.append(node("span",info));
         if(entry.touch_id)box.append(node("span","Touch ID "+entry.touch_id));
@@ -396,7 +412,7 @@
       return profileLabel(profile)+" · "+(reason||"Unavailable");
     }
 
-    function showAvailability(eligible,unavailable){
+    function showAvailability(eligible,unavailable,testProfiles){
       const count=unavailable.length;
       const summary=node("strong",eligible+" of "+(eligible+count)+" active referral profiles can receive leads.");
       const explanation=node("p","Recording a referral by hand does not create an advocate profile or grant Office access.");
@@ -409,6 +425,19 @@
         details.append(node("summary","Why some profiles are unavailable ("+count+")"),reasons);
         availability.append(details);
       }
+      if(testProfiles.length){
+        // Keep test profiles visible outside the assignment control and its totals.
+        const group=node("details");
+        group.open=true;
+        const profiles=node("ul");
+        for(const profile of testProfiles){
+          const row=node("li",profileLabel(profile));
+          identify(row,true);
+          profiles.append(row);
+        }
+        group.append(node("summary","Test accounts excluded from the picker and totals"),profiles);
+        availability.append(group);
+      }
     }
 
     function renderLead(row,advocates,unavailable,task){
@@ -416,14 +445,18 @@
       item.dataset.contactId=row.contact_id;
       const name=[row.first_name,row.last_name].filter(Boolean).join(" ")||row.email||"Unnamed lead";
       const person=node("div",null,"advocate-assignment-person");
-      person.append(node("strong",name));
+      const label=node("strong",name);
+      identify(label,row.is_test_account);
+      person.append(label);
       if(row.email&&row.email!==name)person.append(node("span",row.email));
       const context=[row.lifecycle_stage&&portal.titleCase(row.lifecycle_stage),when(row.created_at)].filter(Boolean);
       if(row.assessment_status)context.push(row.assessment_status==="completed"?"Assessment completed":"Assessment started");
       person.append(node("span",context.join(" · ")));
       const prior=row.current_assignment;
       if(prior){
-        person.append(node("strong","Current advocate · "+prior.advocate_name));
+        const owner=node("strong","Current advocate · "+prior.advocate_name);
+        identify(owner,prior.is_test_account);
+        person.append(owner);
         person.append(node("span",[prior.assigned_by_name,when(prior.assigned_at)].filter(Boolean).join(" · ")));
       }
       item.append(person,details(row));
@@ -510,9 +543,10 @@
         }
         search.hidden=false;
         term.value=query;
-        const unavailable=data.unavailable_advocates||[];
-        if(data.unavailable_advocates)showAvailability(data.advocates.length,unavailable);
-        list.replaceChildren(...data.items.map(row=>renderLead(row,data.advocates,unavailable,task)));
+        const advocates=data.advocates.filter(a=>a.is_test_account!==true);
+        const unavailable=(data.unavailable_advocates||[]).filter(a=>a.is_test_account!==true);
+        if(data.unavailable_advocates||data.test_advocates)showAvailability(advocates.length,unavailable,data.test_advocates||[]);
+        list.replaceChildren(...data.items.map(row=>renderLead(row,advocates,unavailable,task)));
         list.scrollTop=0;
         next=data.next_cursor;
         more.hidden=!next;
@@ -608,6 +642,11 @@
       void load();
     });
     refresh.addEventListener("click",()=>{if(!busy){pages=[null];void load();}});
+    document.addEventListener("ra:test-account-changed",()=>{
+      // Reload from the authenticated source, including any choice under review.
+      if(allowed())void load();
+      else reset();
+    });
     more.addEventListener("click",()=>{
       if(!busy&&next){pages.push(next);void load();status.focus();}
     });
@@ -637,6 +676,11 @@
 
   document.addEventListener("ra:permissions-loaded",load);
   document.addEventListener("ra:dashboard-loaded",load);
+  document.addEventListener("ra:test-account-changed",()=>{
+    el("referral-admin-list").replaceChildren();
+    el("referral-admin-metrics").replaceChildren();
+    void load();
+  });
   window.setTimeout(load,1150);
 
   document.addEventListener("keydown",(event)=>{

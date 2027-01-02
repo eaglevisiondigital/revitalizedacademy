@@ -14,10 +14,27 @@ const contacts=["Morgan","Morgan","Robin"].map((first_name,i)=>({
 
 function mockData(people){
   const staff={user_id:"local-staff",display_name:"Local Staff",role:"admin",status:"active"};
+  window.changes=[];
+  const marker=person=>({contact_id:person.id,is_test_account:person.is_test_account===true,
+    revision:person.revision||0,can_manage:true});
   window.RVA_ENV={environment:"test",allowedOrigins:[location.origin]};
   window.supabase={createClient:()=>({
     auth:{onAuthStateChange(){},getSession:()=>({data:{session:{user:{id:staff.user_id}}}})},
-    rpc:()=>({data:[staff]}),
+    rpc(name,args){
+      if(name==="staff_get_contact_test_markers"){
+        return {data:people.filter(person=>args.p_contact_ids.includes(person.id)).map(marker)};
+      }
+      if(name==="staff_set_contact_test_marker"){
+        if(window.requiresMarkerMfa)return {error:{code:"42501",hint:"test_marker_mfa_required"}};
+        const person=people.find(item=>item.id===args.p_contact_id);
+        if(!person||marker(person).revision!==args.p_expected_revision)return {error:{code:"40001"}};
+        person.revision=args.p_expected_revision+1;
+        person.is_test_account=args.p_marked;
+        window.changes.push(args);
+        return {data:{...marker(person),changed_at:new Date().toISOString(),changed_by:staff.user_id}};
+      }
+      return {data:[staff]};
+    },
     from(table){
       return {
         data:table==="staff_directory"?[staff]:table==="admin_people_directory"?people:[],
@@ -64,6 +81,88 @@ async function directory(page){
 }
 
 for(const [device,width,height] of [["desktop",1440,960],["mobile",390,844]]){
+  test(device+" staff mark and remove a test account with an audited reason, including duplicate names",async t=>{
+    const browser=await chromium.launch({executablePath:process.env.RVA_CHROMIUM_EXECUTABLE});
+    t.after(()=>browser.close());
+    const page=await browser.newPage({viewport:{width,height},isMobile:device==="mobile",hasTouch:device==="mobile"});
+    page.setDefaultTimeout(8000);
+    const errors=[];
+    page.on("pageerror",error=>errors.push(error.message));
+    await directory(page);
+    await page.evaluate(mobile=>{
+      window.RA_PORTAL.hasPermission=p=>["crm.view","crm.manage"].includes(p);
+      window.requiresMarkerMfa=mobile;
+      window.RA_MFA={controller:()=>({
+        inspect:()=>({phase:"existing",assurance:"aal1",verified:[{label:"Test authenticator",index:0}]}),
+        verifyStepUp:(index,code)=>{
+          window.requiresMarkerMfa=index!==0||code!=="123456";
+          return {verified:!window.requiresMarkerMfa,assurance:window.requiresMarkerMfa?"aal1":"aal2"};
+        },
+        cancel(){}
+      })};
+      window.markerEvents=[];
+      document.addEventListener("ra:test-account-changed",event=>window.markerEvents.push(event.detail));
+    },device==="mobile");
+    const rows=page.locator("#contacts-body tr");
+    const drawer=page.locator("#contact-drawer");
+    const edit=drawer.locator(".people-test-marker");
+    const open=()=>rows.nth(1).getByRole("button",{name:"Morgan Orchard"}).click();
+    const close=()=>drawer.locator("#contact-close").click();
+    const save=edit.locator('button[type="submit"]');
+    await open();
+    await edit.getByText("Mark as test account").click();
+    await edit.getByText("Cancel").click();
+    await edit.getByText("Mark as test account").click();
+    const reason=edit.getByLabel("Reason for this change");
+    await reason.fill("   ");
+    await save.click();
+    await edit.getByText("Enter a reason for the audit record.").waitFor();
+    assert.deepEqual(await page.evaluate(()=>window.changes),[]);
+    await reason.fill("  Verified fixture  ");
+    await save.click();
+    if(device==="mobile"){
+      await edit.getByLabel("Authenticator code").fill("123456");
+      await edit.getByText("Verify identity").click();
+      await edit.getByText(/Identity verified/).waitFor();
+      assert.deepEqual(await page.evaluate(()=>window.changes),[]);
+      assert.equal((await reason.inputValue()).trim(),"Verified fixture");
+      await save.click();
+    }
+    const badge=drawer.locator(".people-test-badge");
+    await badge.waitFor();
+    assert.equal(await badge.innerText(),"Test account");
+    assert.ok(await edit.evaluate(box=>box.scrollWidth<=box.clientWidth));
+    if(proof){
+      mkdirSync(proof,{recursive:true});
+      await page.screenshot({path:path.join(proof,device+"-test-drawer.png")});
+    }
+    await close();
+    await rows.nth(1).locator(".people-test-badge").waitFor();
+    assert.equal(await rows.nth(0).locator(".people-test-badge").count(),0);
+    if(proof){
+      await rows.nth(1).locator(".people-test-badge").evaluate(el=>el.scrollIntoView({block:"center"}));
+      await page.screenshot({path:path.join(proof,device+"-test-directory.png")});
+    }
+    await open();
+    await edit.getByText("Remove test marker").click();
+    await reason.fill("Fixture retired");
+    await save.click();
+    await edit.getByText("Test marker removed.").waitFor();
+    assert.equal(await badge.count(),0);
+    await close();
+    await rows.nth(1).getByRole("button",{name:"Morgan Orchard"}).waitFor();
+    assert.equal(await rows.locator(".people-test-badge").count(),0);
+    const contact_id=contacts[1].id;
+    assert.deepEqual(await page.evaluate(()=>window.changes),[
+      {p_contact_id:contact_id,p_marked:true,p_reason:"Verified fixture",p_expected_revision:0},
+      {p_contact_id:contact_id,p_marked:false,p_reason:"Fixture retired",p_expected_revision:1}
+    ]);
+    assert.deepEqual(await page.evaluate(()=>window.markerEvents),[
+      {contact_id,is_test_account:true},{contact_id,is_test_account:false}
+    ]);
+    assert.deepEqual(errors,[]);
+  });
+
   test(device+" People names, row cells, Enter and Space open one in-page contact drawer",async t=>{
     const browser=await chromium.launch({executablePath:process.env.RVA_CHROMIUM_EXECUTABLE});
     t.after(()=>browser.close());
