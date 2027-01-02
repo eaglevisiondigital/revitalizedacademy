@@ -66,6 +66,8 @@ before(async()=>{
   first=await makeAdvocate('RVA-AAAA111111');
   second=await makeAdvocate('RVA-BBBB222222');
   await query('alter table public.staff_agreements enable trigger staff_agreements_sync_onboarding');
+  const historySql=readFileSync('supabase/environment-migrations/advocate-office/20270102044334_staff_advocate_assignment_history.sql','utf8');
+  await query(historySql.replace(/^begin;$/m,'').replace(/commit;\s*$/,''));
   await query(`insert into auth.users(id,email,email_confirmed_at) values ($1,'manager@example.invalid',now())`,[staff.user]);
   await query('insert into auth.sessions(id,user_id) values ($1,$2)',[staff.session,staff.user]);
   await query(`insert into public.staff_permission_catalog(permission_key,label,category)
@@ -690,6 +692,76 @@ test('reassignment moves current Office access and preserves a referral, touch, 
   }
 });
 
+const assignmentHistory=(id,claims={},actor=staff)=>authenticated(actor,
+  'select public.staff_get_affiliate_assignment_history(p_contact_id=>$1)',[id],claims);
+
+test('staff history uses saved names, both actors and exact timestamps even without a CRM assignee',async()=>{
+  const admin={user:randomUUID(),session:randomUUID()};
+  await query("insert into auth.users(id,email,email_confirmed_at) values($1,'reviewer@example.invalid',now())",[admin.user]);
+  await query('insert into auth.sessions(id,user_id) values($1,$2)',[admin.session,admin.user]);
+  await query(`insert into public.staff_access(user_id,role,status,onboarding_status,contact_scope,display_name)
+    values($1,'admin','active','complete','all','Test Admin')`,[admin.user]);
+  await query('update public.contacts set assigned_to=null where id=$1',[lead]);
+  await completedAssessment({emptyPin:true});
+  const before=await originalRecords();
+  const initial=await assign(lead,first.user);
+  const changed=await authenticated(admin,
+    'select public.staff_reassign_existing_affiliate_contact($1,$2,$3,$4)',[lead,second.user,first.user,1]);
+  await query("update public.referral_profiles set display_name='New name' where id=$1",[first.profile]);
+  await query("update public.staff_access set display_name='Renamed owner' where user_id=$1",[staff.user]);
+  const directory=await row('select assigned_to,assigned_name from public.admin_people_directory where id=$1',[lead]);
+  assert.deepEqual(directory,{assigned_to:null,assigned_name:null});
+  assert.equal((await assignedLeads()).items[0].current_assignment.affiliate_user_id,second.user);
+  const expected=[
+    {action:'affiliate_lead_reassigned',assigned_by_name:'Test Admin',previous_advocate_name:'Advocate A',
+      advocate_name:'Advocate B',assigned_at:changed.assigned_at},
+    {action:'affiliate_lead_assigned',assigned_by_name:'Test Owner',previous_advocate_name:null,
+      advocate_name:'Advocate A',assigned_at:initial.assigned_at}
+  ];
+  const log=await receipts();
+  assert.deepEqual(await assignmentHistory(lead),expected);
+  assert.deepEqual(await assignmentHistory(lead,{},admin),expected);
+  assert.deepEqual(await receipts(),log);
+  assert.deepEqual(await originalRecords(),before);
+});
+
+test('history isolates contacts and omits unrelated events and inconsistent receipts',async()=>{
+  const other=await value("insert into public.contacts(first_name,lifecycle_stage) values('Other','lead') returning id");
+  await assign(other,first.user);
+  await assign(lead,first.user);
+  await reassign(lead,second.user,first.user,1);
+  await reassign(lead,first.user,second.user,2);
+  await query(`insert into public.staff_access_audit(staff_user_id,action,actor_user_id,new_value)
+    select $1,'affiliate_lead_assigned',$2,new_value from public.staff_access_audit
+    where action='affiliate_lead_assigned' and new_value->>'contact_id'=$3`,[second.user,staff.user,lead]);
+  assert.equal((await assignmentHistory(other)).length,1);
+  assert.deepEqual((await assignmentHistory(lead)).map(x=>x.advocate_name),['Advocate A','Advocate B','Advocate A']);
+});
+
+test('history requires a current staff assignment, authorized session, MFA, scope and no privacy hold',async()=>{
+  for(const role of ['anon','authenticated','service_role']){
+    assert.equal(await value("select has_function_privilege($1,'public.staff_get_affiliate_assignment_history(uuid)','execute')",[role]),role==='authenticated');
+  }
+  const unavailable={code:'P0002'};
+  await assert.rejects(assignmentHistory(lead),unavailable);
+  await assign(lead,first.user);
+  await assert.rejects(assignmentHistory(randomUUID()),unavailable);
+  await assert.rejects(assignmentHistory(lead,{},first),{code:'42501'});
+  await assert.rejects(assignmentHistory(lead,{exp:1}),{code:'42501'});
+  await query("insert into auth.mfa_factors values($1,'verified')",[staff.user]);
+  await assert.rejects(assignmentHistory(lead),needsVerification);
+  const verified={aal:'aal2'};
+  assert.equal((await assignmentHistory(lead,verified)).length,1);
+  await query("update public.staff_access set role='support' where user_id=$1",[staff.user]);
+  await assert.rejects(assignmentHistory(lead,verified),{code:'42501'});
+  await query("update public.staff_access set role='admin',contact_scope='assigned' where user_id=$1",[staff.user]);
+  await query('update public.contacts set assigned_to=null where id=$1',[lead]);
+  await assert.rejects(assignmentHistory(lead,verified),unavailable);
+  await query("update public.staff_access set contact_scope='all' where user_id=$1",[staff.user]);
+  await query('insert into private.hhl_registrations(id,contact_id,privacy_hold) values(gen_random_uuid(),$1,true)',[lead]);
+  await assert.rejects(assignmentHistory(lead,verified),unavailable);
+});
+
 test('an older staff receipt is editable, an advocate-created owner or automatic owner is protected',async()=>{
   await query(`insert into private.affiliate_lead_owners(contact_id,affiliate_user_id,source_surface)
     values ($1,$2,'manual')`,[lead,first.user]);
@@ -709,6 +781,8 @@ test('an older staff receipt is editable, an advocate-created owner or automatic
   const current=(await assignedLeads()).items[0].current_assignment;
   assert.equal(current.advocate_name,'Advocate A');
   assert.equal((await reassign(lead,second.user,first.user,current.revision)).affiliate_user_id,second.user);
+  const saved=await assignmentHistory(lead);
+  assert.deepEqual(saved.map(e=>[e.previous_advocate_name,e.advocate_name]),[['Advocate A','Advocate B'],[null,'Advocate A']]);
 });
 
 test('a stale confirmation, including A to B to A, or an ineligible replacement cannot overwrite staff choices',async()=>{
@@ -933,6 +1007,11 @@ for(const verify of [true,false])test('People to Office with '+(verify?'an MFA O
       from:()=>({select:()=>({order:()=>({data:[]}),maybeSingle:()=>({data:{}})})}),
       async rpc(name,args){
         operations.push(name);
+        if(name==='staff_get_affiliate_assignment_history'){
+          assert.deepEqual(Object.keys(args),['p_contact_id']);
+          assert.equal(args.p_contact_id,lead);
+          return {data:await assignmentHistory(args.p_contact_id,claims)};
+        }
         if(name==='staff_list_assignable_affiliate_leads'){
           try{
             return {data:await search(args.p_search,claims,args.p_after,args.p_limit,args.p_assigned)};
@@ -1002,5 +1081,22 @@ for(const verify of [true,false])test('People to Office with '+(verify?'an MFA O
   assert.deepEqual((await receipts()).map(r=>[r.action,r.actor_user_id,r.new_value.previous_affiliate_user_id,r.new_value.affiliate_user_id]),[
     ['affiliate_lead_assigned',staff.user,null,first.user],['affiliate_lead_reassigned',staff.user,first.user,second.user]
   ]);
+  // Leave the staff list and return so the proof cannot use a transient save banner.
+  get('#advocate-assignment-switch').click();
+  const idle=()=>get('#advocate-assignment-list').getAttribute('aria-busy')==='false';
+  await waitFor(()=>idle() && !get('[data-advocate-history]'));
+  get('#advocate-assignment-switch').click();
+  await waitFor(()=>idle() && get('[data-advocate-history]'));
+  assert.equal(operations.includes('staff_get_affiliate_assignment_history'),false);
+  const beforeRead=await receipts();
+  get('[data-advocate-history]').click();
+  const rows=()=>[...doc.querySelectorAll('.advocate-assignment-history li')];
+  await waitFor(()=>rows().length===2);
+  assert.deepEqual(rows().map(item=>[...item.querySelectorAll('dd')].slice(0,3).map(d=>d.textContent)),[
+    ['Test Owner','Advocate A','Advocate B'],['Test Owner','Unassigned','Advocate A']
+  ]);
+  assert.deepEqual(rows().map(item=>Date.parse(item.querySelector('time').dateTime)),
+    beforeRead.map(r=>r.created_at.valueOf()).reverse());
+  assert.deepEqual(await receipts(),beforeRead);
   assert.deepEqual(await originalRecords(),original);
 });

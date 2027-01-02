@@ -22,14 +22,23 @@ A person named under **Recorded referrals** can be an ordinary CRM contact. Reco
 
 Only staff decisions appear here. An advocate's own manually created contact and an automatic referral both stay outside this tool. The change moves Office access only. The contact, staff assignee, Sales Rep, referral, touch, draft, pin, conversion and rewards retain their original values. No invitation or notification is sent.
 
+## Review the history
+
+Open **People → Referrals → View staff assignments**, find the lead and select **Assignment history**. The newest receipt is first. Each row shows who acted, the previous advocate, the new advocate and the local time with its time zone. The first assignment starts at **Unassigned**. Missing details read **Not recorded**. You can review the history even when there is no other eligible advocate to choose.
+
+**Assigned staff** in the People Directory names the CRM staff member who follows up with the contact. The directory reads `admin_people_directory.assigned_name` from `staff_directory.display_name` using `contacts.assigned_to`. A blank staff ID displays **No staff assigned**. A saved ID without a display name shows **Staff name unavailable**. The filter, quick view and export refer to staff. A lead can have no assigned staff and still have an advocate in Referrals. The current advocate comes from `private.affiliate_lead_owners.affiliate_user_id`. Assigning an advocate leaves CRM staff responsibility unchanged.
+
 ## Release order
 
-On the Office database with `20270102001149_office_assessment_assignment_access.sql` already installed, apply only `supabase/environment-migrations/advocate-office/20270102030212_active_referral_profile_picker.sql`. Check the staff list function and grants before publishing `portal/index.html`, `portal/portal-referrals.js` and `portal/portal-referrals.css` together. The migration replaces one read function. It leaves accounts, referrals, memberships, assignments and the two save functions untouched.
+After DT grades this change, verify the Office assignment and picker migrations are already installed. Apply only `supabase/environment-migrations/advocate-office/20270102044334_staff_advocate_assignment_history.sql`. Verify that the new read function is present and only authenticated API callers can execute it. This change requires no data backfill. The migration creates one function and sets its grants. It leaves both save functions, receipts and existing assignments intact.
+
+DT publishes the updated portal with the People directory, Referrals script and stylesheet. Verify an existing assignment using the steps above. Viewing history does not change the lead.
 
 ## Permission and data checks
 
-All four public operations restrict execution to the authenticated role. They check active Owner or Admin status, onboarding, a current account and session, CRM view, CRM management, referral management and contact scope. Privacy holds still apply. An enrolled staff member at the first sign-in level gets a specific verification prompt only after passing the staff checks. That prompt never enrolls or removes a factor. An expired or revoked grant cannot be restored by entering a code.
+The public operations restrict execution to the authenticated role. They check active Owner or Admin status, onboarding, a current account and session, CRM view, CRM management, referral management and contact scope. Privacy holds still apply. An enrolled staff member at the first sign-in level gets a specific verification prompt only after passing the staff checks. That prompt never enrolls or removes a factor. An expired or revoked grant cannot be restored by entering a code.
 
+- `staff_get_affiliate_assignment_history(p_contact_id)` requires a currently visible staff assignment. It reads only the two Office decision actions for that contact, checks that each actor and destination agree with the recorded receipt, and returns the action, names and audit timestamp. It exposes no raw audit documents. Earlier receipts are readable even when they predate reassignment support.
 - `staff_list_assignable_affiliate_leads(p_after, p_limit, p_search, p_assigned)` searches by name or email before paging. The portal displays 25 rows per page. The original two-argument `staff_list_unassigned_affiliate_leads` remains available to the older page.
 - The lead page size does not limit the profile list. The `advocates` array still contains only eligible destinations, so older pages keep their existing behavior. The new `unavailable_advocates` array includes only display name, referral code and reason. It contains no user IDs.
 - The waiting list includes CRM leads and unowned CRM contacts with a Vitality draft or assessment workflow, even after a change in lifecycle stage. No enrollment, staff assignee, click or pin is needed. Staff see the stage, assessment status and existing referral evidence. Health answers and credentials stay private. An unowned conversion needs review.

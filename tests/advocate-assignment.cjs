@@ -370,3 +370,156 @@ test("manual_referral records how the lead was added without implying any verifi
   assert.equal(ui.get("[data-advocate-select]").value,"");
   assert.equal(ui.calls.length,1);
 });
+
+const historyRead="staff_get_affiliate_assignment_history";
+const historyButton="[data-advocate-history]";
+const historyPanel=".advocate-assignment-history";
+const assignedLead={...person,current_assignment:{...receipt.data,revision:"2",affiliate_user_id:"user-x",advocate_name:"Alex One"}};
+const records=[
+  {action:"affiliate_lead_reassigned",assigned_by_name:"Pat Manager",previous_advocate_name:"Taylor Original",
+    advocate_name:"Alex One",assigned_at:"2027-01-01T18:30:09.123456+00:00"},
+  {action:"affiliate_lead_assigned",assigned_by_name:"<b>Casey</b>",previous_advocate_name:null,
+    advocate_name:"Taylor Original",assigned_at:"2027-01-01T18:30:03Z"}
+];
+
+async function staffAssignments(t,answer,items=[assignedLead]){
+  const ui=setup(t,{answer:(name,args)=>name===read?page(args.p_assigned?items:[person]):answer(args)});
+  await tick();
+  assert.equal(ui.get(historyButton),null);
+  ui.get("#advocate-assignment-switch").click();
+  await tick();
+  assert.deepEqual(ui.calls.map(c=>c.name),[read,read]);
+  return ui;
+}
+
+test("only expanding a staff assignment reads its recorded receipts, even without an eligible replacement",async t=>{
+  const ui=await staffAssignments(t,()=>({data:records}),[{...assignedLead,blocked_reason:"Review required."}]);
+  const button=ui.get(historyButton),box=ui.get(historyPanel);
+  assert.equal(ui.get("[data-advocate-select]"),null);
+  assert.equal(button.textContent,"Assignment history");
+  assert.equal(button.getAttribute("aria-controls"),box.id);
+  assert.equal(button.getAttribute("aria-expanded"),"false");
+  assert.equal(box.hidden,true);
+  button.click();
+  await tick();
+  assert.deepEqual(ui.calls.slice(2),[{name:historyRead,args:{p_contact_id:"lead-a"}}]);
+  assert.equal(button.getAttribute("aria-expanded"),"true");
+  assert.equal(box.hidden,false);
+  assert.equal(box.querySelector("b"),null);
+  const rows=[...box.querySelectorAll("li")];
+  assert.deepEqual(rows.map(row=>[...row.querySelectorAll("dd")].slice(0,3).map(cell=>cell.textContent)),[
+    ["Pat Manager","Taylor Original","Alex One"],["<b>Casey</b>","Unassigned","Taylor Original"]
+  ]);
+  assert.deepEqual(rows.map(row=>row.querySelector("time").dateTime),records.map(r=>r.assigned_at));
+  assert.match(rows[0].querySelector("time").textContent,/2027.*\d:\d\d:09.*[A-Z]/);
+  button.click();
+  assert.equal(box.hidden,true);
+  assert.equal(box.textContent,"");
+  assert.equal(ui.calls.length,3);
+});
+
+test("independent history requests share no receipts and rapid toggles do not duplicate a pending read",async t=>{
+  const pending=new Map();
+  const ui=await staffAssignments(t,args=>new Promise(resolve=>pending.set(args.p_contact_id,resolve)),
+    [assignedLead,{...assignedLead,contact_id:"lead-b",first_name:"Sam"}]);
+  const [a,b]=ui.list.querySelectorAll(historyButton);
+  const [first,second]=ui.list.querySelectorAll(historyPanel);
+  assert.notEqual(first.id,second.id);
+  a.click();
+  b.click();
+  a.click();
+  b.click();
+  b.click();
+  assert.deepEqual(ui.calls.slice(2).map(c=>c.args),[{p_contact_id:"lead-a"},{p_contact_id:"lead-b"}]);
+  pending.get("lead-b")({data:[{action:"affiliate_lead_reassigned",assigned_by_name:" ",assigned_at:"invalid"}]});
+  pending.get("lead-a")({data:records});
+  await tick();
+  assert.equal(first.textContent,"");
+  assert.deepEqual([...second.querySelectorAll("dd")].map(dd=>dd.textContent),Array(4).fill("Not recorded"));
+  assert.equal(second.querySelector("time"),null);
+  ui.choose();
+  assert.equal(ui.dialog.open,true);
+  assert.equal(ui.calls.length,4);
+});
+
+test("history failures remain local, suppress private errors and allow a fresh read",async t=>{
+  const replies=[{error:{message:"private details"}},{data:{}},{data:[...records,{action:"unrelated"}]},{data:[]}];
+  const ui=await staffAssignments(t,()=>replies.shift());
+  for(let attempt=0;attempt<4;attempt++){
+    ui.get(historyButton).click();
+    await tick();
+    const box=ui.get(historyPanel);
+    assert.match(box.textContent,attempt===3?/No assignment history/:/Could not load/);
+    assert.doesNotMatch(box.textContent,/private details|Taylor Original/);
+    assert.equal(ui.get("[data-advocate-select]").value,"");
+    ui.get(historyButton).click();
+  }
+  assert.equal(ui.calls.length,6);
+  assert.ok(ui.calls.slice(2).every(c=>c.name===historyRead));
+});
+
+test("old history responses and detached controls cannot repaint the same lead after refresh or reset",async t=>{
+  let finish;
+  const ui=await staffAssignments(t,()=>new Promise(resolve=>{finish=resolve;}));
+  for(const response of [{data:records},stepUp]){
+    const old=ui.get(historyButton);
+    old.click();
+    ui.get("#advocate-assignment-refresh").click();
+    await tick();
+    old.click();
+    finish(response);
+    await tick();
+    assert.equal(ui.get(historyPanel).textContent,"");
+    assert.equal(ui.get("#advocate-verify").hidden,true);
+  }
+  ui.get(historyButton).click();
+  ui.event("ra:staff-access-reset");
+  finish({data:records});
+  await tick();
+  assert.equal(ui.list.textContent,"");
+  assert.equal(ui.calls.filter(c=>c.name===historyRead).length,3);
+});
+
+test("history rechecks the staff identity and permissions before and after a request",async t=>{
+  const stale=await staffAssignments(t,()=>({data:records}));
+  stale.state.session="another-staff-member";
+  stale.get(historyButton).click();
+  assert.equal(stale.calls.length,2);
+  assert.equal(stale.list.textContent,"");
+  let finish;
+  const ui=await staffAssignments(t,()=>new Promise(resolve=>{finish=resolve;}));
+  ui.get(historyButton).click();
+  ui.state.denied="crm.view";
+  finish({data:records});
+  await tick();
+  assert.equal(ui.list.textContent,"");
+  assert.equal(ui.panel.hidden,true);
+});
+
+test("history access loss clears the lead and prompts for verification only on the existing MFA hint",async t=>{
+  for(const response of [stepUp,{error:{code:"42501",message:"private details"}}]){
+    const ui=await staffAssignments(t,()=>response);
+    ui.get(historyButton).click();
+    ui.choose();
+    await tick();
+    assert.equal(ui.dialog.open,false);
+    assert.equal(ui.list.textContent,"");
+    assert.equal(ui.get("#advocate-verify").hidden,response!==stepUp);
+    assert.match(ui.status.textContent,response===stepUp?/Verify your identity/:/do not have permission/);
+    assert.deepEqual(ui.calls.map(c=>c.name),[read,read,historyRead]);
+  }
+});
+
+test("a lead that left staff assignments is removed without retrying the history or writing a change",async t=>{
+  const items=[assignedLead];
+  const ui=await staffAssignments(t,()=>{
+    items.length=0;
+    return {error:{code:"P0002"}};
+  },items);
+  ui.get(historyButton).click();
+  await tick();
+  assert.match(ui.status.textContent,/assignment is no longer available/);
+  assert.equal(ui.get("[data-contact-id]"),null);
+  assert.equal(ui.calls.at(-1).args.p_assigned,true);
+  assert.deepEqual(ui.calls.map(c=>c.name),[read,read,historyRead,read]);
+});

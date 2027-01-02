@@ -10,6 +10,10 @@ In New appointment, select Coaching Session, another eligible coach and your own
 
 The [calendar migration](supabase/migrations/20270101195930_calendar_own_member_booking.sql) changes the booking and capacity checks together. No portal asset change is required. Run `npm test` and `npm run test:backend` with a disposable local database. The dialog and database walk is in `tests/backend/calendar-own-booking.test.cjs`.
 
+## Advocate assignment history and staff labels | January 2, 2027 | Draft
+
+In People, open Referrals, select View staff assignments and open Assignment history on a lead. The original assignment and subsequent changes show the saved staff name, previous and new advocate and time. The People Directory now labels the CRM assignee as Assigned staff. See the [staff instructions and release checks](docs/engineering/staff-advocate-assignment.md). The migration adds a read function over existing receipts and makes no changes to lead records.
+
 ## Detox and member bottom navigation | January 1, 2027 | Draft
 
 The My Program and Dashboard bottom bars share the Biometrics link to health history. Menu → My Program still opens adherence Progress. My Program → More → Progress also opens that page. No database migration is needed.

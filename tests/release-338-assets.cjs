@@ -273,6 +273,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     'portal/portal-people-directory.js': `  // Existing CRM relation
   async function exportCsv(){
     const snapshot=Object.freeze({...currentConfiguration()});
+    const headers=["Enrollment","Assigned","Source"];
     await client.rpc("log_people_export",snapshot);
   }
   function closeImport(){}`,
@@ -587,6 +588,11 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.equal(output('portal/index.html').split('portal-health-mission.js').length, 2);
   assert.ok(all.includes('member/intake/health-guide.js') && all.includes('member/intake/health-questions.js'));
   assert.match(output('portal/portal-people-directory.js'), /log_people_export/);
+  assert.match(output('portal/portal-people-directory.js'), /"Enrollment","Assigned staff","Source"/);
+  assert.match(shell, /<th>Assigned staff<\/th>/);
+  assert.match(shell, /See Referrals for advocate assignments/);
+  assert.match(output('portal/portal-referrals.js'), /staff_get_affiliate_assignment_history/);
+  assert.match(output('portal/portal-referrals.css'), /advocate-assignment-history/);
   assert.match(output('portal/portal-people-directory.js'), /filterByPlan/);
   for (const file of all) {
     if (!config.preserve[file]) assert.deepEqual(fs.readFileSync(path.join(published, file)), fs.readFileSync(path.join(root, file)), file);

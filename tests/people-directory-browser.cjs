@@ -9,7 +9,8 @@ const proof=process.env.RVA_DIRECTORY_PROOF;
 const url="https://staff.example.invalid/portal/#people";
 const contacts=["Morgan","Morgan","Robin"].map((first_name,i)=>({
   id:"00000000-0000-4000-8000-00000000000"+i,first_name,last_name:"Orchard",
-  email:"garden"+i+"@example.invalid",lifecycle_stage:"client",follow_up_status:"new"
+  email:"garden"+i+"@example.invalid",lifecycle_stage:"client",follow_up_status:"new",
+  assigned_to:[null,"local-staff","other-staff"][i],assigned_name:i===1?"Local Staff":null
 }));
 
 function mockData(people){
@@ -46,8 +47,10 @@ function mockData(people){
         range(){return {data:this.data,count:this.data.length};},
         eq(field,value){
           if(table==="contacts"&&field==="id")this.data=people.filter(person=>person.id===value);
+          if(table==="admin_people_directory"&&field==="assigned_to")this.data=this.data.filter(person=>person.assigned_to===value);
           return this;
         },
+        is(field,value){return this.eq(field,value);},
         single(){return {data:this.data[0]};},maybeSingle(){return {data:null};}
       };
     }
@@ -214,5 +217,48 @@ for(const [device,width,height] of [["desktop",1440,960],["mobile",390,844]]){
       assert.equal(page.url(),url);
       assert.deepEqual(errors,[]);
     }
+  });
+
+  test(device+" People distinguishes staff from advocates and filters by CRM staff",async t=>{
+    const browser=await chromium.launch({executablePath:process.env.RVA_CHROMIUM_EXECUTABLE});
+    t.after(()=>browser.close());
+    const mobile=device==="mobile";
+    const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile});
+    page.setDefaultTimeout(10000);
+    const errors=[];
+    page.on("pageerror",error=>errors.push(error.message));
+    await directory(page);
+    const panel=page.locator(".contacts-panel");
+    const heading=panel.getByRole("columnheader",{name:/^assigned staff$/i});
+    const filter=panel.getByRole("combobox",{name:/^assigned staff$/i});
+    const quick=panel.getByRole("button",{name:"No staff assigned"});
+    await panel.getByText(/Referrals for advocate assignments/).waitFor();
+    if(mobile){
+      const search=panel.locator("#people-search-input");
+      assert.ok((await search.boundingBox()).width>width/3,"Search has room below the directory note");
+    }
+    await heading.waitFor();
+    const index=await heading.evaluate(cell=>cell.cellIndex);
+    const cells=panel.locator("#contacts-body tr td:nth-child("+(index+1)+")");
+    await cells.nth(2).waitFor();
+    assert.deepEqual(await cells.allTextContents(),["No staff assigned","Local Staff","Staff name unavailable"]);
+    if(proof){
+      mkdirSync(proof,{recursive:true});
+      if(mobile){
+        await panel.locator(".contacts-heading").evaluate(title=>title.scrollIntoView({block:"center"}));
+        await page.screenshot({path:path.join(proof,"mobile-staff-filters.png")});
+      }
+      await heading.evaluate(cell=>cell.scrollIntoView({block:"center",inline:"center"}));
+      await (mobile?page:panel).screenshot({path:path.join(proof,device+"-assigned-staff.png")});
+    }
+    await filter.selectOption({label:"Local Staff"});
+    assert.deepEqual(await cells.allTextContents(),["Local Staff"]);
+    await filter.selectOption({label:"No staff assigned"});
+    assert.deepEqual(await cells.allTextContents(),["No staff assigned"]);
+    await filter.selectOption("");
+    assert.equal(await cells.count(),3);
+    if(mobile)await quick.tap();else await quick.click();
+    assert.deepEqual(await cells.allTextContents(),["No staff assigned"]);
+    assert.deepEqual(errors,[]);
   });
 }
