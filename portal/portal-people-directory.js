@@ -394,7 +394,8 @@
       const stage=document.createElement("td"); stage.append(portal.makeBadge?portal.makeBadge(row.lifecycle_stage):document.createTextNode(portal.titleCase(row.lifecycle_stage||"")));
       const assess=document.createElement("td"); assess.textContent=portal.titleCase(row.vitality_status||"not_started");
       const enroll=document.createElement("td"); enroll.textContent=row.enrollment_status==null?"No workflow record":portal.titleCase(row.enrollment_status);
-      const assigned=document.createElement("td"); assigned.textContent=row.assigned_name||"Unassigned";
+      const assigned=document.createElement("td");
+      assigned.textContent=row.assigned_name?.trim()||(row.assigned_to?"Staff name unavailable":"No staff assigned");
       const enrolled=document.createElement("td"); enrolled.textContent=dateText(row.enrolled_at);
       const activity=document.createElement("td"); activity.textContent=dateText(row.last_activity_at);
       const follow=document.createElement("td"); follow.textContent=row.next_follow_up_at?dateText(row.next_follow_up_at):portal.titleCase(row.follow_up_status||"");
@@ -642,7 +643,7 @@
     const add=(value,label)=>{const o=document.createElement("option");o.value=value;o.textContent=label;select.append(o);};
 
     if(action==="assign_staff"){
-      add("","Unassigned");
+      add("","Remove staff assignment");
       portal.staffDirectory().forEach((s)=>add(s.user_id,s.display_name));
     }else if(action==="set_stage"){
       [["lead","Lead"],["assessment_lead","Assessment Lead"],["webinar_lead","Webinar Lead"],["applicant","Applicant"],["client","Client"],["inactive","Inactive"]].forEach(([v,l])=>add(v,l));
@@ -697,7 +698,7 @@
     if(!exportTasks.current(task)||!canRead()||!portal.hasPermission("people.export"))return;
     if(error){window.alert("Export was blocked: "+error.message);return;}
 
-    const headers=["First Name","Last Name","Email","Phone","Stage","Assessment","Enrollment","Assigned","Source","Created","Enrolled","Last Activity","Follow-Up"];
+    const headers=["First Name","Last Name","Email","Phone","Stage","Assessment","Enrollment","Assigned staff","Source","Created","Enrolled","Last Activity","Follow-Up"];
     const rows=(data||[]).map((r)=>[
       r.first_name||"",r.last_name||"",r.email||"",r.phone||"",r.lifecycle_stage||"",
       r.vitality_status||"not_started",r.enrollment_status||"not_started",r.assigned_name||"",

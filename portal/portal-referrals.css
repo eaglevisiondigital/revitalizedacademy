@@ -81,7 +81,7 @@
   padding: 0;
   list-style: none;
 }
-#advocate-assignment-list li {
+#advocate-assignment-list > li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(205px, 0.9fr);
   align-items: start;
@@ -138,10 +138,62 @@
 #advocate-assignment-dialog .primary-button { min-height: 40px; font-size: 13px; }
 @media (max-width: 860px) {
   #advocate-assignment { padding: 12px; }
-  #advocate-assignment-list li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  #advocate-assignment-list > li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .advocate-assignment-choice { grid-template-columns: minmax(0, 1fr) auto; }
 }
 @media (max-width: 560px) {
   .advocate-assignment-choice { grid-template-columns: minmax(0, 1fr); }
   #advocate-assignment-dialog button { width: 100%; }
+}
+.advocate-history { grid-column: 1 / -1; }
+[data-advocate-history] {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  margin-bottom: 4px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #154734;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+[data-advocate-history]:hover { text-decoration: underline; }
+[data-advocate-history]::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+[data-advocate-history][aria-expanded="true"]::before { transform: rotate(45deg); }
+.advocate-assignment-history {
+  padding: 4px 12px;
+  border-left: 3px solid #40825e;
+  border-radius: 0 8px 8px 0;
+  background: #f4f8f5;
+}
+.advocate-assignment-history ol { list-style: none; margin: 0; padding: 0; }
+.advocate-assignment-history li + li { border-top: 1px solid #d8e4db; }
+.advocate-assignment-history dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.35fr);
+  gap: 10px;
+  margin: 0;
+  padding: 8px 0;
+}
+.advocate-assignment-history dt { font-size: 12px; color: #53645b; }
+.advocate-assignment-history dd { margin: 0; font-weight: 600; }
+@media (max-width: 860px) {
+  .advocate-assignment-history dl { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .advocate-assignment-history time { display: block; text-wrap: balance; }
+  .advocate-assignment-history dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 95px) minmax(0, 1fr);
+    gap: 6px;
+  }
 }

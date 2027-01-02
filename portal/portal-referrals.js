@@ -243,9 +243,11 @@
     const search=el("advocate-search");
     const term=search.elements.namedItem("term");
     const tasks=portal.createAuthenticatedTaskGuard();
-    const date=new Intl.DateTimeFormat("en-US",{
+    const dateOptions={
       month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"
-    });
+    };
+    const date=new Intl.DateTimeFormat("en-US",dateOptions);
+    const historyDate=new Intl.DateTimeFormat("en-US",{...dateOptions,second:"2-digit"});
     let pages=[null],next=null,selection=null,busy=false;
     let controller=null,challengeTask=null,query="",assigned=false;
     let workspace=document.body.dataset.raWorkspace;
@@ -264,9 +266,9 @@
       return item;
     }
 
-    function when(value){
+    function when(value,formatter=date){
       const instant=new Date(value);
-      return value&&Number.isFinite(instant.getTime())?date.format(instant):"";
+      return value&&Number.isFinite(instant.getTime())?formatter.format(instant):"";
     }
 
     function details(row){
@@ -290,6 +292,97 @@
         }
         if(entry.referral_code)box.append(node("span","Recorded referral code "+entry.referral_code));
       }
+      return box;
+    }
+
+    function assignmentReceipt(entry){
+      const first=entry.action==="affiliate_lead_assigned";
+      if(!first&&entry.action!=="affiliate_lead_reassigned")throw Error("Unexpected assignment action");
+      const receipt=node("li");
+      const fields=node("dl");
+      function field(label){
+        const pair=node("div");
+        const value=node("dd");
+        pair.append(node("dt",label),value);
+        fields.append(pair);
+        return value;
+      }
+      const recorded=value=>typeof value==="string"&&value.trim()||"Not recorded";
+      field(first?"Assigned by":"Reassigned by").textContent=recorded(entry.assigned_by_name);
+      field("From").textContent=first?"Unassigned":recorded(entry.previous_advocate_name);
+      field("To").textContent=recorded(entry.advocate_name);
+      const stamp=typeof entry.assigned_at==="string"&&when(entry.assigned_at,historyDate);
+      if(stamp){
+        const time=node("time",stamp);
+        time.dateTime=entry.assigned_at;
+        field("When").append(time);
+      }else field("When").textContent="Not recorded";
+      receipt.append(fields);
+      return receipt;
+    }
+
+    function assignmentHistory(row,name,task){
+      const box=node("div",null,"advocate-history");
+      const button=node("button","Assignment history");
+      const history=node("div",null,"advocate-assignment-history");
+      history.id="advocate-history-"+row.contact_id;
+      history.hidden=true;
+      history.setAttribute("aria-live","polite");
+      button.type="button";
+      button.dataset.advocateHistory="";
+      button.setAttribute("aria-label","Assignment history for "+name);
+      button.setAttribute("aria-expanded","false");
+      button.setAttribute("aria-controls",history.id);
+      box.append(button,history);
+
+      // Share the list's session and lifetime without invalidating other rows.
+      let pending=false;
+      function current(){
+        if(busy||!list.contains(button))return false;
+        if(tasks.current(task)&&allowed())return true;
+        reset();
+        return false;
+      }
+      button.addEventListener("click",async()=>{
+        if(!current())return;
+        history.hidden=!history.hidden;
+        button.setAttribute("aria-expanded",String(!history.hidden));
+        if(history.hidden)return history.replaceChildren();
+        history.textContent="Loading assignment history…";
+        if(pending)return;
+        pending=true;
+        try{
+          const {data,error}=await client.rpc("staff_get_affiliate_assignment_history",{p_contact_id:row.contact_id});
+          if(!current())return;
+          if(error)throw error;
+          if(history.hidden)return;
+          if(!Array.isArray(data))throw Error("Unexpected assignment history");
+          if(!data.length){
+            history.textContent="No assignment history is recorded.";
+            return;
+          }
+          const receipts=node("ol");
+          receipts.setAttribute("aria-label","Assignments, newest first");
+          receipts.append(...data.map(assignmentReceipt));
+          history.replaceChildren(receipts);
+        }catch(error){
+          if(!current())return;
+          if(error?.code==="P0002")return load("This assignment is no longer available.");
+          if(error?.code==="42501"){
+            tasks.cancel();
+            dismiss();
+            list.replaceChildren();
+            availability.replaceChildren();
+            search.hidden=more.hidden=back.hidden=true;
+            if(!verificationRequired(error))status.textContent="You do not have permission to view assignments.";
+            status.focus();
+            return;
+          }
+          if(!history.hidden)history.textContent="Could not load assignment history. Close and reopen it to try again.";
+        }finally{
+          pending=false;
+        }
+      });
       return box;
     }
 
@@ -464,6 +557,7 @@
       const choices=advocates.filter(a=>a.user_id!==prior?.affiliate_user_id);
       if(row.blocked_reason||(!choices.length&&!unavailable.length)){
         item.append(node("p",row.blocked_reason||(prior?"No other advocates are available.":"No advocates are available.")));
+        if(prior)item.append(assignmentHistory(row,name,task));
         return item;
       }
       const controls=node("div",null,"advocate-assignment-choice");
@@ -507,6 +601,7 @@
       });
       controls.append(select,review);
       item.append(controls);
+      if(prior)item.append(assignmentHistory(row,name,task));
       return item;
     }
 
@@ -518,7 +613,7 @@
       clearVerification();
       panel.hidden=false;
       title.textContent=assigned?"Staff assignments":"Leads without an advocate";
-      description.textContent=assigned?"Find a lead assigned by staff and choose a different advocate.":
+      description.textContent=assigned?"Find a lead to review assignment history or change their advocate.":
         "Review the referral details and choose who should see each lead in their Office.";
       switchList.textContent=assigned?"View unassigned leads":"View staff assignments";
       setBusy(true);

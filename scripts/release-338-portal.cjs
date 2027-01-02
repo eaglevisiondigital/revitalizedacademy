@@ -95,7 +95,9 @@ function programs(source, locked) {
 
 function people(source, locked) {
   const audited = section(locked, '  // Existing CRM relation', '  function closeImport()');
-  const snapshot = replace(audited, '    const snapshot=Object.freeze({...currentConfiguration()});',
+  // Only the CRM staff column label changes in the locked, audited export.
+  const staffHeader = replace(audited, '"Enrollment","Assigned","Source"', '"Enrollment","Assigned staff","Source"');
+  const snapshot = replace(staffHeader, '    const snapshot=Object.freeze({...currentConfiguration()});',
     `    const {program,...filters}=currentConfiguration();
     if(program){
       window.alert("CSV export cannot apply the plan or course filter. No file was created.");

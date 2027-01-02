@@ -249,3 +249,50 @@ test("direct record visits wait for staff permissions and open a single page, ne
     assert.equal(page.querySelector("#contact-close").textContent,"Back to Calendar");
   }
 });
+
+test("People labels CRM staff even if a staff name is unavailable",async t=>{
+  const {el,requests}=await directory(t);
+  const body=el("contacts-body");
+  const header=body.closest("table").tHead.rows[0].cells;
+  const column=[...header].findIndex(cell=>cell.textContent==="Assigned staff");
+  assert.notEqual(column,-1);
+  requests[0].resolve({count:3,data:[
+    {id:"one",assigned_to:null,assigned_name:null},
+    {id:"two",assigned_to:"staff",assigned_name:"Local Staff"},
+    {id:"three",assigned_to:"other",assigned_name:null}
+  ]});
+  await tick();
+  assert.deepEqual([...body.rows].map(row=>row.cells[column].textContent),
+    ["No staff assigned","Local Staff","Staff name unavailable"]);
+  const action=el("people-bulk-action");
+  action.value="assign_staff";
+  action.dispatchEvent(new action.ownerDocument.defaultView.Event("change"));
+  assert.equal(el("people-bulk-value").options[0].textContent,"Remove staff assignment");
+  assert.equal(el("people-bulk-value").options[0].value,"");
+});
+
+test("People export requires permission and labels only the CRM staff name in the CSV",async t=>{
+  const {el,portal}=await directory(t);
+  const button=el("people-export");
+  const window=button.ownerDocument.defaultView;
+  const calls=[];
+  let csv;
+  window.alert=()=>{};
+  window.Blob=class{constructor(parts){csv=parts[0];}};
+  window.URL.createObjectURL=()=>"blob:fixture";
+  window.URL.revokeObjectURL=()=>{};
+  window.HTMLAnchorElement.prototype.click=()=>{};
+  portal.authClient.rpc=name=>{
+    calls.push(name);
+    return {data:[{assigned_name:null},{assigned_name:"Local Staff"}]};
+  };
+  button.click();
+  await tick();
+  assert.deepEqual(calls,[]);
+  assert.equal(csv,undefined);
+  portal.hasPermission=key=>["crm.view","people.export"].includes(key);
+  button.click();
+  await tick();
+  assert.deepEqual(calls,["export_people"]);
+  assert.deepEqual(csv.split("\n").map(row=>row.split(",")[7]),['"Assigned staff"','""','"Local Staff"']);
+});

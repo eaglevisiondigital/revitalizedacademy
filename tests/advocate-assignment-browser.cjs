@@ -9,10 +9,10 @@ const root=path.resolve(__dirname,"..");
 const origin="https://staff.invalid";
 
 for(const width of [1366,375])for(const mfa of [true,false])
-test("People > Referrals at "+width+"px with "+(mfa?"Owner verification and no pin":"a recorded touch"),async t=>{
+test("People > Referrals assignment history at "+width+"px with "+(mfa?"Owner verification and no pin":"a recorded touch"),async t=>{
   const browser=await chromium.launch({executablePath:process.env.RVA_CHROMIUM_EXECUTABLE||undefined});
   t.after(()=>browser.close());
-  const page=await browser.newPage({viewport:{width,height:820}});
+  const page=await browser.newPage({viewport:{width,height:820},timezoneId:"America/Chicago"});
   page.setDefaultTimeout(10000);
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
@@ -79,6 +79,7 @@ test("People > Referrals at "+width+"px with "+(mfa?"Owner verification and no p
       states.forEach((reason,i)=>unavailable.push({display_name:"Profile "+(i+1),referral_code:"RVA-P"+String(i+1).padStart(9,"0"),reason}));
     }
     let current=null;
+    const receipts=[];
     window.RA_PORTAL={
       captureStaffSession:()=>window.staffReady?{userId:"admin"}:null,currentStaffRole:()=>"owner",hasPermission:()=>true,
       createAuthenticatedTaskGuard:()=>{
@@ -94,6 +95,7 @@ test("People > Referrals at "+width+"px with "+(mfa?"Owner verification and no p
         rpc:async(name,args)=>{
           window.calls.push({name,args});
           if(claims.aal==="aal1")return {error:{code:"42501",hint:"office_assignment_mfa_required"}};
+          if(name==="staff_get_affiliate_assignment_history")return {data:receipts};
           if(name==="staff_list_assignable_affiliate_leads")return {data:{
             items:args.p_assigned===Boolean(current)?[{...lead,current_assignment:current}]:[],advocates:active,
             test_advocates:mfa?[]:[{display_name:"Training profile",referral_code:"RVA-0000000003"}],
@@ -102,7 +104,10 @@ test("People > Referrals at "+width+"px with "+(mfa?"Owner verification and no p
           current={contact_id:"lead-a",affiliate_user_id:advocate.user_id,advocate_name:advocate.display_name,
             previous_affiliate_user_id:current?.affiliate_user_id,previous_advocate_name:current?.advocate_name,
             assigned_by:"admin",assigned_by_name:"Pat Manager",revision:current?"2":"1",
-            assigned_at:current?"2027-01-01T18:35:00Z":"2027-01-01T18:30:00Z"};
+            assigned_at:current?"2027-01-01T18:30:09Z":"2027-01-01T18:30:03Z"};
+          receipts.unshift({action:current.previous_affiliate_user_id?"affiliate_lead_reassigned":"affiliate_lead_assigned",
+            assigned_by_name:current.assigned_by_name,previous_advocate_name:current.previous_advocate_name||null,
+            advocate_name:current.advocate_name,assigned_at:current.assigned_at});
           return {data:current};
         }}
     };
@@ -192,6 +197,16 @@ test("People > Referrals at "+width+"px with "+(mfa?"Owner verification and no p
     [{name:"staff_assign_existing_affiliate_contact",args:{p_contact_id:"lead-a",p_affiliate_user_id:"user-b"}}]);
   await panel.getByRole("button",{name:"View staff assignments"}).click();
   await panel.getByText("Current advocate · Taylor Two").waitFor();
+  const lead=panel.locator('[data-contact-id="lead-a"]');
+  const historyButton=lead.getByRole("button",{name:"Assignment history for Jordan Lee"});
+  const history=lead.locator(".advocate-assignment-history");
+  const historyCalls=()=>page.evaluate(()=>window.calls.filter(c=>c.name==="staff_get_affiliate_assignment_history"));
+  assert.equal((await historyCalls()).length,0);
+  assert.equal(await historyButton.getAttribute("aria-expanded"),"false");
+  await historyButton.press("Enter");
+  await history.getByText("Unassigned").waitFor();
+  assert.equal(await history.locator("li").count(),1);
+  assert.deepEqual(await historyCalls(),[{name:"staff_get_affiliate_assignment_history",args:{p_contact_id:"lead-a"}}]);
   assert.equal(await select.locator('option[value="user-b"]').count(),0);
   if(mfa)assert.equal(await select.locator("option:disabled").count(),34);
   await select.selectOption("user-a");
@@ -203,5 +218,26 @@ test("People > Referrals at "+width+"px with "+(mfa?"Owner verification and no p
   assert.deepEqual(await page.evaluate(()=>window.calls.filter(c=>c.name==="staff_reassign_existing_affiliate_contact")),
     [{name:"staff_reassign_existing_affiliate_contact",args:{p_contact_id:"lead-a",p_affiliate_user_id:"user-a",
       p_previous_affiliate_user_id:"user-b",p_expected_revision:"1"}}]);
+  assert.equal(await history.isVisible(),false);
+  assert.equal((await historyCalls()).length,1);
+  await historyButton.press("Space");
+  await history.getByText("Reassigned by").waitFor();
+  assert.equal(await historyButton.getAttribute("aria-expanded"),"true");
+  assert.deepEqual(await history.locator("li").evaluateAll(rows=>rows.map(row=>
+    [...row.querySelectorAll("dd")].map(cell=>cell.innerText))),[
+    ["Pat Manager","Taylor Two","Alex One","Jan 1, 2027, 12:30:09 PM CST"],
+    ["Pat Manager","Unassigned","Taylor Two","Jan 1, 2027, 12:30:03 PM CST"]
+  ]);
+  assert.ok(await panel.evaluate(p=>[p,p.querySelector("#advocate-assignment-list"),
+    ...p.querySelectorAll(".advocate-assignment-history, .advocate-assignment-history dd")]
+    .every(el=>el.scrollWidth<=el.clientWidth+1)));
+  if(process.env.RVA_HISTORY_PROOF_DIR&&mfa){
+    const proof=width===375?lead:panel;
+    await proof.evaluate(el=>el.scrollIntoView({block:"center"}));
+    await proof.screenshot({path:path.join(process.env.RVA_HISTORY_PROOF_DIR,"assignment-history-"+width+".png")});
+  }
+  await historyButton.press("Enter");
+  assert.equal(await history.isVisible(),false);
+  assert.equal((await historyCalls()).length,2);
   assert.deepEqual(errors,[]);
 });

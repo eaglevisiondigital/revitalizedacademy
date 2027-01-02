@@ -66,6 +66,9 @@
       font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px;
     }
     .people-directory-name button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+    @media (max-width:720px) {
+      .contacts-panel .contacts-heading { flex-direction:column; align-items:stretch; }
+    }
     .client-record-page { overflow-wrap: anywhere; }
     .client-record-page > [role="region"] { background: #f8f7f0; border-radius: 20px; padding: clamp(12px, 2vw, 28px); }
     .client-record-page .contact-actions, .client-record-page .contact-drawer-topbar { flex-wrap: wrap; }
@@ -3512,7 +3515,7 @@
             <div>
               <p class="section-kicker">PEOPLE</p>
               <h2 id="contacts-title">People Directory</h2>
-              <p class="panel-note">Website leads, referrals, manually added people and clients in one CRM.</p>
+              <p class="panel-note">Assigned staff shows who follows up in the CRM. See Referrals for advocate assignments.</p>
             </div>
             <div class="people-toolbar">
               <div class="people-view-tabs">
@@ -3521,7 +3524,7 @@
               </div>
               <label class="people-search">
                 <span class="sr-only">Search people</span>
-                <input id="people-search-input" type="search" placeholder="Search name, email or phone...">
+                <input id="people-search-input" type="search" placeholder="Name, email or phone">
               </label>
               <button id="people-add-client" class="primary-button compact" type="button" hidden>Add Client</button>
               <button id="people-add-button" class="primary-button compact" type="button">Add Person</button>
@@ -3535,7 +3538,7 @@
           <div class="people-quick-views">
             <button type="button" data-people-quick="all" class="active">All</button>
             <button type="button" data-people-quick="new_leads">New Leads</button>
-            <button type="button" data-people-quick="unassigned">Unassigned</button>
+            <button type="button" data-people-quick="unassigned">No staff assigned</button>
             <button type="button" data-people-quick="needs_followup">Needs Follow-Up</button>
             <button type="button" data-people-quick="applicants">Applicants</button>
             <button type="button" data-people-quick="clients">Clients</button>
@@ -3564,7 +3567,7 @@
               <option value="">All plans and courses</option>
               <option value="members">All active members</option>
             </select></label>
-            <label><span>Assigned</span><select id="people-assigned-filter"><option value="">All staff</option><option value="unassigned">Unassigned</option></select></label>
+            <label><span>Assigned staff</span><select id="people-assigned-filter"><option value="">All staff</option><option value="unassigned">No staff assigned</option></select></label>
             <label><span>Source</span><select id="people-source-filter"><option value="">All sources</option></select></label>
             <label><span>Assessment</span><select id="people-assessment-filter"><option value="">Any</option><option value="not_started">Not Started</option><option value="in_progress">In Progress</option><option value="completed">Completed</option></select></label>
             <label><span>Enrollment</span><select id="people-enrollment-filter"><option value="">Any</option><option value="not_started">Not Started</option><option value="in_progress">In Progress</option><option value="completed">Completed</option></select></label>
@@ -3604,7 +3607,7 @@
                   <th>Stage</th>
                   <th>Assessment</th>
                   <th>Enrollment</th>
-                  <th>Assigned</th>
+                  <th>Assigned staff</th>
                   <th>Enrolled</th>
                   <th>Last Activity</th>
                   <th>Follow-up</th>
