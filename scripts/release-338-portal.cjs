@@ -223,7 +223,10 @@ module.exports = new Map([
     // Replace the pricing copy before either onboarding path applies the reminder.
     const target = "    if(!href){\n      card.append(node('p','Awaiting Payment. ReVitalized Academy will send you a payment link.'));";
     const wired = replace(locked, target, "    if(!href&&foundationsPayment(card,enrollment))return;\n" + target);
-    return onboarding(source, replace(wired, old, labels));
+    const reminder = "      if(context.full_access===true){\n        const profile=node('article')";
+    const invoke = "      offerFoundations(context,user);";
+    const signup = wired.includes(invoke) ? wired : replace(wired, reminder, invoke + '\n' + reminder);
+    return onboarding(source, replace(signup, old, labels));
   }],
   ['portal/portal-client-foundation.js', (source, locked) => preserve(locked, source, [
     ['    el("client-billing-summary").textContent =', '    el("client-assigned-coach").textContent =',
